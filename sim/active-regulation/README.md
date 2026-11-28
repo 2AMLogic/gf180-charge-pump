@@ -87,3 +87,11 @@ uv run --no-project --python 3.12 --with 'klayout-tools==0.9.2' --with 'klayout=
 ```
 
 Place native KLayout 0.30.14 on PATH for the DRC command. The coupon generator requires a fresh output path and disables GDS timestamps.
+
+## All 135 MOS, MIM, temperature and supply combinations
+
+The original 65 cases and 70 additional 24 µs transients cover five MOS corners × three MIM density corners × three temperatures × three supply voltages. Resistor and bipolar corners continue to track the MOS corner according to the original bench. The committed netlist, models, transistor probes and 0.2 ns maximum step apply to both sets. Run the additional cases with `python3 sim/active-regulation/screen.py mim-cross --jobs 4`. [Original 65 results](records/pvt.json) · [Additional 70 results](records/mim-cross.json)
+
+At 10 mA the combined loaded range is 4.62248–5.10574 V. The lowest value occurs at SS MOS, fast MIM, 125 °C and 2.97 V. The highest release is 5.44194 V at **25 °C and 2.97 V** with SS MOS/MIM. The no-load qualification therefore needs the lower input and the intermediate temperature as well. The separate adverse resistor and BJT control still gives 4.61299 V.
+
+Across these 135 baseline traces thin-device |GD| reaches 3.61669 V, |DS| reaches 3.63013 V and |DB| reaches 3.64875 V. In 45 cases at least one thin-device terminal pair crosses the proposed 3.63 V instantaneous project screen. Thick-device |GB| and |DB| reach 5.75772 V. Voltage, gate stress, junction current, EN cold-start and statistical variation remain distinct requirements. These are deterministic schematic transients.
