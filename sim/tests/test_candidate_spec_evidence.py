@@ -41,6 +41,12 @@ class CandidateSpecTest(unittest.TestCase):
             any(v[0] > 3.3 for v in r["mos_v"]["03v3"].values()) for r in grid
         )
         self.assertEqual(thin_above, 50)
+        limit = 3.63
+        def exceeding(field):
+            return {r["point"] for r in grid if r["mos_v"]["03v3"][field][0] > limit}
+        self.assertEqual(exceeding("ds"), exceeding("db"))
+        self.assertTrue(all(not exceeding(field) for field in ("gs", "gd", "gb", "sb")))
+        self.assertIn(f"In {len(exceeding('ds'))} of {len(grid)} baseline cases both DS and DB exceed", spec)
 
     def test_capacitor_area_measured_on_the_delivered_coupon(self):
         coupon = ART / "capacitors.gds"

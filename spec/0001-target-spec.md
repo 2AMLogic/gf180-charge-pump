@@ -24,10 +24,10 @@ Every output-voltage row states its load current and corner.
 | S3 | Load current | ≥ 10 mA, continuous for ≥ 10 µs | at S2 voltage, worst corner | inherited A2/A3 |
 | S4 | Enable to output in spec | ≤ 10 µs | discharged reservoir, stable S1 input, EN rising, load initially zero, worst corner | measure time to entering [4.5, 5.5] V and staying in band until load application; test the subsequent 0 → 10 mA step separately |
 | S5 | Output ripple | ≤ 100 mV p-p | I_load = 10 mA, worst corner | README draft; sets output capacitance (§3) |
-| S6 | Device stress | all gate, drain-source and body-junction differentials within §4 limits, transients included | all corners, including unloaded and switching at VDD = 3.63 V | §4 |
+| S6 | Device stress | instantaneous six-pair screen ≤ 3.63 V for 3.3 V MOS and ≤ 6.0 V for 6 V MOS, plus §4 hot-carrier and junction checks | all corners, including unloaded and switching at VDD = 3.63 V | §4 |
 | S7 | Core area (footprint including all capacitors) | **≤ 0.50 mm²** (draft: 0.25 mm²) | n/a | §3; **proposed change to a draft row** |
-| S8 | No-load behaviour | output ≤ 5.5 V with EN high and no load | VDD = 3.63 V, hot and cold | §4; an unloaded doubler reaches 2·VDD = 7.26 V |
-| S9 | Verification corners | TT/FF/SS/FS/SF MOS × typical/slow/fast MIM density × −40/25/125 °C × 2.97/3.30/3.63 V (135 combinations) | Apply to S2–S6. S8 uses the 30 high-input hot/cold combinations. | §3.1 sizing uses minimum MIM density. |
+| S8 | No-load behaviour | output ≤ 5.5 V with EN high and no load | all 135 S9 cases; watch start-up, idle and load release | §4; an unloaded doubler reaches 2·VDD = 7.26 V |
+| S9 | Verification corners | TT/FF/SS/FS/SF MOS × typical/slow/fast MIM density × −40/25/125 °C × 2.97/3.30/3.63 V (135 combinations) | Apply to S2–S6 and S8. Check every input voltage and temperature for no-load overshoot. | §3.1 sizing uses minimum MIM density. |
 
 Use the pinned GF180D MIM model section for each density point. For the baseline MOS rows track resistor and bipolar sections with slow/fast MOS and use their typical sections for TT/FS/SF. Independently cross the supported resistor and bipolar extremes at the regulating and startup limits, retaining any worse result. Document device-model correlations.
 
@@ -153,9 +153,20 @@ Reading:
   draft row, **before** switches, oscillator, drivers, clamp and routing.
   S7 = 0.50 mm² leaves about 0.14 mm² for those at 100 MHz and nothing at
   50 MHz. That headroom is an estimate.
-- Enable-to-output (S4): charging C_out of about 0.6 nF to 4.5 V takes about
-  2.7 nC, negligible against a 10 µs budget at tens of mA; S4 is not the
-  binding row.
+- Charging 0.6 nF from 0 V to 4.5 V requires 2.7 nC. At a constant
+  **net** charging current of 10 mA this component would take 0.27 µs.
+  S4 measures the entire interval from EN rising, which also includes
+  establishing the bandgap and oscillator bias, the first valid clock phases,
+  charge transfer before regulation, and loop settling. Their timing depends
+  on process, temperature, supply and initial state. The 10 µs target is open.
+  For each S9 point, establish stable VIN with EN low, the reservoir discharged
+  and zero load. Record EN, reference, both phase clocks, VOUT and PGOOD from
+  before the rising edge. Measure from the EN half-supply crossing to the last
+  entry into the 4.5–5.5 V window before the scheduled load. Observe at least
+  10 µs after that entry at zero load; a missing crossing or later departure during that hold fails S4. Grade an early
+  PGOOD assertion separately against the 4.5 V indication. Then apply
+  the specified load step and grade S2/S6 separately. Existing load-pulse and
+  VIN-ramp transients start from different conditions.
 - The ripple row is the second lever: 200 mV ripple would halve C_out (to
   250 pF required at the minimum corner, 278 pF nominal) and bring total
   capacitor area at 100 MHz to
@@ -196,21 +207,23 @@ Reading:
 
 ## 4. Device ceiling and stress arguments
 
-For the 6 V process option, the foundry specifies 6 V DC between the
-thick-oxide gate and any other FET terminal. Drain hot-carrier limits
-depend on voltage, conduction time and direction. The manual treats periodic
-gate overvoltage separately and requires lifetime and duty-cycle evidence.
-This block takes no periodic-overvoltage credit. [GF180 chip operating
-conditions, §§14.1.2–14.1.4](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_1.html)
+For each 3.3 V or 6 V MOS, record the instantaneous magnitudes of GS, GD,
+GB, DS, DB and SB at physical device terminals throughout startup, switching,
+idle, applied load, release and disable. The project screens **all six**
+magnitudes at 3.63 V for 3.3 V devices and 6.0 V for 6 V devices. Any sample
+over its class limit fails S6. Preserve the sign and device polarity of DB
+and SB for the junction checks.
 
-For the selected circuit, measure each device's absolute Vgs, Vgd, Vgb and
-Vds, and the signed drain–body and source–body junction differentials, across
-startup, switching, no load, load steps, disable and every specified PVT
-corner. Apply a 6.0 V project ceiling to these magnitudes, and enforce any
-tighter applicable hot-carrier, oxide or junction limit, including forward
-bias in the actual well connection. The 6.0 V ceiling is a conservative
-screen. Junction ratings, polarity, terminal waveforms and compliance still
-require evidence for the selected devices.
+The foundry specifies DC gate-to-any-terminal limits of 3.63 V for thin
+oxide and 6.0 V for the 6 V thick-oxide option. This project applies those
+gate limits throughout the waveform and takes no periodic-overvoltage
+credit. The DS screen is a project bound. Drain hot-carrier reliability also
+depends on conduction time, voltage and direction. The DB/SB magnitude screen
+is likewise a project bound. Forward injection, reverse junction stress,
+body-tie and guard currents must meet the applicable device and well limits
+at the actual bias, temperature, current density and duty cycle. Record the
+limit and margin for each device. A missing current or reliability limit
+leaves S6 open. [GF180 chip operating conditions, §§14.1.2–14.1.4](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_1.html)
 
 - S2/S8 limit VOUT relative to VSS. For the VOUT-to-ground reservoir they
   imply at most 5.5 V between plates while those bounds hold. A transistor
@@ -271,7 +284,7 @@ follow-on record with simulated evidence.
 
 ### Candidate measurements and remaining acceptance tests
 
-The 65 integrated ngspice 46 traces use five MOS process sections, three temperatures and 2.97/3.30/3.63 V. Slow and fast MOS track their resistor and BJT corners, and TT/FS/SF use typical passives. Each high-input hot and cold case exercises all three MIM corners. The 65 baseline cases cover 65 of the proposed 135 MOS/MIM/temperature/supply combinations. The other 70 combinations require verification. Separate passive-cross and transient-timestep controls are available. The 24 µs waveform ramps the load for 10 µs, holds 10 mA for 10 µs, then releases it. The following measurements refer to the schematic at commit `31635c5`. The same records are available in this revision. [65-case results](../sim/active-regulation/records/pvt.json) · [Timestep, supply-ramp and passive controls](../sim/active-regulation/records/controls.json) · [Load-edge and feedback controls](../sim/active-regulation/records/isolation.json) [65 traces](https://github.com/2AMLogic/gf180-charge-pump/blob/31635c530771b3f5dc070c3fc1cd1970fbb03a47/sim/active-regulation/records/pvt.json) · [Load-edge and isolation controls](https://github.com/2AMLogic/gf180-charge-pump/blob/31635c530771b3f5dc070c3fc1cd1970fbb03a47/sim/active-regulation/records/isolation.json)
+The 65 integrated ngspice 46 traces use five MOS process sections, three temperatures and 2.97/3.30/3.63 V. Slow and fast MOS track their resistor and BJT corners, and TT/FS/SF use typical passives. Each high-input hot and cold case exercises all three MIM corners. The 65 baseline cases cover 65 of the proposed 135 MOS/MIM/temperature/supply combinations. The [70 additional baseline runs](https://github.com/2AMLogic/gf180-charge-pump/blob/1feeacb/sim/active-regulation/records/mim-cross.json) complete that deterministic grid. The combined lowest loaded voltage is 4.62248 V, and the maximum release of 5.44194 V occurs at 25 °C and 2.97 V with slow MOS and slow MIM. Include that corner in no-load qualification. Across 135 cases, 45 exceed the proposed 3.63 V thin-device project screen. The maximum thick-device GB and DB magnitudes increase to 5.75772 V. Separate passive-cross and transient-timestep controls are available. The 24 µs waveform ramps the load for 10 µs, holds 10 mA for 10 µs, then releases it. The following measurements refer to the schematic at commit `31635c5`. The same records are available in this revision. [65-case results](../sim/active-regulation/records/pvt.json) · [Timestep, supply-ramp and passive controls](../sim/active-regulation/records/controls.json) · [Load-edge and feedback controls](../sim/active-regulation/records/isolation.json) [65 traces](https://github.com/2AMLogic/gf180-charge-pump/blob/31635c530771b3f5dc070c3fc1cd1970fbb03a47/sim/active-regulation/records/pvt.json) · [Load-edge and isolation controls](https://github.com/2AMLogic/gf180-charge-pump/blob/31635c530771b3f5dc070c3fc1cd1970fbb03a47/sim/active-regulation/records/isolation.json)
 
 | Review quantity | Result and scope |
 |---|---|
@@ -287,6 +300,8 @@ For **Area-Eff**, audit the final routed core with pinned `klt economy`. Use the
 
 For **statistical verification (T1 item 6)**, the reference, limiter, feedback ratio and PGOOD comparator introduce mismatch into S2, S8 and the 4.5 V indication. Run the pinned mismatch-enabled GF180D device models with independent seeds, save the seed list and report the joint fraction meeting those rows with a stated binomial confidence interval. Check the worst deterministic corners as well as nominal. Record PGOOD rising/falling thresholds, hysteresis and false assertions before a valid rail under ramp/load/release; PGOOD must be low while VOUT is below 4.5 V. A comparator implementation, offset distribution and host-approved transition tolerance are still needed. A deterministic PVT matrix supplies no mismatch yield.
 
+The [integrated circuit and bench](../sim/active-regulation/screen.py), [regulator netlist](../sim/active-regulation/regulators.spice) and [load-pulse bench](../sim/active-regulation/host_pulses.py) ship with this specification. Their replay instructions and nine 1/10/100 µs pulse traces are in the [candidate simulation record](../sim/active-regulation/README.md). The unloaded EN-edge experiment above remains a separate qualification.
+
 #### Terminal stress and failure controls
 
 These are peak magnitudes in volts from simultaneous waveforms over the complete 24 µs grid traces. The forward columns use the physical MOS polarity. Gate-field limits depend on the actual terminal pair and voltage class. Use the thin-oxide DC gate-to-any-terminal limit of 3.63 V and the 6 V process thick-oxide limit of 6.0 V. [GF180 device operating limits, §14.1.4](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_14_1.html#device-voltage-limits)
@@ -296,7 +311,7 @@ These are peak magnitudes in volts from simultaneous waveforms over the complete
 | 3.3 V | 3.21169 | 3.61669 | 3.21169 | 3.63013 | 3.64875 | 1.48056 | 0.16515 | 0.00010 |
 | 6 V | 4.60831 | 4.69331 | 5.74246 | 5.44194 | 5.74246 | 3.63000 | 0.97831 | 0.02274 |
 
-Fifty of the 65 baseline cases exceed a 3.3 V terminal-pair magnitude. The thin gate/drain reaches 3.61669 V, leaving 13.31 mV to the published 3.63 V maximum DC gate-pair screen. The 3.64875 V drain/body result is a junction quantity. Thin drain/source reaches 3.63013 V. Record actual well bias, injection current, accumulated exposure and the applicable time or duty allowance for each excursion. S6 remains open. The intact controls also give up to 3.29956 V thin GS/GB and 0.00057 V thin forward SB. The PNP has up to 0.83122 V emitter/base in the intact runs.
+Fifty of the 65 baseline cases exceed a 3.3 V terminal-pair magnitude. The thin gate/drain reaches 3.61669 V, leaving 13.31 mV at the saved 0.2 ns maximum timestep. The terminal peak must converge under timestep refinement before that gap counts as margin. Repeat the actual worst-case devices at successively halved maximum steps. Archive the gate, drain and body peaks, device names and time of each excursion; report the change between refinements against the remaining margin. If convergence leaves the classification uncertain, keep S6 open. The 3.64875 V drain/body result is a junction quantity. Thin drain/source reaches 3.63013 V. In 35 of 65 baseline cases both DS and DB exceed the 3.63 V project screen. The worst thin DB is 3.64875 V. The measured candidate fails S6 on these cases. All 65 thin-device gate-pair maxima stay below 3.63 V. Record actual well bias, injection current, accumulated exposure and the applicable time or duty allowance for each excursion. S6 remains open. The intact controls also give up to 3.29956 V thin GS/GB and 0.00057 V thin forward SB. The PNP has up to 0.83122 V emitter/base in the intact runs.
 
 At FF/−40 °C/3.63 V, opening the output shunt drives the reservoir to 6.27646 V and the 6 V MOS gate/body and drain/body magnitudes to 6.38250 V. This negative control violates both S8 and the 6 V project screen. Report it alongside the operating circuit's worst cases. The older ideal-shunt topology also reached 5.945 V NMOS body-referenced and approximately 0.991 V forward junction on its shunted grid, then 6.370 V body-referenced with its shunt open under trapezoidal integration. That baseline uses different feedback and transistor waveforms. [Earlier 149-trace terminal record](../sim/clock-cap-screen/README.md#mos-terminal-stress-and-output-limiter)
 
