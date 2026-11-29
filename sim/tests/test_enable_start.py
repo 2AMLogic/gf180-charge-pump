@@ -1,26 +1,60 @@
 """Check that the published EN-to-output measurements cite the simulated circuit."""
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
+import runpy
+import sys
+import tempfile
 import unittest
+from unittest.mock import patch
+
+ACTIVE = Path(__file__).resolve().parents[1] / "active-regulation"
+TRACE = ["v(en)", "v(vin)", "v(out)", "v(ref)", "v(clk)", "v(clkb)"]
+
+
+def cold_start():
+    with patch.object(sys, "path", [str(ACTIVE), *sys.path]):
+        return runpy.run_path(str(ACTIVE / "cold_start.py"))
+
+
+def write_trace(folder, fixture, release_peak, rows=120001):
+    """A 0.2 ns trace: EN at 1 µs, 5.0 V by 1.2 µs, 10 mA from 22.001 µs, released at 23 µs."""
+    lines = []
+    for k in range(rows):
+        t = k * 0.2e-9
+        en = 3.3 * min(max((t - 1e-6) / 0.002e-6, 0.0), 1.0)
+        out = 0.0 if t < 1.001e-6 else 4.0 if t < 1.2e-6 else 5.0
+        if 22.001e-6 <= t <= 23e-6:
+            out = 4.81 if t < 22.1e-6 else 4.8
+        if 23.1e-6 <= t < 23.2e-6:
+            out = release_peak
+        clocks = 3.3 if t >= 1.01e-6 else 0.0
+        row = [t, en, 3.3, out, 1.2, clocks, clocks]
+        if fixture:
+            row.append(1e-6 if t < 1.001e-6 else 0.0)
+        lines.append(" ".join(f"{value:.12e}" for value in row))
+    trace = folder / f"trace-{fixture}-{rows}.txt"
+    trace.write_text("\n".join(lines) + "\n")
+    return trace
 
 
 class EnableStartTests(unittest.TestCase):
     def test_discharged_and_free_sentinels_share_each_declared_corner(self):
-        root = Path(__file__).resolve().parents[1]
-        active = root / "active-regulation"
-        report = json.loads((active / "records/cold-start.json").read_text())
+        report = json.loads((ACTIVE / "records/cold-start.json").read_text())
         self.assertEqual(report["ngspice"], 46)
         self.assertFalse(report["pgood_implemented"])
-        self.assertEqual(report["core_sha256"], sha256((root / "clock-cap-screen/candidate.spice").read_bytes()).hexdigest())
-        self.assertEqual(report["regulator_sha256"], sha256((active / "regulators.spice").read_bytes()).hexdigest())
-        parent = json.loads((active / "records/pvt.json").read_text())
+        core = ACTIVE.parent / "clock-cap-screen/candidate.spice"
+        self.assertEqual(report["core_sha256"], sha256(core.read_bytes()).hexdigest())
+        self.assertEqual(report["regulator_sha256"], sha256((ACTIVE / "regulators.spice").read_bytes()).hexdigest())
+        parent = json.loads((ACTIVE / "records/pvt.json").read_text())
         self.assertEqual(report["model_sha256"], parent["model_sha256"])
         points = {"typical/typical/typical/typical/25C/3.3V", "ss/ff/ss/ss/125C/2.97V", "ss/ss/ss/ss/25C/2.97V"}
         rows = report["records"]
         self.assertEqual(len(rows), 6)
         self.assertEqual({(r["point"], r["discharge_fixture"]) for r in rows},
                          {(p, f) for p in points for f in (True, False)})
+        screen = {model: list(group) for model, group in parent["records"][0]["mos_v"].items()}
         for row in rows:
             self.assertAlmostEqual(row["en_half_s"], 1.001e-6, places=13)
             self.assertLessEqual(row["max_recorded_step_ns"], 0.201)
@@ -28,3 +62,62 @@ class EnableStartTests(unittest.TestCase):
             self.assertGreater(row["last_band_entry_us"], max(row["first_clk_transition_us"], row["first_clkb_transition_us"]))
             self.assertAlmostEqual(row["last_band_entry_us"] + row["zero_load_hold_us"], 20.999, places=6)
             self.assertEqual(row["preedge_clamp_a"] is None, not row["discharge_fixture"])
+            self.assertGreater(row["release_peak_v"], row["load_10ma_max_v"])
+            self.assertEqual({model: list(group) for model, group in row["mos_v"].items()}, screen)
+            pairs = [row["max_mim_v"][0], row["max_pnp_eb_v"][0]]
+            pairs += [value for group in row["mos_v"].values() for value, _ in group.values()]
+            self.assertTrue(all(math.isfinite(value) for value in pairs))
+
+    def test_release_peak_agrees_with_the_host_pulse_release(self):
+        cold = json.loads((ACTIVE / "records/cold-start.json").read_text())["records"]
+        host = json.loads((ACTIVE / "records/host-pulses.json").read_text())["records"]
+        pulses = {row["point"]: row["measurements"] for row in host}
+        for row in cold:
+            if row["point"] not in pulses:
+                continue
+            with self.subTest(point=row["point"], fixture=row["discharge_fixture"]):
+                self.assertAlmostEqual(
+                    row["release_peak_v"], pulses[row["point"]]["pulse1_release_v"], delta=0.01
+                )
+
+    def test_summarize_keeps_the_release_peak_out_of_the_other_windows(self):
+        bench = cold_start()
+        point = bench["Point"]("typical", "typical", "typical", "typical", 25, 3.30)
+        with tempfile.TemporaryDirectory() as temp:
+            for fixture in (True, False):
+                with self.subTest(fixture=fixture):
+                    row = bench["summarize"](point, fixture, write_trace(Path(temp), fixture, 5.2))
+                    self.assertEqual(
+                        (row["zero_load_peak_v"], row["load_10ma_min_v"], row["load_10ma_max_v"]),
+                        (5.0, 4.8, 4.81),
+                    )
+                    self.assertEqual(row["release_peak_v"], 5.2)
+            with self.assertRaisesRegex(ValueError, "Truncated transient"):
+                bench["summarize"](point, False, write_trace(Path(temp), False, 5.2, rows=115000))
+            nan = Path(temp) / "trace-nan.txt"
+            nan.write_text("0.000000000000e+00 0.000000000000e+00 3.300000000000e+00 nan 1.2 0.0 0.0\n")
+            with self.assertRaisesRegex(ValueError, "Invalid recorded signal"):
+                bench["summarize"](point, False, nan)
+
+    def test_deck_screens_every_terminal_pair_and_keeps_the_trace_columns(self):
+        bench = cold_start()
+        point = bench["PILOT"][0]
+        pairs = bench["TerminalPairs"].of(bench["integrated"]()).pairs
+        for fixture in (True, False):
+            with self.subTest(fixture=fixture):
+                source, screened = bench["deck"](point, fixture, "/pdk")
+                circuit, control = source.split("\n.control\n")
+                self.assertEqual(screened, bench["TerminalPairs"].of(circuit))
+                self.assertEqual(screened.pairs, pairs)
+                lines = control.splitlines()
+                saved = {token[2:-1] for token in lines[2].split()[1:] if token.startswith("v(")}
+                self.assertLessEqual(set(screened.nodes), saved)
+                self.assertEqual(lines[2].endswith(" i(vzero)"), fixture)
+                signals = TRACE + (["i(vzero)"] if fixture else [])
+                self.assertEqual(lines[3:5], ["tran 0.2n 24u 0 0.2n", "wrdata trace.txt " + " ".join(signals)])
+                self.assertEqual(lines[5:-3], screened.lines)
+                self.assertEqual(lines[-3:], ["quit", ".endc", ".end"])
+
+
+if __name__ == "__main__":
+    unittest.main()

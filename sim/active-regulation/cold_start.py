@@ -10,7 +10,8 @@ from pathlib import Path
 import tempfile
 
 from screen import (MIM, MODEL_SHA, MOS, ORIGINAL, REGULATORS, TEMPS, VINS, Point,
-                    header, integrated, preflight, replace_once, run_spice)
+                    TerminalPairs, header, integrated, preflight, read_measurements, replace_once,
+                    run_spice, voltage)
 
 PILOT = (Point("typical", "typical", "typical", "typical", 25, 3.30),
          Point("ss", "ff", "ss", "ss", 125, 2.97),
@@ -28,10 +29,13 @@ def deck(point, fixture, models):
                     "\nsreset out sense control 0 reset_fixture\nvzero sense 0 0"
                     "\n.model reset_fixture SW(Ron=0.01 Roff=1e15 Vt=0 Vh=0)")
         signals.append("i(vzero)")
-    commands = [".control", "set numdgt=10", "set wr_singlescale", "save " + " ".join(signals),
+    pairs = TerminalPairs.of(circuit)
+    saved = sorted(set(pairs.nodes) | {"en", "vin", "out", "ref", "clk", "clkb"})
+    commands = [".control", "set numdgt=10", "set wr_singlescale",
+                "save " + " ".join(voltage(n) for n in saved) + (" i(vzero)" if fixture else ""),
                 "tran 0.2n 24u 0 0.2n", "wrdata trace.txt " + " ".join(signals),
-                "quit", ".endc", ".end"]
-    return "\n".join([header(point, models), circuit, *commands, ""])
+                *pairs.lines, "quit", ".endc", ".end"]
+    return "\n".join([header(point, models), circuit, *commands, ""]), pairs
 
 
 def crossing(previous, row, index, threshold):
@@ -44,7 +48,7 @@ def summarize(point, fixture, trace):
     edge = entry = preceding = None
     phase = [None, None]
     max_step = 0.0
-    peak = load_peak = -math.inf
+    peak = load_peak = release_peak = -math.inf
     load_floor = math.inf
     with trace.open() as stream:
         for line in stream:
@@ -77,6 +81,8 @@ def summarize(point, fixture, trace):
             if 22.001e-6 <= t <= 23e-6:
                 load_floor = min(load_floor, vout)
                 load_peak = max(load_peak, vout)
+            if 23e-6 <= t:
+                release_peak = max(release_peak, vout)
             previous = row
     if previous is None or abs(previous[0] - 24e-6) > 1e-12 or edge is None or not math.isfinite(load_floor):
         raise ValueError("Truncated transient, missing enable edge or missing 10 mA hold")
@@ -92,7 +98,8 @@ def summarize(point, fixture, trace):
             "max_recorded_step_ns": max_step * 1e9,
             "first_clk_transition_us": after_us(phase[0]), "first_clkb_transition_us": after_us(phase[1]),
             "last_band_entry_us": after_us(entry), "zero_load_hold_us": (22e-6 - entry) * 1e6 if entry else None,
-            "zero_load_peak_v": peak, "load_10ma_min_v": load_floor, "load_10ma_max_v": load_peak}
+            "zero_load_peak_v": peak, "load_10ma_min_v": load_floor, "load_10ma_max_v": load_peak,
+            "release_peak_v": release_peak}
 
 
 def main():
@@ -117,21 +124,23 @@ def main():
             point, fixture = case
             dest = work / (point.key().replace("/", "_") + ("-discharged" if fixture else "-free"))
             dest.mkdir(parents=True, exist_ok=True)
-            source = deck(point, fixture, models)
+            source, pairs = deck(point, fixture, models)
             bench, trace = dest / "bench.cir", dest / "trace.txt"
+            log = dest / "log.txt"
             if bench.exists() and bench.read_text() != source:
                 raise ValueError(f"Different input deck at {dest}")
-            if not (bench.is_file() and trace.is_file() and (dest / "log.txt").is_file()):
+            if not (bench.is_file() and trace.is_file() and log.is_file()):
                 trace.unlink(missing_ok=True)
-                (dest / "log.txt").write_text(run_spice(source, dest, engine))
-            return summarize(point, fixture, trace)
+                log.write_text(run_spice(source, dest, engine))
+            return {**summarize(point, fixture, trace),
+                    **pairs.stress(read_measurements(log.read_text(), pairs.keys))}
 
         with ThreadPoolExecutor(args.jobs) as pool:
             rows = list(pool.map(measure, cases))
     report = {"ngspice": 46, "model_sha256": MODEL_SHA, "core_sha256": sha256(ORIGINAL.read_bytes()).hexdigest(),
               "regulator_sha256": sha256(REGULATORS.read_bytes()).hexdigest(), "step_ns": 0.2,
               "pgood_implemented": False, "records": rows}
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
 
 
 if __name__ == "__main__":

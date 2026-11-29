@@ -221,6 +221,47 @@ def grouped_stress(devices, caps, bipolar, extrema):
     return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_be}
 
 
+@dataclass(frozen=True)
+class TerminalPairs:
+    """The terminal pairs of one integrated circuit, and how a run reports their extrema."""
+
+    devices: dict
+    caps: dict
+    bipolar: dict
+    pairs: list
+
+    @classmethod
+    def of(cls, circuit):
+        devices, caps, bipolar = inventory(REGULATORS.read_text() + "\n" + circuit)
+        return cls(devices, caps, bipolar, extrema_pairs(devices, caps, bipolar))
+
+    @property
+    def keys(self):
+        return {f"pair{i}_{op}" for i in range(len(self.pairs)) for op in ("min", "max")}
+
+    @property
+    def nodes(self):
+        return sorted({n for pair in self.pairs for n in pair if n != "0"})
+
+    @property
+    def lines(self):
+        """Control-block lines that print each pair's extrema once the transient has run."""
+        lines = []
+        for i, (a, b) in enumerate(self.pairs):
+            lines.append(f"let delta_v = {voltage(a)} - {voltage(b)}")
+            for op in ("min", "max"):
+                lines += [f"let pair{i}_{op} = vec{op}(delta_v)", f"print pair{i}_{op}"]
+        return lines
+
+    def stress(self, result):
+        """Remove the printed extrema from parsed measurements and group them by device family."""
+        extrema = {
+            pair: tuple(result.pop(f"pair{i}_{op}") for op in ("min", "max"))
+            for i, pair in enumerate(self.pairs)
+        }
+        return grouped_stress(self.devices, self.caps, self.bipolar, extrema)
+
+
 def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
     circuit = integrated()
     if variant == "open_shunt":
@@ -249,12 +290,8 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
             "ven en 0 pwl(0 0 100n 0 102n {driver_v})",
             "ven en 0 pwl(0 0 1.5u 0 1.502u {driver_v})",
         )
-    devices, caps, bipolar = inventory(REGULATORS.read_text() + "\n" + circuit)
-    pairs = extrema_pairs(devices, caps, bipolar)
-    nodes = sorted(
-        {n for pair in pairs for n in pair if n != "0"}
-        | {"clk", "out", "vr", "ref", "vin"}
-    )
+    pairs = TerminalPairs.of(circuit)
+    nodes = sorted(set(pairs.nodes) | {"clk", "out", "vr", "ref", "vin"})
     commands = [
         ".control",
         "set numdgt=10",
@@ -265,7 +302,7 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
         "let end_time = vecmax(time)",
         "print end_time",
     ]
-    required = {"end_time"}
+    required = {"end_time"} | pairs.keys
     periods = ("before", "ramp", "load", "settled", "release")
     windows = ((1.75, 2), (2, 12), (12, 22), (20, 22), (22, 24))
     for period, (lo, hi) in zip(periods, windows):
@@ -297,13 +334,7 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
             f"meas tran {name} trig v({net}) val=1.3 rise=2 td=20u targ v({net}) val=1.3 rise=22 td=20u"
         )
         optional.add(name)
-    for i, (a, b) in enumerate(pairs):
-        commands.append(f"let delta_v = {voltage(a)} - {voltage(b)}")
-        for op in ("min", "max"):
-            key = f"pair{i}_{op}"
-            commands += [f"let {key} = vec{op}(delta_v)", f"print {key}"]
-            required.add(key)
-    commands += ["quit", ".endc", ".end"]
+    commands += [*pairs.lines, "quit", ".endc", ".end"]
     with tempfile.TemporaryDirectory() as tmp:
         output = run_spice(
             header(point, models) + "\n" + circuit + "\n" + "\n".join(commands) + "\n",
@@ -319,17 +350,13 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
             f"Incomplete {point.key()} transient, end_time {result['end_time']}\n"
             f"{output[-700:]}"
         )
-    extrema = {
-        pair: tuple(result.pop(f"pair{i}_{op}") for op in ("min", "max"))
-        for i, pair in enumerate(pairs)
-    }
     return {
         "point": point.key(),
         "step_ns": step_ns,
         "supply_ramp": ramp,
         **({"variant": variant} if variant is not None else {}),
         "measurements": result,
-        **grouped_stress(devices, caps, bipolar, extrema),
+        **pairs.stress(result),
     }
 
 
