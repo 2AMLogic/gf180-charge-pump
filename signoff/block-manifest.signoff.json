@@ -5,7 +5,7 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 2,
+  "t1_met_count": 3,
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:d9287ec9dc6107e560e00b1a8b7a670f757722713b5c651dee3d2cbde058490a",
   "build": {
@@ -25,10 +25,58 @@
       "partition": null,
       "text": "committed schematic sources (or generator) plus the netlist derived from them, regenerated on design change.",
       "notes": [],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "signoff/item1.generic.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:06958e6ba7320f06e45fc303aff19cfff7683c688bb9cb13adad834c38ec4fcf",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 1,
+          "path": null,
+          "content_hash": "sha256:06958e6ba7320f06e45fc303aff19cfff7683c688bb9cb13adad834c38ec4fcf",
+          "input_verified": true,
+          "members": [
+            {
+              "path": {
+                "path": "design/charge_pump.spice",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "design/generate_netlist.py",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:b7a7afb3b407c99ed9c9825b6c0e4376e7cdc718d027d397a3a447092623347e",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "signoff/item1.json",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:723c5d0689035e2d16e38d0f5d634843a50225f2c673bc511e86c1c66a6b1ee5",
+              "status": "verified"
+            }
+          ],
+          "summary": "T1 item 1 (Design sources): 3/3 attestation checks passed (klt signoff --attest)",
+          "source": "signoff/item1.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 3,
+            "passed_count": 3
+          }
+        }
+      }
     },
     {
       "tier": "T1",

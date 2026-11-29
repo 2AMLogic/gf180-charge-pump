@@ -14,7 +14,7 @@ antifuses can be programmed without an external high-voltage pin, which a
 
 ```
 Area (measured, post-layout): not yet measured
-Design stage: spec
+Design stage: schematic-sim
 ```
 
 <!-- The two fields above are correct as they stand for a repo where nothing is
@@ -33,8 +33,12 @@ Design stage: spec
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Just opened, specification phase.** Nothing is designed yet, nothing has been
-taped out, and nothing has been measured.
+**Topology selected, schematic simulated.** The target spec is still in
+ratification; the [topology decision record](design/topology-selection.md)
+selects the cross-coupled doubler against its proposed rows with simulated
+evidence, and [the design netlist](design/charge_pump.spice) is generated
+from its Python generator. Nothing has been drawn, taped out or measured on
+silicon.
 
 Deliberately **not** being built yet:
 
@@ -44,9 +48,10 @@ Deliberately **not** being built yet:
   KLayout PCell for that device currently fails the native DRC deck
   (`CO.4`, `DF.6_MV`, `PL.4_MV`) at default settings. A high-voltage stretch
   variant waits on a DRC-clean 10 V device.
-- **Layout.** Nothing is drawn until the target spec below is ratified and
-  the topology (Dickson vs. cross-coupled, stage count, clocking) is chosen in
-  a decision record with simulated evidence.
+- **Layout.** Nothing is drawn until the target spec below is ratified. The
+  topology (cross-coupled doubler, two phases, on-chip oscillator) is chosen
+  in `design/topology-selection.md` with simulated evidence; its open gaps
+  against the device-stress row are listed there.
 - **A full regulator.** The first deliverable is the pump with enable,
   clocking and output-voltage limiting. Tight regulation and a programmable
   output are stretch rows.
@@ -107,7 +112,7 @@ starts the reviews over.
 ## Repo layout
 
 ```
-design/        schematics (xschem)
+design/        selected design: generator, SPICE netlist, topology record
 layout/        GDS + DRC/LVS reports (klayout-tools driven)
 measurements/  silicon characterization (empty until tape-out)
 sim/           analog testbenches + PVT corner results
