@@ -286,13 +286,19 @@ def gds_bbox(path):
             order.append(cell)
             cells[cell] = []
         elif kind in (boundary, path_rec, box, sref, aref):
-            element = {"kind": kind, "xy": None, "width": 0, "sname": None,
-                       "mag": 1.0, "angle": 0.0, "reflect": False, "colrow": (1, 1)}
+            element = {"kind": kind, "xy": None, "width": 0, "sname": None, "pathtype": 0,
+                       "bgnextn": 0, "endextn": 0, "mag": 1.0, "angle": 0.0, "reflect": False, "colrow": (1, 1)}
         elif kind == 0x10:
             element["xy"] = struct.unpack(f">{len(body) // 4}i", body)
             cells[cell].append(element)
         elif kind == 0x0F:
             element["width"] = struct.unpack(">i", body)[0]
+        elif kind == 0x21:
+            element["pathtype"] = struct.unpack(">h", body)[0]
+        elif kind == 0x30:
+            element["bgnextn"] = struct.unpack(">i", body)[0]
+        elif kind == 0x31:
+            element["endextn"] = struct.unpack(">i", body)[0]
         elif kind == 0x12:
             element["sname"] = body.rstrip(b"\0").decode()
             referenced.add(element["sname"])
@@ -337,8 +343,37 @@ def gds_bbox(path):
                             ys.append(oy + dy)
                 elif e["kind"] == path_rec:
                     half = e["width"] / 2
-                    xs += [min(px for px, _ in pts) - half, max(px for px, _ in pts) + half]
-                    ys += [min(py for _, py in pts) - half, max(py for _, py in pts) + half]
+                    ext_begin, ext_end = ((e["bgnextn"], e["endextn"]) if e["pathtype"] == 4
+                                          else (half, half) if e["pathtype"] in (1, 2) else (0, 0))
+                    segments = [[p, q] for p, q in zip(pts, pts[1:]) if p != q] or [[pts[0], pts[0]]]
+                    for ((ax, ay), (bx, by)), (_, (dx, dy)) in zip(segments, segments[1:]):
+                        if ax == bx == dx and (ay - by) * (dy - by) > 0:
+                            ys.append(by + (half if by > ay else -half))
+                        elif ay == by == dy and (ax - bx) * (dx - bx) > 0:
+                            xs.append(bx + (half if bx > ax else -half))
+                    caps = []
+                    for index, v, (vx, vy), (wx, wy), ext in ((0, 0, segments[0][0], segments[0][1], ext_begin),
+                                                               (-1, 1, segments[-1][1], segments[-1][0], ext_end)):
+                        if vy == wy and vx != wx:
+                            segments[index][v] = (vx + (ext if vx > wx else -ext), vy)
+                        elif vx == wx and vy != wy:
+                            segments[index][v] = (vx, vy + (ext if vy > wy else -ext))
+                        else:
+                            reach = max(ext, half)
+                            caps += [(vx - reach, vy - reach), (vx + reach, vy + reach)]
+                    for (px, py), (qx, qy) in segments:
+                        x0, y0, x1, y1 = min(px, qx), min(py, qy), max(px, qx), max(py, qy)
+                        if py == qy and px != qx:
+                            y0, y1 = py - half, py + half
+                        elif px == qx and py != qy:
+                            x0, x1 = px - half, px + half
+                        else:
+                            x0, y0, x1, y1 = x0 - half, y0 - half, x1 + half, y1 + half
+                        xs += [x0, x1]
+                        ys += [y0, y1]
+                    for px, py in caps:
+                        xs.append(px)
+                        ys.append(py)
                 else:
                     for px, py in pts:
                         xs.append(px)

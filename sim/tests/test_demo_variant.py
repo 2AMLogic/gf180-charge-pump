@@ -27,7 +27,7 @@ OPTION_ORDER = ["on_die", "ext_reservoir", "ext_flying", "ext_both"]
 
 # GDSII record kind -> data type code (0 none, 1 bit array, 2 int16, 3 int32, 5 real8, 6 ascii)
 GDS_DATATYPE = {0x00: 2, 0x01: 2, 0x02: 6, 0x03: 5, 0x05: 2, 0x06: 6, 0x0D: 2, 0x0E: 2,
-                0x0F: 3, 0x10: 3, 0x12: 6, 0x13: 2, 0x1A: 1, 0x21: 2}
+                0x0F: 3, 0x10: 3, 0x12: 6, 0x13: 2, 0x1A: 1, 0x21: 2, 0x30: 3, 0x31: 3}
 
 
 def gds_record(kind, body=b""):
@@ -45,7 +45,7 @@ def gds_real8(value):
     return bytes([exponent]) + round(mantissa * (1 << 56)).to_bytes(7, "big")
 
 
-def synthetic_gds(path):
+def synthetic_gds(path, pathtype=2):
     """A child square at the origin, placed three ways under a top cell."""
     def xy(*pts):
         return gds_record(0x10, struct.pack(f">{len(pts)}i", *pts))
@@ -62,9 +62,24 @@ def synthetic_gds(path):
     top += gds_record(0x0B) + gds_record(0x12, b"CHILD\0") + gds_record(0x13, struct.pack(">hh", 2, 2))
     top += gds_record(0x10, struct.pack(">6i", 0, 5000, 4000, 5000, 0, 11000)) + gds_record(0x11)
     top += gds_record(0x09) + gds_record(0x0D, struct.pack(">h", 1)) + gds_record(0x0E, struct.pack(">h", 0))
-    top += gds_record(0x21, struct.pack(">h", 2)) + gds_record(0x0F, struct.pack(">i", 200))
+    top += gds_record(0x21, struct.pack(">h", pathtype)) + gds_record(0x0F, struct.pack(">i", 200))
     top += xy(-5000, -5000, -5000, -3000) + gds_record(0x11) + gds_record(0x07)
     path.write_bytes(header + child + top + gds_record(0x04))
+
+
+def path_gds(path, pts, pathtype=None, ext=None):
+    """A library whose top cell holds one 200 dbu PATH, for checking the reader's path box against KLayout."""
+    lib = gds_record(0x00, struct.pack(">H", 600)) + gds_record(0x01, b"\0" * 24)
+    lib += gds_record(0x02, b"LIB\0") + gds_record(0x03, gds_real8(0.001) + gds_real8(1e-9))
+    lib += gds_record(0x05, b"\0" * 12) + gds_record(0x06, b"TOP\0")
+    element = gds_record(0x09) + gds_record(0x0D, struct.pack(">h", 1)) + gds_record(0x0E, struct.pack(">h", 0))
+    if pathtype is not None:
+        element += gds_record(0x21, struct.pack(">h", pathtype))
+    element += gds_record(0x0F, struct.pack(">i", 200))
+    if ext is not None:
+        element += gds_record(0x30, struct.pack(">i", ext[0])) + gds_record(0x31, struct.pack(">i", ext[1]))
+    element += gds_record(0x10, struct.pack(f">{2 * len(pts)}i", *(c for pt in pts for c in pt))) + gds_record(0x11)
+    path.write_bytes(lib + element + gds_record(0x07) + gds_record(0x04))
 
 
 class DemoVariant(unittest.TestCase):
@@ -135,6 +150,58 @@ class DemoVariant(unittest.TestCase):
         # Same bbox KLayout (RBA Layout#read, top.bbox) reports for this file; the fixture is valid GDSII.
         self.assertEqual(bbox, (-5100, -5100, 6000, 9000))
         self.assertEqual(dbu, 0.001)
+
+    def test_gds_reader_trims_flush_path_ends(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "synthetic.gds"
+            synthetic_gds(path, pathtype=0)
+            dbu, top, bbox, cells = PRODUCER["gds_bbox"](path)
+        # Same bbox KLayout (RBA Layout#read, top.bbox) reports for this file: flush ends add no axial half-width.
+        self.assertEqual(bbox, (-5100, -5000, 6000, 9000))
+        self.assertEqual((dbu, top, cells), (0.001, "TOP", {"CHILD": 1, "TOP": 4}))
+
+    def test_gds_reader_path_box_follows_pathtype(self):
+        single = [(-5000, -5000), (-5000, -3000)]
+        elbow = [(0, 0), (0, 2000), (3000, 2000)]
+        back = [(3000, 2000), (0, 2000), (0, 0)]
+        zigzag = [(0, 0), (1000, 0), (1000, 1000), (2000, 1000)]
+        doubling = [(0, 0), (0, 2000), (0, 500)]
+        # The bbox KLayout 0.30.12 (RBA Layout#read, top.bbox) reports for each file, in database units.
+        cases = [
+            ("no PATHTYPE record reads as flush", {"pts": single}, (-5100, -5000, -4900, -3000)),
+            ("flush", {"pts": single, "pathtype": 0}, (-5100, -5000, -4900, -3000)),
+            ("round ends box like square ends", {"pts": single, "pathtype": 1}, (-5100, -5100, -4900, -2900)),
+            ("square", {"pts": single, "pathtype": 2}, (-5100, -5100, -4900, -2900)),
+            ("unsupported type reads as flush", {"pts": single, "pathtype": 3}, (-5100, -5000, -4900, -3000)),
+            ("custom ends", {"pts": single, "pathtype": 4, "ext": (50, 100)}, (-5100, -5050, -4900, -2900)),
+            ("custom ends, negative", {"pts": single, "pathtype": 4, "ext": (-50, -50)}, (-5100, -4950, -4900, -3050)),
+            ("custom cut-back longer than the segment", {"pts": [(0, 0), (0, -19)], "pathtype": 4, "ext": (-100, 104)},
+             (-100, -123, 100, -100)),
+            ("custom cut-back inverting the segment", {"pts": [(5, 0), (-5, 0)], "pathtype": 4, "ext": (-19, 244)},
+             (-249, -100, -14, 100)),
+            ("flush elbow", {"pts": elbow, "pathtype": 0}, (-100, 0, 3000, 2100)),
+            ("square elbow", {"pts": elbow, "pathtype": 2}, (-100, -100, 3100, 2100)),
+            ("custom elbow", {"pts": elbow, "pathtype": 4, "ext": (50, 150)}, (-100, -50, 3150, 2100)),
+            ("flush elbow, reversed", {"pts": back, "pathtype": 0}, (-100, 0, 3000, 2100)),
+            ("square elbow, reversed", {"pts": back, "pathtype": 2}, (-100, -100, 3100, 2100)),
+            ("flush zigzag", {"pts": zigzag, "pathtype": 0}, (0, -100, 2000, 1100)),
+            ("square zigzag", {"pts": zigzag, "pathtype": 2}, (-100, -100, 2100, 1100)),
+            ("flush path doubling back", {"pts": doubling, "pathtype": 0}, (-100, 0, 100, 2100)),
+            ("square path doubling back", {"pts": doubling, "pathtype": 2}, (-100, -100, 100, 2100)),
+            ("custom path doubling back", {"pts": doubling, "pathtype": 4, "ext": (50, 150)}, (-100, -50, 100, 2100)),
+            ("flush path doubling back sideways", {"pts": [(0, 0), (2000, 0), (500, 0)], "pathtype": 0}, (0, -100, 2100, 100)),
+            ("reversal join beside a flush end", {"pts": [(488, -2396), (541, -2396), (362, -2396)], "pathtype": 0},
+             (362, -2496, 641, -2296)),
+            ("zero-length end segment", {"pts": [(0, 0), (0, 1000), (0, 1000)], "pathtype": 2}, (-100, -100, 100, 1100)),
+            ("zero-length start segment", {"pts": [(0, 0), (0, 0), (1000, 0)], "pathtype": 2}, (-100, -100, 1100, 100)),
+            ("single point", {"pts": [(0, 0)], "pathtype": 2}, (-100, -100, 100, 100)),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            for name, fixture, expected in cases:
+                with self.subTest(case=name):
+                    path = Path(folder) / "path.gds"
+                    path_gds(path, **fixture)
+                    self.assertEqual(PRODUCER["gds_bbox"](path)[2], expected)
 
     def test_shuttle_floor_matches_the_pinned_slot_file(self):
         floor = self.report["shuttle_floor"]
