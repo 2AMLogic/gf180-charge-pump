@@ -16,6 +16,9 @@ import unittest
 
 
 SCREEN = Path(__file__).resolve().parents[1] / "clock-cap-screen"
+sys.path.insert(0, str(SCREEN.parent))
+from harness import pdk  # noqa: E402
+
 PAIRS = ("ds", "gs", "db", "gb", "gd", "sb")
 TOOLS_NGSPICE = "/tools/ngspice"
 BANNER_46 = "** ngspice-46 : Circuit level simulation program"
@@ -28,6 +31,7 @@ NGSPICE_OUTPUT = {
         "a_very_long_measure_name=  2.00000e+00 at=  1.99949e-05\n"
     ),
     "step": "Error: timestep too small: 1.000000e-12 at 1.000000e-06\n",
+    "fatal": "Fatal error: no such vector v(out)\n",
     "fail": "Error: incomplete or empty netlist\n",
 }
 PF = {"xca_pf": "5.600000e+01", "xcb_pf": "5.600000e+01", "xco_pf": "1.090000e+02"}
@@ -45,6 +49,7 @@ def fake_ngspice(folder, banner, mode="ok"):
         f"  --version) printf '%s\\n' '{banner}';;\n"
         "  -b)\n"
         f"    printf '%s\\n' \"$@\" > '{folder}/calls'\n"
+        f"    pwd > '{folder}/cwd'\n"
         f"    cat \"$2\" >> '{folder}/calls'\n"
         f"    printf '%s' '{NGSPICE_OUTPUT[mode]}'{' >&2' if mode != 'ok' else ''}\n"
         f"    exit {int(mode == 'fail')};;\n"
@@ -54,10 +59,10 @@ def fake_ngspice(folder, banner, mode="ok"):
     return folder
 
 
-def echo_spice(lines, ngspice, label, filename="bench.cir", omit=(), backwards=False, **values):
+def echo_spice(deck, folder, ngspice, label=None, omit=(), backwards=False, **values):
     values = {"full_t": "2.40000e-05", **PF, **values}
     output = []
-    for words in (line.split() for line in lines):
+    for words in (line.split() for line in deck.splitlines()):
         if words[:2] in ([".meas", "tran"], ["meas", "tran"]):
             names, template = words[2:3], "{:<20}= {} at=  1.99949e-05"
         elif words[:1] == ["print"]:
@@ -211,39 +216,46 @@ class ClockCapScreenTest(unittest.TestCase):
     def test_run_spice_passes_the_deck_to_ngspice_and_rejects_failed_runs(self):
         producer = runpy.run_path(str(SCREEN / "screen.py"))
         lines = ["* measurement format probe", ".meas tran short_name max v(1)", ".end"]
+        deck = "\n".join(lines) + "\n"
         with tempfile.TemporaryDirectory() as temp:
-            for index, mode in enumerate(("ok", "step", "fail")):
+            for index, mode in enumerate(("ok", "step", "fatal", "fail")):
                 with self.subTest(mode=mode):
-                    tools = fake_ngspice(Path(temp) / str(index), BANNER_46, mode)
+                    root = Path(temp) / str(index)
+                    root.mkdir()
+                    tools = fake_ngspice(root / "bin", BANNER_46, mode)
+                    folder = root / "work"
+                    folder.mkdir()
                     with patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}):
                         if mode == "ok":
-                            output = producer["run_spice"](lines, "ngspice", "probe deck")
+                            output = producer["run_spice"](deck, folder, "ngspice", label="probe deck")
                             self.assertEqual(
                                 producer["read_measurements"](output, {"short_name", "a_very_long_measure_name"}),
                                 {"short_name": 1.0, "a_very_long_measure_name": 2.0},
                             )
                         else:
                             with self.assertRaises(ValueError) as failure:
-                                producer["run_spice"](lines, "ngspice", "probe deck")
+                                producer["run_spice"](deck, folder, "ngspice", label="probe deck")
                             self.assertIn("Incomplete probe deck", str(failure.exception))
                             self.assertIn(NGSPICE_OUTPUT[mode].strip(), str(failure.exception))
+                    self.assertEqual((folder / "bench.cir").read_text(), deck)
+                    self.assertEqual(Path((tools / "cwd").read_text().strip()), folder.resolve())
                     calls = (tools / "calls").read_text().split("\n")
                     self.assertEqual(calls[0], "-b")
-                    self.assertEqual(Path(calls[1]).name, "bench.cir")
-                    self.assertFalse(Path(calls[1]).exists())
+                    self.assertEqual(calls[1], "bench.cir")
                     self.assertEqual(calls[2:], [*lines, ""])
 
     def test_preflight_rejects_bad_arguments_before_looking_up_the_pdk(self):
         producer = runpy.run_path(str(SCREEN / "screen.py"))
         preflight, parser = producer["preflight"], Mock()
+        pinned = producer["MODEL_SHA"]
         parser.error.side_effect = SystemExit
         with (
             patch("shutil.which", return_value=TOOLS_NGSPICE),
             patch("subprocess.check_output", return_value=BANNER_46) as version,
-            patch.object(producer["pdk"], "find_pdk") as find_pdk,
+            patch.object(pdk, "find_pdk") as find_pdk,
             self.assertRaises(SystemExit),
         ):
-            preflight(parser, 0)
+            preflight(parser, 0, pinned)
         find_pdk.assert_not_called()
         version.assert_not_called()
         parser.error.assert_called_once_with("--jobs must be positive")
@@ -253,10 +265,10 @@ class ClockCapScreenTest(unittest.TestCase):
                 with (
                     patch("shutil.which", return_value=which),
                     patch("subprocess.check_output", return_value=banner) as version,
-                    patch.object(producer["pdk"], "find_pdk") as find_pdk,
+                    patch.object(pdk, "find_pdk") as find_pdk,
                     self.assertRaises(SystemExit),
                 ):
-                    preflight(parser, 1)
+                    preflight(parser, 1, pinned)
                 find_pdk.assert_not_called()
                 parser.error.assert_called_once_with("Install ngspice 46 on PATH")
                 self.assertEqual(version.call_count, int(which is not None))
@@ -273,19 +285,17 @@ class ClockCapScreenTest(unittest.TestCase):
                 hashes[name] = hashlib.sha256((models / name).read_bytes()).hexdigest()
             install = Mock(model_lib=models / "sm141064.ngspice")
             with (
-                patch.object(producer["pdk"], "find_pdk", return_value=install),
+                patch.object(pdk, "find_pdk", return_value=install),
                 patch("shutil.which", return_value=TOOLS_NGSPICE),
                 patch("subprocess.check_output", return_value=BANNER_46),
-                patch.dict(preflight.__globals__, {"MODEL_SHA": hashes}),
             ):
-                self.assertEqual(preflight(Mock(), 2), (models, TOOLS_NGSPICE))
+                self.assertEqual(preflight(Mock(), 2, hashes), (models, TOOLS_NGSPICE))
                 (models / sorted(hashes)[0]).write_text("drifted")
                 with self.assertRaises(SystemExit):
-                    preflight(parser, 1)
+                    preflight(parser, 1, hashes)
                 parser.error.assert_called_with("The installed GF180 models differ from open_pdks f6eeac7d")
 
     def test_runners_reject_bad_arguments_before_looking_up_the_pdk(self):
-        pdk = runpy.run_path(str(SCREEN / "screen.py"))["pdk"]
         refusals = (
             ("screen.py", ["clock", "--jobs", "0"], BANNER_46, "--jobs must be positive"),
             ("terminal_stress.py", ["--jobs", "0"], BANNER_46, "--jobs must be positive"),

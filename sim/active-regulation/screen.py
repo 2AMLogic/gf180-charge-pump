@@ -8,15 +8,13 @@ from itertools import product
 import json
 import math
 from pathlib import Path
-import re
-import shutil
-import subprocess
 import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from harness import pdk  # noqa: E402
+from harness import pdk  # noqa: E402,F401
+from harness.ngspice_screen import preflight, read_measurements, run_spice  # noqa: E402
 
 ORIGINAL = HERE.parent / "clock-cap-screen" / "candidate.spice"
 REGULATORS = HERE / "regulators.spice"
@@ -131,41 +129,6 @@ def inventory(netlist):
 
 def voltage(node):
     return "0" if node == "0" else "v(" + node + ")"
-
-
-def run_spice(deck, folder, ngspice):
-    (folder / "bench.cir").write_text(deck)
-    result = subprocess.run(
-        [ngspice, "-b", "bench.cir"], cwd=folder, capture_output=True, text=True
-    )
-    text = result.stdout + "\n" + result.stderr
-    if (
-        result.returncode
-        or "timestep too small" in text.lower()
-        or "fatal error" in text.lower()
-    ):
-        raise RuntimeError(text[-1800:])
-    return text
-
-
-def read_measurements(output, required, optional=frozenset()):
-    values = {}
-    for key, value in re.findall(
-        r"(?m)^([a-z][a-z0-9_]*)[ \t]*=[ \t]*([-+.Ee0-9]+)", output
-    ):
-        if key in required or key in optional:
-            if key in values:
-                raise ValueError(f"Duplicate ngspice measurement {key}")
-            values[key] = float(value)
-    missing = required - values.keys()
-    if missing or not all(math.isfinite(v) for v in values.values()):
-        raise ValueError(
-            f"Missing or nonfinite ngspice measurements: {sorted(missing)}\n"
-            f"{output[-700:]}"
-        )
-    for key in sorted(optional - values.keys()):
-        values[key] = None
-    return values
 
 
 def header(point, models):
@@ -360,30 +323,12 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
     }
 
 
-def preflight(parser, jobs):
-    ngspice = shutil.which("ngspice")
-    if (
-        jobs < 1
-        or not ngspice
-        or not re.search(
-            r"ngspice-46\b", subprocess.check_output([ngspice, "--version"], text=True)
-        )
-    ):
-        parser.error("Use ngspice 46 and a positive worker count")
-    models = pdk.find_pdk(HERE.parent).model_lib.parent
-    if {
-        n: sha256((models / n).read_bytes()).hexdigest() for n in MODEL_SHA
-    } != MODEL_SHA:
-        parser.error("GF180D model hashes differ from the pinned parent")
-    return models, ngspice
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suite", choices=("pvt", "mim-cross", "controls", "smoke", "isolation"))
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
-    models, device = preflight(parser, args.jobs)
+    models, device = preflight(parser, args.jobs, MODEL_SHA)
     cases = [(p, 0.2, False) for p in points(missing_mims=args.suite == "mim-cross")]
     if args.suite == "smoke":
         cases = [
