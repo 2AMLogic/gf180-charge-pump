@@ -2,20 +2,22 @@
 
 import argparse
 import concurrent.futures
-import hashlib
 import itertools
 import json
 import math
 from pathlib import Path
-import re
-import shutil
-import subprocess
 import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from harness import corners, pdk  # noqa: E402
+from harness import corners  # noqa: E402
+from harness.ngspice_screen import (  # noqa: E402
+    digest,
+    preflight,
+    read_measurements,
+    run_spice,
+)
 
 MODEL_SHA = {
     "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
@@ -37,10 +39,6 @@ GEAR_CONTROLS = [
     ("fs", "mimcap_ss", -40, 3.63, 8, True, 0.05),
     ("ff", "mimcap_ff", -40, 3.63, 8, False, 0.05),
 ]
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def points():
@@ -109,32 +107,6 @@ def transient_setup(case, models, long_run, gear, shunt_ohms=1):
     ]
 
 
-def run_spice(lines, ngspice, label, filename="bench.cir"):
-    with tempfile.TemporaryDirectory() as workspace:
-        deck = Path(workspace) / filename
-        deck.write_text("\n".join(lines) + "\n")
-        run = subprocess.run([ngspice, "-b", str(deck)], capture_output=True, text=True)
-    output = run.stdout + "\n" + run.stderr
-    if run.returncode or "timestep too small" in output.lower():
-        raise ValueError(f"Incomplete {label}:\n{output[-1000:]}")
-    return output
-
-
-def read_measurements(output, required):
-    values = {}
-    for key, value in re.findall(r"(?m)^([a-z_0-9]+)[ \t]*=[ \t]*([-+0-9.eE]+)", output):
-        if key in required:
-            if key in values:
-                raise ValueError(f"Duplicate ngspice measurement {key}")
-            values[key] = float(value)
-    unusable = sorted(required - values.keys()) + sorted(
-        key for key, value in values.items() if not math.isfinite(value)
-    )
-    if unusable:
-        raise ValueError(f"Missing or non-finite ngspice measurements {unusable}:\n{output[-700:]}")
-    return values
-
-
 def simulate(case, models, ngspice, long_run, gear=False):
     mos, mim, temp, vin, side, clamp, step = case
     driver = DRIVER_V[vin]
@@ -152,7 +124,13 @@ def simulate(case, models, ngspice, long_run, gear=False):
         *(f".meas tran {name} {expr}" for name, expr in values.items()),
         ".end",
     ]
-    output = run_spice(lines, ngspice, f"measurements for {case}", "screen.cir")
+    with tempfile.TemporaryDirectory() as work:
+        output = run_spice(
+            "\n".join(lines) + "\n",
+            Path(work),
+            ngspice,
+            label=f"measurements for {case}",
+        )
     # Do not let a missing measure or truncated transient become a passing corner.
     try:
         observed = read_measurements(output, values.keys())
@@ -196,7 +174,13 @@ def capacitance(models, ngspice):
         for name in cells:
             deck.extend([f"let {name}_pf = -imag(i(v{name}))/(2*pi*1k)/1p", f"print {name}_pf"])
         deck.extend(["quit", ".endc", ".end"])
-        text = run_spice(deck, ngspice, f"AC capacitor measurements at {mim}", "caps.cir")
+        with tempfile.TemporaryDirectory() as work:
+            text = run_spice(
+                "\n".join(deck) + "\n",
+                Path(work),
+                ngspice,
+                label=f"AC capacitor measurements at {mim}",
+            )
         try:
             printed = read_measurements(text, {f"{name}_pf" for name in cells})
         except ValueError as exc:
@@ -211,26 +195,12 @@ def capacitance(models, ngspice):
     return results
 
 
-def preflight(parser, jobs):
-    if jobs < 1:
-        parser.error("--jobs must be positive")
-    tool = shutil.which("ngspice")
-    if not tool or not re.search(
-        r"ngspice-46\b", subprocess.check_output([tool, "--version"], text=True)
-    ):
-        parser.error("Install ngspice 46 on PATH")
-    models = pdk.find_pdk(HERE.parent).model_lib.parent
-    if {name: digest(models / name) for name in MODEL_SHA} != MODEL_SHA:
-        parser.error("The installed GF180 models differ from open_pdks f6eeac7d")
-    return models, tool
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suite", choices=("clock", "load", "controls", "gear", "capacitance"))
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
-    models, tool = preflight(parser, args.jobs)
+    models, tool = preflight(parser, args.jobs, MODEL_SHA)
     cases = list(points())
     if args.suite == "controls":
         cases = SENSITIVITY
