@@ -88,6 +88,20 @@ uv run --no-project --python 3.12 --with 'klayout-tools==0.9.2' --with 'klayout=
 
 Place native KLayout 0.30.14 on PATH for the DRC command. The coupon generator requires a fresh output path and disables GDS timestamps.
 
+## Enabling the pump with a discharged output
+
+The three measured cases start with stable VIN, EN low, and zero load. A 0.01 Ω test switch discharges the reservoir and opens when EN reaches half of VIN. A control run at each corner uses the circuit's own disabled operating point. The bandgap already measures 1.208–1.234 V before EN in these runs. This setup characterizes enabling the pump with its input supply present. [Six transistor-level results](records/cold-start.json)
+
+| MOS / MIM, temperature, VIN | Last entry into 4.5–5.5 V after EN | In band at zero load until the step | Output on the subsequent 10 mA flat top |
+|---|---:|---:|---:|
+| Typical / typical, 25 °C, 3.30 V | 0.12164 µs | 20.877 µs | 4.86725–5.01574 V |
+| SS / fast, 125 °C, 2.97 V | 0.13690 µs | 20.862 µs | 4.62248–5.10376 V |
+| SS / slow, 25 °C, 2.97 V | 0.18608 µs | 20.813 µs | 4.88629–5.06875 V |
+
+Each row uses the discharge fixture. The runner records EN, VIN, VOUT, the reference, both clocks and fixture current, with a maximum 0.2 ns timestep. It interpolates the last out-of-band crossing before load application, measures the remaining continuous hold, and measures the following 1 µs pulse with a 1 ns rising edge. The transistor schematic has no PGOOD output to grade. Qualification across the other corners and the PGOOD implementation remain open.
+
+Run `python3 sim/active-regulation/cold_start.py --output /tmp/cold-start.json` for these six cases. Add `--full` to measure all 135 discharged corners and the same three unforced controls. The optional `--work DIR` retains the SPICE inputs and individual waveforms for replay. The runner verifies the GF180 models and ngspice 46.
+
 ## All 135 MOS, MIM, temperature and supply combinations
 
 The original 65 cases and 70 additional 24 µs transients cover five MOS corners × three MIM density corners × three temperatures × three supply voltages. Resistor and bipolar corners continue to track the MOS corner according to the original bench. The committed netlist, models, transistor probes and 0.2 ns maximum step apply to both sets. Run the additional cases with `python3 sim/active-regulation/screen.py mim-cross --jobs 4`. [Original 65 results](records/pvt.json) · [Additional 70 results](records/mim-cross.json)
