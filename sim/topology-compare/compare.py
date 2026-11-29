@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Dickson versus cross-coupled charge pumps on the pinned GF180D models.
 
 Runs the feasible MOS-diode Dickson candidates (1-stage and 2-stage, two
@@ -31,25 +30,25 @@ One unit may run locally as a probe (``probe --unit UNIT_ID [--short]``).
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
 import gzip
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
-from harness import pdk  # noqa: E402
-from harness.strict_json import no_duplicate_keys  # noqa: E402
+from harness import pdk
+from harness.strict_json import no_duplicate_keys
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump.spice"
 RECORD = HERE / "records" / "comparison.json"
@@ -121,7 +120,7 @@ class Point:
     vin: float
 
     def key(self):
-        return f"{self.mos}/{self.mim}/{self.res}/{self.bjt}/{self.temp}C/{self.vin:.2f}V"
+        return f"{self.mos}/{self.mim}/{self.res}/{self.bjt}/{self.temp}C/{self.vin:g}V"
 
     @classmethod
     def parse(cls, key):
@@ -303,8 +302,8 @@ def build_deck(candidate, point, variant="shunt", timeline=None):
         start, stop = timeline["load_on_s"], timeline["load_off_s"]
         stimulus = [f"vinput vdd 0 {vdd}",
                     f"ven en 0 pwl(0 0 {on:g} 0 {off:g} {vdd})",
-                    f"iload out 0 pwl(0 0 {start:g} 0 {start + 1e-9:g} 10m "
-                    f"{stop:g} 10m {stop + 1e-9:g} 0)"]
+                    (f"iload out 0 pwl(0 0 {start:g} 0 {start + 1e-9:g} 10m "
+                     f"{stop:g} 10m {stop + 1e-9:g} 0)")]
         if variant == "soft_start":
             stimulus.append("bsoft vsoft 0 v='min(max(time-100n,0),1u)/1u*v(xdut.xcore.vr)'")
     saved = sorted(set(pairs.nodes) | {"en", "vdd", "out", "pgood"} | set(internal_nodes(candidate).values()))
@@ -735,7 +734,7 @@ def run_unit(unit_id, timeline=None):
         shutil.copyfile(DESIGN_NETLIST, Path(tmp) / "charge_pump.spice")
         (Path(tmp) / "bench.cir").write_text(deck)
         result = subprocess.run(["ngspice", "-b", "bench.cir"], cwd=tmp, capture_output=True,
-                                text=True, env=env)
+                                text=True, env=env, check=False)
     log = result.stdout + "\n" + result.stderr
     if result.returncode or "timestep too small" in log.lower() or "fatal error" in log.lower():
         raise RuntimeError(log[-1800:])
@@ -754,7 +753,9 @@ def collect(run_dir):
         base = Path(run_dir)
         log = (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
         records.append(record_from_log(unit["id"], log.decode()))
-        with gzip.open(LOGS / f"{unit['id']}.log.gz", "wb") as handle:
+        # mtime=0 keeps the archive bytes reproducible across collections
+        with open(LOGS / f"{unit['id']}.log.gz", "wb") as raw, \
+                gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
             handle.write(log)
         records[-1]["log_sha256"] = hashlib.sha256(log).hexdigest()
         records[-1]["fleet_engine_version"] = unit.get("engine_version")

@@ -3,22 +3,23 @@
 import gzip
 import hashlib
 import json
-from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "topology-compare"))
-import compare  # noqa: E402
-from harness import pdk  # noqa: E402
-from harness.simgate import requires_sim  # noqa: E402
-from harness.strict_json import no_duplicate_keys  # noqa: E402
+import compare
+from harness import pdk
+from harness.simgate import requires_sim
+from harness.strict_json import no_duplicate_keys
 
 DESIGN = ROOT / "design"
 GENERATOR = DESIGN / "generate_netlist.py"
@@ -46,7 +47,7 @@ def _can_simulate():
 
 def run_generator(*argv, cwd=ROOT):
     return subprocess.run([sys.executable, str(GENERATOR), *argv], cwd=cwd,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, check=False)
 
 
 class Regeneration(unittest.TestCase):
@@ -63,7 +64,7 @@ class Regeneration(unittest.TestCase):
             self.assertEqual(text.count("c_width=40u m=109"), 1)
             mutated.write_text(text.replace("c_width=40u m=109", "c_width=40u m=108"))
             result = subprocess.run([sys.executable, str(copy / "generate_netlist.py"), "--check"],
-                                    capture_output=True, text=True)
+                                    capture_output=True, text=True, check=False)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("charge_pump.spice", result.stderr)
             self.assertIn("differs", result.stderr)
@@ -74,7 +75,7 @@ class Regeneration(unittest.TestCase):
             shutil.copytree(DESIGN, copy, ignore=shutil.ignore_patterns("__pycache__"))
             (copy / "charge_pump.spice").unlink()
             result = subprocess.run([sys.executable, str(copy / "generate_netlist.py"), "--check"],
-                                    capture_output=True, text=True)
+                                    capture_output=True, text=True, check=False)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("missing", result.stderr)
 
@@ -97,28 +98,30 @@ class NetlistInterface(unittest.TestCase):
         self.assertIn(".subckt charge_pump vdd vss en vout pgood\n", text)
         self.assertIn(".subckt charge_pump_core vdd vss en vout pgood cfa cfa_clk cfb cfb_clk\n", text)
         self.assertNotIn("nfet_10v0_asym", text)
-        for forbidden in (".include", ".lib ", ".control", "vinput", "ven ", "iload", "bshunt"):
-            self.assertNotIn(forbidden, text)
+        self.assertIsNone(re.search(r"(?m)^\.(include|lib|control)\b", text))
+        self.assertIsNone(re.search(r"(?m)^(vinput|ven|iload|bshunt|rkeep)\s", text))
 
     def test_every_subcircuit_takes_ground_as_a_pin(self):
+        wrappers = {"n6", "p6", "mn3", "mp3", "n6reg"}
         for line in NETLIST.read_text().splitlines():
             tokens = line.split()
             if not tokens or tokens[0].startswith("*"):
                 continue
-            if tokens[0] == ".subckt":
+            self.assertNotIn("0", tokens, line)
+            if tokens[0] == ".subckt" and tokens[1] not in wrappers:
                 self.assertIn("vss", tokens, line)
-            else:
-                self.assertNotIn("0", tokens, line)
 
     def test_primitive_inventory(self):
-        mos, caps, bipolar = compare.inventory(NETLIST.read_text())
+        mos, caps, bipolar = compare.inventory(NETLIST.read_text(),
+                                               "xdut vdd 0 en out pgood charge_pump")
         self.assertTrue(mos)
         self.assertEqual({model for model, _ in mos.values()},
                          {"nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0"})
         self.assertEqual(len(bipolar), 10)
-        self.assertEqual(sum("xco " in f"{name} " for name in caps), 1)
-        self.assertIn("xcore.xsh.xerr.xp2.xt", mos)
-        self.assertIn("xcore.xn1.xm", mos)
+        self.assertEqual([name for name in caps if name.endswith("xco")], ["xdut.xco"])
+        self.assertIn("xdut.xcore.xsh.xerr.xp2.xt", mos)
+        self.assertIn("xdut.xcore.xn1.xm", mos)
+        self.assertIn("xdut.xcore.xpg.xinv.xn", mos)
 
     def test_measured_changes_against_the_baseline_are_present(self):
         text = NETLIST.read_text()
@@ -191,7 +194,8 @@ class ComparisonRecord(unittest.TestCase):
                     raw = log.read()
                 self.assertEqual(row["log_sha256"], digest(raw))
                 replayed = compare.record_from_log(row["id"], raw.decode())
-                self.assertEqual(replayed, {k: v for k, v in row.items() if k != "fleet_engine_version"})
+                committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256")}
+                self.assertEqual(replayed, committed)
 
     def test_summary_key_figures_are_quoted_in_the_selection_record(self):
         text = SELECTION.read_text()

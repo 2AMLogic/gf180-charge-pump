@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate design/charge_pump.spice, the selected charge-pump design netlist.
 
 The selected topology (design/topology-selection.md) is a cross-coupled
@@ -87,12 +86,12 @@ def _device_wrappers() -> list[str]:
         "* ---- device wrappers ------------------------------------------------",
         "* 6 V devices, 0.7 um channel, 0.18 um diffusion extensions.",
         ".subckt n6 d g s b params: w=4u fingers=1",
-        "xm d g s b nfet_06v0 w={w} l=0.7u m={fingers} ad={w*0.18u} as={w*0.18u} "
-        "pd={2*(w+0.18u)} ps={2*(w+0.18u)}",
+        ("xm d g s b nfet_06v0 w={w} l=0.7u m={fingers} ad={w*0.18u} as={w*0.18u} "
+         "pd={2*(w+0.18u)} ps={2*(w+0.18u)}"),
         ".ends",
         ".subckt p6 d g s b params: w=8u fingers=1",
-        "xm d g s b pfet_06v0 w={w} l=0.7u m={fingers} ad={w*0.18u} as={w*0.18u} "
-        "pd={2*(w+0.18u)} ps={2*(w+0.18u)}",
+        ("xm d g s b pfet_06v0 w={w} l=0.7u m={fingers} ad={w*0.18u} as={w*0.18u} "
+         "pd={2*(w+0.18u)} ps={2*(w+0.18u)}"),
         ".ends",
         ".subckt inv6 a z vp vss",
         "xn z a vss vss n6",
@@ -104,16 +103,16 @@ def _device_wrappers() -> list[str]:
         "xp z a vp vp pfet_03v3 w=20u l=0.28u m={copies} ad=3.6p as=3.6p pd=40.36u ps=40.36u",
         ".ends",
         ".subckt mn3 d g s b params: width=8u len=0.6u copies=1",
-        "xt d g s b nfet_03v3 w={width} l={len} m={copies} ad={width*.18u} as={width*.18u} "
-        "pd={2*(width+.18u)} ps={2*(width+.18u)}",
+        ("xt d g s b nfet_03v3 w={width} l={len} m={copies} ad={width*.18u} as={width*.18u} "
+         "pd={2*(width+.18u)} ps={2*(width+.18u)}"),
         ".ends",
         ".subckt mp3 d g s b params: width=16u len=0.6u copies=1",
-        "xt d g s b pfet_03v3 w={width} l={len} m={copies} ad={width*.18u} as={width*.18u} "
-        "pd={2*(width+.18u)} ps={2*(width+.18u)}",
+        ("xt d g s b pfet_03v3 w={width} l={len} m={copies} ad={width*.18u} as={width*.18u} "
+         "pd={2*(width+.18u)} ps={2*(width+.18u)}"),
         ".ends",
         ".subckt n6reg d g s b params: width=10u len=0.7u copies=1",
-        "xt d g s b nfet_06v0 w={width} l={len} m={copies} ad={width*.18u} as={width*.18u} "
-        "pd={2*(width+.18u)} ps={2*(width+.18u)}",
+        ("xt d g s b nfet_06v0 w={width} l={len} m={copies} ad={width*.18u} as={width*.18u} "
+         "pd={2*(width+.18u)} ps={2*(width+.18u)}"),
         ".ends",
         "* Poly resistors: 1 kOhm per square; r_length is `units` squares of a 1 um wide resistor.",
         ".subckt poly a b vss params: units=5 wid=1u",
@@ -178,7 +177,7 @@ def _regulators(d: dict) -> list[str]:
         "* VDD, so its 3.3 V devices never see more than vr (<= 2.97 V); powered",
         "* from VDD they reached 3.64875 V drain-body at 3.63 V input.",
         "* Gate-to-output MIM compensates the loop.",
-        f".subckt regshunt ref vr vout vss",
+        ".subckt regshunt ref vr vout vss",
         f"xhi vout fb vss hpoly units={d['shunt_hi_squares']}",
         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
         "xerr fb ref gate vr vss otan tail=.8",

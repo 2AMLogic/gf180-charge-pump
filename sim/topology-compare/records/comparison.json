@@ -90,7 +90,7 @@
   "load_ma": 10.0,
   "step_ns": 0.2,
   "sentinels": {
-    "nominal": "typical/typical/typical/typical/25C/3.30V",
+    "nominal": "typical/typical/typical/typical/25C/3.3V",
     "low_line": "ss/ff/ss/ss/125C/2.97V",
     "release": "ss/ss/ss/ss/25C/2.97V",
     "high_cold": "ff/ff/ff/ff/-40C/3.63V",
@@ -104,7 +104,7 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "6fa445659565b0ae9d6b848e3987ee6bbf2046846ada44d372181acea7fea5a6",
+    "compare_sha256": "d5c29ff2ce16a3856844acb5f4555868dd5b41e7089fee3763cf5c90da551075",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -113,6 +113,15 @@
     }
   },
   "baseline": {
+    "nominal": {
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "ramp_and_hold_min_v": 4.98574,
+      "hold_min_v": 4.98568,
+      "hold_max_v": 5.01574,
+      "release_100ns_peak_v": 5.07176,
+      "thin_oxide_max_v": 3.300097517,
+      "forward_db_max_v": 0.8952633743
+    },
     "low_line": {
       "point": "ss/ff/ss/ss/125C/2.97V",
       "ramp_and_hold_min_v": 4.63193,
@@ -156,8 +165,8 @@
       "candidate": "dickson1",
       "sentinel": "nominal",
       "variant": "shunt",
-      "point": "typical/typical/typical/typical/25C/3.30V",
-      "deck_sha256": "5a78f4ac2b933aae9bd34b6649efa5c6c287089cb571ba8e913f5dfa87395cbe",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "deck_sha256": "361ebc0795fdf3180622c591aa3a853168f62a639368d28a7de555d8f52ce41b",
       "measurements": {
         "end_time": 2.4e-05,
         "idle_min": 3.43522,
@@ -1161,8 +1170,8 @@
       "candidate": "dickson2",
       "sentinel": "nominal",
       "variant": "shunt",
-      "point": "typical/typical/typical/typical/25C/3.30V",
-      "deck_sha256": "12e21232a3028d8ba7f3870a5d57cd83bda6c0106049cbba8294f75a5aa78c0b",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "deck_sha256": "d8b33e1356ed2515e84d576efb353b27b2bb7beb790da3316acc9b4ca38559b8",
       "measurements": {
         "end_time": 2.4e-05,
         "idle_min": 4.58335,
@@ -2344,8 +2353,8 @@
       "candidate": "cross_coupled",
       "sentinel": "nominal",
       "variant": "shunt",
-      "point": "typical/typical/typical/typical/25C/3.30V",
-      "deck_sha256": "dda1677876311af31a0019a74bce9e137ef668d2a4ddf0ce4c1b6c2f035fabd1",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "deck_sha256": "74e738be530478407f56c3707274881da4b820b7604c952e9324ec313db70f7f",
       "measurements": {
         "end_time": 2.4e-05,
         "idle_min": 4.93705,
@@ -3590,8 +3599,8 @@
       "candidate": "cross_coupled",
       "sentinel": "nominal",
       "variant": "en_low",
-      "point": "typical/typical/typical/typical/25C/3.30V",
-      "deck_sha256": "c906ab88a6b18f7c3493bac14a36b2697590e4ba3e0f2d043d204da143ffbec6",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "deck_sha256": "9a545f449962488fb790bbf32e0fd6aae9152a8e2b53077e08a7f7c2a02db698",
       "measurements": {
         "end_time": 2.4e-05,
         "idle_min": 7.44428e-08,
@@ -3695,8 +3704,8 @@
       "candidate": "cross_coupled",
       "sentinel": "nominal",
       "variant": "soft_start",
-      "point": "typical/typical/typical/typical/25C/3.30V",
-      "deck_sha256": "6fb5af64a72425c500c596c156ec24025f87747c1ad9efd07ae5f67f1b98d719",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "deck_sha256": "8cfb0295f6c8176138b03c3a6c032fd8cd8809244180aa0e6392fc63f36aaa04",
       "measurements": {
         "end_time": 2.4e-05,
         "idle_min": 4.93322,
@@ -3856,8 +3865,8 @@
       "candidate": "pgood_dc",
       "sentinel": "nominal",
       "variant": "shunt",
-      "point": "typical/typical/typical/typical/25C/3.30V",
-      "deck_sha256": "4dcde4df240d1a61ea5d4d6671d545b0f14ba130e0b1b9b802b3277979683726",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "deck_sha256": "a8b964538d14a601b1e2faec7af0d9c56cebc142a3368a6f7ced07b7e32a39f2",
       "measurements": {
         "end_time": 0.0046,
         "vout_pgood_rise": 4.64779,
