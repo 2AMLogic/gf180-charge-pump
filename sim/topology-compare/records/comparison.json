@@ -41,9 +41,12 @@
         "klt-sim-53f10cb06dad",
         "klt-sim-665f5a118365",
         "klt-sim-395fe634b405",
-        "klt-sim-9d58dac20783"
+        "klt-sim-9d58dac20783",
+        "klt-sim-76a980b7d8e3"
       ],
-      "instance_types": [],
+      "instance_types": [
+        "m7i.4xlarge"
+      ],
       "runner_klt_version": "0.9.0",
       "models_lib_comparison": {
         "status": "not_comparable",
@@ -104,7 +107,7 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "d5c29ff2ce16a3856844acb5f4555868dd5b41e7089fee3763cf5c90da551075",
+    "compare_sha256": "a169119afc82eb332f045a57175a231f1eaf7da304690d5004a2a414034b9f5e",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -885,31 +888,31 @@
       "sentinel": "release",
       "variant": "open_shunt",
       "point": "ss/ss/ss/ss/25C/2.97V",
-      "deck_sha256": "0090cb8af856d5a9759fb586dc457cdf3ec5acf78396b0ed050448f4f7551140",
+      "deck_sha256": "c78e7198d8bcb98e0cd7489ccd14fd14cd880dfefeb5e4bc41f3a51246634fad",
       "measurements": {
         "end_time": 2.4e-05,
-        "idle_min": 2.97846,
-        "idle_max": 2.98469,
-        "idle_pgood_min": -0.00267958,
-        "pgood_high": 0.00130867,
-        "ref_v": 1.22143,
+        "idle_min": 3.05345,
+        "idle_max": 3.12498,
+        "idle_pgood_min": -0.00275042,
+        "pgood_high": 0.00128141,
+        "ref_v": 1.22144,
         "t_en_half": 1.01e-07,
-        "idle_input_a": 0.00635155,
-        "all_max": 2.98469,
-        "hold_min": 1.93022,
-        "hold_max": 2.97035,
-        "hold_pgood_min": -0.00268546,
-        "settled_min": 1.94446,
-        "settled_max": 1.95737,
-        "ripple_pp": 0.0129134,
-        "loaded_input_a": 0.0258873,
-        "twenty_clka": 1.34747e-07,
-        "twenty_clkb": 1.34747e-07,
-        "release_min": 1.97035,
-        "release_max": 2.96723,
-        "post_min": 2.96529,
-        "post_max": 2.98461,
-        "post_input_a": 0.00635317,
+        "idle_input_a": 0.00622267,
+        "all_max": 3.12498,
+        "hold_min": 1.93298,
+        "hold_max": 3.11084,
+        "hold_pgood_min": -0.00272657,
+        "settled_min": 1.94706,
+        "settled_max": 1.95995,
+        "ripple_pp": 0.0128913,
+        "loaded_input_a": 0.0258055,
+        "twenty_clka": 1.34727e-07,
+        "twenty_clkb": 1.34727e-07,
+        "release_min": 1.97174,
+        "release_max": 3.01455,
+        "post_min": 3.01277,
+        "post_max": 3.0974,
+        "post_input_a": 0.00623675,
         "t_above_5v5": null,
         "t_fall_last": null,
         "t_pgood": null,
@@ -920,83 +923,83 @@
       "mos_v": {
         "03v3": {
           "gs": [
-            2.9812074742,
+            2.9812568416,
             "xdut.xosc.xcomp2.xn"
           ],
           "gd": [
-            2.9811841849,
+            2.9812350506,
             "xdut.xosc.xcomp2.xn"
           ],
           "gb": [
-            2.9812074742,
+            2.9812568416,
             "xdut.xosc.xcomp2.xn"
           ],
           "ds": [
-            3.080735477,
-            "xdut.xsh.xerr.xp2.xt"
+            2.9812568416,
+            "xdut.xosc.xcomp.xn"
           ],
           "db": [
-            3.080735477,
-            "xdut.xsh.xerr.xp2.xt"
+            2.9812568416,
+            "xdut.xosc.xcomp.xn"
           ],
           "db_forward": [
-            0.1517516937,
-            "xdut.xsh.xerr.xn2.xt"
+            0.1338174388,
+            "xdut.xpg.xp2.xt"
           ],
           "sb": [
-            0.755620099,
+            0.7556197193,
             "xdut.xref.xctl.xp1.xt"
           ],
           "sb_forward": [
-            0.1164675844,
-            "xdut.xsh.xerr.xn1.xt"
+            0.0,
+            "xdut.xdrv.xerr.xp1.xt"
           ]
         },
         "06v0": {
           "gs": [
-            2.973383748,
+            2.973163493,
             "xdut.xosc.xring1.xp.xm"
           ],
           "gd": [
-            2.9968697751,
+            2.9974585232,
             "xdut.xosc.xpand2.xm"
           ],
           "gb": [
-            4.5804136734,
+            4.6616067238,
             "xdut.xda2.xm"
           ],
           "ds": [
-            2.9846906307,
-            "xdut.xsh.xclamp.xt"
+            2.973163493,
+            "xdut.xosc.xpand1.xm"
           ],
           "db": [
-            4.5804136734,
+            4.6616067238,
             "xdut.xda2.xm"
           ],
           "db_forward": [
-            0.38193168193,
+            0.37210218826,
             "xdut.xosc.xring2.xp.xm"
           ],
           "sb": [
-            4.5804136734,
+            4.6616067238,
             "xdut.xda1.xm"
           ],
           "sb_forward": [
-            0.01291139805,
+            0.01269830617,
             "xdut.xosc.xnand1.xm"
           ]
         }
       },
       "max_mim_v": [
-        2.9846906307,
+        3.1249767772,
         "xdut.xco"
       ],
       "max_pnp_eb_v": [
-        0.73052896852,
-        "xdut.xref.xout"
+        0.7299505344,
+        "xdut.xref.xsmall"
       ],
       "max_pnp_be_v": [
-        -0.6762474711,
+        -0.6762477689,
         "xdut.xref.xlarge7"
       ],
       "exceedances": [
@@ -1004,15 +1007,15 @@
           "instance": "xdut.xosc.xring2.xp.xm",
           "model": "pfet_06v0",
           "metric": "db_forward",
-          "value_v": 0.38193168193,
+          "value_v": 0.37210218826,
           "bound_v": 0.3
         }
       ],
       "derived": {
         "band_entry_us": null,
-        "idle_power_w": 0.0188641035,
-        "eta_pct": 25.37436261694875,
-        "fclk_mhz": 148.42631004771906,
+        "idle_power_w": 0.0184813299,
+        "eta_pct": 25.488589302504938,
+        "fclk_mhz": 148.4483436876053,
         "pgood_threshold_v": null,
         "checks": {
           "s4_entry_and_hold": false,
@@ -1023,7 +1026,7 @@
         },
         "s6_pass": false
       },
-      "log_sha256": "7040851508ed5b8be67cdae12564f1ff3857acbfc0b25ee275b83c8d47f059c8",
+      "log_sha256": "e2a9b3c94e4327ee9c2b696e02d85503f1472dca20b75e6f1e81f57128c09cd0",
       "fleet_engine_version": "47"
     },
     {
@@ -1032,31 +1035,31 @@
       "sentinel": "high_cold",
       "variant": "open_shunt",
       "point": "ff/ff/ff/ff/-40C/3.63V",
-      "deck_sha256": "38f92f7e56e09cc40e3ab53826ca3d1f52aa7fd699904293a3674af9a90f5d1b",
+      "deck_sha256": "369b6e06936e61beb21a88eeb14038795c5221d3c7fdddaeb4307a6310f797e5",
       "measurements": {
         "end_time": 2.4e-05,
-        "idle_min": 3.79252,
-        "idle_max": 3.79464,
-        "idle_pgood_min": -0.00391473,
-        "pgood_high": 0.00158212,
+        "idle_min": 3.90232,
+        "idle_max": 3.93318,
+        "idle_pgood_min": -0.00390944,
+        "pgood_high": 0.00155014,
         "ref_v": 1.1855,
         "t_en_half": 1.01e-07,
-        "idle_input_a": 0.014624,
-        "all_max": 3.79464,
-        "hold_min": 2.98895,
-        "hold_max": 3.77764,
-        "hold_pgood_min": -0.00389379,
-        "settled_min": 2.99193,
-        "settled_max": 3.00068,
-        "ripple_pp": 0.00874632,
-        "loaded_input_a": 0.0339984,
-        "twenty_clka": 5.81936e-08,
-        "twenty_clkb": 5.81936e-08,
-        "release_min": 3.01093,
-        "release_max": 3.79257,
-        "post_min": 3.79058,
-        "post_max": 3.79464,
-        "post_input_a": 0.0146251,
+        "idle_input_a": 0.0142849,
+        "all_max": 3.93318,
+        "hold_min": 2.99591,
+        "hold_max": 3.91529,
+        "hold_pgood_min": -0.00386096,
+        "settled_min": 2.99592,
+        "settled_max": 3.00465,
+        "ripple_pp": 0.00872672,
+        "loaded_input_a": 0.0337958,
+        "twenty_clka": 5.8193e-08,
+        "twenty_clkb": 5.8193e-08,
+        "release_min": 3.01616,
+        "release_max": 3.8738,
+        "post_min": 3.87201,
+        "post_max": 3.92595,
+        "post_input_a": 0.0142904,
         "t_above_5v5": null,
         "t_fall_last": null,
         "t_pgood": null,
@@ -1067,36 +1070,36 @@
       "mos_v": {
         "03v3": {
           "gs": [
-            3.102306115,
+            3.0260755095,
             "xdut.xosc.xcompout.xn"
           ],
           "gd": [
-            3.077304653,
+            3.007577926,
             "xdut.xosc.xcomp2.xn"
           ],
           "gb": [
-            3.102306115,
+            3.0260755095,
             "xdut.xosc.xcompout.xn"
           ],
           "ds": [
-            3.102306115,
+            3.0260755095,
             "xdut.xosc.xcomp2.xn"
           ],
           "db": [
-            3.102306115,
+            3.0260755095,
             "xdut.xosc.xcomp2.xn"
           ],
           "db_forward": [
-            0.13762999277,
+            0.13583915279,
             "xdut.xpg.xp2.xt"
           ],
           "sb": [
-            1.292273588,
+            1.292273217,
             "xdut.xref.xctl.xp1.xt"
           ],
           "sb_forward": [
-            0.0002244711313,
-            "xdut.xsh.xerr.xn1.xt"
+            0.0,
+            "xdut.xdrv.xerr.xp1.xt"
           ]
         },
         "06v0": {
@@ -1105,53 +1108,53 @@
             "xdut.xosc.xnand2.xm"
           ],
           "gd": [
-            3.6709604213,
+            3.6710761077,
             "xdut.xosc.xpand2.xm"
           ],
           "gb": [
-            5.2984401783,
+            5.3675123695,
             "xdut.xda2.xm"
           ],
           "ds": [
-            3.794637446,
-            "xdut.xsh.xclamp.xt"
+            3.016071313,
+            "xdut.xosc.xring2.xp.xm"
           ],
           "db": [
-            5.2984401783,
+            5.3675123695,
             "xdut.xda2.xm"
           ],
           "db_forward": [
-            0.25279139539,
+            0.24849546206,
             "xdut.xosc.xring2.xp.xm"
           ],
           "sb": [
-            5.2984401783,
+            5.3675123695,
             "xdut.xda1.xm"
           ],
           "sb_forward": [
-            0.01398935154,
+            0.01379874739,
             "xdut.xosc.xnand1.xm"
           ]
         }
       },
       "max_mim_v": [
-        3.794637446,
+        3.9331817132,
         "xdut.xco"
       ],
       "max_pnp_eb_v": [
-        0.8282164552,
+        0.82681963117,
         "xdut.xref.xout"
       ],
       "max_pnp_be_v": [
-        -0.7848514912,
+        -0.7848517585,
         "xdut.xref.xlarge7"
       ],
       "exceedances": [],
       "derived": {
         "band_entry_us": null,
-        "idle_power_w": 0.05308512,
-        "eta_pct": 24.278447652114437,
-        "fclk_mhz": 343.6804047180446,
+        "idle_power_w": 0.051854186999999996,
+        "eta_pct": 24.456435219418676,
+        "fclk_mhz": 343.6839482411974,
         "pgood_threshold_v": null,
         "checks": {
           "s4_entry_and_hold": false,
@@ -1162,7 +1165,7 @@
         },
         "s6_pass": true
       },
-      "log_sha256": "b11794dda49f562e0b0d83a4bd4b9aecf297ac0aa9f15d56255fac64c7bf7a4b",
+      "log_sha256": "c43255617f63711978429de910ac840ef16b00ee9e86987dd60a85a260fc1ab6",
       "fleet_engine_version": "47"
     },
     {
@@ -2025,31 +2028,31 @@
       "sentinel": "release",
       "variant": "open_shunt",
       "point": "ss/ss/ss/ss/25C/2.97V",
-      "deck_sha256": "c97bd84957435375b219bc45a765d3baf01ca118a7c18c68b409056d10d29810",
+      "deck_sha256": "3747cae7ea35c2e2e87787f737320e2e8bebded3796373a492798506f7db53e9",
       "measurements": {
         "end_time": 2.4e-05,
-        "idle_min": 4.036,
-        "idle_max": 4.05454,
-        "idle_pgood_min": -0.00264879,
-        "pgood_high": 0.00159224,
+        "idle_min": 4.13525,
+        "idle_max": 4.27293,
+        "idle_pgood_min": -0.00268165,
+        "pgood_high": 0.00156207,
         "ref_v": 1.22144,
         "t_en_half": 1.01e-07,
-        "idle_input_a": 0.00683757,
-        "all_max": 4.05454,
-        "hold_min": 1.86184,
-        "hold_max": 4.04037,
-        "hold_pgood_min": -0.00263816,
-        "settled_min": 1.8621,
-        "settled_max": 1.87532,
-        "ripple_pp": 0.0132184,
-        "loaded_input_a": 0.0357143,
-        "twenty_clka": 1.37221e-07,
-        "twenty_clkb": 1.37221e-07,
-        "release_min": 1.88279,
-        "release_max": 3.99209,
-        "post_min": 3.99171,
-        "post_max": 4.05386,
-        "post_input_a": 0.00684491,
+        "idle_input_a": 0.00655418,
+        "all_max": 4.27293,
+        "hold_min": 1.86775,
+        "hold_max": 4.25898,
+        "hold_pgood_min": -0.00265643,
+        "settled_min": 1.86779,
+        "settled_max": 1.88112,
+        "ripple_pp": 0.0133366,
+        "loaded_input_a": 0.0356238,
+        "twenty_clka": 1.37235e-07,
+        "twenty_clkb": 1.37235e-07,
+        "release_min": 1.89312,
+        "release_max": 4.05028,
+        "post_min": 4.05012,
+        "post_max": 4.21931,
+        "post_input_a": 0.00657948,
         "t_above_5v5": null,
         "t_fall_last": null,
         "t_pgood": null,
@@ -2060,83 +2063,83 @@
       "mos_v": {
         "03v3": {
           "gs": [
-            2.9772252483,
+            2.9794689304,
             "xdut.xosc.xcomp2.xn"
           ],
           "gd": [
-            2.9772337291,
+            2.9793449043,
             "xdut.xosc.xcomp2.xn"
           ],
           "gb": [
-            2.9772252483,
+            2.9794689304,
             "xdut.xosc.xcomp2.xn"
           ],
           "ds": [
-            2.99690082,
-            "xdut.xsh.xerr.xp2.xt"
+            2.9794689304,
+            "xdut.xosc.xcomp.xn"
           ],
           "db": [
-            2.99690082,
-            "xdut.xsh.xerr.xp2.xt"
+            2.9794689304,
+            "xdut.xosc.xcomp.xn"
           ],
           "db_forward": [
-            0.20772004672,
+            0.20217660387,
             "xdut.xosc.xcompout.xp"
           ],
           "sb": [
-            0.7556201033,
+            0.7556197744,
             "xdut.xref.xctl.xp1.xt"
           ],
           "sb_forward": [
-            0.07689489943,
-            "xdut.xsh.xerr.xn1.xt"
+            0.0,
+            "xdut.xdrv.xerr.xp1.xt"
           ]
         },
         "06v0": {
           "gs": [
-            4.213605284,
+            4.293016938,
             "xdut.xda2.xm"
           ],
           "gd": [
-            3.952615899,
-            "xdut.xsh.xclamp.xt"
+            3.0025847952,
+            "xdut.xosc.xpand2.xm"
           ],
           "gb": [
-            5.8351736101,
+            5.989507315,
             "xdut.xdb3.xm"
           ],
           "ds": [
-            4.213605284,
+            4.293016938,
             "xdut.xda2.xm"
           ],
           "db": [
-            5.8351736101,
+            5.989507315,
             "xdut.xdb3.xm"
           ],
           "db_forward": [
-            0.45251315928,
+            0.45105711744,
             "xdut.xosc.xring2.xp.xm"
           ],
           "sb": [
-            5.8351736101,
+            5.989507315,
             "xdut.xdb2.xm"
           ],
           "sb_forward": [
-            0.09648416942,
+            0.04375684534,
             "xdut.xda2.xm"
           ]
         }
       },
       "max_mim_v": [
-        4.0545387059,
+        4.2729309562,
         "xdut.xco"
       ],
       "max_pnp_eb_v": [
-        0.73045095419,
-        "xdut.xref.xout"
+        0.72995061715,
+        "xdut.xref.xsmall"
       ],
       "max_pnp_be_v": [
-        -0.6762475406,
+        -0.6762477811,
         "xdut.xref.xlarge7"
       ],
       "exceedances": [
@@ -2144,15 +2147,15 @@
           "instance": "xdut.xosc.xring2.xp.xm",
           "model": "pfet_06v0",
           "metric": "db_forward",
-          "value_v": 0.45251315928,
+          "value_v": 0.45105711744,
           "bound_v": 0.3
         }
       ],
       "derived": {
         "band_entry_us": null,
-        "idle_power_w": 0.020307582900000003,
-        "eta_pct": 17.617460966483627,
-        "fclk_mhz": 145.75028603493635,
+        "idle_power_w": 0.019465914600000002,
+        "eta_pct": 17.716516195061438,
+        "fclk_mhz": 145.73541734980145,
         "pgood_threshold_v": null,
         "checks": {
           "s4_entry_and_hold": false,
@@ -2163,7 +2166,7 @@
         },
         "s6_pass": false
       },
-      "log_sha256": "1f36d035bdc82b9f3feec0d3c16004abe9e591bdfedce4b1690641b41f95d8dd",
+      "log_sha256": "c80578276c9dcff639865df2564e0a6cee6ac03dce38681239e85ffd4bd72632",
       "fleet_engine_version": "47"
     },
     {
@@ -2172,118 +2175,118 @@
       "sentinel": "high_cold",
       "variant": "open_shunt",
       "point": "ff/ff/ff/ff/-40C/3.63V",
-      "deck_sha256": "b1df4e3f30f1be8aa99fee2cc98c97db48851683220f0f77f8f70ef9fc7630aa",
+      "deck_sha256": "03904c08fed7869690a5b58680f93483b070d07e3864e0665503cbe0e81d79f7",
       "measurements": {
         "end_time": 2.4e-05,
-        "idle_min": 4.81234,
-        "idle_max": 4.81399,
-        "idle_pgood_min": 2.67376,
-        "pgood_high": 2.95644,
+        "idle_min": 5.15483,
+        "idle_max": 5.22967,
+        "idle_pgood_min": 2.67922,
+        "pgood_high": 2.95682,
         "ref_v": 1.1855,
         "t_en_half": 1.01e-07,
-        "t_rise_first": 2.71706e-07,
-        "t_rise_last": 2.01071e-05,
-        "t_fall_last": 1.00126e-05,
-        "t_pgood": 3.5449e-07,
-        "vout_at_pgood": 4.71313,
-        "idle_input_a": 0.016501,
-        "all_max": 4.85613,
-        "hold_min": 3.31832,
-        "hold_max": 4.79828,
-        "hold_pgood_min": -0.0034606,
-        "settled_min": 3.32066,
-        "settled_max": 3.32848,
-        "ripple_pp": 0.00782545,
-        "loaded_input_a": 0.0442805,
-        "twenty_clka": 5.81859e-08,
-        "twenty_clkb": 5.81859e-08,
-        "release_min": 3.33969,
-        "release_max": 4.85613,
-        "post_min": 4.81233,
-        "post_max": 4.814,
-        "post_input_a": 0.0165021,
+        "t_rise_first": 2.6746e-07,
+        "t_rise_last": 2.01077e-05,
+        "t_fall_last": 1.00302e-05,
+        "t_pgood": 3.42672e-07,
+        "vout_at_pgood": 4.70966,
+        "idle_input_a": 0.0149064,
+        "all_max": 5.22967,
+        "hold_min": 3.33113,
+        "hold_max": 5.21287,
+        "hold_pgood_min": -0.00351993,
+        "settled_min": 3.33113,
+        "settled_max": 3.33892,
+        "ripple_pp": 0.00778821,
+        "loaded_input_a": 0.0439388,
+        "twenty_clka": 5.81855e-08,
+        "twenty_clkb": 5.81855e-08,
+        "release_min": 3.34739,
+        "release_max": 5.08869,
+        "post_min": 5.08749,
+        "post_max": 5.20857,
+        "post_input_a": 0.0149268,
         "t_above_5v5": null
       },
       "mos_v": {
         "03v3": {
           "gs": [
-            3.0695045302,
+            2.997439556,
             "xdut.xosc.xcompout.xn"
           ],
           "gd": [
-            3.0415878359,
+            2.9744382529,
             "xdut.xpg.xinv.xn"
           ],
           "gb": [
-            3.0695045302,
+            2.997439556,
             "xdut.xosc.xcompout.xn"
           ],
           "ds": [
-            3.0695045302,
+            2.997439556,
             "xdut.xosc.xcomp2.xn"
           ],
           "db": [
-            3.0695045302,
+            2.997439556,
             "xdut.xosc.xcomp2.xn"
           ],
           "db_forward": [
-            0.18892740467,
+            0.18422273875,
             "xdut.xosc.xcompout.xp"
           ],
           "sb": [
-            1.292273489,
+            1.292273304,
             "xdut.xref.xctl.xp1.xt"
           ],
           "sb_forward": [
-            0.0002644874117,
-            "xdut.xsh.xerr.xn1.xt"
+            0.0,
+            "xdut.xdrv.xerr.xp1.xt"
           ]
         },
         "06v0": {
           "gs": [
-            4.18522081,
+            4.34881801,
             "xdut.xdb2.xm"
           ],
           "gd": [
-            4.363878846,
-            "xdut.xsh.xclamp.xt"
+            3.6799290619,
+            "xdut.xosc.xpand2.xm"
           ],
           "gb": [
-            6.5164772359,
+            6.7868941661,
             "xdut.xdb3.xm"
           ],
           "ds": [
-            4.8561265952,
-            "xdut.xsh.xclamp.xt"
+            4.34881801,
+            "xdut.xdb2.xm"
           ],
           "db": [
-            6.5164772359,
+            6.7868941661,
             "xdut.xdb3.xm"
           ],
           "db_forward": [
-            0.27051373803,
+            0.26856361772,
             "xdut.xosc.xring2.xp.xm"
           ],
           "sb": [
-            6.5164772359,
+            6.7868941661,
             "xdut.xdb2.xm"
           ],
           "sb_forward": [
-            0.01653966148,
+            0.01651894199,
             "xdut.xosc.xnand1.xm"
           ]
         }
       },
       "max_mim_v": [
-        4.8561265952,
+        5.2296738486,
         "xdut.xco"
       ],
       "max_pnp_eb_v": [
-        0.82818395017,
+        0.82681847133,
         "xdut.xref.xout"
       ],
       "max_pnp_be_v": [
-        -0.784851572,
+        -0.784851762,
         "xdut.xref.xlarge7"
       ],
       "exceedances": [
@@ -2291,51 +2294,51 @@
           "instance": "xdut.xda2.xm",
           "model": "nfet_06v0",
           "metric": "sb",
-          "value_v": 6.495857832,
+          "value_v": 6.7634616334,
           "bound_v": 6.0
         },
         {
           "instance": "xdut.xda3.xm",
           "model": "nfet_06v0",
           "metric": "gb",
-          "value_v": 6.495857832,
+          "value_v": 6.7634616334,
           "bound_v": 6.0
         },
         {
           "instance": "xdut.xda3.xm",
           "model": "nfet_06v0",
           "metric": "db",
-          "value_v": 6.495857832,
+          "value_v": 6.7634616334,
           "bound_v": 6.0
         },
         {
           "instance": "xdut.xdb2.xm",
           "model": "nfet_06v0",
           "metric": "sb",
-          "value_v": 6.5164772359,
+          "value_v": 6.7868941661,
           "bound_v": 6.0
         },
         {
           "instance": "xdut.xdb3.xm",
           "model": "nfet_06v0",
           "metric": "gb",
-          "value_v": 6.5164772359,
+          "value_v": 6.7868941661,
           "bound_v": 6.0
         },
         {
           "instance": "xdut.xdb3.xm",
           "model": "nfet_06v0",
           "metric": "db",
-          "value_v": 6.5164772359,
+          "value_v": 6.7868941661,
           "bound_v": 6.0
         }
       ],
       "derived": {
-        "band_entry_us": 0.17070599999999997,
-        "idle_power_w": 0.059898629999999994,
-        "eta_pct": 20.68313375260513,
-        "fclk_mhz": 343.7258854808468,
-        "pgood_threshold_v": 4.71313,
+        "band_entry_us": 0.16645999999999997,
+        "idle_power_w": 0.054110232,
+        "eta_pct": 20.90953028807085,
+        "fclk_mhz": 343.72824844677797,
+        "pgood_threshold_v": 4.70966,
         "checks": {
           "s4_entry_and_hold": true,
           "s2_loaded_band": false,
@@ -2345,7 +2348,7 @@
         },
         "s6_pass": false
       },
-      "log_sha256": "9b29246e33033d6ad32ea1de09c07ad4460b34f25343353081ac4b1670f4485c",
+      "log_sha256": "cc144fd5cdf73ace1017caf217f5094dd57dbcbc67a70710a6888bd604744d1a",
       "fleet_engine_version": "47"
     },
     {
@@ -3864,7 +3867,7 @@
       "id": "pgood_dc-nominal",
       "candidate": "pgood_dc",
       "sentinel": "nominal",
-      "variant": "shunt",
+      "variant": "dc",
       "point": "typical/typical/typical/typical/25C/3.3V",
       "deck_sha256": "a8b964538d14a601b1e2faec7af0d9c56cebc142a3368a6f7ced07b7e32a39f2",
       "measurements": {
@@ -3936,7 +3939,7 @@
       "id": "pgood_dc-low_line",
       "candidate": "pgood_dc",
       "sentinel": "low_line",
-      "variant": "shunt",
+      "variant": "dc",
       "point": "ss/ff/ss/ss/125C/2.97V",
       "deck_sha256": "3811209153187e279957036a27e1c97afeafa7bf96c318c0bdc1afd817f9f2a0",
       "measurements": {
@@ -4008,7 +4011,7 @@
       "id": "pgood_dc-release",
       "candidate": "pgood_dc",
       "sentinel": "release",
-      "variant": "shunt",
+      "variant": "dc",
       "point": "ss/ss/ss/ss/25C/2.97V",
       "deck_sha256": "714e4f2e2b78a0676184029ab48d60ff3bd98025286f6e8db6eef474cf4e40fb",
       "measurements": {
@@ -4080,7 +4083,7 @@
       "id": "pgood_dc-high_cold",
       "candidate": "pgood_dc",
       "sentinel": "high_cold",
-      "variant": "shunt",
+      "variant": "dc",
       "point": "ff/ff/ff/ff/-40C/3.63V",
       "deck_sha256": "6e77e7c041e95c98d405ddd0fef97cee101b164c9d788ae0a48369ac4427121f",
       "measurements": {
@@ -4152,7 +4155,7 @@
       "id": "pgood_dc-high_hot",
       "candidate": "pgood_dc",
       "sentinel": "high_hot",
-      "variant": "shunt",
+      "variant": "dc",
       "point": "sf/ss/typical/typical/125C/3.63V",
       "deck_sha256": "d6b5e905b369d8a86ba8ccf32bf717ac0334861595773fc302e7ddb83a378a3d",
       "measurements": {
@@ -4268,10 +4271,10 @@
       "s8_release_pass_sentinels": 5
     },
     "open_shunt_vout_max_v": {
-      "dickson1-release-open_shunt": 2.98469,
-      "dickson1-high_cold-open_shunt": 3.79464,
-      "dickson2-release-open_shunt": 4.05454,
-      "dickson2-high_cold-open_shunt": 4.85613,
+      "dickson1-release-open_shunt": 3.12498,
+      "dickson1-high_cold-open_shunt": 3.93318,
+      "dickson2-release-open_shunt": 4.27293,
+      "dickson2-high_cold-open_shunt": 5.22967,
       "cross_coupled-release-open_shunt": 5.7558,
       "cross_coupled-high_cold-open_shunt": 6.2756
     },
@@ -4293,6 +4296,20 @@
       "loaded_min_v": 4.9302,
       "s4_entry_and_hold": true,
       "forward_junction_max_v": 0.77039081356
+    },
+    "pgood_dc": {
+      "rise_v": [
+        4.55727,
+        4.74902
+      ],
+      "fall_v": [
+        4.55485,
+        4.74445
+      ],
+      "ref_v": [
+        1.18551,
+        1.23387
+      ]
     }
   }
 }

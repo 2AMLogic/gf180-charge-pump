@@ -177,14 +177,32 @@ class ComparisonRecord(unittest.TestCase):
         data = record()
         ids = [row["id"] for row in data["records"]]
         self.assertEqual(ids, [u for u, *_ in compare.unit_ids()])
+        for uid, expected_cand, expected_sent, expected_var in compare.unit_ids():
+            self.assertEqual(compare.parse_unit(uid), (expected_cand, expected_sent, expected_var))
         for row in data["records"]:
             candidate, sentinel, variant = compare.parse_unit(row["id"])
+            self.assertEqual((row["candidate"], row["sentinel"], row["variant"]),
+                             (candidate, sentinel, variant))
             deck, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant)
             self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
             self.assertEqual(set(row), {"id", "candidate", "sentinel", "variant", "point", "deck_sha256",
                                         "measurements", "mos_v", "max_mim_v", "max_pnp_eb_v", "max_pnp_be_v",
                                         "exceedances", "derived", "log_sha256", "fleet_engine_version"})
+
+    def test_open_shunt_decks_have_zero_shunt_instances(self):
+        open_shunt_units = []
+        for uid, candidate, sentinel, variant in compare.unit_ids():
+            _, pairs, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant)
+            shunt_devices = [name for name in pairs.devices
+                             if ".xsh." in name or name.startswith("xsh.")]
+            if variant == "open_shunt":
+                open_shunt_units.append(uid)
+                self.assertEqual(shunt_devices, [], uid)
+            elif variant == "shunt":
+                self.assertEqual(len(shunt_devices), 5, uid)
+        self.assertEqual(len(open_shunt_units),
+                         len(compare.CANDIDATES) * len(compare.OPEN_SHUNT_SENTINELS))
 
     def test_committed_logs_replay_every_record(self):
         data = record()
@@ -215,6 +233,12 @@ class ComparisonRecord(unittest.TestCase):
         self.assertLessEqual(selected["thick_oxide_max_v"], compare.S6["06v0"])
         self.assertLessEqual(selected["ripple_max_v"], compare.RIPPLE_MAX_V)
         self.assertGreater(selected["forward_junction_max_v"], compare.S6["forward"])
+        self.assertIn("pgood_dc", summary)
+        self.assertEqual(set(summary["pgood_dc"]), {"rise_v", "fall_v", "ref_v"})
+        self.assertGreaterEqual(summary["pgood_dc"]["fall_v"][0], compare.BAND[0])
+        self.assertGreaterEqual(summary["pgood_dc"]["rise_v"][0], summary["pgood_dc"]["fall_v"][0])
+        self.assertGreater(summary["open_shunt_vout_max_v"]["dickson2-high_cold-open_shunt"],
+                           summary["dickson2"]["release_peak_v"])
 
     def test_baseline_figures_come_from_the_committed_records(self):
         data = record()

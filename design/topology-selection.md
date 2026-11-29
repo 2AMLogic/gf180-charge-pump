@@ -59,7 +59,7 @@ ramp into the PGOOD comparator at all five sentinels. Every unit records the
 signed extrema of all six MOS terminal pairs on every instance, every MIM
 plate and both PNP emitter-base polarities over the whole transient.
 
-Environment: ngspice 47 on the batch fleet (`klt sim` deck list, seven jobs,
+Environment: ngspice 47 on the batch fleet (`klt sim` deck list, eight jobs,
 `--wait-for-capacity 600`), gf180mcuD models `f6eeac7d` with the four model
 file hashes verified on the submitting host; the runner did not report its
 own model hashes (`models_lib_comparison: not_comparable`), and the fleet
@@ -102,21 +102,23 @@ An em dash means the output never reached 4.5 V.
 
 | Sentinel | Candidate | zero-load output (V) | highest output (V) | settled 10 mA (V) | S6 exceedances |
 |---|---|---|---:|---|---:|
-| release, 2.97 V | `dickson1` | 2.978–2.985 | 2.985 | 1.944–1.957 | 1 |
-| release, 2.97 V | `dickson2` | 4.036–4.055 | 4.055 | 1.862–1.875 | 1 |
+| release, 2.97 V | `dickson1` | 3.053–3.125 | 3.125 | 1.947–1.960 | 1 |
+| release, 2.97 V | `dickson2` | 4.135–4.273 | 4.273 | 1.868–1.881 | 1 |
 | release, 2.97 V | `cross_coupled` | 5.723–5.747 | 5.756 | 5.002–5.029 | 5 |
-| high_cold, 3.63 V | `dickson1` | 3.793–3.795 | 3.795 | 2.992–3.001 | 0 |
-| high_cold, 3.63 V | `dickson2` | 4.812–4.814 | 4.856 | 3.321–3.328 | 6 |
+| high_cold, 3.63 V | `dickson1` | 3.902–3.933 | 3.933 | 2.996–3.005 | 0 |
+| high_cold, 3.63 V | `dickson2` | 5.155–5.230 | 5.230 | 3.331–3.339 | 6 |
 | high_cold, 3.63 V | `cross_coupled` | 6.246–6.276 | 6.276 | 5.859–5.889 | 9 |
 
-The 1-stage Dickson cannot reach 4.5 V at any input, loaded or not. The
-2-stage Dickson reaches 4.05–4.86 V unloaded but collapses under 10 mA with
-the equal-capacitance split (28-unit stage banks), and overstresses its
-second stage. The cross-coupled doubler reaches 5.76 V at low line and
-6.28 V at high line unloaded, so it needs the shunt at every input; without
-it the high-line output exceeds the 5.5 V ceiling and drives the reservoir
-MIM to 6.276 V and the pump NMOS gate-body and drain-body to 6.382 V, above
-the 6.0 V class bound.
+The 1-stage Dickson reaches 3.12–3.93 V unloaded and cannot reach 4.5 V at
+any input, loaded or not. The 2-stage Dickson reaches 4.27–5.23 V unloaded
+(still below 4.5 V at low line), collapses under 10 mA with the
+equal-capacitance split (28-unit stage banks), and overstresses its second
+stage to 6.787 V at high line (`xda2`/`xdb2` source-body and `xda3`/`xdb3`
+gate-body and drain-body: 6.763–6.787 V). The cross-coupled doubler reaches
+5.76 V at low line and 6.28 V at high line unloaded, so it needs the shunt at
+every input; without it the high-line output exceeds the 5.5 V ceiling and
+drives the reservoir MIM to 6.276 V and the pump NMOS gate-body and
+drain-body to 6.382 V, above the 6.0 V class bound.
 
 ### Device-terminal excursions, proposed S6
 

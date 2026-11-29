@@ -142,8 +142,10 @@ def unit_ids():
 
 
 def parse_unit(unit_id):
-    parts = unit_id.split("-")
-    return (parts[0], parts[1], "shunt") if len(parts) == 2 else tuple(parts)
+    for uid, candidate, sentinel, variant in unit_ids():
+        if uid == unit_id:
+            return candidate, sentinel, variant
+    raise ValueError(f"unknown unit {unit_id}")
 
 
 # --------------------------------------------------------------------- decks
@@ -278,19 +280,32 @@ def build_pgood_deck(point):
     return deck, pairs, required, []
 
 
-def build_deck(candidate, point, variant="shunt", timeline=None):
+def build_deck(candidate, point, variant=None, timeline=None):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
+    if variant is None:
+        variant = "dc" if candidate == "pgood_dc" else "shunt"
     if candidate == "pgood_dc":
+        if variant != "dc":
+            raise ValueError(f"unsupported variant {variant!r} for pgood_dc")
         return build_pgood_deck(point)
     timeline = timeline or FULL_TIMELINE
     design = DESIGN_NETLIST.read_text()
     extra = {"open_shunt": no_shunt_netlist, "soft_start": soft_start_netlist}.get(variant)
     extra = extra(design) if extra and candidate == "cross_coupled" else []
     if candidate == "cross_coupled":
+        if variant not in ("shunt", "open_shunt", "en_low", "soft_start"):
+            raise ValueError(f"unsupported variant {variant!r} for {candidate}")
         top = {"open_shunt": "charge_pump_noshunt", "soft_start": "charge_pump_soft"}.get(variant, "charge_pump")
         core = []
     else:
-        top, core = candidate, CANDIDATE_CORES[candidate]
+        if variant not in ("shunt", "open_shunt", "en_low"):
+            raise ValueError(f"unsupported variant {variant!r} for {candidate}")
+        top = candidate
+        core = CANDIDATE_CORES[candidate]
+        if variant == "open_shunt":
+            if core.count(SHUNT_LINE) != 1:
+                raise ValueError(f"{candidate} core does not contain exactly one output shunt instance")
+            core = [line for line in core if line != SHUNT_LINE]
     soft = " vsoft" if variant == "soft_start" else ""
     dut = core + [f"xdut vdd 0 en out pgood{soft} {top}"]
     pairs = TerminalPairs.of(design, "\n".join(extra + dut))
@@ -741,34 +756,70 @@ def run_unit(unit_id, timeline=None):
     return record_from_log(unit_id, log, timeline), log
 
 
-def collect(run_dir):
-    report = json.loads((Path(run_dir) / "report.json").read_text(), object_pairs_hook=no_duplicate_keys)
-    if report.get("mode") != "decks":
-        raise SystemExit("not a klt sim deck-list report")
-    records = []
+def collect(run_dir=None):
+    prior = json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys) if RECORD.exists() else None
+    prior_rows = {row["id"]: row for row in prior["records"]} if prior else {}
+    fresh = {}
     LOGS.mkdir(parents=True, exist_ok=True)
-    for unit in report["units"]:
-        if unit["status"] != "pass":
-            raise SystemExit(f"{unit['id']}: {unit['status']} {unit.get('diagnostics')}")
+    if run_dir is not None:
+        report = json.loads((Path(run_dir) / "report.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        if report.get("mode") != "decks":
+            raise SystemExit("not a klt sim deck-list report")
         base = Path(run_dir)
-        log = (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
-        records.append(record_from_log(unit["id"], log.decode()))
-        # mtime=0 keeps the archive bytes reproducible across collections
-        with open(LOGS / f"{unit['id']}.log.gz", "wb") as raw, \
-                gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
-            handle.write(log)
-        records[-1]["log_sha256"] = hashlib.sha256(log).hexdigest()
-        records[-1]["fleet_engine_version"] = unit.get("engine_version")
-    environment = report.get("environment", {})
-    remote = environment.get("remote") or {}
-    shards = remote.get("shards") or remote.get("fleet") or []
-    fleet = {
-        "provider": remote.get("provider"), "image_profile": remote.get("image_profile"),
-        "job_ids": [shard.get("job_id") for shard in shards],
-        "instance_types": sorted({shard.get("instance_type") for shard in shards if shard.get("instance_type")}),
-        "runner_klt_version": remote.get("runner_klt_version") or environment.get("klt_version"),
-        "models_lib_comparison": remote.get("models_lib_comparison"),
-    }
+        for unit in report["units"]:
+            if unit["status"] != "pass":
+                raise SystemExit(f"{unit['id']}: {unit['status']} {unit.get('diagnostics')}")
+            log = (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
+            # mtime=0 keeps the archive bytes reproducible across collections
+            with open(LOGS / f"{unit['id']}.log.gz", "wb") as raw, \
+                    gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
+                handle.write(log)
+            fresh[unit["id"]] = (log, unit.get("engine_version"))
+    expected = [uid for uid, *_ in unit_ids()]
+    records = []
+    for uid in expected:
+        if uid in fresh:
+            log, engine_version = fresh[uid]
+        else:
+            with gzip.open(LOGS / f"{uid}.log.gz", "rb") as handle:
+                log = handle.read()
+            engine_version = prior_rows[uid]["fleet_engine_version"]
+        row = record_from_log(uid, log.decode())
+        row["log_sha256"] = hashlib.sha256(log).hexdigest()
+        row["fleet_engine_version"] = engine_version
+        records.append(row)
+    if run_dir is not None:
+        environment = report.get("environment", {})
+        remote = environment.get("remote") or {}
+        shards = remote.get("shards") or remote.get("fleet") or ([remote] if remote.get("job_id") else [])
+        new_jobs = [shard.get("job_id") for shard in shards if shard.get("job_id")]
+        new_types = {shard.get("instance_type") for shard in shards if shard.get("instance_type")}
+        if set(fresh) == set(expected) or prior is None:
+            fleet = {
+                "provider": remote.get("provider"), "image_profile": remote.get("image_profile"),
+                "job_ids": new_jobs,
+                "instance_types": sorted(new_types),
+                "runner_klt_version": remote.get("runner_klt_version") or environment.get("klt_version"),
+                "models_lib_comparison": remote.get("models_lib_comparison"),
+            }
+            engine_name = f"ngspice-{environment.get('engine_version')}"
+        else:
+            prior_fleet = prior["environment"]["fleet"]
+            job_ids = list(prior_fleet.get("job_ids", []))
+            for job_id in new_jobs:
+                if job_id not in job_ids:
+                    job_ids.append(job_id)
+            fleet = {
+                **prior_fleet,
+                "job_ids": job_ids,
+                "instance_types": sorted(set(prior_fleet.get("instance_types", [])) | new_types),
+            }
+            engine_name = prior["environment"]["engine"]
+    else:
+        if prior is None:
+            raise SystemExit("collect without a run directory requires an existing comparison record")
+        fleet = prior["environment"]["fleet"]
+        engine_name = prior["environment"]["engine"]
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
@@ -776,7 +827,7 @@ def collect(run_dir):
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
                  "s6_bounds_v": S6},
         "environment": {
-            "engine": f"ngspice-{environment.get('engine_version')}",
+            "engine": engine_name,
             "pdk": {"variant": PDK_VARIANT, "revision": PDK_REV, "model_sha256": MODEL_SHA,
                     "note": "model hashes verified on the submitting host; the fleet image is selected by "
                             "models.pdk and the runner did not report its model hashes"},
