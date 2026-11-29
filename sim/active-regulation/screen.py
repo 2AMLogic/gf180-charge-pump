@@ -52,11 +52,13 @@ class Point:
         return f"{self.mos}/{self.mim}/{self.res}/{self.bjt}/{self.temp}C/{self.vin}V"
 
 
-def points():
+def points(missing_mims=False):
     for mos, temp, vin in product(MOS, TEMPS, VINS):
         passive = mos if mos in ("ss", "ff") else "typical"
         # Exercise all three MIM corners at every S8 high-input hot/cold condition.
         mims = MIM if vin == 3.63 and temp != 25 else (passive,)
+        if missing_mims:
+            mims = tuple(mim for mim in MIM if mim not in mims)
         for mim in mims:
             yield Point(mos, mim, passive, passive, temp, vin)
 
@@ -378,11 +380,11 @@ def preflight(parser, jobs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=("pvt", "controls", "smoke", "isolation"))
+    parser.add_argument("suite", choices=("pvt", "mim-cross", "controls", "smoke", "isolation"))
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
     models, device = preflight(parser, args.jobs)
-    cases = [(p, 0.2, False) for p in points()]
+    cases = [(p, 0.2, False) for p in points(missing_mims=args.suite == "mim-cross")]
     if args.suite == "smoke":
         cases = [
             (Point("typical", "typical", "typical", "typical", 25, 3.3), 0.2, False)
