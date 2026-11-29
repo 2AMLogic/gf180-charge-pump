@@ -1,14 +1,17 @@
-"""Prove the shared ngspice screen helpers reproduce the two copies they replaced."""
+"""Unit-test the shared ngspice screen helpers and prove the parser reproduces the two copies it replaced."""
 
 import gzip
+import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import runpy
 import sys
+import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM))
@@ -33,6 +36,41 @@ ROWS = (
 REQUIRED = {
     "period20_a", "a_ground_min", "before_first_pulse_v", "pair0_min", "pair0_max", "end_time",
 }
+TOOLS_NGSPICE = "/tools/ngspice"
+BANNER_46 = "** ngspice-46 : Circuit level simulation program"
+BANNER_47 = "** ngspice-47 : Circuit level simulation program"
+NGSPICE_OUTPUT = {
+    "ok": (
+        "  Measurements for Transient Analysis\n"
+        "\n"
+        "short_name          =  1.00000e+00 at=  1.99949e-05\n"
+        "a_very_long_measure_name=  2.00000e+00 at=  1.99949e-05\n"
+    ),
+    "step": "Error: timestep too small: 1.000000e-12 at 1.000000e-06\n",
+    "fatal": "Fatal error: no such vector v(out)\n",
+    "fail": "Error: incomplete or empty netlist\n",
+}
+MODEL_FILES = ("design.ngspice", "sm141064.ngspice", "sm141064.spice", "sm141064_mim.spice")
+
+
+def fake_ngspice(folder, banner, mode="ok"):
+    """A stand-in ``ngspice`` on ``PATH``: it prints ``banner`` for ``--version`` and, for ``-b``,
+    records its arguments, working directory and deck beside itself before answering ``mode``."""
+    folder.mkdir()
+    (folder / "ngspice").write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        f"  --version) printf '%s\\n' '{banner}';;\n"
+        "  -b)\n"
+        f"    printf '%s\\n' \"$@\" > '{folder}/calls'\n"
+        f"    pwd > '{folder}/cwd'\n"
+        f"    cat \"$2\" >> '{folder}/calls'\n"
+        f"    printf '%s' '{NGSPICE_OUTPUT[mode]}'{' >&2' if mode != 'ok' else ''}\n"
+        f"    exit {int(mode == 'fail')};;\n"
+        "esac\n"
+    )
+    (folder / "ngspice").chmod(0o755)
+    return folder
 
 
 def clock_cap_screen_parser(output, required):
@@ -182,6 +220,174 @@ class NgspiceScreen(unittest.TestCase):
                         namespace = runpy.run_path(str(directory / runner))
                     bound = namespace[name] if name in namespace else getattr(namespace["screen"], name)
                     self.assertIs(bound, getattr(ngspice_screen, name))
+
+    def test_read_measurements_keeps_output_order_and_rejects_bad_values(self):
+        read = ngspice_screen.read_measurements
+        rows = (
+            "  Measurements for Transient Analysis\n"
+            "\n"
+            "period20_a          =  8.531235e-09 at=  2.034500e-05\n"
+            "period20_b          =  8.531236e-09 at=  2.034500e-05\n"
+            "a_ground_min        = -9.91000e-01 at=  1.10000e-06\n"
+            "a_very_long_measure_name= -1.00000e+00 at=  1.99949e-05\n"
+            "b_ground_max        =  5.94500e+00 at=  1.50000e-05\n"
+            "clk_ground_min      = -2.00000e-02 at=  1.20000e-06\n"
+            "hold_min            =  4.76400e+00 at=  2.00010e-05\n"
+            "unrelated           =  1.00000e+00 at=  1.99949e-05\n"
+        )
+        required = {
+            "hold_min", "a_very_long_measure_name", "period20_a", "period20_b",
+            "a_ground_min", "b_ground_max", "clk_ground_min",
+        }
+        self.assertEqual(
+            list(read(rows, required).items()),
+            [
+                ("period20_a", 8.531235e-9),
+                ("period20_b", 8.531236e-9),
+                ("a_ground_min", -0.991),
+                ("a_very_long_measure_name", -1.0),
+                ("b_ground_max", 5.945),
+                ("clk_ground_min", -0.02),
+                ("hold_min", 4.764),
+            ],
+        )
+        self.assertEqual(read("xca_pf = 1.624000e+02\n", {"xca_pf"}), {"xca_pf": 162.4})
+        printed = {"before_first_pulse_v", "end_time"}
+        self.assertEqual(
+            read("before_first_pulse_v=  5.01614e+00\nend_time = 1.19e-4\n", printed),
+            {"before_first_pulse_v": 5.01614, "end_time": 119e-6},
+        )
+        with self.assertRaises(ValueError) as failure:
+            read(rows + rows, required)
+        self.assertEqual(str(failure.exception), "Duplicate ngspice measurement period20_a")
+        for output, needed, unusable in (
+            (rows, required | {"release_peak"}, "['release_peak']"),
+            (rows.replace("4.76400e+00", "1e400"), required, "['hold_min']"),
+            ("end_time = 1.19e-4\n", printed, "['before_first_pulse_v']"),
+        ):
+            with self.subTest(unusable=unusable):
+                with self.assertRaises(ValueError) as failure:
+                    read(output, needed)
+                self.assertIn(f"Missing or non-finite ngspice measurements {unusable}", str(failure.exception))
+
+    def test_read_measurements_fills_absent_optional_keys_with_none(self):
+        read = ngspice_screen.read_measurements
+        periods = {"twenty_clk", "twenty_clkb"}
+        rows = (
+            "end_time = 2.4000000000e-05\n"
+            "before_out_min       =  4.97370e+00 at=  1.92000e-06\n"
+            "twenty_clk           =  1.9999900000e-08\n"
+            "twenty_clkb          =  2.0000100000e-08\n"
+            "pair0_min = -3.30010e+00\n"
+            "pair0_max =  3.30010e+00\n"
+        )
+        required = {"end_time", "before_out_min", "pair0_min"}
+        self.assertEqual(
+            list(read(rows, required, periods).items()),
+            [
+                ("end_time", 24e-6),
+                ("before_out_min", 4.9737),
+                ("twenty_clk", 1.99999e-8),
+                ("twenty_clkb", 2.00001e-8),
+                ("pair0_min", -3.3001),
+            ],
+        )
+        self.assertEqual(
+            list(read("end_time = 2.4000000000e-05\n", {"end_time"}, periods).items()),
+            [
+                ("end_time", 24e-6),
+                ("twenty_clk", None),
+                ("twenty_clkb", None),
+            ],
+        )
+        with self.assertRaises(ValueError) as failure:
+            read(rows, required | {"all_out_max"}, periods)
+        self.assertIn("Missing or non-finite ngspice measurements ['all_out_max']", str(failure.exception))
+        with self.assertRaises(ValueError) as failure:
+            read(rows + "twenty_clk           =  2.1e-08\n", required, periods)
+        self.assertEqual(str(failure.exception), "Duplicate ngspice measurement twenty_clk")
+        with self.assertRaises(ValueError) as failure:
+            read(rows.replace("1.9999900000e-08", "1e400"), required, periods)
+        self.assertIn("Missing or non-finite ngspice measurements ['twenty_clk']", str(failure.exception))
+
+    def test_run_spice_passes_the_deck_to_ngspice_and_rejects_failed_runs(self):
+        lines = ["* measurement format probe", ".meas tran short_name max v(1)", ".end"]
+        deck = "\n".join(lines) + "\n"
+        with tempfile.TemporaryDirectory() as temp:
+            for index, mode in enumerate(("ok", "step", "fatal", "fail")):
+                with self.subTest(mode=mode):
+                    root = Path(temp) / str(index)
+                    root.mkdir()
+                    tools = fake_ngspice(root / "bin", BANNER_46, mode)
+                    folder = root / "work"
+                    folder.mkdir()
+                    with patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}):
+                        if mode == "ok":
+                            output = ngspice_screen.run_spice(deck, folder, "ngspice", label="probe deck")
+                            self.assertEqual(
+                                ngspice_screen.read_measurements(output, {"short_name", "a_very_long_measure_name"}),
+                                {"short_name": 1.0, "a_very_long_measure_name": 2.0},
+                            )
+                        else:
+                            with self.assertRaises(ValueError) as failure:
+                                ngspice_screen.run_spice(deck, folder, "ngspice", label="probe deck")
+                            self.assertIn("Incomplete probe deck", str(failure.exception))
+                            self.assertIn(NGSPICE_OUTPUT[mode].strip(), str(failure.exception))
+                    self.assertEqual((folder / "bench.cir").read_text(), deck)
+                    self.assertEqual(Path((tools / "cwd").read_text().strip()), folder.resolve())
+                    calls = (tools / "calls").read_text().split("\n")
+                    self.assertEqual(calls[0], "-b")
+                    self.assertEqual(calls[1], "bench.cir")
+                    self.assertEqual(calls[2:], [*lines, ""])
+
+    def test_preflight_rejects_bad_arguments_before_looking_up_the_pdk(self):
+        preflight, parser = ngspice_screen.preflight, Mock()
+        pinned = dict.fromkeys(MODEL_FILES)
+        parser.error.side_effect = SystemExit
+        with (
+            patch("shutil.which", return_value=TOOLS_NGSPICE),
+            patch("subprocess.check_output", return_value=BANNER_46) as version,
+            patch.object(ngspice_screen.pdk, "find_pdk") as find_pdk,
+            self.assertRaises(SystemExit),
+        ):
+            preflight(parser, 0, pinned)
+        find_pdk.assert_not_called()
+        version.assert_not_called()
+        parser.error.assert_called_once_with("--jobs must be positive")
+        for which, banner in ((None, BANNER_46), (TOOLS_NGSPICE, BANNER_47)):
+            with self.subTest(which=which, banner=banner):
+                parser.reset_mock()
+                with (
+                    patch("shutil.which", return_value=which),
+                    patch("subprocess.check_output", return_value=banner) as version,
+                    patch.object(ngspice_screen.pdk, "find_pdk") as find_pdk,
+                    self.assertRaises(SystemExit),
+                ):
+                    preflight(parser, 1, pinned)
+                find_pdk.assert_not_called()
+                parser.error.assert_called_once_with("Install ngspice 46 on PATH")
+                self.assertEqual(version.call_count, int(which is not None))
+
+    def test_preflight_pins_ngspice_46_and_the_model_hashes(self):
+        preflight, parser = ngspice_screen.preflight, Mock()
+        parser.error.side_effect = SystemExit
+        with tempfile.TemporaryDirectory() as temp:
+            models = Path(temp)
+            hashes = {}
+            for name in MODEL_FILES:
+                (models / name).write_text(name)
+                hashes[name] = hashlib.sha256((models / name).read_bytes()).hexdigest()
+            install = Mock(model_lib=models / "sm141064.ngspice")
+            with (
+                patch.object(ngspice_screen.pdk, "find_pdk", return_value=install),
+                patch("shutil.which", return_value=TOOLS_NGSPICE),
+                patch("subprocess.check_output", return_value=BANNER_46),
+            ):
+                self.assertEqual(preflight(parser, 2, hashes), (models, TOOLS_NGSPICE))
+                (models / sorted(hashes)[0]).write_text("drifted")
+                with self.assertRaises(SystemExit):
+                    preflight(parser, 1, hashes)
+                parser.error.assert_called_once_with("The installed GF180 models differ from open_pdks f6eeac7d")
 
 
 if __name__ == "__main__":
