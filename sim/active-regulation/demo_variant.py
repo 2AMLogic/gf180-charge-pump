@@ -324,8 +324,11 @@ def gds_bbox(path):
                     origins = [pts[0]]
                     if e["kind"] == aref:
                         cols, rows = e["colrow"]
-                        origins = [(pts[0][0] + c * pts[1][0] + q * pts[2][0],
-                                    pts[0][1] + c * pts[1][1] + q * pts[2][1])
+                        # GDSII: points 2 and 3 are the displaced reference points
+                        # origin + cols*col_step and origin + rows*row_step.
+                        cx, cy = ((pts[1][0] - pts[0][0]) / cols, (pts[1][1] - pts[0][1]) / cols)
+                        rx, ry = ((pts[2][0] - pts[0][0]) / rows, (pts[2][1] - pts[0][1]) / rows)
+                        origins = [(pts[0][0] + c * cx + q * rx, pts[0][1] + c * cy + q * ry)
                                    for c in range(cols) for q in range(rows)]
                     for ox, oy in origins:
                         for px, py in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
@@ -690,7 +693,12 @@ def build_report():
             "guard_ring": GUARD_RING, "asig_5p0": ASIG_5P0,
         },
         "not_public": NOT_PUBLIC,
-        "assumptions": ASSUME,
+        "assumptions": {
+            **ASSUME,
+            # Option 3 and 4 flying path: the S2 R_SSL term uses the on-die-equivalent capacitance
+            # of the removed flying bank; no larger discrete part is assumed (biases against off-die).
+            "ext_cfly_pf": r(capacitance_pf({40: math.ceil(112 * k)}), 3),
+        },
         "scaled_devices": scaled_instances(),
         "measured_anchors": anchors,
         "shuttle_floor": floor,

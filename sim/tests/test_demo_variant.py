@@ -25,8 +25,13 @@ ROWS = ("S2", "S4", "S5", "S8")
 OPTION_ORDER = ["on_die", "ext_reservoir", "ext_flying", "ext_both"]
 
 
+# GDSII record kind -> data type code (0 none, 1 bit array, 2 int16, 3 int32, 5 real8, 6 ascii)
+GDS_DATATYPE = {0x00: 2, 0x01: 2, 0x02: 6, 0x03: 5, 0x05: 2, 0x06: 6, 0x0D: 2, 0x0E: 2,
+                0x0F: 3, 0x10: 3, 0x12: 6, 0x13: 2, 0x1A: 1, 0x21: 2}
+
+
 def gds_record(kind, body=b""):
-    return struct.pack(">HBB", len(body) + 4, kind, 0) + body
+    return struct.pack(">HBB", len(body) + 4, kind, GDS_DATATYPE.get(kind, 0)) + body
 
 
 def gds_real8(value):
@@ -45,18 +50,19 @@ def synthetic_gds(path):
     def xy(*pts):
         return gds_record(0x10, struct.pack(f">{len(pts)}i", *pts))
 
-    header = gds_record(0x00, struct.pack(">Hi", 600, 0)) + gds_record(0x01, b"\0" * 12)
+    header = gds_record(0x00, struct.pack(">H", 600)) + gds_record(0x01, b"\0" * 24)
     header += gds_record(0x02, b"LIB\0") + gds_record(0x03, gds_real8(0.001) + gds_real8(1e-9))
-    child = gds_record(0x05, b"\0" * 12) + gds_record(0x06, b"CHILD\0")
+    child = gds_record(0x05, b"\0" * 24) + gds_record(0x06, b"CHILD\0")
     child += gds_record(0x08) + gds_record(0x0D, struct.pack(">i", 1)) + gds_record(0x0E, struct.pack(">i", 0))
     child += xy(0, 0, 1000, 0, 1000, 1000, 0, 1000, 0, 0) + gds_record(0x11) + gds_record(0x07)
-    top = gds_record(0x05, b"\0" * 12) + gds_record(0x06, b"TOP\0")
+    top = gds_record(0x05, b"\0" * 24) + gds_record(0x06, b"TOP\0")
     top += gds_record(0x0A) + gds_record(0x12, b"CHILD\0") + xy(0, 0) + gds_record(0x11)
-    top += gds_record(0x0A) + gds_record(0x1A, struct.pack(">H", 0x8000)) + gds_record(0x12, b"CHILD\0")
-    top += gds_record(0x10, struct.pack(">4i", 5000, 0, 0, 0)) + gds_record(0x11)
+    top += gds_record(0x0A) + gds_record(0x12, b"CHILD\0") + gds_record(0x1A, struct.pack(">H", 0x8000))
+    top += gds_record(0x10, struct.pack(">2i", 5000, 0)) + gds_record(0x11)
     top += gds_record(0x0B) + gds_record(0x12, b"CHILD\0") + gds_record(0x13, struct.pack(">hh", 2, 2))
-    top += gds_record(0x10, struct.pack(">6i", 0, 5000, 2000, 0, 0, 2000)) + gds_record(0x11)
-    top += gds_record(0x09) + gds_record(0x0F, struct.pack(">i", 200)) + gds_record(0x21, struct.pack(">h", 1))
+    top += gds_record(0x10, struct.pack(">6i", 0, 5000, 4000, 5000, 0, 11000)) + gds_record(0x11)
+    top += gds_record(0x09) + gds_record(0x0D, struct.pack(">h", 1)) + gds_record(0x0E, struct.pack(">h", 0))
+    top += gds_record(0x21, struct.pack(">h", 2)) + gds_record(0x0F, struct.pack(">i", 200))
     top += xy(-5000, -5000, -5000, -3000) + gds_record(0x11) + gds_record(0x07)
     path.write_bytes(header + child + top + gds_record(0x04))
 
@@ -126,7 +132,8 @@ class DemoVariant(unittest.TestCase):
             synthetic_gds(path)
             dbu, top, bbox, cells = PRODUCER["gds_bbox"](path)
         self.assertEqual((top, cells), ("TOP", {"CHILD": 1, "TOP": 4}))
-        self.assertEqual(bbox, (-5100, -5100, 6000, 8000))
+        # Same bbox KLayout (RBA Layout#read, top.bbox) reports for this file; the fixture is valid GDSII.
+        self.assertEqual(bbox, (-5100, -5100, 6000, 9000))
         self.assertEqual(dbu, 0.001)
 
     def test_shuttle_floor_matches_the_pinned_slot_file(self):

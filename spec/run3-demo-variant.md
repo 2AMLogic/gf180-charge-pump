@@ -108,7 +108,11 @@ allowance is first-order throughout: finger pitch 3.0 µm (0.28 µm), 4.3 µm
 plus 30 µm² per resistor, 400 µm² per vertical PNP, and a 35 % placement
 utilization. The same model gives the baseline coupon plus active allowance as
 0.543934 mm² before any ring or placement overhead, above the withdrawn
-0.50 mm², which agrees with the EE key's S7 finding on PR #6.
+0.50 mm². That exceedance comes from this record's own overhead model (the
+PCell-pitch coupon, 0.0888 mm² above plate area, plus the active allowance). The
+EE review on PR #6 found S7 `insufficient-evidence` for the stated 15 mA
+extension only: its 10 mA arithmetic left 0.14328 mm² of headroom inside
+0.50 mm² and did not find the 10 mA baseline over it.
 
 The demo core occupies 8.5 % of the `slot_0p5x0p5` core. The slot is not the
 constraint: the fixed frame alone (56 pads at 75 × 350 µm, 1.470000 mm², plus
@@ -180,7 +184,16 @@ release peak. The ripple model is `I/(2 f_sw C_eff)` plus the delivery-edge
 spike `I_peak |Z_C ∥ 2π f_edge ESL|`, with `C_eff = C_on + 1/(ω² ESL)` for an
 off-die reservoir; their sum is scaled by the ratio that reproduces the
 recorded 40.19 mV at the baseline. Assumed: 3 nH and 0.1 Ω per bond path,
-0.3 ns delivery edge, 2× peak current, 1 nF external reservoir.
+0.3 ns delivery edge, 2× peak current, 1 nF external reservoir. The external
+flying capacitor is **not** given a discrete value: options 3 and 4 evaluate
+`R_SSL` and the capacitive ripple with the on-die-equivalent capacitance of the
+removed flying bank (`assumptions.ext_cfly_pf` = 34.4 pF at the demo scale,
+12 scaled units), so the "unchanged" S2/S5 entries for option 3 are that
+assumption, not a modelled result. A real discrete flying capacitor would be
+larger, cut `R_SSL` and the capacitive ripple, and so this biases the comparison
+**against** the off-die option. The recommendation does not depend on it: the
+5.945 V boosted-plate blocker and 0.105000 mm² of pads against 0.031623 mm² of
+core hold for any external capacitance.
 
 | Row | 1. All on-die | 2. Off-die reservoir | 3. Off-die flying | 4. Both off-die |
 |---|---|---|---|---|
@@ -193,8 +206,9 @@ recorded 40.19 mV at the baseline. Assumed: 3 nH and 0.1 Ω per bond path,
 Reading, at the demo scale: an external reservoir costs S4 margin (1.7 µs
 instead of 0.19 µs, still inside 10 µs), improves S5 and S8 on paper, and
 costs a pad cell larger than the five on-die units it removes (0.026250 mm²
-against 0.008989 mm²) plus the DVDD ≥ 5.5 V ring. External flying capacitors
-save 0.021573 mm² of core and cost 0.105000 mm² of pads, lower the floor, and
+against 0.008989 mm² of at-pitch plate area, 0.012941 mm² of core) plus the
+DVDD ≥ 5.5 V ring. External flying capacitors save 0.031623 mm² of core
+(0.021573 mm² of that is at-pitch plate area) and cost 0.105000 mm² of pads, lower the floor, and
 cannot be brought off the foundry 3.3 V ring at all. The S8 release peak on
 option 1 is the recorded miss carried over, 4.68 mV at 10 mA and 0.24 mV at 1 mA
 after unit rounding; it needs the shunt re-centering already open on PR #6.

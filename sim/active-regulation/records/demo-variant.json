@@ -334,7 +334,8 @@
     "delivery_edge_ns": 0.3,
     "delivery_peak_factor": 2.0,
     "s7_margin": 1.25,
-    "s7_step_mm2": 0.05
+    "s7_step_mm2": 0.05,
+    "ext_cfly_pf": 34.387
   },
   "scaled_devices": {
     "clock_drivers": {
