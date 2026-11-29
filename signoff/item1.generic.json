@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 1,
+  "summary": "T1 item 1 (Design sources): 3/3 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/item1.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 3,
+    "passed_count": 3,
+    "checks": [
+      {
+        "check": "present",
+        "role": "source",
+        "path": "design/generate_netlist.py",
+        "passed": true,
+        "content_hash": "sha256:b7a7afb3b407c99ed9c9825b6c0e4376e7cdc718d027d397a3a447092623347e"
+      },
+      {
+        "check": "present",
+        "role": "derived",
+        "path": "design/charge_pump.spice",
+        "passed": true,
+        "content_hash": "sha256:90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5"
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "design/charge_pump.spice",
+        "generator": "python3 design/generate_netlist.py",
+        "argv": [
+          "python3",
+          "design/generate_netlist.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klayout_version": null,
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "paths": [
+        {
+          "path": {
+            "path": "design/charge_pump.spice",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5"
+        },
+        {
+          "path": {
+            "path": "design/generate_netlist.py",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:b7a7afb3b407c99ed9c9825b6c0e4376e7cdc718d027d397a3a447092623347e"
+        },
+        {
+          "path": {
+            "path": "signoff/item1.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:723c5d0689035e2d16e38d0f5d634843a50225f2c673bc511e86c1c66a6b1ee5"
+        }
+      ],
+      "content_hash": "sha256:06958e6ba7320f06e45fc303aff19cfff7683c688bb9cb13adad834c38ec4fcf"
+    }
+  }
+}
