@@ -2,6 +2,10 @@
   "block": "gf180-charge-pump",
   "kind": "analog",
   "evidence": {
+    "1": {
+      "file": "signoff/item1.generic.json",
+      "content_hash": "sha256:06958e6ba7320f06e45fc303aff19cfff7683c688bb9cb13adad834c38ec4fcf"
+    },
     "9": {
       "file": "signoff/item9.generic.json",
       "content_hash": "sha256:caf58866a42580211e75b0a5f81aa1200acf55561da8e0e57267d6e55dd859ff"

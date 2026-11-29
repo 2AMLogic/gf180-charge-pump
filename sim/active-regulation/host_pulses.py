@@ -128,7 +128,7 @@ def main():
     args = parser.parse_args()
     if args.log_dir:
         args.log_dir.mkdir(parents=True, exist_ok=True)
-    models, ngspice = preflight(parser, args.jobs)
+    models, ngspice = preflight(parser, args.jobs, MODEL_SHA)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         rows = list(
             pool.map(

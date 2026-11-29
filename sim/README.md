@@ -1,7 +1,9 @@
 # sim
 
 Testbenches and PVT corner results (ngspice). `harness/` is the generic
-sim-harness-core (see `harness/README.md`) plus `harness/pump_evidence.py`.
+sim-harness-core (see `harness/README.md`) plus `harness/pump_evidence.py`
+and `harness/ngspice_screen.py`, the ngspice preflight, runner and parser the
+two screen experiments share.
 
 ## Bench index
 
@@ -29,6 +31,8 @@ device rating (**unconfirmed**; the PDK names these "6.0V" devices and carries n
 start-up time limit.
 
 The [clock and capacitor feasibility experiment](clock-cap-screen/README.md) measures an enabled transistor oscillator, flying-plate and reservoir stress, and a GF180D capacitor packing coupon against proposed S7/S8.
+
+The [topology comparison](topology-compare/compare.py) runs the Dickson candidates against the selected `design/charge_pump.spice` at five sentinel corners (`records/comparison.json`, raw logs in `records/logs/`); it is the evidence behind `design/topology-selection.md`.
 
 ## Records
 

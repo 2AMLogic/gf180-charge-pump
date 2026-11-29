@@ -5,6 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 import itertools
 import json
 import math
+from pathlib import Path
+import tempfile
 
 import screen
 
@@ -108,7 +110,13 @@ def observe(job, models, ngspice, devices):
             ".end",
         ]
     )
-    output = screen.run_spice(lines, ngspice, f"stress transient {job}", "stress.cir")
+    with tempfile.TemporaryDirectory() as work:
+        output = screen.run_spice(
+            "\n".join(lines) + "\n",
+            Path(work),
+            ngspice,
+            label=f"stress transient {job}",
+        )
     required = {"full_t", "release_peak", "hold_min"} | {
         f"t_{a}_{b}_{s}" for a, b in pairs if a != b for s in ("lo", "hi")
     }
@@ -148,7 +156,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
-    models, sim = screen.preflight(parser, args.jobs)
+    models, sim = screen.preflight(parser, args.jobs, screen.MODEL_SHA)
     devices = differences(terminals())
     with ThreadPoolExecutor(args.jobs) as workers:
         rows = list(
