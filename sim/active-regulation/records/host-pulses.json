@@ -42,7 +42,85 @@
         "pulse1_efficiency_pct": 34.972787307272576,
         "pulse10_efficiency_pct": 35.07720559889536,
         "pulse100_efficiency_pct": 35.08798250164748
-      }
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0494964603,
+            "xcompout.xn"
+          ],
+          "gd": [
+            3.0614823046,
+            "xsh.xerr.xp2.xt"
+          ],
+          "gb": [
+            3.0494964603,
+            "xcompout.xn"
+          ],
+          "ds": [
+            3.300097517,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.300097517,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.13580306802,
+            "xcompout.xp"
+          ],
+          "sb": [
+            1.057000187,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            6.618021245e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.195263374,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.149920896,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5630368339,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.144444019,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5630368339,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.8952633743,
+            "xn2.xm"
+          ],
+          "sb": [
+            3.3,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01693579131,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.144444019,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.72641043164,
+        "xref.xout"
+      ]
     },
     {
       "point": "ss/ss/ss/ss/125C/2.97V",
@@ -69,7 +147,85 @@
         "pulse1_efficiency_pct": 59.49225387809213,
         "pulse10_efficiency_pct": 58.71401448141485,
         "pulse100_efficiency_pct": 58.64074672920114
-      }
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9850282733,
+            "xsense.xn"
+          ],
+          "gd": [
+            2.9849447298,
+            "xsense.xn"
+          ],
+          "gb": [
+            2.9850282733,
+            "xsense.xn"
+          ],
+          "ds": [
+            2.9721813162,
+            "xcomp.xn"
+          ],
+          "db": [
+            2.9721813162,
+            "xcomp.xn"
+          ],
+          "db_forward": [
+            0.11503453482,
+            "xcompout.xp"
+          ],
+          "sb": [
+            0.884530933,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            6.02315779e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.724397805,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.566563643,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5960507915,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.3941575425,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5960507915,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.7543978047,
+            "xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01555022659,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.3941575425,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.57101254205,
+        "xref.xout"
+      ]
     },
     {
       "point": "ff/ss/ff/ff/-40C/3.63V",
@@ -96,7 +252,85 @@
         "pulse1_efficiency_pct": 19.412588920025865,
         "pulse10_efficiency_pct": 19.429981670280696,
         "pulse100_efficiency_pct": 19.431873547335883
-      }
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.019034061,
+            "xcompout.xn"
+          ],
+          "gd": [
+            3.3156263899,
+            "xsh.xerr.xp2.xt"
+          ],
+          "gb": [
+            3.019034061,
+            "xcompout.xn"
+          ],
+          "ds": [
+            3.630084195,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.630084195,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.14660411375,
+            "xcompout.xp"
+          ],
+          "sb": [
+            1.292273538,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            6.777022803e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.608309455,
+            "xn1.xm"
+          ],
+          "gd": [
+            3.967259442,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.4987371426,
+            "xn1.xm"
+          ],
+          "ds": [
+            4.9581043284,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.4987371426,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.9783094547,
+            "xn2.xm"
+          ],
+          "sb": [
+            3.63,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01206718571,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.9581043284,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.82798303622,
+        "xref.xout"
+      ]
     }
   ]
 }

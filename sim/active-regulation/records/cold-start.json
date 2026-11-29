@@ -1,0 +1,591 @@
+{
+  "ngspice": 46,
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+  },
+  "core_sha256": "3509f086865b6faf7dfd0ef95e112c9c3315ace89a5bc688ede5bee40ebcf126",
+  "regulator_sha256": "de236a629091538d9f63d1a9d5c5ba707879c2512b10c1745bac72bb4f427a46",
+  "step_ns": 0.2,
+  "pgood_implemented": false,
+  "records": [
+    {
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "discharge_fixture": true,
+      "initial_out_v": 1.91446112e-14,
+      "preedge_out_v": -1.0688141191e-08,
+      "preedge_ref_v": 1.2081194934,
+      "preedge_clamp_a": -1.0688141191e-06,
+      "en_half_s": 1.0010000000021708e-06,
+      "max_recorded_step_ns": 0.20000000000043855,
+      "first_clk_transition_us": 0.005056416428752874,
+      "first_clkb_transition_us": 0.0018002565142872821,
+      "last_band_entry_us": 0.12163524386081023,
+      "zero_load_hold_us": 20.877364756137016,
+      "zero_load_peak_v": 5.0349468831,
+      "load_10ma_min_v": 4.8672503774,
+      "load_10ma_max_v": 5.0157378136,
+      "release_peak_v": 5.1437838665,
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0494752037,
+            "xcompout.xn"
+          ],
+          "gd": [
+            3.0614835679,
+            "xsh.xerr.xp2.xt"
+          ],
+          "gb": [
+            3.0494752037,
+            "xcompout.xn"
+          ],
+          "ds": [
+            3.300098823,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.300098823,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.13752971481,
+            "xcompout.xp"
+          ],
+          "sb": [
+            1.057000186,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            6.47452223e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.195850926,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.149946543,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5625958667,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.1437838665,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5625958667,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.8958509257,
+            "xn2.xm"
+          ],
+          "sb": [
+            3.3,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01685666746,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.1437838665,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.72641044549,
+        "xref.xout"
+      ]
+    },
+    {
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "discharge_fixture": true,
+      "initial_out_v": 3.1061906799e-12,
+      "preedge_out_v": -2.5460885245e-09,
+      "preedge_ref_v": 1.2338699405,
+      "preedge_clamp_a": -2.5460885245e-07,
+      "en_half_s": 1.0009999999769302e-06,
+      "max_recorded_step_ns": 0.20000000000043855,
+      "first_clk_transition_us": 0.0045915979937193995,
+      "first_clkb_transition_us": 0.004313250995072602,
+      "last_band_entry_us": 0.1369028688007387,
+      "zero_load_hold_us": 20.86209713122233,
+      "zero_load_peak_v": 5.1586874333,
+      "load_10ma_min_v": 4.6224843042,
+      "load_10ma_max_v": 5.1037597922,
+      "release_peak_v": 5.3918052861,
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9871055699,
+            "xsense.xn"
+          ],
+          "gd": [
+            2.9870159505,
+            "xsense.xn"
+          ],
+          "gb": [
+            2.9871055699,
+            "xsense.xn"
+          ],
+          "ds": [
+            2.9728471431,
+            "xcomp.xn"
+          ],
+          "db": [
+            2.9728471431,
+            "xcomp.xn"
+          ],
+          "db_forward": [
+            0.12362759868,
+            "xcompout.xp"
+          ],
+          "sb": [
+            0.8845311497,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            7.642922534e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.72153077,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.567253776,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5891303599,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.3918052861,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5891303599,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.7515307704,
+            "xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01978992903,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.3918052861,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.57115186134,
+        "xref.xout"
+      ]
+    },
+    {
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "discharge_fixture": true,
+      "initial_out_v": 4.412474057e-15,
+      "preedge_out_v": -1.220528352e-09,
+      "preedge_ref_v": 1.2214343357,
+      "preedge_clamp_a": -1.220528352e-07,
+      "en_half_s": 1.000999999994653e-06,
+      "max_recorded_step_ns": 0.20000000000043855,
+      "first_clk_transition_us": 0.004186179127904989,
+      "first_clkb_transition_us": 0.0036099757952550203,
+      "last_band_entry_us": 0.18606983939037713,
+      "zero_load_hold_us": 20.81293016061497,
+      "zero_load_peak_v": 5.0894222102,
+      "load_10ma_min_v": 4.8863917571,
+      "load_10ma_max_v": 5.0689089932,
+      "release_peak_v": 5.50468221,
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9594077109,
+            "xcompout.xn"
+          ],
+          "gd": [
+            2.957811662,
+            "xcomp2.xn"
+          ],
+          "gb": [
+            2.9594077109,
+            "xcompout.xn"
+          ],
+          "ds": [
+            2.97009993,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            2.97009993,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.1401545121,
+            "xcompout.xp"
+          ],
+          "sb": [
+            0.7556202749,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            7.248627981e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.862789622,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.703311126,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.6645016066,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.50468221,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.6645016066,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.892789622,
+            "xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01542991588,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.50468221,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.73054458739,
+        "xref.xout"
+      ]
+    },
+    {
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "discharge_fixture": false,
+      "initial_out_v": 8.3529629216e-08,
+      "preedge_out_v": 1.7058948801e-08,
+      "preedge_ref_v": 1.2081193155,
+      "preedge_clamp_a": null,
+      "en_half_s": 1.0010000000277785e-06,
+      "max_recorded_step_ns": 0.20000000000043855,
+      "first_clk_transition_us": 0.0050521613583616,
+      "first_clkb_transition_us": 0.0017963707327837575,
+      "last_band_entry_us": 0.12163496009769043,
+      "zero_load_hold_us": 20.877365039874533,
+      "zero_load_peak_v": 5.0349576673,
+      "load_10ma_min_v": 4.8673067229,
+      "load_10ma_max_v": 5.0157378136,
+      "release_peak_v": 5.143817575,
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0494964603,
+            "xcompout.xn"
+          ],
+          "gd": [
+            3.0614823046,
+            "xsh.xerr.xp2.xt"
+          ],
+          "gb": [
+            3.0494964603,
+            "xcompout.xn"
+          ],
+          "ds": [
+            3.300097517,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.300097517,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.13580306802,
+            "xcompout.xp"
+          ],
+          "sb": [
+            1.057000187,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            6.618021241e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.195263374,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.149949909,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5627964881,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.143817575,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5627964881,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.8952633743,
+            "xn2.xm"
+          ],
+          "sb": [
+            3.3,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01693579131,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.143817575,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.72641043164,
+        "xref.xout"
+      ]
+    },
+    {
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "discharge_fixture": false,
+      "initial_out_v": 1.5077452096e-05,
+      "preedge_out_v": 1.5777349961e-05,
+      "preedge_ref_v": 1.2338699319,
+      "preedge_clamp_a": null,
+      "en_half_s": 1.001000000012102e-06,
+      "max_recorded_step_ns": 0.20000000000043855,
+      "first_clk_transition_us": 0.004590416351369904,
+      "first_clkb_transition_us": 0.004311051027508101,
+      "last_band_entry_us": 0.13689516228158355,
+      "zero_load_hold_us": 20.862104837706315,
+      "zero_load_peak_v": 5.1587059921,
+      "load_10ma_min_v": 4.6224837665,
+      "load_10ma_max_v": 5.1038294646,
+      "release_peak_v": 5.39167676,
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9871055754,
+            "xsense.xn"
+          ],
+          "gd": [
+            2.987015955,
+            "xsense.xn"
+          ],
+          "gb": [
+            2.9871055754,
+            "xsense.xn"
+          ],
+          "ds": [
+            2.972955964,
+            "xcomp.xn"
+          ],
+          "db": [
+            2.972955964,
+            "xcomp.xn"
+          ],
+          "db_forward": [
+            0.1244367148,
+            "xcompout.xp"
+          ],
+          "sb": [
+            0.8845311501,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            7.505743778e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.72139154,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.567251955,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5890619488,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.39167676,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5890619488,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.7513915402,
+            "xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01972975152,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.39167676,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.57115215827,
+        "xref.xout"
+      ]
+    },
+    {
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "discharge_fixture": false,
+      "initial_out_v": 2.3071277761e-08,
+      "preedge_out_v": 5.6998998704e-07,
+      "preedge_ref_v": 1.2214343091,
+      "preedge_clamp_a": null,
+      "en_half_s": 1.0010000000095495e-06,
+      "max_recorded_step_ns": 0.20000000000043855,
+      "first_clk_transition_us": 0.004182790193148219,
+      "first_clkb_transition_us": 0.0036062087542094914,
+      "last_band_entry_us": 0.1860706120483511,
+      "zero_load_hold_us": 20.8129293879421,
+      "zero_load_peak_v": 5.0893419866,
+      "load_10ma_min_v": 4.8863706098,
+      "load_10ma_max_v": 5.0687437215,
+      "release_peak_v": 5.5047090857,
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9594263959,
+            "xcompout.xn"
+          ],
+          "gd": [
+            2.957815704,
+            "xcomp2.xn"
+          ],
+          "gb": [
+            2.9594263959,
+            "xcompout.xn"
+          ],
+          "ds": [
+            2.970100824,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            2.970100824,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.138156891,
+            "xcompout.xp"
+          ],
+          "sb": [
+            0.7556202756,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            7.313186045e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.861827202,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.703328021,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.6645082979,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.5047090857,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.6645082979,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.8918272017,
+            "xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01538802531,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.5047090857,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.7305446233,
+        "xref.xout"
+      ]
+    }
+  ]
+}

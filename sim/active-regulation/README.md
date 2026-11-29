@@ -65,6 +65,8 @@ The [transient runner](host_pulses.py) drives the transistor pump with three con
 
 Across those conditions, 9/9 pulses stay within the proposed loaded voltage range and below or at the release ceiling. The largest final-idle input and shunt power were 250.27 mW and 131.54 mW. The applied load is an ideal current sink representing the host demand. Routing parasitics, electrothermal effects, the actual eFuse program path and the remaining PVT combinations need their own checks.
 
+Each run also retains the greatest excursion of each of the 108 terminal pairs over its complete 119 µs, the same screen as the PVT deck, so the sharpest load edges in the suite carry a terminal-excursion record. The largest thin-oxide terminal pair is 3.63008 V, the largest thick-oxide pair 5.59605 V at slow MOS, 125 °C and 2.97 V, the most forward-biased junction 0.97831 V and the largest PNP base-emitter 0.82798 V at fast MOS, −40 °C and 3.63 V, and the reservoir MIM follows the output to 5.39416 V. All stay inside the PVT envelope. The record and raw logs were regenerated on 2026-11-29 by the screen-enabled runner with ngspice 46; every earlier measurement reproduces the superseded record at `f24d315` exactly.
+
 ## Capacitor floorplan
 
 The GF180D PCell coupon contains 241 squares of 40 µm, one of 26 µm, one of 20 µm and three of 8 µm. All physical MIMs from both schematics are included. The active plate area is 0.386868 mm². Their 19-column placement measures **804.4 × 550.0 µm, or 0.442420 mm²**. The remaining 0.057580 mm² of the 0.50 mm² proposal would have to accommodate the MOS devices, PNPs, resistors, routing, guards and fill. The array is unwired. It has no full-core LVS or current-handling result.
@@ -87,3 +89,27 @@ uv run --no-project --python 3.12 --with 'klayout-tools==0.9.2' --with 'klayout=
 ```
 
 Place native KLayout 0.30.14 on PATH for the DRC command. The coupon generator requires a fresh output path and disables GDS timestamps.
+
+## Enabling the pump with a discharged output
+
+The three measured cases start with stable VIN, EN low, and zero load. A 0.01 Ω test switch discharges the reservoir and opens when EN reaches half of VIN. A control run at each corner uses the circuit's own disabled operating point. The bandgap already measures 1.208–1.234 V before EN in these runs. This setup characterizes enabling the pump with its input supply present. [Six transistor-level results](records/cold-start.json) The record was regenerated on 2026-11-29 by the runner that adds the release window and the terminal screen; its fifteen earlier fields agree with the superseded record at `f24d315` to within 0.2 mV and 9 ps.
+
+| MOS / MIM, temperature, VIN | Last entry into 4.5–5.5 V after EN | In band at zero load until the step | Output on the subsequent 10 mA flat top | Peak in the first microsecond after the release |
+|---|---:|---:|---:|---:|
+| Typical / typical, 25 °C, 3.30 V | 0.12164 µs | 20.877 µs | 4.86725–5.01574 V | 5.14378 V |
+| SS / fast, 125 °C, 2.97 V | 0.13690 µs | 20.862 µs | 4.62248–5.10376 V | 5.39180 V |
+| SS / slow, 25 °C, 2.97 V | 0.18607 µs | 20.813 µs | 4.88639–5.06891 V | 5.50468 V |
+
+Each row uses the discharge fixture. The runner records EN, VIN, VOUT, the reference, both clocks and fixture current, with a maximum 0.2 ns timestep. It interpolates the last out-of-band crossing before load application, measures the remaining continuous hold, and measures the following 1 µs pulse with a 1 ns rising edge, then the maximum VOUT over the first microsecond after the flat top, the same release window as the host pulses. Every run also retains the greatest excursion of each of the 108 terminal pairs over its complete 24 µs, as the PVT deck does, so neither 1 ns-edge bench is exempt from the six-pair screen. The transistor schematic has no PGOOD output to grade. Qualification across the other corners and the PGOOD implementation remain open.
+
+The 1 ns release peaks at **5.50468 V** at SS/slow, 25 °C and 2.97 V, 4.7 mV above the 5.5 V ceiling of proposed S2/S8, where the 100 ns release of the PVT deck reached 5.44194 V. The unforced controls peak within 0.13 mV of their discharged twins (5.14382, 5.39168 and 5.50471 V), so the edge, not the start-up path, sets the peak. This is a measured miss against the proposed ceiling at one corner; the remaining discharged corners are not measured. Across the six runs the largest thin-oxide terminal pair is 3.30010 V, the largest thick-oxide pair 5.66451 V, the most forward-biased junction 0.89585 V and the largest PNP base-emitter 0.73054 V, all inside the PVT envelope, and the reservoir MIM follows the output to 5.50471 V.
+
+Run `python3 sim/active-regulation/cold_start.py --output /tmp/cold-start.json` for these six cases. Add `--full` to measure all 135 discharged corners and the same three unforced controls. The optional `--work DIR` retains the SPICE inputs and individual waveforms for replay. The runner verifies the GF180 models and ngspice 46.
+
+## All 135 MOS, MIM, temperature and supply combinations
+
+The original 65 cases and 70 additional 24 µs transients cover five MOS corners × three MIM density corners × three temperatures × three supply voltages. Resistor and bipolar corners continue to track the MOS corner according to the original bench. The committed netlist, models, transistor probes and 0.2 ns maximum step apply to both sets. Run the additional cases with `python3 sim/active-regulation/screen.py mim-cross --jobs 4`. [Original 65 results](records/pvt.json) · [Additional 70 results](records/mim-cross.json)
+
+At 10 mA the combined loaded range is 4.62248–5.10574 V. The lowest value occurs at SS MOS, fast MIM, 125 °C and 2.97 V. The highest release is 5.44194 V at **25 °C and 2.97 V** with SS MOS/MIM. The no-load qualification therefore needs the lower input and the intermediate temperature as well. The separate adverse resistor and BJT control still gives 4.61299 V.
+
+Across these 135 baseline traces thin-device |GD| reaches 3.61669 V, |DS| reaches 3.63013 V and |DB| reaches 3.64875 V. Against the same 3.3 V thin-device nameplate comparison used above, 90 of 135 traces have at least one terminal pair above 3.3 V. Of those, 45 also exceed 3.63 V. Thick-device |GB| and |DB| reach 5.75772 V against the 6.0 V nameplate. Voltage, gate stress, junction current, EN cold-start and statistical variation remain distinct requirements. These are deterministic schematic transients.

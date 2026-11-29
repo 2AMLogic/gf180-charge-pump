@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import io
 import json
+from itertools import product
 from pathlib import Path
 import runpy
 import sys
@@ -40,6 +41,14 @@ def echo_spice(deck, folder, ngspice, omit=()):
             value = f"{end_time:.10e}" if words[1] == "end_time" else "1.0e+00"
             output.append(f"{words[1]} = {value}")
     return "\n".join(output)
+
+
+def replay_spice(decks, output):
+    """Stand in for run_spice with a saved ngspice log, recording each deck it is handed."""
+    def run(deck, folder, ngspice):
+        decks.append(deck)
+        return output
+    return run
 
 
 class ActiveRegulation(unittest.TestCase):
@@ -117,6 +126,29 @@ class ActiveRegulation(unittest.TestCase):
                 transient(point, Path("/pdk"), "/ngspice")
         self.assertIn(f"Incomplete {point.key()} transient", str(failure.exception))
 
+    def test_transient_deck_saves_and_prints_every_terminal_pair(self):
+        producer = runpy.run_path(str(HERE / "screen.py"))
+        pairs = producer["TerminalPairs"].of(producer["integrated"]())
+        decks = []
+
+        def capture(deck, folder, ngspice):
+            decks.append(deck)
+            return ""
+
+        point = producer["Point"]("typical", "typical", "typical", "typical", 25, 3.3)
+        with patch.dict(producer["transient"].__globals__, {"run_spice": capture}):
+            with self.assertRaises(ValueError):
+                producer["transient"](point, Path("/pdk"), "/ngspice")
+        lines = decks[0].split("\n.control\n")[1].splitlines()
+        saved = {token[2:-1] for token in lines[1].split()[1:] if token.startswith("v(")}
+        self.assertEqual(saved, set(pairs.nodes) | {"clk", "out", "vr", "ref", "vin"})
+        self.assertEqual(lines[-3 - len(pairs.lines):-3], pairs.lines)
+        self.assertEqual(lines[-3:], ["quit", ".endc", ".end"])
+        with patch.dict(producer["transient"].__globals__, {"run_spice": echo_spice}):
+            row = producer["transient"](point, Path("/pdk"), "/ngspice")
+        self.assertEqual(list(row["measurements"]), list(record("smoke")["records"][0]["measurements"]))
+        self.assertEqual(set(row), set(record("smoke")["records"][0]))
+
     def test_shunt_port_probes_parse_through_the_shared_reader(self):
         with patch.object(sys, "path", [str(HERE), *sys.path]):
             bench = runpy.run_path(str(HERE / "impedance.py"))
@@ -172,6 +204,61 @@ class ActiveRegulation(unittest.TestCase):
                     {key: saved[key] for key in required},
                 )
                 self.assertEqual(saved["end_time"], 119e-6)
+
+    def test_host_pulse_decks_and_rows_carry_the_terminal_screen(self):
+        with patch.object(sys, "path", [str(HERE), *sys.path]):
+            bench = runpy.run_path(str(HERE / "host_pulses.py"))
+        data = record("host-pulses")
+        pairs = bench["TerminalPairs"].of(bench["integrated"]())
+        screen = {model: list(group) for model, group in record("smoke")["records"][0]["mos_v"].items()}
+        for point, row in zip(bench["POINTS"], data["records"], strict=True):
+            with self.subTest(point=row["point"]):
+                name = row["point"].replace("/", "_") + ".log.gz"
+                with gzip.open(HERE / "records/host-pulses" / name, "rt") as log:
+                    output = log.read()
+                decks = []
+                with patch.dict(
+                    bench["measure"].__globals__,
+                    {"run_spice": replay_spice(decks, output)},
+                ):
+                    measured = bench["measure"](point, Path("/pdk"), "/ngspice", None)
+                self.assertEqual(json.loads(json.dumps(measured, allow_nan=False)), row)
+                circuit, control = decks[0].split("\n.control\n")
+                self.assertEqual(bench["TerminalPairs"].of(circuit), pairs)
+                lines = control.splitlines()
+                saved = {token[2:-1] for token in lines[1].split()[1:] if token.startswith("v(")}
+                self.assertEqual(saved, set(pairs.nodes) | {"out", "vin"})
+                self.assertEqual(lines[2], "tran 0.2n 119u 0 0.2n")
+                self.assertEqual(lines[-5 - len(pairs.lines):-5], pairs.lines)
+                self.assertEqual(lines[-5:], ["let end_time = vecmax(time)", "print end_time", "quit", ".endc", ".end"])
+                self.assertEqual(set(row), {"point", "measurements", "mos_v", "max_mim_v", "max_pnp_eb_v"})
+                self.assertNotIn("pair0_min", row["measurements"])
+                self.assertEqual(
+                    {model: list(group) for model, group in row["mos_v"].items()}, screen
+                )
+
+    def test_complement_covers_every_named_mos_mim_temperature_and_rail(self):
+        screen = runpy.run_path(str(HERE / "screen.py"))
+        baseline, added = record("pvt"), record("mim-cross")
+        for key in ("ngspice", "model_sha256", "core_sha256", "regulator_sha256", "order"):
+            self.assertEqual(baseline[key], added[key])
+        seen = set()
+        for report, subset in ((baseline, False), (added, True)):
+            expected_points = list(screen["points"](missing_mims=subset))
+            self.assertEqual(
+                [row["point"] for row in report["records"]],
+                [p.key() for p in expected_points],
+            )
+            for p, row in zip(expected_points, report["records"]):
+                point = (p.mos, p.mim, p.temp, p.vin)
+                self.assertNotIn(point, seen)
+                seen.add(point)
+                self.assertEqual(row["measurements"]["end_time"], 24e-6)
+                self.assertEqual(row["step_ns"], 0.2)
+                self.assertFalse(row["supply_ramp"])
+        self.assertEqual(seen, set(product(
+            screen["MOS"], screen["MIM"], screen["TEMPS"], screen["VINS"],
+        )))
 
     def test_integrated_circuit_uses_local_feedback(self):
         producer = runpy.run_path(str(HERE / "screen.py"))

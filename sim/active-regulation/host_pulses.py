@@ -13,12 +13,14 @@ from screen import (
     ORIGINAL,
     REGULATORS,
     Point,
+    TerminalPairs,
     header,
     integrated,
     preflight,
     read_measurements,
     replace_once,
     run_spice,
+    voltage,
 )
 
 
@@ -59,6 +61,7 @@ def measure(point, models, ngspice, log_dir):
     circuit = replace_once(
         integrated(), "iload out 0 pwl(0 0 2u 0 12u 10m 22u 10m 22.1u 0)", load
     )
+    pairs = TerminalPairs.of(circuit)
     measurements.update(
         {
             "before_first_pulse_v": "find v(out) at=1.999u",
@@ -69,7 +72,9 @@ def measure(point, models, ngspice, log_dir):
     commands = [
         ".control",
         "set numdgt=10",
-        "save v(out) v(vin) i(vinput) i(vload) i(vshunt)",
+        "save "
+        + " ".join(voltage(n) for n in sorted(set(pairs.nodes) | {"out", "vin"}))
+        + " i(vinput) i(vload) i(vshunt)",
         "tran 0.2n 119u 0 0.2n",
         "let pin = -v(vin)*i(vinput)",
         "let pout = v(out)*i(vload)",
@@ -78,6 +83,7 @@ def measure(point, models, ngspice, log_dir):
     commands.extend(
         f"meas tran {key} {expression}" for key, expression in measurements.items()
     )
+    commands.extend(pairs.lines)
     commands.extend(
         ["let end_time = vecmax(time)", "print end_time", "quit", ".endc", ".end"]
     )
@@ -90,7 +96,8 @@ def measure(point, models, ngspice, log_dir):
     if log_dir is not None:
         name = point.key().replace("/", "_") + ".log"
         (log_dir / name).write_text(output)
-    observed = read_measurements(output, set(measurements) | {"end_time"})
+    observed = read_measurements(output, set(measurements) | {"end_time"} | pairs.keys)
+    stress = pairs.stress(observed)
     if not math.isclose(observed["end_time"], 119e-6):
         raise ValueError(
             f"Truncated transient at {point.key()}: {observed['end_time']}"
@@ -107,7 +114,7 @@ def measure(point, models, ngspice, log_dir):
                 f"Delivered power disagrees with the 10 mA load at {point.key()}"
             )
         observed[prefix + "efficiency_pct"] = 100 * power / observed[prefix + "pin_w"]
-    return {"point": point.key(), "measurements": observed}
+    return {"point": point.key(), "measurements": observed, **stress}
 
 
 def main():
