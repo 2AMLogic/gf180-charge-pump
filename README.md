@@ -82,18 +82,20 @@ The stretch column lists goals outside that decision.
 | Parameter | Target | Stretch |
 |---|---|---|
 | Input supply | 3.3 V ±10% (2.97–3.63 V) | — |
-| Output voltage at 10 mA load, all PVT corners (≤ 5.5 V with no load) | 5.0 V ±10% (4.5–5.5 V) | programmable 4.0–5.5 V |
+| Output voltage at 10 mA load, all 135 S9 corners (≤ 5.5 V with EN high at no load and 1 ns load release) | 5.0 V ±10% (4.5–5.5 V) | programmable 4.0–5.5 V |
 | Load current at that output | ≥ 10 mA, continuous for ≥ 10 µs | ≥ 20 mA |
-| Enable to output within spec | ≤ 10 µs | ≤ 2 µs |
+| Enable to output within spec | ≤ 10 µs (discharged reservoir, stable input, zero load) | ≤ 2 µs |
 | Output ripple at full load | ≤ 100 mV p-p | ≤ 25 mV p-p |
-| Device stress | gate, drain-source and body-junction differentials within record §4 limits at every corner, transients included | — |
-| Core area (footprint including all capacitors) | ≤ 0.50 mm² (draft 0.25 mm²; see record §3) | ≤ 0.10 mm² |
-| PVT corners | tt/ff/ss/fs/sf × −40/25/125 °C × supply ±10% | — |
+| Device stress | instantaneous MOS `|Vgs|`, `|Vgd|`, `|Vgb|`, `|Vds|`, and reverse `Vdb`/`Vsb` ≤ 3.63 V (`*_03v3`) and ≤ 6.0 V (`*_06v0`); forward `Vdb`/`Vsb` ≤ 0.30 V; MIM differential ≤ 6.0 V; PNP reverse `Veb` ≤ 3.63 V across all corners and transients | — |
+| Core area (footprint including all capacitors) | ≤ 0.50 mm² (draft 0.25 mm²; unwired 246-PCell M4/M5 MIM coupon measures 0.442420 mm², leaving 0.057580 mm² unstacked; see record §§2, 3, 5) | ≤ 0.10 mm² |
+| PVT corners | tt/ff/ss/fs/sf MOS × typical/slow/fast MIM × −40/25/125 °C × supply ±10% (135 combinations) | — |
+| Conversion efficiency (10 mA settled pulse, all 135 S9 corners) | reported, not gated (short OTP program-pulse supply, not rated as a continuous converter) | — |
+| Idle supply current (EN high and EN low, I_load = 0, all 135 S9 corners) | reported, not gated (short OTP program-pulse supply, not rated as a continuous converter) | — |
 
 The output and load rows are the program-supply assumptions of the sibling
 [gf180-efuse-otp](https://github.com/2AMLogic/gf180-efuse-otp) (its
 assumptions A1–A3, which have no PDK source). They are inherited as targets
-here, not measured facts. The proposed 0.50 mm² limit gives the current capacitor placement 0.057580 mm² for the rest of the routed core. The 65-case transistor candidate sustains the nominal 10 µs, 10 mA load, while junction stress, input power, mismatch and the routed footprint still require review. The host supports 1–100 µs pulses. [Measurements and acceptance tests](spec/0001-target-spec.md#candidate-measurements-and-remaining-acceptance-tests)
+here, not measured facts. Under the operator-accepted 0.50 mm² budget, the unwired 246-PCell M4/M5 capacitor coupon occupies 0.442420 mm² (0.386868 mm² active plates at 42.4 µm DRC pitch), leaving 0.057580 mm² unstacked for the rest of the routed core. Across all 135 corners the transistor schematic candidate sustains 4.62248–5.10574 V during the 10 µs, 10 mA hold (40.19 mV worst ripple), while failing S6 (0.75006–0.97838 V 6 V forward drain-body bias in 135/135 cases and 3.63013/3.64875 V 3.3 V DS/DB in 45/135 cases) and S8 (5.50468 V discharged / 5.50471 V unforced peak on a 1 ns load release). Mismatch, EN-low standby shutoff, PGOOD and a compliant routed core remain open. The host supports 1–100 µs pulses. [Measurements and acceptance tests](spec/0001-target-spec.md#candidate-measurements-and-remaining-acceptance-tests)
 
 Issue #1 takes this target spec through review. A separate EE reviewer and a
 separate market reviewer, neither the author of the PR or of the design, read centrally pinned
