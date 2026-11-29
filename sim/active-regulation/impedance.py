@@ -91,7 +91,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
-    models, ngspice = screen.preflight(parser, args.jobs)
+    models, ngspice = screen.preflight(parser, args.jobs, screen.MODEL_SHA)
     points = [
         p
         for p in screen.points()
