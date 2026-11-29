@@ -109,7 +109,7 @@ def main():
     parser.add_argument("--work", type=Path, help="Keep or reuse complete traces with the same generated deck")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    models, engine = preflight(parser, args.jobs)
+    models, engine = preflight(parser, args.jobs, MODEL_SHA)
     points = PILOT
     if args.full:
         points = []

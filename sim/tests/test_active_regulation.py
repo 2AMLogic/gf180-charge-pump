@@ -383,11 +383,9 @@ class ActiveRegulation(unittest.TestCase):
             patch.object(producer["pdk"], "find_pdk") as find_pdk,
             self.assertRaises(SystemExit),
         ):
-            producer["preflight"](parser, 0)
+            producer["preflight"](parser, 0, producer["MODEL_SHA"])
         find_pdk.assert_not_called()
-        parser.error.assert_called_once_with(
-            "Use ngspice 46 and a positive worker count"
-        )
+        parser.error.assert_called_once_with("--jobs must be positive")
 
     def test_preflight_pins_ngspice_46_and_the_model_hashes(self):
         producer = runpy.run_path(str(HERE / "screen.py"))
@@ -404,10 +402,9 @@ class ActiveRegulation(unittest.TestCase):
             with (
                 patch.object(producer["pdk"], "find_pdk", return_value=install),
                 patch("shutil.which", return_value=TOOLS_NGSPICE),
-                patch.dict(preflight.__globals__, {"MODEL_SHA": hashes}),
             ):
                 with patch("subprocess.check_output", return_value=BANNER_46):
-                    self.assertEqual(preflight(Mock(), 2), (models, TOOLS_NGSPICE))
+                    self.assertEqual(preflight(Mock(), 2, hashes), (models, TOOLS_NGSPICE))
                 for which, banner in ((None, BANNER_46), (TOOLS_NGSPICE, BANNER_47)):
                     with self.subTest(which=which, banner=banner):
                         with (
@@ -415,18 +412,16 @@ class ActiveRegulation(unittest.TestCase):
                             patch("subprocess.check_output", return_value=banner),
                             self.assertRaises(SystemExit),
                         ):
-                            preflight(parser, 1)
-                        parser.error.assert_called_with(
-                            "Use ngspice 46 and a positive worker count"
-                        )
+                            preflight(parser, 1, hashes)
+                        parser.error.assert_called_with("Install ngspice 46 on PATH")
                 (models / sorted(hashes)[0]).write_text("drifted")
                 with (
                     patch("subprocess.check_output", return_value=BANNER_46),
                     self.assertRaises(SystemExit),
                 ):
-                    preflight(parser, 1)
+                    preflight(parser, 1, hashes)
                 parser.error.assert_called_with(
-                    "GF180D model hashes differ from the pinned parent"
+                    "The installed GF180 models differ from open_pdks f6eeac7d"
                 )
 
     def test_runners_reject_bad_arguments_before_looking_up_the_pdk(self):
@@ -451,6 +446,4 @@ class ActiveRegulation(unittest.TestCase):
                     self.assertRaises(SystemExit),
                 ):
                     main()
-                self.assertIn(
-                    "Use ngspice 46 and a positive worker count", usage.getvalue()
-                )
+                self.assertIn("--jobs must be positive", usage.getvalue())
