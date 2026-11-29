@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import io
 import json
+from itertools import product
 from pathlib import Path
 import runpy
 import sys
@@ -172,6 +173,29 @@ class ActiveRegulation(unittest.TestCase):
                     {key: saved[key] for key in required},
                 )
                 self.assertEqual(saved["end_time"], 119e-6)
+
+    def test_complement_covers_every_named_mos_mim_temperature_and_rail(self):
+        screen = runpy.run_path(str(HERE / "screen.py"))
+        baseline, added = record("pvt"), record("mim-cross")
+        for key in ("ngspice", "model_sha256", "core_sha256", "regulator_sha256", "order"):
+            self.assertEqual(baseline[key], added[key])
+        seen = set()
+        for report, subset in ((baseline, False), (added, True)):
+            expected_points = list(screen["points"](missing_mims=subset))
+            self.assertEqual(
+                [row["point"] for row in report["records"]],
+                [p.key() for p in expected_points],
+            )
+            for p, row in zip(expected_points, report["records"]):
+                point = (p.mos, p.mim, p.temp, p.vin)
+                self.assertNotIn(point, seen)
+                seen.add(point)
+                self.assertEqual(row["measurements"]["end_time"], 24e-6)
+                self.assertEqual(row["step_ns"], 0.2)
+                self.assertFalse(row["supply_ramp"])
+        self.assertEqual(seen, set(product(
+            screen["MOS"], screen["MIM"], screen["TEMPS"], screen["VINS"],
+        )))
 
     def test_integrated_circuit_uses_local_feedback(self):
         producer = runpy.run_path(str(HERE / "screen.py"))
