@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 1,
+  "description": "Selected charge-pump design: the editable generator and the SPICE netlist derived from it. The freshness check regenerates the netlist in memory and exits non-zero on any byte drift. Selection record design/topology-selection.md; comparison evidence sim/topology-compare/records/comparison.json. Models: gf180mcuD, open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 (sim/pdk.json), ngspice.",
+  "sources": [
+    "design/generate_netlist.py"
+  ],
+  "derived": [
+    {
+      "path": "design/charge_pump.spice",
+      "generator": "python3 design/generate_netlist.py",
+      "check": {
+        "argv": [
+          "python3",
+          "design/generate_netlist.py",
+          "--check"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,4289 @@
+{
+  "schema_version": 1,
+  "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
+  "spec": {
+    "source": "PR #6 spec/0001-target-spec.md @ 06ee017 (proposed rows)",
+    "band_v": [
+      4.5,
+      5.5
+    ],
+    "ripple_max_v": 0.1,
+    "startup_max_s": 1e-05,
+    "s6_bounds_v": {
+      "03v3": 3.63,
+      "06v0": 6.0,
+      "forward": 0.3,
+      "mim": 6.0,
+      "pnp_reverse": 3.63
+    }
+  },
+  "environment": {
+    "engine": "ngspice-47",
+    "pdk": {
+      "variant": "gf180mcuD",
+      "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "model_sha256": {
+        "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+        "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+        "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+        "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+      },
+      "note": "model hashes verified on the submitting host; the fleet image is selected by models.pdk and the runner did not report its model hashes"
+    },
+    "backend": "klt sim deck list on the batch fleet (--wait-for-capacity 600, 4 decks per job)",
+    "fleet": {
+      "provider": "aws-batch-fleet",
+      "image_profile": "sim",
+      "job_ids": [
+        "klt-sim-83676a99ed18",
+        "klt-sim-016b348688d6",
+        "klt-sim-dd0d4d4b9e78",
+        "klt-sim-53f10cb06dad",
+        "klt-sim-665f5a118365",
+        "klt-sim-395fe634b405",
+        "klt-sim-9d58dac20783"
+      ],
+      "instance_types": [],
+      "runner_klt_version": "0.9.0",
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "runner_hash_unavailable"
+      }
+    }
+  },
+  "timeline": {
+    "en_edge_s": [
+      1e-07,
+      1.02e-07
+    ],
+    "load_on_s": 1e-05,
+    "load_off_s": 2e-05,
+    "tstop_s": 2.4e-05,
+    "idle_window_s": [
+      2e-06,
+      1e-05
+    ],
+    "settle_window_s": [
+      1.8e-05,
+      2e-05
+    ],
+    "release_window_s": [
+      2.0001e-05,
+      2.1e-05
+    ],
+    "post_window_s": [
+      2.1e-05,
+      2.4e-05
+    ]
+  },
+  "pgood_timeline": {
+    "tstop_s": 0.0046,
+    "ramp_s": [
+      0.0005,
+      0.0025,
+      0.0026,
+      0.0046
+    ],
+    "peak_v": 6.0,
+    "step_s": 5e-07
+  },
+  "load_ma": 10.0,
+  "step_ns": 0.2,
+  "sentinels": {
+    "nominal": "typical/typical/typical/typical/25C/3.30V",
+    "low_line": "ss/ff/ss/ss/125C/2.97V",
+    "release": "ss/ss/ss/ss/25C/2.97V",
+    "high_cold": "ff/ff/ff/ff/-40C/3.63V",
+    "high_hot": "sf/ss/typical/typical/125C/3.63V"
+  },
+  "candidates": {
+    "dickson1": "1-stage MOS-diode Dickson doubler, two interleaved cells on clka/clkb, 56-unit flying bank per cell, four 60 um x10 diode-connected nfet_06v0",
+    "dickson2": "2-stage MOS-diode Dickson, two interleaved chains with alternating clocks, 28-unit flying banks, six 40 um x10 diode-connected nfet_06v0",
+    "cross_coupled": "selected design design/charge_pump.spice: cross-coupled doubler, 56 + 56 flying and 109 reservoir units, 40 um x10 nfet_06v0 and 80 um x10 pfet_06v0 switches",
+    "pgood_dc": "PGOOD comparator alone (bandgap, driver-rail LDO, pgood) under a slow VOUT ramp"
+  },
+  "inputs": {
+    "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
+    "compare_sha256": "6fa445659565b0ae9d6b848e3987ee6bbf2046846ada44d372181acea7fea5a6",
+    "model_sha256": {
+      "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+      "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+      "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+    }
+  },
+  "baseline": {
+    "low_line": {
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "ramp_and_hold_min_v": 4.63193,
+      "hold_min_v": 4.62248,
+      "hold_max_v": 4.66267,
+      "release_100ns_peak_v": 5.41707,
+      "thin_oxide_max_v": 2.9871055755,
+      "forward_db_max_v": 0.7513915405
+    },
+    "release": {
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "ramp_and_hold_min_v": 4.99828,
+      "hold_min_v": 4.99406,
+      "hold_max_v": 5.02394,
+      "release_100ns_peak_v": 5.44194,
+      "thin_oxide_max_v": 2.970100824,
+      "forward_db_max_v": 0.8918272017
+    },
+    "high_cold": {
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "ramp_and_hold_min_v": 4.84372,
+      "hold_min_v": 4.84392,
+      "hold_max_v": 4.87759,
+      "release_100ns_peak_v": 4.90319,
+      "thin_oxide_max_v": 3.630109791,
+      "forward_db_max_v": 0.9746801557
+    },
+    "high_hot": {
+      "point": "sf/ss/typical/typical/125C/3.63V",
+      "ramp_and_hold_min_v": 4.99212,
+      "hold_min_v": 4.99223,
+      "hold_max_v": 5.02139,
+      "release_100ns_peak_v": 5.13255,
+      "thin_oxide_max_v": 3.6487504937,
+      "forward_db_max_v": 0.7548040502
+    }
+  },
+  "records": [
+    {
+      "id": "dickson1-nominal",
+      "candidate": "dickson1",
+      "sentinel": "nominal",
+      "variant": "shunt",
+      "point": "typical/typical/typical/typical/25C/3.30V",
+      "deck_sha256": "5a78f4ac2b933aae9bd34b6649efa5c6c287089cb571ba8e913f5dfa87395cbe",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 3.43522,
+        "idle_max": 3.43838,
+        "idle_pgood_min": -0.0038007,
+        "pgood_high": 0.00153335,
+        "ref_v": 1.20812,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.00954558,
+        "all_max": 3.43838,
+        "hold_min": 2.46689,
+        "hold_max": 3.42293,
+        "hold_pgood_min": -0.00372472,
+        "settled_min": 2.46689,
+        "settled_max": 2.4777,
+        "ripple_pp": 0.010813,
+        "loaded_input_a": 0.0289749,
+        "twenty_clka": 9.337e-08,
+        "twenty_clkb": 9.33698e-08,
+        "release_min": 2.48875,
+        "release_max": 3.42819,
+        "post_min": 3.42628,
+        "post_max": 3.43836,
+        "post_input_a": 0.00954648,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.1038222533,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.093078641,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.1038222533,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.1038222533,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.1038222533,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.13731925225,
+            "xdut.xpg.xp2.xt"
+          ],
+          "sb": [
+            1.057000018,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.03351206287,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.3,
+            "xdut.xosc.xnand2.xm"
+          ],
+          "gd": [
+            3.363704016,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.0072464155,
+            "xdut.xda2.xm"
+          ],
+          "ds": [
+            3.438379458,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.0072464155,
+            "xdut.xda2.xm"
+          ],
+          "db_forward": [
+            0.31641717089,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            5.0072464155,
+            "xdut.xda1.xm"
+          ],
+          "sb_forward": [
+            0.0146240928,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        3.438379458,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.72640143095,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6717355816,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.31641717089,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.031500414,
+        "eta_pct": 25.85618252454031,
+        "fclk_mhz": 214.20156367141482,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "e1b7ac32cd014d20e4c6c9060e8a91cc67a315c98d12006a2ce5044ee3367361",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson1-low_line",
+      "candidate": "dickson1",
+      "sentinel": "low_line",
+      "variant": "shunt",
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "deck_sha256": "e3069d02bcad40db18b63ddafb037599840ea1ceac05040a997c17e4376d403f",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 3.08846,
+        "idle_max": 3.09478,
+        "idle_pgood_min": -0.00289947,
+        "pgood_high": 0.00188877,
+        "ref_v": 1.23387,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.00647827,
+        "all_max": 3.09478,
+        "hold_min": 1.84079,
+        "hold_max": 3.07745,
+        "hold_pgood_min": -0.00290628,
+        "settled_min": 1.84079,
+        "settled_max": 1.85932,
+        "ripple_pp": 0.0185362,
+        "loaded_input_a": 0.0258316,
+        "twenty_clka": 1.41347e-07,
+        "twenty_clkb": 1.41347e-07,
+        "release_min": 1.87213,
+        "release_max": 3.07389,
+        "post_min": 3.07154,
+        "post_max": 3.09471,
+        "post_input_a": 0.00647724,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9870320414,
+            "xdut.xosc.xsense.xn"
+          ],
+          "gd": [
+            2.9869422676,
+            "xdut.xosc.xsense.xn"
+          ],
+          "gb": [
+            2.9870320414,
+            "xdut.xosc.xsense.xn"
+          ],
+          "ds": [
+            3.070203133,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.070203133,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.1366994296,
+            "xdut.xpg.xp2.xt"
+          ],
+          "sb": [
+            0.8845308826,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.08117924446,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            2.9870320414,
+            "xdut.xosc.xring1.xn.xm"
+          ],
+          "gd": [
+            3.061284047,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            4.6403959153,
+            "xdut.xda2.xm"
+          ],
+          "ds": [
+            3.0947761643,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            4.6403959153,
+            "xdut.xda2.xm"
+          ],
+          "db_forward": [
+            0.32902071873,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            4.6403959153,
+            "xdut.xda1.xm"
+          ],
+          "sb_forward": [
+            0.01541793981,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        3.0947761643,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.57103190131,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.4985087507,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.32902071873,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.019240461900000002,
+        "eta_pct": 24.114423474122447,
+        "fclk_mhz": 141.49575159005852,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "79cd29be474afc56102ce1dcbc2710eaacfd42b50afaf2020cc88e8f8fcdf86d",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson1-release",
+      "candidate": "dickson1",
+      "sentinel": "release",
+      "variant": "shunt",
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "deck_sha256": "5c1ea720197ba451707caf6882976b4fe0e94d58094152114cb0ecba783f2042",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 2.97846,
+        "idle_max": 2.98469,
+        "idle_pgood_min": -0.00267958,
+        "pgood_high": 0.00130867,
+        "ref_v": 1.22143,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.00635155,
+        "all_max": 2.98469,
+        "hold_min": 1.93022,
+        "hold_max": 2.97035,
+        "hold_pgood_min": -0.00268546,
+        "settled_min": 1.94446,
+        "settled_max": 1.95737,
+        "ripple_pp": 0.0129134,
+        "loaded_input_a": 0.0258873,
+        "twenty_clka": 1.34747e-07,
+        "twenty_clkb": 1.34747e-07,
+        "release_min": 1.97035,
+        "release_max": 2.96723,
+        "post_min": 2.96529,
+        "post_max": 2.98461,
+        "post_input_a": 0.00635317,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9812074742,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gd": [
+            2.9811841849,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            2.9812074742,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "ds": [
+            3.080735477,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.080735477,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.1517516937,
+            "xdut.xsh.xerr.xn2.xt"
+          ],
+          "sb": [
+            0.755620099,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.1164675844,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            2.973383748,
+            "xdut.xosc.xring1.xp.xm"
+          ],
+          "gd": [
+            2.9968697751,
+            "xdut.xosc.xpand2.xm"
+          ],
+          "gb": [
+            4.5804136734,
+            "xdut.xda2.xm"
+          ],
+          "ds": [
+            2.9846906307,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            4.5804136734,
+            "xdut.xda2.xm"
+          ],
+          "db_forward": [
+            0.38193168193,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            4.5804136734,
+            "xdut.xda1.xm"
+          ],
+          "sb_forward": [
+            0.01291139805,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        2.9846906307,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.73052896852,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6762474711,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.38193168193,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.0188641035,
+        "eta_pct": 25.37436261694875,
+        "fclk_mhz": 148.42631004771906,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "8c160648e10ec5e4be9d65be591ce5a84e573193186d7db5c44baf8f2383c3a3",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson1-high_cold",
+      "candidate": "dickson1",
+      "sentinel": "high_cold",
+      "variant": "shunt",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "deck_sha256": "2bc7ffb73e89d0b3442cc4caeacf494bb28a33e6c38efd798ae57997516a4408",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 3.79252,
+        "idle_max": 3.79464,
+        "idle_pgood_min": -0.00391473,
+        "pgood_high": 0.00158212,
+        "ref_v": 1.1855,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.014624,
+        "all_max": 3.79464,
+        "hold_min": 2.98895,
+        "hold_max": 3.77764,
+        "hold_pgood_min": -0.00389379,
+        "settled_min": 2.99193,
+        "settled_max": 3.00068,
+        "ripple_pp": 0.00874632,
+        "loaded_input_a": 0.0339984,
+        "twenty_clka": 5.81936e-08,
+        "twenty_clkb": 5.81936e-08,
+        "release_min": 3.01093,
+        "release_max": 3.79257,
+        "post_min": 3.79058,
+        "post_max": 3.79464,
+        "post_input_a": 0.0146251,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.102306115,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.077304653,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.102306115,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.102306115,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.102306115,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.13762999277,
+            "xdut.xpg.xp2.xt"
+          ],
+          "sb": [
+            1.292273588,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0002244711313,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.63,
+            "xdut.xosc.xnand2.xm"
+          ],
+          "gd": [
+            3.6709604213,
+            "xdut.xosc.xpand2.xm"
+          ],
+          "gb": [
+            5.2984401783,
+            "xdut.xda2.xm"
+          ],
+          "ds": [
+            3.794637446,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.2984401783,
+            "xdut.xda2.xm"
+          ],
+          "db_forward": [
+            0.25279139539,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            5.2984401783,
+            "xdut.xda1.xm"
+          ],
+          "sb_forward": [
+            0.01398935154,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        3.794637446,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.8282164552,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.7848514912,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.05308512,
+        "eta_pct": 24.278447652114437,
+        "fclk_mhz": 343.6804047180446,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": true
+      },
+      "log_sha256": "2ddab3b36c78aafb7afa151262c3d5c6f62eea261802e0168fe27b371f5bebcf",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson1-high_hot",
+      "candidate": "dickson1",
+      "sentinel": "high_hot",
+      "variant": "shunt",
+      "point": "sf/ss/typical/typical/125C/3.63V",
+      "deck_sha256": "9c7ad180ba581db4c26c8e7224747180a4cf49965cf321d9f9fe708c5380c154",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 3.58371,
+        "idle_max": 3.58906,
+        "idle_pgood_min": -0.0044146,
+        "pgood_high": 0.00199036,
+        "ref_v": 1.20936,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.00833682,
+        "all_max": 3.58906,
+        "hold_min": 2.40317,
+        "hold_max": 3.5748,
+        "hold_pgood_min": -0.00439232,
+        "settled_min": 2.40317,
+        "settled_max": 2.41426,
+        "ripple_pp": 0.0110895,
+        "loaded_input_a": 0.0277657,
+        "twenty_clka": 1.21023e-07,
+        "twenty_clkb": 1.21023e-07,
+        "release_min": 2.42378,
+        "release_max": 3.56758,
+        "post_min": 3.56611,
+        "post_max": 3.58901,
+        "post_input_a": 0.00833684,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.1011089746,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.088294776,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.1011089746,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.1011089746,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.1964478055,
+            "xdut.xdrv.xerr.xn2.xt"
+          ],
+          "db_forward": [
+            0.13116831791,
+            "xdut.xpg.xp2.xt"
+          ],
+          "sb": [
+            1.480562282,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0285946455,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.63,
+            "xdut.xosc.xnand2.xm"
+          ],
+          "gd": [
+            3.6630861168,
+            "xdut.xosc.xpand2.xm"
+          ],
+          "gb": [
+            5.2511143844,
+            "xdut.xda2.xm"
+          ],
+          "ds": [
+            3.589060228,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.2511143844,
+            "xdut.xda2.xm"
+          ],
+          "db_forward": [
+            0.29864764622,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            5.2511143844,
+            "xdut.xda1.xm"
+          ],
+          "sb_forward": [
+            0.01336242806,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        3.589060228,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.56413854409,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.4915212579,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.0302626566,
+        "eta_pct": 23.898473700993293,
+        "fclk_mhz": 165.25784355039949,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": true
+      },
+      "log_sha256": "ecab96cbdb8c79bd452bceb30d72df4c05f529b88ff25de98e6854c4ba5d9b30",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson1-release-open_shunt",
+      "candidate": "dickson1",
+      "sentinel": "release",
+      "variant": "open_shunt",
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "deck_sha256": "0090cb8af856d5a9759fb586dc457cdf3ec5acf78396b0ed050448f4f7551140",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 2.97846,
+        "idle_max": 2.98469,
+        "idle_pgood_min": -0.00267958,
+        "pgood_high": 0.00130867,
+        "ref_v": 1.22143,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.00635155,
+        "all_max": 2.98469,
+        "hold_min": 1.93022,
+        "hold_max": 2.97035,
+        "hold_pgood_min": -0.00268546,
+        "settled_min": 1.94446,
+        "settled_max": 1.95737,
+        "ripple_pp": 0.0129134,
+        "loaded_input_a": 0.0258873,
+        "twenty_clka": 1.34747e-07,
+        "twenty_clkb": 1.34747e-07,
+        "release_min": 1.97035,
+        "release_max": 2.96723,
+        "post_min": 2.96529,
+        "post_max": 2.98461,
+        "post_input_a": 0.00635317,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9812074742,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gd": [
+            2.9811841849,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            2.9812074742,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "ds": [
+            3.080735477,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.080735477,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.1517516937,
+            "xdut.xsh.xerr.xn2.xt"
+          ],
+          "sb": [
+            0.755620099,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.1164675844,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            2.973383748,
+            "xdut.xosc.xring1.xp.xm"
+          ],
+          "gd": [
+            2.9968697751,
+            "xdut.xosc.xpand2.xm"
+          ],
+          "gb": [
+            4.5804136734,
+            "xdut.xda2.xm"
+          ],
+          "ds": [
+            2.9846906307,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            4.5804136734,
+            "xdut.xda2.xm"
+          ],
+          "db_forward": [
+            0.38193168193,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            4.5804136734,
+            "xdut.xda1.xm"
+          ],
+          "sb_forward": [
+            0.01291139805,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        2.9846906307,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.73052896852,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6762474711,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.38193168193,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.0188641035,
+        "eta_pct": 25.37436261694875,
+        "fclk_mhz": 148.42631004771906,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "7040851508ed5b8be67cdae12564f1ff3857acbfc0b25ee275b83c8d47f059c8",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson1-high_cold-open_shunt",
+      "candidate": "dickson1",
+      "sentinel": "high_cold",
+      "variant": "open_shunt",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "deck_sha256": "38f92f7e56e09cc40e3ab53826ca3d1f52aa7fd699904293a3674af9a90f5d1b",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 3.79252,
+        "idle_max": 3.79464,
+        "idle_pgood_min": -0.00391473,
+        "pgood_high": 0.00158212,
+        "ref_v": 1.1855,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.014624,
+        "all_max": 3.79464,
+        "hold_min": 2.98895,
+        "hold_max": 3.77764,
+        "hold_pgood_min": -0.00389379,
+        "settled_min": 2.99193,
+        "settled_max": 3.00068,
+        "ripple_pp": 0.00874632,
+        "loaded_input_a": 0.0339984,
+        "twenty_clka": 5.81936e-08,
+        "twenty_clkb": 5.81936e-08,
+        "release_min": 3.01093,
+        "release_max": 3.79257,
+        "post_min": 3.79058,
+        "post_max": 3.79464,
+        "post_input_a": 0.0146251,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.102306115,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.077304653,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.102306115,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.102306115,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.102306115,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.13762999277,
+            "xdut.xpg.xp2.xt"
+          ],
+          "sb": [
+            1.292273588,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0002244711313,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.63,
+            "xdut.xosc.xnand2.xm"
+          ],
+          "gd": [
+            3.6709604213,
+            "xdut.xosc.xpand2.xm"
+          ],
+          "gb": [
+            5.2984401783,
+            "xdut.xda2.xm"
+          ],
+          "ds": [
+            3.794637446,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.2984401783,
+            "xdut.xda2.xm"
+          ],
+          "db_forward": [
+            0.25279139539,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            5.2984401783,
+            "xdut.xda1.xm"
+          ],
+          "sb_forward": [
+            0.01398935154,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        3.794637446,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.8282164552,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.7848514912,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.05308512,
+        "eta_pct": 24.278447652114437,
+        "fclk_mhz": 343.6804047180446,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": true
+      },
+      "log_sha256": "b11794dda49f562e0b0d83a4bd4b9aecf297ac0aa9f15d56255fac64c7bf7a4b",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson2-nominal",
+      "candidate": "dickson2",
+      "sentinel": "nominal",
+      "variant": "shunt",
+      "point": "typical/typical/typical/typical/25C/3.30V",
+      "deck_sha256": "12e21232a3028d8ba7f3870a5d57cd83bda6c0106049cbba8294f75a5aa78c0b",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.58335,
+        "idle_max": 4.59308,
+        "idle_pgood_min": -0.00375721,
+        "pgood_high": 0.00193141,
+        "ref_v": 1.20812,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 8.51185e-07,
+        "t_rise_last": 2.06806e-05,
+        "t_fall_last": 2.06792e-05,
+        "idle_input_a": 0.010258,
+        "all_max": 4.59308,
+        "hold_min": 2.58766,
+        "hold_max": 4.57763,
+        "hold_pgood_min": -0.0037532,
+        "settled_min": 2.58766,
+        "settled_max": 2.59699,
+        "ripple_pp": 0.00932372,
+        "loaded_input_a": 0.0390539,
+        "twenty_clka": 9.34597e-08,
+        "twenty_clkb": 9.34597e-08,
+        "release_min": 2.60189,
+        "release_max": 4.54875,
+        "post_min": 4.54756,
+        "post_max": 4.59294,
+        "post_input_a": 0.0102605,
+        "t_above_5v5": null,
+        "t_pgood": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0735483329,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.056450737,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.0735483329,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.0735483329,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.0735483329,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.20626775107,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.056999949,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.006421240709,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.308060129,
+            "xdut.xdb2.xm"
+          ],
+          "gd": [
+            4.317269423,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            6.3235107969,
+            "xdut.xdb3.xm"
+          ],
+          "ds": [
+            4.5930833132,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            6.3235107969,
+            "xdut.xdb3.xm"
+          ],
+          "db_forward": [
+            0.36494615309,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            6.3235107969,
+            "xdut.xdb2.xm"
+          ],
+          "sb_forward": [
+            0.01799274198,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.5930833132,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.72633842161,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6717356446,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xda2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 6.3008589136,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.3008589136,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.3008589136,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 6.3235107969,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.3235107969,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.3235107969,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.36494615309,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.750185,
+        "idle_power_w": 0.0338514,
+        "eta_pct": 20.114586003011997,
+        "fclk_mhz": 213.9959790155543,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "feaaadebbe4592da5cd62454bb9aaf69c28ff7b5402424bdbd446fee7b45f127",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson2-low_line",
+      "candidate": "dickson2",
+      "sentinel": "low_line",
+      "variant": "shunt",
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "deck_sha256": "a460cfe04f8749359c065a906b0d1ceb31604c83be2cfb7985a75fe5da84c750",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.14766,
+        "idle_max": 4.16623,
+        "idle_pgood_min": -0.00284332,
+        "pgood_high": 0.00231096,
+        "ref_v": 1.23388,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.00702312,
+        "all_max": 4.16623,
+        "hold_min": 1.53122,
+        "hold_max": 4.1491,
+        "hold_pgood_min": -0.00283107,
+        "settled_min": 1.53122,
+        "settled_max": 1.55031,
+        "ripple_pp": 0.019087,
+        "loaded_input_a": 0.0355554,
+        "twenty_clka": 1.445e-07,
+        "twenty_clkb": 1.44499e-07,
+        "release_min": 1.56512,
+        "release_max": 4.08966,
+        "post_min": 4.08921,
+        "post_max": 4.16571,
+        "post_input_a": 0.0070245,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9870315696,
+            "xdut.xosc.xsense.xn"
+          ],
+          "gd": [
+            2.9869418882,
+            "xdut.xosc.xsense.xn"
+          ],
+          "gb": [
+            2.9870315696,
+            "xdut.xosc.xsense.xn"
+          ],
+          "ds": [
+            2.998152785,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            2.998152785,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.19983219977,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            0.8845309793,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.05766653758,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.238569904,
+            "xdut.xda2.xm"
+          ],
+          "gd": [
+            3.998355894,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.9210168408,
+            "xdut.xda3.xm"
+          ],
+          "ds": [
+            4.238569904,
+            "xdut.xda2.xm"
+          ],
+          "db": [
+            5.9210168408,
+            "xdut.xda3.xm"
+          ],
+          "db_forward": [
+            0.39067851111,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            5.9210168408,
+            "xdut.xda2.xm"
+          ],
+          "sb_forward": [
+            0.0203598757,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.1662274973,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.57088923969,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.4985088606,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.39067851111,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.0208586664,
+        "eta_pct": 14.59064148557165,
+        "fclk_mhz": 138.4083044982699,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "b70b5aa7be7b447b60b72dda14de93df7217e2b67ac225d519e31ff81429eb37",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson2-release",
+      "candidate": "dickson2",
+      "sentinel": "release",
+      "variant": "shunt",
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "deck_sha256": "ec45a65dbfcf2d9bfa1c8068a30cbd8f3afdbf605d164a0e91bd8a86ae0ee990",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.036,
+        "idle_max": 4.05454,
+        "idle_pgood_min": -0.00264879,
+        "pgood_high": 0.00159224,
+        "ref_v": 1.22144,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.00683757,
+        "all_max": 4.05454,
+        "hold_min": 1.86184,
+        "hold_max": 4.04037,
+        "hold_pgood_min": -0.00263816,
+        "settled_min": 1.8621,
+        "settled_max": 1.87532,
+        "ripple_pp": 0.0132184,
+        "loaded_input_a": 0.0357143,
+        "twenty_clka": 1.37221e-07,
+        "twenty_clkb": 1.37221e-07,
+        "release_min": 1.88279,
+        "release_max": 3.99209,
+        "post_min": 3.99171,
+        "post_max": 4.05386,
+        "post_input_a": 0.00684491,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9772252483,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gd": [
+            2.9772337291,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            2.9772252483,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "ds": [
+            2.99690082,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            2.99690082,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.20772004672,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            0.7556201033,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.07689489943,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.213605284,
+            "xdut.xda2.xm"
+          ],
+          "gd": [
+            3.952615899,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.8351736101,
+            "xdut.xdb3.xm"
+          ],
+          "ds": [
+            4.213605284,
+            "xdut.xda2.xm"
+          ],
+          "db": [
+            5.8351736101,
+            "xdut.xdb3.xm"
+          ],
+          "db_forward": [
+            0.45251315928,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            5.8351736101,
+            "xdut.xdb2.xm"
+          ],
+          "sb_forward": [
+            0.09648416942,
+            "xdut.xda2.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.0545387059,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.73045095419,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6762475406,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.45251315928,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.020307582900000003,
+        "eta_pct": 17.617460966483627,
+        "fclk_mhz": 145.75028603493635,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "52422aa4700543fc7376c4a276bacde25962ab1f20568972be59a413575a07f5",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson2-high_cold",
+      "candidate": "dickson2",
+      "sentinel": "high_cold",
+      "variant": "shunt",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "deck_sha256": "32be62b4eddd09ec19351f0a2d0e8ca4e571c0ed5da0fbd2e9edfd9f67a8cebc",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.81234,
+        "idle_max": 4.81399,
+        "idle_pgood_min": 2.67376,
+        "pgood_high": 2.95644,
+        "ref_v": 1.1855,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 2.71706e-07,
+        "t_rise_last": 2.01071e-05,
+        "t_fall_last": 1.00126e-05,
+        "t_pgood": 3.5449e-07,
+        "vout_at_pgood": 4.71313,
+        "idle_input_a": 0.016501,
+        "all_max": 4.85613,
+        "hold_min": 3.31832,
+        "hold_max": 4.79828,
+        "hold_pgood_min": -0.0034606,
+        "settled_min": 3.32066,
+        "settled_max": 3.32848,
+        "ripple_pp": 0.00782545,
+        "loaded_input_a": 0.0442805,
+        "twenty_clka": 5.81859e-08,
+        "twenty_clkb": 5.81859e-08,
+        "release_min": 3.33969,
+        "release_max": 4.85613,
+        "post_min": 4.81233,
+        "post_max": 4.814,
+        "post_input_a": 0.0165021,
+        "t_above_5v5": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0695045302,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.0415878359,
+            "xdut.xpg.xinv.xn"
+          ],
+          "gb": [
+            3.0695045302,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.0695045302,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.0695045302,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.18892740467,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.292273489,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0002644874117,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.18522081,
+            "xdut.xdb2.xm"
+          ],
+          "gd": [
+            4.363878846,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            6.5164772359,
+            "xdut.xdb3.xm"
+          ],
+          "ds": [
+            4.8561265952,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            6.5164772359,
+            "xdut.xdb3.xm"
+          ],
+          "db_forward": [
+            0.27051373803,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            6.5164772359,
+            "xdut.xdb2.xm"
+          ],
+          "sb_forward": [
+            0.01653966148,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.8561265952,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.82818395017,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.784851572,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xda2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 6.495857832,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.495857832,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.495857832,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 6.5164772359,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.5164772359,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.5164772359,
+          "bound_v": 6.0
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.17070599999999997,
+        "idle_power_w": 0.059898629999999994,
+        "eta_pct": 20.68313375260513,
+        "fclk_mhz": 343.7258854808468,
+        "pgood_threshold_v": 4.71313,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "b14658764bfc590bb170865cc19f177f1c10e624f1275c69e7457c9f6813e89f",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson2-high_hot",
+      "candidate": "dickson2",
+      "sentinel": "high_hot",
+      "variant": "shunt",
+      "point": "sf/ss/typical/typical/125C/3.63V",
+      "deck_sha256": "1ba88ab9dc9f57b9088172668b5fe9dd5aa3c1664fa1eb132b9d5ce578527e45",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.60081,
+        "idle_max": 4.62304,
+        "idle_pgood_min": -0.00439379,
+        "pgood_high": 0.00229728,
+        "ref_v": 1.20937,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 9.93815e-07,
+        "t_rise_last": 2.08261e-05,
+        "t_fall_last": 2.08246e-05,
+        "idle_input_a": 0.00895119,
+        "all_max": 4.62304,
+        "hold_min": 2.22324,
+        "hold_max": 4.60924,
+        "hold_pgood_min": -0.00434578,
+        "settled_min": 2.22324,
+        "settled_max": 2.23273,
+        "ripple_pp": 0.0094911,
+        "loaded_input_a": 0.0377671,
+        "twenty_clka": 1.21078e-07,
+        "twenty_clkb": 1.21078e-07,
+        "release_min": 2.24573,
+        "release_max": 4.5363,
+        "post_min": 4.53538,
+        "post_max": 4.62235,
+        "post_input_a": 0.00895711,
+        "t_above_5v5": null,
+        "t_pgood": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0930087693,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.065677856,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.0930087693,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.0930087693,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.1964631201,
+            "xdut.xdrv.xerr.xn2.xt"
+          ],
+          "db_forward": [
+            0.1746553185,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.480562267,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.01848152352,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.215160321,
+            "xdut.xda2.xm"
+          ],
+          "gd": [
+            4.326103093,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            6.465481677,
+            "xdut.xdb3.xm"
+          ],
+          "ds": [
+            4.6230436378,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            6.465481677,
+            "xdut.xdb3.xm"
+          ],
+          "db_forward": [
+            0.36823161985,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            6.465481677,
+            "xdut.xdb2.xm"
+          ],
+          "sb_forward": [
+            0.01651933665,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.6230436378,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.56409335743,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.4915212851,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xda2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 6.4488679548,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.4488679548,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.4488679548,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 6.465481677,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.465481677,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.465481677,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.36823161985,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.8928149999999999,
+        "idle_power_w": 0.032492819699999995,
+        "eta_pct": 16.251445635269604,
+        "fclk_mhz": 165.18277474025007,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "d0d5faee3b1542e56afa1ad941211252ba58aa25f46e684c2e4886be8b47805c",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson2-release-open_shunt",
+      "candidate": "dickson2",
+      "sentinel": "release",
+      "variant": "open_shunt",
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "deck_sha256": "c97bd84957435375b219bc45a765d3baf01ca118a7c18c68b409056d10d29810",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.036,
+        "idle_max": 4.05454,
+        "idle_pgood_min": -0.00264879,
+        "pgood_high": 0.00159224,
+        "ref_v": 1.22144,
+        "t_en_half": 1.01e-07,
+        "idle_input_a": 0.00683757,
+        "all_max": 4.05454,
+        "hold_min": 1.86184,
+        "hold_max": 4.04037,
+        "hold_pgood_min": -0.00263816,
+        "settled_min": 1.8621,
+        "settled_max": 1.87532,
+        "ripple_pp": 0.0132184,
+        "loaded_input_a": 0.0357143,
+        "twenty_clka": 1.37221e-07,
+        "twenty_clkb": 1.37221e-07,
+        "release_min": 1.88279,
+        "release_max": 3.99209,
+        "post_min": 3.99171,
+        "post_max": 4.05386,
+        "post_input_a": 0.00684491,
+        "t_above_5v5": null,
+        "t_fall_last": null,
+        "t_pgood": null,
+        "t_rise_first": null,
+        "t_rise_last": null,
+        "vout_at_pgood": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9772252483,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gd": [
+            2.9772337291,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            2.9772252483,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "ds": [
+            2.99690082,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            2.99690082,
+            "xdut.xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.20772004672,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            0.7556201033,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.07689489943,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.213605284,
+            "xdut.xda2.xm"
+          ],
+          "gd": [
+            3.952615899,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.8351736101,
+            "xdut.xdb3.xm"
+          ],
+          "ds": [
+            4.213605284,
+            "xdut.xda2.xm"
+          ],
+          "db": [
+            5.8351736101,
+            "xdut.xdb3.xm"
+          ],
+          "db_forward": [
+            0.45251315928,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            5.8351736101,
+            "xdut.xdb2.xm"
+          ],
+          "sb_forward": [
+            0.09648416942,
+            "xdut.xda2.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.0545387059,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.73045095419,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6762475406,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.45251315928,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": null,
+        "idle_power_w": 0.020307582900000003,
+        "eta_pct": 17.617460966483627,
+        "fclk_mhz": 145.75028603493635,
+        "pgood_threshold_v": null,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "1f36d035bdc82b9f3feec0d3c16004abe9e591bdfedce4b1690641b41f95d8dd",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "dickson2-high_cold-open_shunt",
+      "candidate": "dickson2",
+      "sentinel": "high_cold",
+      "variant": "open_shunt",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "deck_sha256": "b1df4e3f30f1be8aa99fee2cc98c97db48851683220f0f77f8f70ef9fc7630aa",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.81234,
+        "idle_max": 4.81399,
+        "idle_pgood_min": 2.67376,
+        "pgood_high": 2.95644,
+        "ref_v": 1.1855,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 2.71706e-07,
+        "t_rise_last": 2.01071e-05,
+        "t_fall_last": 1.00126e-05,
+        "t_pgood": 3.5449e-07,
+        "vout_at_pgood": 4.71313,
+        "idle_input_a": 0.016501,
+        "all_max": 4.85613,
+        "hold_min": 3.31832,
+        "hold_max": 4.79828,
+        "hold_pgood_min": -0.0034606,
+        "settled_min": 3.32066,
+        "settled_max": 3.32848,
+        "ripple_pp": 0.00782545,
+        "loaded_input_a": 0.0442805,
+        "twenty_clka": 5.81859e-08,
+        "twenty_clkb": 5.81859e-08,
+        "release_min": 3.33969,
+        "release_max": 4.85613,
+        "post_min": 4.81233,
+        "post_max": 4.814,
+        "post_input_a": 0.0165021,
+        "t_above_5v5": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0695045302,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.0415878359,
+            "xdut.xpg.xinv.xn"
+          ],
+          "gb": [
+            3.0695045302,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.0695045302,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.0695045302,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.18892740467,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.292273489,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0002644874117,
+            "xdut.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.18522081,
+            "xdut.xdb2.xm"
+          ],
+          "gd": [
+            4.363878846,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "gb": [
+            6.5164772359,
+            "xdut.xdb3.xm"
+          ],
+          "ds": [
+            4.8561265952,
+            "xdut.xsh.xclamp.xt"
+          ],
+          "db": [
+            6.5164772359,
+            "xdut.xdb3.xm"
+          ],
+          "db_forward": [
+            0.27051373803,
+            "xdut.xosc.xring2.xp.xm"
+          ],
+          "sb": [
+            6.5164772359,
+            "xdut.xdb2.xm"
+          ],
+          "sb_forward": [
+            0.01653966148,
+            "xdut.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.8561265952,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.82818395017,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.784851572,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xda2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 6.495857832,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.495857832,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.495857832,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 6.5164772359,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.5164772359,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.5164772359,
+          "bound_v": 6.0
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.17070599999999997,
+        "idle_power_w": 0.059898629999999994,
+        "eta_pct": 20.68313375260513,
+        "fclk_mhz": 343.7258854808468,
+        "pgood_threshold_v": 4.71313,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "9b29246e33033d6ad32ea1de09c07ad4460b34f25343353081ac4b1670f4485c",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-nominal",
+      "candidate": "cross_coupled",
+      "sentinel": "nominal",
+      "variant": "shunt",
+      "point": "typical/typical/typical/typical/25C/3.30V",
+      "deck_sha256": "dda1677876311af31a0019a74bce9e137ef668d2a4ddf0ce4c1b6c2f035fabd1",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.93705,
+        "idle_max": 4.96672,
+        "idle_pgood_min": 2.73248,
+        "pgood_high": 3.00202,
+        "ref_v": 1.20812,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 2.23059e-07,
+        "t_rise_last": 2.24183e-07,
+        "t_fall_last": 2.23774e-07,
+        "t_pgood": 2.78473e-07,
+        "vout_at_pgood": 4.96558,
+        "idle_input_a": 0.0441719,
+        "all_max": 5.0901,
+        "hold_min": 4.81523,
+        "hold_max": 4.9633,
+        "hold_pgood_min": 2.72395,
+        "settled_min": 4.93381,
+        "settled_max": 4.9633,
+        "ripple_pp": 0.029489,
+        "loaded_input_a": 0.0442309,
+        "twenty_clka": 9.33829e-08,
+        "twenty_clkb": 9.33829e-08,
+        "release_min": 4.93705,
+        "release_max": 5.0901,
+        "post_min": 4.93705,
+        "post_max": 4.96672,
+        "post_input_a": 0.0441766,
+        "t_above_5v5": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0492871675,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.03062148,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.0492871675,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.0492871675,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.0492871675,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.15640526372,
+            "xdut.xcore.xpg.xp2.xt"
+          ],
+          "sb": [
+            1.057000069,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0002018803374,
+            "xdut.xcore.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.194445427,
+            "xdut.xcore.xn1.xm"
+          ],
+          "gd": [
+            4.08455582,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5276822065,
+            "xdut.xcore.xn1.xm"
+          ],
+          "ds": [
+            5.0900955775,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5276822065,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db_forward": [
+            0.8944454265,
+            "xdut.xcore.xn2.xm"
+          ],
+          "sb": [
+            3.3,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01684607375,
+            "xdut.xcore.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.0900955775,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.72641357871,
+        "xdut.xcore.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6717355538,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.735259547,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.8944454265,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.38665055711,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.86727770965,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.83204612143,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.123183,
+        "idle_power_w": 0.14576727,
+        "eta_pct": 33.90304337492843,
+        "fclk_mhz": 214.17197366969756,
+        "pgood_threshold_v": 4.96558,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": true,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "6f794556a29b70406542298fcafa049674d2b8db94b27a6c6518523dfdd2db45",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-low_line",
+      "candidate": "cross_coupled",
+      "sentinel": "low_line",
+      "variant": "shunt",
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "deck_sha256": "34fe5af0c4471417e3f9d6e348e9caca2797c53dfc1a6cf35eaad6c024c83029",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 5.05893,
+        "idle_max": 5.08861,
+        "idle_pgood_min": 2.76225,
+        "pgood_high": 2.94058,
+        "ref_v": 1.2339,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 2.38142e-07,
+        "t_rise_last": 2.38142e-07,
+        "t_pgood": 3.09075e-07,
+        "vout_at_pgood": 5.08896,
+        "idle_input_a": 0.0215658,
+        "all_max": 5.35201,
+        "hold_min": 4.61908,
+        "hold_max": 5.06233,
+        "hold_pgood_min": -0.00245195,
+        "settled_min": 4.61908,
+        "settled_max": 4.65055,
+        "ripple_pp": 0.0314664,
+        "loaded_input_a": 0.0278476,
+        "twenty_clka": 1.41845e-07,
+        "twenty_clkb": 1.41845e-07,
+        "release_min": 4.65308,
+        "release_max": 5.35201,
+        "post_min": 5.05893,
+        "post_max": 5.08861,
+        "post_input_a": 0.0215664,
+        "t_above_5v5": null,
+        "t_fall_last": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9870309376,
+            "xdut.xcore.xosc.xsense.xn"
+          ],
+          "gd": [
+            2.9869413732,
+            "xdut.xcore.xosc.xsense.xn"
+          ],
+          "gb": [
+            2.9870309376,
+            "xdut.xcore.xosc.xsense.xn"
+          ],
+          "ds": [
+            2.9729250464,
+            "xdut.xcore.xosc.xcomp.xn"
+          ],
+          "db": [
+            2.9729250464,
+            "xdut.xcore.xosc.xcomp.xn"
+          ],
+          "db_forward": [
+            0.16403819659,
+            "xdut.xcore.xpg.xp2.xt"
+          ],
+          "sb": [
+            0.8845310104,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0002410028152,
+            "xdut.xcore.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.721575086,
+            "xdut.xcore.xn1.xm"
+          ],
+          "gd": [
+            4.52137167,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5645308804,
+            "xdut.xcore.xn1.xm"
+          ],
+          "ds": [
+            5.3520109715,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5645308804,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db_forward": [
+            0.7515750862,
+            "xdut.xcore.xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01962162049,
+            "xdut.xcore.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.3520109715,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.57113864223,
+        "xdut.xcore.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.498508668,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.723849084,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.7515750862,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.42611745566,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.71593557177,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.67129375579,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.13714199999999996,
+        "idle_power_w": 0.06405042600000001,
+        "eta_pct": 56.03871683892942,
+        "fclk_mhz": 140.99897775741124,
+        "pgood_threshold_v": 5.08896,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": true,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "1680736ae9a89ae6540d2d327b71324f86a9c6e16f76942b047049fe17d0e8ff",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-release",
+      "candidate": "cross_coupled",
+      "sentinel": "release",
+      "variant": "shunt",
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "deck_sha256": "94ac664c0015c11bc912ed6cca967fc710c8ae6a24e8427c64fbbd08893e6c39",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 5.00247,
+        "idle_max": 5.02893,
+        "idle_pgood_min": 2.78039,
+        "pgood_high": 2.94372,
+        "ref_v": 1.22145,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 2.87445e-07,
+        "t_rise_last": 2.87445e-07,
+        "t_pgood": 3.71155e-07,
+        "vout_at_pgood": 4.99155,
+        "idle_input_a": 0.0281023,
+        "all_max": 5.36289,
+        "hold_min": 4.83364,
+        "hold_max": 5.0187,
+        "hold_pgood_min": 2.77917,
+        "settled_min": 4.99196,
+        "settled_max": 5.01867,
+        "ripple_pp": 0.0267086,
+        "loaded_input_a": 0.0283225,
+        "twenty_clka": 1.35277e-07,
+        "twenty_clkb": 1.35277e-07,
+        "release_min": 5.0025,
+        "release_max": 5.36289,
+        "post_min": 5.00246,
+        "post_max": 5.0289,
+        "post_input_a": 0.0280996,
+        "t_above_5v5": null,
+        "t_fall_last": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9521375206,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "gd": [
+            2.9516530206,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            2.9521375206,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "ds": [
+            2.96035252,
+            "xdut.xcore.xosc.xcompout.xp"
+          ],
+          "db": [
+            2.96035252,
+            "xdut.xcore.xosc.xcompout.xp"
+          ],
+          "db_forward": [
+            0.15298345129,
+            "xdut.xcore.xpg.xp2.xt"
+          ],
+          "sb": [
+            0.7556201414,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0001980950762,
+            "xdut.xcore.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.861842286,
+            "xdut.xcore.xn1.xm"
+          ],
+          "gd": [
+            4.435126233,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5743802503,
+            "xdut.xcore.xn1.xm"
+          ],
+          "ds": [
+            5.3628890319,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5743802503,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db_forward": [
+            0.8918422862,
+            "xdut.xcore.xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01534152936,
+            "xdut.xcore.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.3628890319,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.7305392625,
+        "xdut.xcore.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6762474502,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.8050127058,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.8918422862,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.45626777181,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.86423983182,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.81771478409,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.186445,
+        "idle_power_w": 0.083463831,
+        "eta_pct": 59.503618882204805,
+        "fclk_mhz": 147.84479253679487,
+        "pgood_threshold_v": 4.99155,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": true,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "c42a010704e9335fc56e3de0653dc8fdf1693de991e2415a0bdb36531cef044e",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-high_cold",
+      "candidate": "cross_coupled",
+      "sentinel": "high_cold",
+      "variant": "shunt",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "deck_sha256": "167eefc03a1113621874d469c9ac2225463b35890bed03e07730d24b0d7edaff",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.80077,
+        "idle_max": 4.83425,
+        "idle_pgood_min": 2.68946,
+        "pgood_high": 2.94546,
+        "ref_v": 1.18551,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 1.9361e-07,
+        "t_rise_last": 1.9361e-07,
+        "t_pgood": 2.3041e-07,
+        "vout_at_pgood": 4.86452,
+        "idle_input_a": 0.0693924,
+        "all_max": 4.91817,
+        "hold_min": 4.71525,
+        "hold_max": 4.83256,
+        "hold_pgood_min": 2.68192,
+        "settled_min": 4.79864,
+        "settled_max": 4.83236,
+        "ripple_pp": 0.0337241,
+        "loaded_input_a": 0.0694303,
+        "twenty_clka": 5.81587e-08,
+        "twenty_clkb": 5.81591e-08,
+        "release_min": 4.80063,
+        "release_max": 4.91817,
+        "post_min": 4.80077,
+        "post_max": 4.83425,
+        "post_input_a": 0.0693887,
+        "t_above_5v5": null,
+        "t_fall_last": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0448291229,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.017036927,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.0448291229,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.0448291229,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.0448291229,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.16486677462,
+            "xdut.xcore.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.292273657,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0002438913053,
+            "xdut.xcore.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.605681623,
+            "xdut.xcore.xn1.xm"
+          ],
+          "gd": [
+            3.93171081,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.4633976714,
+            "xdut.xcore.xn1.xm"
+          ],
+          "ds": [
+            4.9181733055,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.4633976714,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db_forward": [
+            0.9756816234,
+            "xdut.xcore.xn2.xm"
+          ],
+          "sb": [
+            3.63,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01469586614,
+            "xdut.xcore.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.9181733055,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.82820750632,
+        "xdut.xcore.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.7848514648,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.7373449762,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.9756816234,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.95561541278,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.91682156644,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.09261,
+        "idle_power_w": 0.251894412,
+        "eta_pct": 19.106701570331218,
+        "fclk_mhz": 343.8842760634192,
+        "pgood_threshold_v": 4.86452,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": true,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "bd3fcb3d62f4d15d4779fdf4a514872196601154200ba34c97ed5bd1b4223976",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-high_hot",
+      "candidate": "cross_coupled",
+      "sentinel": "high_hot",
+      "variant": "shunt",
+      "point": "sf/ss/typical/typical/125C/3.63V",
+      "deck_sha256": "f42ab7e69df6ff741057cd59f28f359f4f52303a5eea532df5f084922cd1960f",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.95279,
+        "idle_max": 4.98073,
+        "idle_pgood_min": 2.75174,
+        "pgood_high": 3.02397,
+        "ref_v": 1.20936,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 2.49988e-07,
+        "t_rise_last": 2.49988e-07,
+        "t_pgood": 3.10155e-07,
+        "vout_at_pgood": 4.98305,
+        "idle_input_a": 0.0362202,
+        "all_max": 5.15497,
+        "hold_min": 4.78792,
+        "hold_max": 4.98229,
+        "hold_pgood_min": 2.73847,
+        "settled_min": 4.94707,
+        "settled_max": 4.97469,
+        "ripple_pp": 0.0276266,
+        "loaded_input_a": 0.0362643,
+        "twenty_clka": 1.21025e-07,
+        "twenty_clkb": 1.21024e-07,
+        "release_min": 4.95212,
+        "release_max": 5.15497,
+        "post_min": 4.95281,
+        "post_max": 4.9807,
+        "post_input_a": 0.0362206,
+        "t_above_5v5": null,
+        "t_fall_last": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.1222352285,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "gd": [
+            3.09550929,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            3.1222352285,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.1222352285,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "db": [
+            3.196463094,
+            "xdut.xcore.xdrv.xerr.xn2.xt"
+          ],
+          "db_forward": [
+            0.16834467697,
+            "xdut.xcore.xpg.xp2.xt"
+          ],
+          "sb": [
+            1.480562341,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0001732020471,
+            "xdut.xcore.xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.384970582,
+            "xdut.xcore.xn1.xm"
+          ],
+          "gd": [
+            4.135479228,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.547804511,
+            "xdut.xcore.xn1.xm"
+          ],
+          "ds": [
+            5.1549668194,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.547804511,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db_forward": [
+            0.7549705819,
+            "xdut.xcore.xn2.xm"
+          ],
+          "sb": [
+            3.63,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01524263325,
+            "xdut.xcore.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.1549668194,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.56420309187,
+        "xdut.xcore.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.4915212191,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.7208939537,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.7549705819,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.43289591586,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.72352990439,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.66871254952,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.14898799999999995,
+        "idle_power_w": 0.131479326,
+        "eta_pct": 37.68537125535105,
+        "fclk_mhz": 165.25511258004545,
+        "pgood_threshold_v": 4.98305,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": true,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "61589b780ebf2af4dfe7c0eb0fdef0435150582ddd4ebb6e50aad45601be0602",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-release-open_shunt",
+      "candidate": "cross_coupled",
+      "sentinel": "release",
+      "variant": "open_shunt",
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "deck_sha256": "57ae29ecda285b335837910a254d3fca8e12b0debf7f57f53ca0ea6baf8c67f1",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 5.72253,
+        "idle_max": 5.74697,
+        "idle_pgood_min": 2.73193,
+        "pgood_high": 2.96124,
+        "ref_v": 1.22145,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 2.25195e-07,
+        "t_rise_last": 2.25195e-07,
+        "t_above_5v5": 2.84767e-07,
+        "t_pgood": 2.74259e-07,
+        "vout_at_pgood": 5.39556,
+        "idle_input_a": 0.00948111,
+        "all_max": 5.7558,
+        "hold_min": 4.99188,
+        "hold_max": 5.7309,
+        "hold_pgood_min": 2.72883,
+        "settled_min": 5.00188,
+        "settled_max": 5.02866,
+        "ripple_pp": 0.0267795,
+        "loaded_input_a": 0.0279799,
+        "twenty_clka": 1.35204e-07,
+        "twenty_clkb": 1.35204e-07,
+        "release_min": 5.03871,
+        "release_max": 5.7558,
+        "post_min": 5.72253,
+        "post_max": 5.74801,
+        "post_input_a": 0.0094758,
+        "t_fall_last": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9739965369,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "gd": [
+            2.9686243409,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            2.9739965369,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "ds": [
+            2.974603391,
+            "xdut.xcore.xosc.xcompout.xp"
+          ],
+          "db": [
+            2.974603391,
+            "xdut.xcore.xosc.xcompout.xp"
+          ],
+          "db_forward": [
+            0.15313510206,
+            "xdut.xcore.xpg.xp2.xt"
+          ],
+          "sb": [
+            0.7556197843,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdut.xcore.xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.861824132,
+            "xdut.xcore.xn1.xm"
+          ],
+          "gd": [
+            3.0013028878,
+            "xdut.xcore.xosc.xpand2.xm"
+          ],
+          "gb": [
+            5.8286517866,
+            "xdut.xcore.xn1.xm"
+          ],
+          "ds": [
+            3.861824132,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db": [
+            5.8286517866,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db_forward": [
+            0.891824132,
+            "xdut.xcore.xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01534643843,
+            "xdut.xcore.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.7557965321,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.72995062049,
+        "xdut.xcore.xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -0.6762477717,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.8003814983,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.891824132,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.45661211152,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.86423288044,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.816733648,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.12419499999999999,
+        "idle_power_w": 0.028158896699999998,
+        "eta_pct": 60.35200617740227,
+        "fclk_mhz": 147.92461761486345,
+        "pgood_threshold_v": 5.39556,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": false
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "96792f7c3f3df2d47e0a3d52ea1426d4c79c23092bdff3681c8487842d8c94c7",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-high_cold-open_shunt",
+      "candidate": "cross_coupled",
+      "sentinel": "high_cold",
+      "variant": "open_shunt",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "deck_sha256": "bb784eaffc8e6c2232f4742aaaae640a1c17ca70fe388de5c37ea5994b43c7a1",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 6.24598,
+        "idle_max": 6.2756,
+        "idle_pgood_min": 2.57581,
+        "pgood_high": 2.97729,
+        "ref_v": 1.18551,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 1.59279e-07,
+        "t_rise_last": 1.59279e-07,
+        "t_above_5v5": 1.79786e-07,
+        "t_pgood": 1.80173e-07,
+        "vout_at_pgood": 5.50596,
+        "idle_input_a": 0.0218421,
+        "all_max": 6.2756,
+        "hold_min": 5.85879,
+        "hold_max": 6.24342,
+        "hold_pgood_min": 2.56265,
+        "settled_min": 5.85892,
+        "settled_max": 5.88883,
+        "ripple_pp": 0.0299105,
+        "loaded_input_a": 0.0398927,
+        "twenty_clka": 5.81302e-08,
+        "twenty_clkb": 5.81311e-08,
+        "release_min": 5.89443,
+        "release_max": 6.27557,
+        "post_min": 6.24606,
+        "post_max": 6.27555,
+        "post_input_a": 0.0218421,
+        "t_fall_last": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9909336569,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "gd": [
+            2.968744614,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            2.9909336569,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "ds": [
+            2.9909336569,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "db": [
+            2.9909336569,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "db_forward": [
+            0.16489949456,
+            "xdut.xcore.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.292273362,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdut.xcore.xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.605397229,
+            "xdut.xcore.xn1.xm"
+          ],
+          "gd": [
+            3.6671345932,
+            "xdut.xcore.xosc.xpand2.xm"
+          ],
+          "gb": [
+            6.3820832323,
+            "xdut.xcore.xn2.xm"
+          ],
+          "ds": [
+            4.605397229,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db": [
+            6.3820832323,
+            "xdut.xcore.xn1.xm"
+          ],
+          "db_forward": [
+            0.9753972294,
+            "xdut.xcore.xn2.xm"
+          ],
+          "sb": [
+            3.63,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01469963011,
+            "xdut.xcore.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        6.2755993014,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.82684271121,
+        "xdut.xcore.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.7848517651,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.382027603,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.3820832323,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.7335070825,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.3820832323,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.382027603,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xcore.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.9753972294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.95559497101,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.90453294236,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xco",
+          "model": "cap_mim_2f0_m4m5_noshield",
+          "metric": "plate",
+          "value_v": 6.2755993014,
+          "bound_v": 6.0
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.058279000000000004,
+        "idle_power_w": 0.07928682299999999,
+        "eta_pct": 40.5624934617138,
+        "fclk_mhz": 344.04991476163366,
+        "pgood_threshold_v": 5.50596,
+        "checks": {
+          "s4_entry_and_hold": false,
+          "s2_loaded_band": false,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": false
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "886ceee97cafbb5e3ec743cadee1afde8a909db8078bb9a48555eb34e3e8b0c2",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-nominal-en_low",
+      "candidate": "cross_coupled",
+      "sentinel": "nominal",
+      "variant": "en_low",
+      "point": "typical/typical/typical/typical/25C/3.30V",
+      "deck_sha256": "c906ab88a6b18f7c3493bac14a36b2697590e4ba3e0f2d043d204da143ffbec6",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 7.44428e-08,
+        "idle_max": 7.44428e-08,
+        "idle_pgood_min": 5.32648e-10,
+        "pgood_high": 5.3265e-10,
+        "ref_v": 1.20812,
+        "standby_input_a": 0.000608081
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.896335427,
+            "xdut.xcore.xosc.xcomp.xp"
+          ],
+          "gd": [
+            2.896335425,
+            "xdut.xcore.xosc.xcomp.xn"
+          ],
+          "gb": [
+            2.896335427,
+            "xdut.xcore.xosc.xcomp.xp"
+          ],
+          "ds": [
+            2.896335427,
+            "xdut.xcore.xosc.xcomp2.xp"
+          ],
+          "db": [
+            2.896335427,
+            "xdut.xcore.xosc.xcomp2.xp"
+          ],
+          "db_forward": [
+            -5.3264206655e-10,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "sb": [
+            1.05699949,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdut.xcore.xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.216623919,
+            "xdut.xcore.xn2.xm"
+          ],
+          "gd": [
+            2.896335419,
+            "xdut.xcore.xosc.xring2.xn.xm"
+          ],
+          "gb": [
+            2.896335427,
+            "xdut.xcore.xosc.xpand2.xm"
+          ],
+          "ds": [
+            3.216623919,
+            "xdut.xcore.xn1.xm"
+          ],
+          "db": [
+            2.896335424,
+            "xdut.xcore.xosc.xring1.xp.xm"
+          ],
+          "db_forward": [
+            0.087125572852,
+            "xdut.xcore.xp2.xm"
+          ],
+          "sb": [
+            3.3,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            -0.0,
+            "xdut.xcore.xosc.xnand2.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        2.8963354271,
+        "xdut.xcore.xdrv.xdec"
+      ],
+      "max_pnp_eb_v": [
+        0.72542967141,
+        "xdut.xcore.xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -0.6717359222,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "idle_power_w": 0.0020066673
+      },
+      "log_sha256": "26ea676b4179ffc371a9b60da39050955e1eb425d54d3f97591f264f54f8a2ca",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "cross_coupled-nominal-soft_start",
+      "candidate": "cross_coupled",
+      "sentinel": "nominal",
+      "variant": "soft_start",
+      "point": "typical/typical/typical/typical/25C/3.30V",
+      "deck_sha256": "6fb5af64a72425c500c596c156ec24025f87747c1ad9efd07ae5f67f1b98d719",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "idle_min": 4.93322,
+        "idle_max": 4.96403,
+        "idle_pgood_min": 2.89543,
+        "pgood_high": 2.99446,
+        "ref_v": 1.20812,
+        "t_en_half": 1.01e-07,
+        "t_rise_first": 8.73316e-07,
+        "t_rise_last": 8.73316e-07,
+        "t_pgood": 9.24605e-07,
+        "vout_at_pgood": 5.15744,
+        "idle_input_a": 0.0171674,
+        "all_max": 5.22023,
+        "hold_min": 4.8158,
+        "hold_max": 4.96049,
+        "hold_pgood_min": 2.88955,
+        "settled_min": 4.9302,
+        "settled_max": 4.96049,
+        "ripple_pp": 0.0302947,
+        "loaded_input_a": 0.0172029,
+        "twenty_clka": 9.31665e-08,
+        "twenty_clkb": 9.31665e-08,
+        "release_min": 4.93338,
+        "release_max": 5.08343,
+        "post_min": 4.93325,
+        "post_max": 4.96404,
+        "post_input_a": 0.017167,
+        "t_above_5v5": null,
+        "t_fall_last": null
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.918858363,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "gd": [
+            2.9152311497,
+            "xdut.xcore.xosc.xcomp2.xn"
+          ],
+          "gb": [
+            2.918858363,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "ds": [
+            2.9944575579,
+            "xdut.xcore.xpg.xinv.xn"
+          ],
+          "db": [
+            2.9944575579,
+            "xdut.xcore.xpg.xinv.xn"
+          ],
+          "db_forward": [
+            0.09448630135,
+            "xdut.xcore.xosc.xcompout.xn"
+          ],
+          "sb": [
+            1.056999672,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdut.xcore.xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.614998636,
+            "xdut.xcore.xn2.xm"
+          ],
+          "gd": [
+            4.4390276,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5391973928,
+            "xdut.xcore.xn1.xm"
+          ],
+          "ds": [
+            5.2202299722,
+            "xdut.xcore.xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5391973928,
+            "xdut.xcore.xn2.xm"
+          ],
+          "db_forward": [
+            0.77039081356,
+            "xdut.xcore.xp1.xm"
+          ],
+          "sb": [
+            3.3,
+            "xdut.xcore.xn1.xm"
+          ],
+          "sb_forward": [
+            0.007879532099,
+            "xdut.xcore.xosc.xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.2202299722,
+        "xdut.xco"
+      ],
+      "max_pnp_eb_v": [
+        0.72585874755,
+        "xdut.xcore.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6717358052,
+        "xdut.xcore.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xcore.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.3149986361,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.77039081356,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.7561933642,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "band_entry_us": 0.772316,
+        "idle_power_w": null,
+        "eta_pct": null,
+        "fclk_mhz": 214.6694359023898,
+        "pgood_threshold_v": 5.15744,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "s2_loaded_band": true,
+          "s5_ripple": true,
+          "pgood_low_until_4v5": true,
+          "s8_release": true
+        },
+        "s6_pass": false
+      },
+      "log_sha256": "092b11f1610a66d29697ab22f76243f979630558f13f57d61d4075c6feb11605",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "pgood_dc-nominal",
+      "candidate": "pgood_dc",
+      "sentinel": "nominal",
+      "variant": "shunt",
+      "point": "typical/typical/typical/typical/25C/3.30V",
+      "deck_sha256": "4dcde4df240d1a61ea5d4d6671d545b0f14ba130e0b1b9b802b3277979683726",
+      "measurements": {
+        "end_time": 0.0046,
+        "vout_pgood_rise": 4.64779,
+        "vout_pgood_fall": 4.64436,
+        "ref_v": 1.20812
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.8963354072,
+            "xpg.xinv.xn"
+          ],
+          "gd": [
+            2.8963354067,
+            "xpg.xinv.xn"
+          ],
+          "gb": [
+            2.8963354072,
+            "xpg.xinv.xn"
+          ],
+          "ds": [
+            2.896335429,
+            "xpg.xinv.xp"
+          ],
+          "db": [
+            2.896335429,
+            "xpg.xinv.xp"
+          ],
+          "db_forward": [
+            1.6698095e-07,
+            "xpg.xinv.xn"
+          ],
+          "sb": [
+            1.05699949,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {}
+      },
+      "max_mim_v": [
+        2.8964043937,
+        "xdrv.xdec"
+      ],
+      "max_pnp_eb_v": [
+        0.72542967141,
+        "xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -0.6717359222,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "pgood_rise_v": 4.64779,
+        "pgood_fall_v": 4.64436,
+        "ref_v": 1.20812,
+        "divider_ratio": 3.845706552329238
+      },
+      "log_sha256": "1122e75151da3893970cd344f6307084e1f2028818a3fab86b6e7382ce8c50b5",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "pgood_dc-low_line",
+      "candidate": "pgood_dc",
+      "sentinel": "low_line",
+      "variant": "shunt",
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "deck_sha256": "3811209153187e279957036a27e1c97afeafa7bf96c318c0bdc1afd817f9f2a0",
+      "measurements": {
+        "end_time": 0.0046,
+        "vout_pgood_rise": 4.74902,
+        "vout_pgood_fall": 4.74445,
+        "ref_v": 1.23387
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9608803364,
+            "xpg.xinv.xn"
+          ],
+          "gd": [
+            2.9608803324,
+            "xpg.xinv.xn"
+          ],
+          "gb": [
+            2.9608803364,
+            "xpg.xinv.xn"
+          ],
+          "ds": [
+            2.96088037,
+            "xpg.xinv.xp"
+          ],
+          "db": [
+            2.96088037,
+            "xpg.xinv.xp"
+          ],
+          "db_forward": [
+            -4.0191086964e-09,
+            "xpg.xinv.xn"
+          ],
+          "sb": [
+            0.8845300688,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {}
+      },
+      "max_mim_v": [
+        2.9610715792,
+        "xdrv.xdec"
+      ],
+      "max_pnp_eb_v": [
+        0.57036275879,
+        "xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -0.4985093107,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "pgood_rise_v": 4.74902,
+        "pgood_fall_v": 4.74445,
+        "ref_v": 1.23387,
+        "divider_ratio": 3.84703007610202
+      },
+      "log_sha256": "d83dc3ba3faac44b815546dd0ee1a2b1c75ec04555a61ecbe9b272a9d9416e0c",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "pgood_dc-release",
+      "candidate": "pgood_dc",
+      "sentinel": "release",
+      "variant": "shunt",
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "deck_sha256": "714e4f2e2b78a0676184029ab48d60ff3bd98025286f6e8db6eef474cf4e40fb",
+      "measurements": {
+        "end_time": 0.0046,
+        "vout_pgood_rise": 4.69904,
+        "vout_pgood_fall": 4.69428,
+        "ref_v": 1.22143
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9283372348,
+            "xpg.xinv.xn"
+          ],
+          "gd": [
+            2.9283372343,
+            "xpg.xinv.xn"
+          ],
+          "gb": [
+            2.9283372348,
+            "xpg.xinv.xn"
+          ],
+          "ds": [
+            2.928337261,
+            "xpg.xinv.xp"
+          ],
+          "db": [
+            2.928337261,
+            "xpg.xinv.xp"
+          ],
+          "db_forward": [
+            2.791573254e-07,
+            "xpg.xinv.xn"
+          ],
+          "sb": [
+            0.7556195208,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {}
+      },
+      "max_mim_v": [
+        2.9285817533,
+        "xdrv.xdec"
+      ],
+      "max_pnp_eb_v": [
+        0.72994978848,
+        "xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -0.6762478481,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "pgood_rise_v": 4.69904,
+        "pgood_fall_v": 4.69428,
+        "ref_v": 1.22143,
+        "divider_ratio": 3.8452142161237233
+      },
+      "log_sha256": "db058eec88239bad31a96c7340e3466532259d23a96cb21411bde47af37765e5",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "pgood_dc-high_cold",
+      "candidate": "pgood_dc",
+      "sentinel": "high_cold",
+      "variant": "shunt",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "deck_sha256": "6e77e7c041e95c98d405ddd0fef97cee101b164c9d788ae0a48369ac4427121f",
+      "measurements": {
+        "end_time": 0.0046,
+        "vout_pgood_rise": 4.55727,
+        "vout_pgood_fall": 4.55485,
+        "ref_v": 1.18551
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.8343281556,
+            "xpg.xinv.xn"
+          ],
+          "gd": [
+            2.8343281552,
+            "xpg.xinv.xn"
+          ],
+          "gb": [
+            2.8343281556,
+            "xpg.xinv.xn"
+          ],
+          "ds": [
+            2.834328173,
+            "xpg.xinv.xp"
+          ],
+          "db": [
+            2.9862046141,
+            "xdrv.xerr.xn2.xt"
+          ],
+          "db_forward": [
+            1.585236516e-07,
+            "xpg.xinv.xn"
+          ],
+          "sb": [
+            1.292273011,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {}
+      },
+      "max_mim_v": [
+        2.8343534431,
+        "xdrv.xdec"
+      ],
+      "max_pnp_eb_v": [
+        0.82680557423,
+        "xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -0.7848518391,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "pgood_rise_v": 4.55727,
+        "pgood_fall_v": 4.55485,
+        "ref_v": 1.18551,
+        "divider_ratio": 3.8431223692756706
+      },
+      "log_sha256": "2eea07a2c761ea2b93c18d49a28a37efee6fbd742362719b96d8180bdcd96282",
+      "fleet_engine_version": "47"
+    },
+    {
+      "id": "pgood_dc-high_hot",
+      "candidate": "pgood_dc",
+      "sentinel": "high_hot",
+      "variant": "shunt",
+      "point": "sf/ss/typical/typical/125C/3.63V",
+      "deck_sha256": "d6b5e905b369d8a86ba8ccf32bf717ac0334861595773fc302e7ddb83a378a3d",
+      "measurements": {
+        "end_time": 0.0046,
+        "vout_pgood_rise": 4.6551,
+        "vout_pgood_fall": 4.65138,
+        "ref_v": 1.20936
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.906850045,
+            "xpg.xinv.xn"
+          ],
+          "gd": [
+            2.906850031,
+            "xpg.xn1.xt"
+          ],
+          "gb": [
+            3.069571688,
+            "xref.xctl.xp2.xt"
+          ],
+          "ds": [
+            3.069571688,
+            "xref.xp2.xt"
+          ],
+          "db": [
+            3.1964098504,
+            "xdrv.xerr.xn2.xt"
+          ],
+          "db_forward": [
+            -3.287410966e-08,
+            "xpg.xp2.xt"
+          ],
+          "sb": [
+            1.480561899,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0,
+            "xdrv.xerr.xp1.xt"
+          ]
+        },
+        "06v0": {}
+      },
+      "max_mim_v": [
+        2.9068500781,
+        "xdrv.xdec"
+      ],
+      "max_pnp_eb_v": [
+        0.56341086807,
+        "xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -0.4915214845,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "derived": {
+        "pgood_rise_v": 4.6551,
+        "pgood_fall_v": 4.65138,
+        "ref_v": 1.20936,
+        "divider_ratio": 3.847688033339949
+      },
+      "log_sha256": "efeffcc3b33d0ef4e0986da4a5695cc18e28a75eb5f913702e6af37f093a2f81",
+      "fleet_engine_version": "47"
+    }
+  ],
+  "summary": {
+    "dickson1": {
+      "sentinels": 5,
+      "loaded_min_v": 1.84079,
+      "loaded_max_v": 3.00068,
+      "hold_min_v": 1.84079,
+      "ripple_max_v": 0.0185362,
+      "release_peak_v": 3.79257,
+      "band_entry_max_us": null,
+      "s6_exceedances": 3,
+      "thin_oxide_max_v": 3.1964478055,
+      "thick_oxide_max_v": 5.2984401783,
+      "forward_junction_max_v": 0.38193168193,
+      "s2_pass_sentinels": 0,
+      "s8_release_pass_sentinels": 5
+    },
+    "dickson2": {
+      "sentinels": 5,
+      "loaded_min_v": 1.53122,
+      "loaded_max_v": 3.32848,
+      "hold_min_v": 1.53122,
+      "ripple_max_v": 0.019087,
+      "release_peak_v": 4.85613,
+      "band_entry_max_us": 0.8928149999999999,
+      "s6_exceedances": 22,
+      "thin_oxide_max_v": 3.1964631201,
+      "thick_oxide_max_v": 6.5164772359,
+      "forward_junction_max_v": 0.45251315928,
+      "s2_pass_sentinels": 0,
+      "s8_release_pass_sentinels": 5
+    },
+    "cross_coupled": {
+      "sentinels": 5,
+      "loaded_min_v": 4.61908,
+      "loaded_max_v": 5.01867,
+      "hold_min_v": 4.61908,
+      "ripple_max_v": 0.0337241,
+      "release_peak_v": 5.36289,
+      "band_entry_max_us": 0.186445,
+      "s6_exceedances": 24,
+      "thin_oxide_max_v": 3.196463094,
+      "thick_oxide_max_v": 5.5743802503,
+      "forward_junction_max_v": 0.9756816234,
+      "s2_pass_sentinels": 5,
+      "s8_release_pass_sentinels": 5
+    },
+    "open_shunt_vout_max_v": {
+      "dickson1-release-open_shunt": 2.98469,
+      "dickson1-high_cold-open_shunt": 3.79464,
+      "dickson2-release-open_shunt": 4.05454,
+      "dickson2-high_cold-open_shunt": 4.85613,
+      "cross_coupled-release-open_shunt": 5.7558,
+      "cross_coupled-high_cold-open_shunt": 6.2756
+    },
+    "selected": {
+      "eta_nominal_pct": 33.90304337492843,
+      "idle_power_nominal_w": 0.14576727,
+      "pgood_threshold_v": [
+        4.86452,
+        5.08896
+      ],
+      "fclk_mhz": [
+        140.99897775741124,
+        343.8842760634192
+      ],
+      "standby_power_nominal_w": 0.0020066673
+    },
+    "soft_start": {
+      "band_entry_us": 0.772316,
+      "loaded_min_v": 4.9302,
+      "s4_entry_and_hold": true,
+      "forward_junction_max_v": 0.77039081356
+    }
+  }
+}

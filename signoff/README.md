@@ -8,12 +8,20 @@ the pinned tools and enable the PDK revision recorded in the evidence.
     ciel enable --pdk-family gf180mcu f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
     bash signoff/check.sh
 
-The check runs the reference doubler at TT, 25 °C and 3.3 V on each bench,
-checks its declared measurements, repeats capacitor extraction and runs the
-simulation-gate unit tests. CI also runs the entire simulation suite with
-the PDK and ngspice required. The two attestations cover reproducible
-testbenches and repository hygiene. Device implementation, layout and
-performance evidence for a selected topology remain open.
+The check regenerates the selected design netlist from its generator and
+fails on any byte drift, runs the reference doubler at TT, 25 °C and 3.3 V
+on each bench, checks its declared measurements, repeats capacitor
+extraction and runs the simulation-gate unit tests. CI also runs the entire
+simulation suite with the PDK and ngspice required. The three attestations
+cover the design sources, reproducible testbenches and repository hygiene.
+Layout, DRC, LVS and full-PVT performance evidence remain open.
+
+The design-source attestation inventories `design/generate_netlist.py` and
+the netlist derived from it, `design/charge_pump.spice`. The netlist is never
+edited by hand: change the generator, regenerate, and commit both.
+
+    python3 design/generate_netlist.py
+    python3 design/generate_netlist.py --check
 
 After a deliberate change to an inventoried input, use the same environment
 to regenerate the affected envelope. For example, for the bench inventory:

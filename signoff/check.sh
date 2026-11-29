@@ -8,7 +8,7 @@ if [ -z "$required" ] || [ "$(klt --version)" != "klt $required" ]; then
     echo "Install the grader with python3 -m pip install -r signoff/requirements.txt" >&2
     exit 1
 fi
-for item in 9 10; do
+for item in 1 9 10; do
     klt signoff --attest "$item" --inventory "signoff/item$item.json" \
         --check "signoff/item$item.generic.json"
 done
