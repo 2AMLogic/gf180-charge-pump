@@ -1,0 +1,3815 @@
+{
+  "schema_version": 1,
+  "kind": "gf180-charge-pump-cell-lvs",
+  "issue": 116,
+  "layout": {
+    "path": "layout/charge_pump.gds",
+    "sha256": "ed47352c2315b1c66f2b24d9478bbbb241b8e12535dc8be18a5e2b9496b6a651",
+    "top": "one subcircuit cell per compare"
+  },
+  "reference": {
+    "path": "layout/lvs/cells.spice",
+    "sha256": "188ddd44a215498ba59852699ed6f1de35a3a6d71615e0fe1a2917bbce7a2bc9",
+    "form": "subckt-call",
+    "top": "the cell's own .subckt, named like the cell"
+  },
+  "deck": {
+    "name": "gf180mcu",
+    "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
+  },
+  "options": {
+    "flatten_layout": true,
+    "anchor_top_level_pins": true,
+    "strict_top_level_pin_count": true
+  },
+  "smallest": "XCORE_XDRV_XBOT",
+  "largest": "XCORE",
+  "reports": {
+    "XCORE_XDRV_XBOT": "layout/lvs/cells/XCORE_XDRV_XBOT.report.json",
+    "XCORE": "layout/lvs/cells/XCORE.report.json"
+  },
+  "cells": [
+    {
+      "cell": "XCORE_XREF_XCTL_XTAIL",
+      "subckt": "poly",
+      "path": "xcore.xref.xctl.xtail",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "vdd",
+        "xcore_xref_xctl_s",
+        "vss"
+      ],
+      "nets": [
+        "vdd",
+        "xcore_xref_xctl_s",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VDD",
+        "VSS",
+        "XCORE_XREF_XCTL_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XCTL_XP1",
+      "subckt": "mp3",
+      "path": "xcore.xref.xctl.xp1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xref_xctl_m",
+        "xcore_xref_small",
+        "xcore_xref_xctl_s",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_xref_xctl_m",
+        "xcore_xref_small",
+        "xcore_xref_xctl_s",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_XREF_SMALL",
+        "XCORE_XREF_XCTL_M",
+        "XCORE_XREF_XCTL_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XCTL_XP2",
+      "subckt": "mp3",
+      "path": "xcore.xref.xctl.xp2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xref_err",
+        "xcore_xref_ptat",
+        "xcore_xref_xctl_s",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_xref_err",
+        "xcore_xref_ptat",
+        "xcore_xref_xctl_s",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_XREF_ERR",
+        "XCORE_XREF_PTAT",
+        "XCORE_XREF_XCTL_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XCTL_XN1",
+      "subckt": "mn3",
+      "path": "xcore.xref.xctl.xn1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xref_xctl_m",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xref_xctl_m",
+        "xcore_xref_xctl_m",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XREF_XCTL_M"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XCTL_XN2",
+      "subckt": "mn3",
+      "path": "xcore.xref.xctl.xn2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xref_err",
+        "xcore_xref_xctl_m",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xref_err",
+        "xcore_xref_xctl_m",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XREF_ERR",
+        "XCORE_XREF_XCTL_M"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XCTL",
+      "subckt": "ota",
+      "path": "xcore.xref.xctl",
+      "devices": 5,
+      "units": 5,
+      "ports": [
+        "plus",
+        "minus",
+        "out",
+        "vin",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xref_small",
+        "xcore_xref_ptat",
+        "xcore_xref_err",
+        "vdd",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xref_small",
+        "xcore_xref_ptat",
+        "xcore_xref_err",
+        "vdd",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 7,
+          "reference": 7,
+          "matched": 7
+        },
+        "devices": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "anchored": [
+        "VDD",
+        "VSS",
+        "XCORE_XREF_ERR",
+        "XCORE_XREF_PTAT",
+        "XCORE_XREF_SMALL"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XPD",
+      "subckt": "mp3",
+      "path": "xcore.xref.xpd",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xref_gate",
+        "xcore_xref_err",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_xref_gate",
+        "xcore_xref_err",
+        "vdd",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_XREF_ERR",
+        "XCORE_XREF_GATE"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XND",
+      "subckt": "mn3",
+      "path": "xcore.xref.xnd",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xref_gate",
+        "xcore_xref_err",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xref_gate",
+        "xcore_xref_err",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XREF_ERR",
+        "XCORE_XREF_GATE"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XSTART",
+      "subckt": "poly",
+      "path": "xcore.xref.xstart",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xref_gate",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xref_gate",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XREF_GATE"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XP1",
+      "subckt": "mp3",
+      "path": "xcore.xref.xp1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xref_small",
+        "xcore_xref_gate",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_xref_small",
+        "xcore_xref_gate",
+        "vdd",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_XREF_GATE",
+        "XCORE_XREF_SMALL"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XP2",
+      "subckt": "mp3",
+      "path": "xcore.xref.xp2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xref_ptat",
+        "xcore_xref_gate",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_xref_ptat",
+        "xcore_xref_gate",
+        "vdd",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_XREF_GATE",
+        "XCORE_XREF_PTAT"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XP3",
+      "subckt": "mp3",
+      "path": "xcore.xref.xp3",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_ref",
+        "xcore_xref_gate",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_ref",
+        "xcore_xref_gate",
+        "vdd",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_REF",
+        "XCORE_XREF_GATE"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XR1",
+      "subckt": "poly",
+      "path": "xcore.xref.xr1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xref_ptat",
+        "xcore_xref_big",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xref_ptat",
+        "xcore_xref_big",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XREF_BIG",
+        "XCORE_XREF_PTAT"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF_XR2",
+      "subckt": "poly",
+      "path": "xcore.xref.xr2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_ref",
+        "xcore_xref_vf",
+        "vss"
+      ],
+      "nets": [
+        "xcore_ref",
+        "xcore_xref_vf",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_REF",
+        "XCORE_XREF_VF"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XREF",
+      "subckt": "bandgap",
+      "path": "xcore.xref",
+      "devices": 25,
+      "units": 26,
+      "ports": [
+        "vin",
+        "ref",
+        "vss"
+      ],
+      "pins": [
+        "vdd",
+        "xcore_ref",
+        "vss"
+      ],
+      "nets": [
+        "vdd",
+        "xcore_ref",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 11,
+          "reference": 11,
+          "matched": 11
+        },
+        "devices": {
+          "layout": 26,
+          "reference": 26,
+          "matched": 26
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VDD",
+        "VSS",
+        "XCORE_REF"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 5,
+      "category_counts": {
+        "device.geometry_not_compared": 2,
+        "device.placeholder_value": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XTOP",
+      "subckt": "hpoly",
+      "path": "xcore.xdrv.xtop",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_vr",
+        "xcore_xdrv_fb",
+        "vss"
+      ],
+      "nets": [
+        "xcore_vr",
+        "xcore_xdrv_fb",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XDRV_FB"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XBOT",
+      "subckt": "hpoly",
+      "path": "xcore.xdrv.xbot",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xdrv_fb",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xdrv_fb",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XDRV_FB"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XERR_XTAIL",
+      "subckt": "poly",
+      "path": "xcore.xdrv.xerr.xtail",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xdrv_xerr_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xdrv_xerr_s",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XDRV_XERR_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XERR_XN1",
+      "subckt": "mn3",
+      "path": "xcore.xdrv.xerr.xn1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xdrv_xerr_m",
+        "xcore_xdrv_fb",
+        "xcore_xdrv_xerr_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xdrv_xerr_m",
+        "xcore_xdrv_fb",
+        "xcore_xdrv_xerr_s",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XDRV_FB",
+        "XCORE_XDRV_XERR_M",
+        "XCORE_XDRV_XERR_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XERR_XN2",
+      "subckt": "mn3",
+      "path": "xcore.xdrv.xerr.xn2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xdrv_pg",
+        "xcore_ref",
+        "xcore_xdrv_xerr_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xdrv_pg",
+        "xcore_ref",
+        "xcore_xdrv_xerr_s",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_REF",
+        "XCORE_XDRV_PG",
+        "XCORE_XDRV_XERR_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XERR_XP1",
+      "subckt": "mp3",
+      "path": "xcore.xdrv.xerr.xp1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xdrv_xerr_m",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_xdrv_xerr_m",
+        "xcore_xdrv_xerr_m",
+        "vdd",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_XDRV_XERR_M"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XERR_XP2",
+      "subckt": "mp3",
+      "path": "xcore.xdrv.xerr.xp2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xdrv_pg",
+        "xcore_xdrv_xerr_m",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_xdrv_pg",
+        "xcore_xdrv_xerr_m",
+        "vdd",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_XDRV_PG",
+        "XCORE_XDRV_XERR_M"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XERR",
+      "subckt": "otan",
+      "path": "xcore.xdrv.xerr",
+      "devices": 5,
+      "units": 5,
+      "ports": [
+        "plus",
+        "minus",
+        "out",
+        "vin",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xdrv_fb",
+        "xcore_ref",
+        "xcore_xdrv_pg",
+        "vdd",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xdrv_fb",
+        "xcore_ref",
+        "xcore_xdrv_pg",
+        "vdd",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 7,
+          "reference": 7,
+          "matched": 7
+        },
+        "devices": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "anchored": [
+        "VDD",
+        "VSS",
+        "XCORE_REF",
+        "XCORE_XDRV_FB",
+        "XCORE_XDRV_PG"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV_XPASS",
+      "subckt": "mp3",
+      "path": "xcore.xdrv.xpass",
+      "devices": 1,
+      "units": 40,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_vr",
+        "xcore_xdrv_pg",
+        "vdd"
+      ],
+      "nets": [
+        "xcore_vr",
+        "xcore_xdrv_pg",
+        "vdd",
+        "vdd"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 40,
+          "reference": 40,
+          "matched": 40
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VDD",
+        "XCORE_VR",
+        "XCORE_XDRV_PG"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XDRV",
+      "subckt": "regdriver",
+      "path": "xcore.xdrv",
+      "devices": 10,
+      "units": 64,
+      "ports": [
+        "vin",
+        "ref",
+        "vr",
+        "vss"
+      ],
+      "pins": [
+        "vdd",
+        "xcore_ref",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "vdd",
+        "xcore_ref",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 8,
+          "reference": 8,
+          "matched": 8
+        },
+        "devices": {
+          "layout": 64,
+          "reference": 64,
+          "matched": 64
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VDD",
+        "VSS",
+        "XCORE_REF",
+        "XCORE_VR"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 5,
+      "category_counts": {
+        "device.geometry_not_compared": 2,
+        "device.placeholder_value": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XHI",
+      "subckt": "hpoly",
+      "path": "xcore.xsh.xhi",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "vout",
+        "xcore_xsh_fb",
+        "vss"
+      ],
+      "nets": [
+        "vout",
+        "xcore_xsh_fb",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VOUT",
+        "VSS",
+        "XCORE_XSH_FB"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XLO",
+      "subckt": "hpoly",
+      "path": "xcore.xsh.xlo",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xsh_fb",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xsh_fb",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XSH_FB"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XERR_XTAIL",
+      "subckt": "poly",
+      "path": "xcore.xsh.xerr.xtail",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xsh_xerr_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xsh_xerr_s",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XSH_XERR_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XERR_XN1",
+      "subckt": "mn3",
+      "path": "xcore.xsh.xerr.xn1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xsh_xerr_m",
+        "xcore_xsh_fb",
+        "xcore_xsh_xerr_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xsh_xerr_m",
+        "xcore_xsh_fb",
+        "xcore_xsh_xerr_s",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XSH_FB",
+        "XCORE_XSH_XERR_M",
+        "XCORE_XSH_XERR_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XERR_XN2",
+      "subckt": "mn3",
+      "path": "xcore.xsh.xerr.xn2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xsh_gate",
+        "xcore_ref",
+        "xcore_xsh_xerr_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xsh_gate",
+        "xcore_ref",
+        "xcore_xsh_xerr_s",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_REF",
+        "XCORE_XSH_GATE",
+        "XCORE_XSH_XERR_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XERR_XP1",
+      "subckt": "mp3",
+      "path": "xcore.xsh.xerr.xp1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xsh_xerr_m",
+        "xcore_vr"
+      ],
+      "nets": [
+        "xcore_xsh_xerr_m",
+        "xcore_xsh_xerr_m",
+        "xcore_vr",
+        "xcore_vr"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "XCORE_VR",
+        "XCORE_XSH_XERR_M"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XERR_XP2",
+      "subckt": "mp3",
+      "path": "xcore.xsh.xerr.xp2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xsh_gate",
+        "xcore_xsh_xerr_m",
+        "xcore_vr"
+      ],
+      "nets": [
+        "xcore_xsh_gate",
+        "xcore_xsh_xerr_m",
+        "xcore_vr",
+        "xcore_vr"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "XCORE_VR",
+        "XCORE_XSH_GATE",
+        "XCORE_XSH_XERR_M"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XERR",
+      "subckt": "otan",
+      "path": "xcore.xsh.xerr",
+      "devices": 5,
+      "units": 5,
+      "ports": [
+        "plus",
+        "minus",
+        "out",
+        "vin",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xsh_fb",
+        "xcore_ref",
+        "xcore_xsh_gate",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xsh_fb",
+        "xcore_ref",
+        "xcore_xsh_gate",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 7,
+          "reference": 7,
+          "matched": 7
+        },
+        "devices": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_REF",
+        "XCORE_VR",
+        "XCORE_XSH_FB",
+        "XCORE_XSH_GATE"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH_XCLAMP",
+      "subckt": "n6reg",
+      "path": "xcore.xsh.xclamp",
+      "devices": 1,
+      "units": 40,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "vout",
+        "xcore_xsh_gate",
+        "vss"
+      ],
+      "nets": [
+        "vout",
+        "xcore_xsh_gate",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 40,
+          "reference": 40,
+          "matched": 40
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VOUT",
+        "VSS",
+        "XCORE_XSH_GATE"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XSH",
+      "subckt": "regshunt",
+      "path": "xcore.xsh",
+      "devices": 9,
+      "units": 49,
+      "ports": [
+        "ref",
+        "vr",
+        "vout",
+        "vss"
+      ],
+      "pins": [
+        "xcore_ref",
+        "xcore_vr",
+        "vout",
+        "vss"
+      ],
+      "nets": [
+        "xcore_ref",
+        "xcore_vr",
+        "vout",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 8,
+          "reference": 8,
+          "matched": 8
+        },
+        "devices": {
+          "layout": 49,
+          "reference": 49,
+          "matched": 49
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VOUT",
+        "VSS",
+        "XCORE_REF",
+        "XCORE_VR"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 5,
+      "category_counts": {
+        "device.geometry_not_compared": 2,
+        "device.placeholder_value": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG_XHI",
+      "subckt": "hpoly",
+      "path": "xcore.xpg.xhi",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "vout",
+        "xcore_xpg_fb",
+        "vss"
+      ],
+      "nets": [
+        "vout",
+        "xcore_xpg_fb",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VOUT",
+        "VSS",
+        "XCORE_XPG_FB"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG_XLO",
+      "subckt": "hpoly",
+      "path": "xcore.xpg.xlo",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xpg_fb",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xpg_fb",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XPG_FB"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG_XN1",
+      "subckt": "mn3",
+      "path": "xcore.xpg.xn1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xpg_pd",
+        "xcore_xpg_fb",
+        "xcore_xpg_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xpg_pd",
+        "xcore_xpg_fb",
+        "xcore_xpg_s",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XPG_FB",
+        "XCORE_XPG_PD",
+        "XCORE_XPG_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG_XN2",
+      "subckt": "mn3",
+      "path": "xcore.xpg.xn2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xpg_m",
+        "xcore_ref",
+        "xcore_xpg_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xpg_m",
+        "xcore_ref",
+        "xcore_xpg_s",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_REF",
+        "XCORE_XPG_M",
+        "XCORE_XPG_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG_XP1",
+      "subckt": "mp3",
+      "path": "xcore.xpg.xp1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xpg_m",
+        "xcore_vr"
+      ],
+      "nets": [
+        "xcore_xpg_m",
+        "xcore_xpg_m",
+        "xcore_vr",
+        "xcore_vr"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "XCORE_VR",
+        "XCORE_XPG_M"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG_XP2",
+      "subckt": "mp3",
+      "path": "xcore.xpg.xp2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xpg_pd",
+        "xcore_xpg_m",
+        "xcore_vr"
+      ],
+      "nets": [
+        "xcore_xpg_pd",
+        "xcore_xpg_m",
+        "xcore_vr",
+        "xcore_vr"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "XCORE_VR",
+        "XCORE_XPG_M",
+        "XCORE_XPG_PD"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG_XTAIL",
+      "subckt": "poly",
+      "path": "xcore.xpg.xtail",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "a",
+        "b",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xpg_s",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xpg_s",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XPG_S"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG_XINV",
+      "subckt": "inv3",
+      "path": "xcore.xpg.xinv",
+      "devices": 2,
+      "units": 2,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xpg_pd",
+        "pgood",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xpg_pd",
+        "pgood",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "PGOOD",
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XPG_PD"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XPG",
+      "subckt": "pgood",
+      "path": "xcore.xpg",
+      "devices": 9,
+      "units": 9,
+      "ports": [
+        "ref",
+        "vr",
+        "vout",
+        "out",
+        "vss"
+      ],
+      "pins": [
+        "xcore_ref",
+        "xcore_vr",
+        "vout",
+        "pgood",
+        "vss"
+      ],
+      "nets": [
+        "xcore_ref",
+        "xcore_vr",
+        "vout",
+        "pgood",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 9,
+          "reference": 9,
+          "matched": 9
+        },
+        "devices": {
+          "layout": 9,
+          "reference": 9,
+          "matched": 9
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "anchored": [
+        "PGOOD",
+        "VOUT",
+        "VSS",
+        "XCORE_REF",
+        "XCORE_VR"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XNAND1",
+      "subckt": "n6",
+      "path": "xcore.xosc.xnand1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xosc_r0",
+        "xcore_xosc_r2",
+        "xcore_xosc_nstack",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_r0",
+        "xcore_xosc_r2",
+        "xcore_xosc_nstack",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XOSC_NSTACK",
+        "XCORE_XOSC_R0",
+        "XCORE_XOSC_R2"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XNAND2",
+      "subckt": "n6",
+      "path": "xcore.xosc.xnand2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xosc_nstack",
+        "en",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_nstack",
+        "en",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "EN",
+        "VSS",
+        "XCORE_XOSC_NSTACK"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XPAND1",
+      "subckt": "p6",
+      "path": "xcore.xosc.xpand1",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xosc_r0",
+        "xcore_xosc_r2",
+        "xcore_vr"
+      ],
+      "nets": [
+        "xcore_xosc_r0",
+        "xcore_xosc_r2",
+        "xcore_vr",
+        "xcore_vr"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "XCORE_VR",
+        "XCORE_XOSC_R0",
+        "XCORE_XOSC_R2"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XPAND2",
+      "subckt": "p6",
+      "path": "xcore.xosc.xpand2",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xosc_r0",
+        "en",
+        "xcore_vr"
+      ],
+      "nets": [
+        "xcore_xosc_r0",
+        "en",
+        "xcore_vr",
+        "xcore_vr"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "EN",
+        "XCORE_VR",
+        "XCORE_XOSC_R0"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XRING1_XN",
+      "subckt": "n6",
+      "path": "xcore.xosc.xring1.xn",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xosc_r1",
+        "xcore_xosc_r0",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_r1",
+        "xcore_xosc_r0",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XOSC_R0",
+        "XCORE_XOSC_R1"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XRING1_XP",
+      "subckt": "p6",
+      "path": "xcore.xosc.xring1.xp",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xosc_r1",
+        "xcore_xosc_r0",
+        "xcore_vr"
+      ],
+      "nets": [
+        "xcore_xosc_r1",
+        "xcore_xosc_r0",
+        "xcore_vr",
+        "xcore_vr"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "XCORE_VR",
+        "XCORE_XOSC_R0",
+        "XCORE_XOSC_R1"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XRING1",
+      "subckt": "inv6",
+      "path": "xcore.xosc.xring1",
+      "devices": 2,
+      "units": 2,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xosc_r0",
+        "xcore_xosc_r1",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_r0",
+        "xcore_xosc_r1",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XOSC_R0",
+        "XCORE_XOSC_R1"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XRING2_XN",
+      "subckt": "n6",
+      "path": "xcore.xosc.xring2.xn",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xosc_r2",
+        "xcore_xosc_r1",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_r2",
+        "xcore_xosc_r1",
+        "vss",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_XOSC_R1",
+        "XCORE_XOSC_R2"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XRING2_XP",
+      "subckt": "p6",
+      "path": "xcore.xosc.xring2.xp",
+      "devices": 1,
+      "units": 1,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "xcore_xosc_r2",
+        "xcore_xosc_r1",
+        "xcore_vr"
+      ],
+      "nets": [
+        "xcore_xosc_r2",
+        "xcore_xosc_r1",
+        "xcore_vr",
+        "xcore_vr"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 1,
+          "reference": 1,
+          "matched": 1
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "XCORE_VR",
+        "XCORE_XOSC_R1",
+        "XCORE_XOSC_R2"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XRING2",
+      "subckt": "inv6",
+      "path": "xcore.xosc.xring2",
+      "devices": 2,
+      "units": 2,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xosc_r1",
+        "xcore_xosc_r2",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_r1",
+        "xcore_xosc_r2",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XOSC_R1",
+        "XCORE_XOSC_R2"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XSENSE",
+      "subckt": "inv3",
+      "path": "xcore.xosc.xsense",
+      "devices": 2,
+      "units": 2,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xosc_r0",
+        "xcore_xosc_buf",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_r0",
+        "xcore_xosc_buf",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XOSC_BUF",
+        "XCORE_XOSC_R0"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XTRUE",
+      "subckt": "inv3",
+      "path": "xcore.xosc.xtrue",
+      "devices": 2,
+      "units": 10,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xosc_buf",
+        "xcore_xosc_a1",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_buf",
+        "xcore_xosc_a1",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 10,
+          "reference": 10,
+          "matched": 10
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XOSC_A1",
+        "XCORE_XOSC_BUF"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XTRUEOUT",
+      "subckt": "inv3",
+      "path": "xcore.xosc.xtrueout",
+      "devices": 2,
+      "units": 60,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xosc_a1",
+        "cfa_clk",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_a1",
+        "cfa_clk",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 60,
+          "reference": 60,
+          "matched": 60
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "CFA_CLK",
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XOSC_A1"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XCOMP",
+      "subckt": "inv3",
+      "path": "xcore.xosc.xcomp",
+      "devices": 2,
+      "units": 2,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xosc_buf",
+        "xcore_xosc_ib",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_buf",
+        "xcore_xosc_ib",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 2,
+          "reference": 2,
+          "matched": 2
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XOSC_BUF",
+        "XCORE_XOSC_IB"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XCOMP2",
+      "subckt": "inv3",
+      "path": "xcore.xosc.xcomp2",
+      "devices": 2,
+      "units": 10,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xosc_ib",
+        "xcore_xosc_b1",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_ib",
+        "xcore_xosc_b1",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 10,
+          "reference": 10,
+          "matched": 10
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XOSC_B1",
+        "XCORE_XOSC_IB"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC_XCOMPOUT",
+      "subckt": "inv3",
+      "path": "xcore.xosc.xcompout",
+      "devices": 2,
+      "units": 60,
+      "ports": [
+        "a",
+        "z",
+        "vp",
+        "vss"
+      ],
+      "pins": [
+        "xcore_xosc_b1",
+        "cfb_clk",
+        "xcore_vr",
+        "vss"
+      ],
+      "nets": [
+        "xcore_xosc_b1",
+        "cfb_clk",
+        "xcore_vr",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 60,
+          "reference": 60,
+          "matched": 60
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "CFB_CLK",
+        "VSS",
+        "XCORE_VR",
+        "XCORE_XOSC_B1"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XOSC",
+      "subckt": "oscillator",
+      "path": "xcore.xosc",
+      "devices": 23,
+      "units": 155,
+      "ports": [
+        "en",
+        "vr",
+        "clk",
+        "clkb",
+        "vss"
+      ],
+      "pins": [
+        "en",
+        "xcore_vr",
+        "cfa_clk",
+        "cfb_clk",
+        "vss"
+      ],
+      "nets": [
+        "en",
+        "xcore_vr",
+        "cfa_clk",
+        "cfb_clk",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 13,
+          "reference": 13,
+          "matched": 13
+        },
+        "devices": {
+          "layout": 155,
+          "reference": 155,
+          "matched": 155
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "anchored": [
+        "CFA_CLK",
+        "CFB_CLK",
+        "EN",
+        "VSS",
+        "XCORE_VR"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 4,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "topology": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XN1",
+      "subckt": "n6",
+      "path": "xcore.xn1",
+      "devices": 1,
+      "units": 10,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "cfa",
+        "cfb",
+        "vdd",
+        "vss"
+      ],
+      "nets": [
+        "cfa",
+        "cfb",
+        "vdd",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 10,
+          "reference": 10,
+          "matched": 10
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "CFA",
+        "CFB",
+        "VDD",
+        "VSS"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XN2",
+      "subckt": "n6",
+      "path": "xcore.xn2",
+      "devices": 1,
+      "units": 10,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "cfb",
+        "cfa",
+        "vdd",
+        "vss"
+      ],
+      "nets": [
+        "cfb",
+        "cfa",
+        "vdd",
+        "vss"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        },
+        "devices": {
+          "layout": 10,
+          "reference": 10,
+          "matched": 10
+        },
+        "pins": {
+          "layout": 4,
+          "reference": 4,
+          "matched": 4
+        }
+      },
+      "anchored": [
+        "CFA",
+        "CFB",
+        "VDD",
+        "VSS"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XP1",
+      "subckt": "p6",
+      "path": "xcore.xp1",
+      "devices": 1,
+      "units": 10,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "cfa",
+        "cfb",
+        "vout"
+      ],
+      "nets": [
+        "cfa",
+        "cfb",
+        "vout",
+        "vout"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 10,
+          "reference": 10,
+          "matched": 10
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "CFA",
+        "CFB",
+        "VOUT"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE_XP2",
+      "subckt": "p6",
+      "path": "xcore.xp2",
+      "devices": 1,
+      "units": 10,
+      "ports": [
+        "d",
+        "g",
+        "s",
+        "b"
+      ],
+      "pins": [
+        "cfb",
+        "cfa",
+        "vout"
+      ],
+      "nets": [
+        "cfb",
+        "cfa",
+        "vout",
+        "vout"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        },
+        "devices": {
+          "layout": 10,
+          "reference": 10,
+          "matched": 10
+        },
+        "pins": {
+          "layout": 3,
+          "reference": 3,
+          "matched": 3
+        }
+      },
+      "anchored": [
+        "CFA",
+        "CFB",
+        "VOUT"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 3,
+      "category_counts": {
+        "topology": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    },
+    {
+      "cell": "XCORE",
+      "subckt": "charge_pump_core",
+      "path": "xcore",
+      "devices": 80,
+      "units": 343,
+      "ports": [
+        "vdd",
+        "vss",
+        "en",
+        "vout",
+        "pgood",
+        "cfa",
+        "cfa_clk",
+        "cfb",
+        "cfb_clk"
+      ],
+      "pins": [
+        "vdd",
+        "vss",
+        "en",
+        "vout",
+        "pgood",
+        "cfa",
+        "cfa_clk",
+        "cfb",
+        "cfb_clk"
+      ],
+      "nets": [
+        "vdd",
+        "vss",
+        "en",
+        "vout",
+        "pgood",
+        "cfa",
+        "cfa_clk",
+        "cfb",
+        "cfb_clk"
+      ],
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 39,
+          "reference": 39,
+          "matched": 39
+        },
+        "devices": {
+          "layout": 343,
+          "reference": 343,
+          "matched": 343
+        },
+        "pins": {
+          "layout": 9,
+          "reference": 9,
+          "matched": 9
+        }
+      },
+      "anchored": [
+        "CFA",
+        "CFA_CLK",
+        "CFB",
+        "CFB_CLK",
+        "EN",
+        "PGOOD",
+        "VDD",
+        "VOUT",
+        "VSS"
+      ],
+      "rejected": [],
+      "pin_count_error": false,
+      "mismatch_count": 5,
+      "category_counts": {
+        "device.geometry_not_compared": 2,
+        "device.placeholder_value": 2,
+        "topology.top_level_pins_anchored": 1
+      },
+      "body_verification": "verified",
+      "power_connectivity": "unchecked"
+    }
+  ]
+}
