@@ -10,6 +10,11 @@ _None yet._
 
 ### 2026-11-30
 
+- **PR #141**: refactor(sim): share the klt sim deck-list plumbing between batch.py and compare.py
+- **Issue #139** (closed): Consolidate duplicated klt sim batch deck-list plumbing across active-regulation and topology-compare
+- **Issue #116** (closed): Route intra-cell signal nets in the charge-pump layout generator
+- **PR #140**: feat(layout): route every subcircuit cell's nets between its children's pins and verify each cell with LVS
+- **Issue #142** (closed): Layout outline is far above the proposed S7 core-area figure; no floorplan/packing pass exists
 - **PR #136**: fix(layout): draw the poly resistors with r_length along the current path
 - **PR #134**: fix(signoff): item 2 inventory says LVS has run and reports mismatch
 - **Issue #133** (closed): signoff/item2.json description says LVS has not run on the stream; it has since #118
