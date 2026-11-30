@@ -14,6 +14,7 @@ from screen import (
     REGULATORS,
     Point,
     TerminalPairs,
+    grouped_stress,
     header,
     integrated,
     preflight,
@@ -61,7 +62,7 @@ def measure(point, models, ngspice, log_dir):
     circuit = replace_once(
         integrated(), "iload out 0 pwl(0 0 2u 0 12u 10m 22u 10m 22.1u 0)", load
     )
-    pairs = TerminalPairs.of(circuit)
+    pairs = TerminalPairs.of(REGULATORS.read_text(), circuit, reverse_pnp=False)
     measurements.update(
         {
             "before_first_pulse_v": "find v(out) at=1.999u",
@@ -97,7 +98,7 @@ def measure(point, models, ngspice, log_dir):
         name = point.key().replace("/", "_") + ".log"
         (log_dir / name).write_text(output)
     observed = read_measurements(output, set(measurements) | {"end_time"} | pairs.keys)
-    stress = pairs.stress(observed)
+    stress = grouped_stress(pairs, observed)
     if not math.isclose(observed["end_time"], 119e-6):
         raise ValueError(
             f"Truncated transient at {point.key()}: {observed['end_time']}"

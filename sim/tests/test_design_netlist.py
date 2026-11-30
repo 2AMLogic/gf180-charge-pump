@@ -20,6 +20,7 @@ import compare
 from harness import pdk
 from harness.simgate import requires_sim
 from harness.strict_json import no_duplicate_keys
+from harness.terminal_stress import inventory
 
 DESIGN = ROOT / "design"
 GENERATOR = DESIGN / "generate_netlist.py"
@@ -112,7 +113,7 @@ class NetlistInterface(unittest.TestCase):
                 self.assertIn("vss", tokens, line)
 
     def test_primitive_inventory(self):
-        mos, caps, bipolar = compare.inventory(NETLIST.read_text(),
+        mos, caps, bipolar = inventory(NETLIST.read_text(),
                                                "xdut vdd 0 en out pgood charge_pump")
         self.assertTrue(mos)
         self.assertEqual({model for model, _ in mos.values()},
