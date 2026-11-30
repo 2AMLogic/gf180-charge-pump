@@ -564,7 +564,8 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
             "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
             "connectivity": "none: devices are placed, not routed; no interconnect, guard ring, fill or well tie beyond each PCell's own is drawn",
             "drc": "not run on this stream (#55)",
-            "lvs": "not run on this stream (#56)",
+            "lvs": "mismatch on this stream (#56): nothing is routed, so the compare against the design netlist "
+            "(layout/lvs/report.json) matches no device; no connectivity is claimed",
             "refused_pcells": {name: "not used; needs a decision record (CLAUDE.md)" for name in REFUSED_MODELS},
         },
     }
