@@ -1,4 +1,4 @@
-"""Generate layout/charge_pump.gds, the device placement of the selected charge pump (#54).
+"""Generate layout/charge_pump.gds, the placed and intra-cell routed layout of the selected charge pump (#54, #116).
 
 Reads design/charge_pump.spice (the #53 design), flattens its on-die
 ``charge_pump`` subcircuit to the devices that are drawn, and places one pinned
@@ -11,7 +11,7 @@ the PDK's Metal5/LABEL layer.
 
     python3 layout/generate_layout.py            rewrite layout/charge_pump.gds and layout/record.json
     python3 layout/generate_layout.py --check    exit 0 only when both committed files are
-                                                 byte-identical to a fresh in-memory generation
+                                                  byte-identical to a fresh in-memory generation
 
 Run it under the pinned toolchain (``python3 -m pip install -r signoff/requirements.txt``
 plus the PDK revision from signoff/README.md, or a throwaway environment:
@@ -27,10 +27,14 @@ What the stream is, and is not (layout/record.json records the same):
   unsalicided p+ poly resistors and the 5x5 um PNP. Assumed parasitics (the
   ``cpa``/``cpb`` plate loads and the ``cr0``-``cr2`` wire loads) are not
   devices and are not drawn; the record lists them.
-- nothing is routed. There is no interconnect between devices, no guard ring,
-  no fill and no well tie beyond each PCell's own. DRC (#55), LVS (#56),
-  extraction (#59) and the supply/well check (#61) consume this stream; none
-  has run on it, so no area, density or connectivity claim is made.
+- every cell below the top is routed inside itself (#116): the ``m`` units of a
+  device cell are wired in parallel per terminal, and every subcircuit cell
+  draws each net of its subcircuit between the pins of its children and exposes
+  its ports as labelled pins on its own boundary (``Builder.route``). Each pin
+  is labelled with the design's flattened net it connects to, so a net carries
+  one name at every level. Nothing is routed between the four cells of
+  ``CHARGE_PUMP`` or to its interface pads (#117); no supply rail, well tap,
+  guard ring or fill is drawn (#115).
 - ``nfet_10v0_asym`` is not used (CLAUDE.md); the generator refuses it.
 
 Exit codes: 0 written or verified; 2 a committed file is missing; 3 drift
@@ -72,10 +76,11 @@ MOS_GRW = 0.36
 MOS_BULK = "Bulk Tie"
 MIM_OPTION, MIM_LEVEL = "MIM-B", "M5"
 
-#: Spacing (um) between unit devices, between cells inside a subcircuit, and
-#: between the top-level blocks. Generous on purpose: the routing that
-#: connects these devices is not drawn yet.
-UNIT_GAP = (2.0, 4.0)
+#: Spacing (um) between unit devices of one device cell and between the child
+#: cells of a subcircuit cell. The y gap is the routing channel above a row: it
+#: is never smaller than these values and grows with the number of nets a cell
+#: routes (``channel``).
+UNIT_GAP = 1.0
 MIM_GAP = 1.2
 CELL_GAP = (5.0, 8.0)
 BLOCK_GAP = (20.0, 20.0)
@@ -83,7 +88,20 @@ UNITS_PER_ROW = 20
 PAD = (20.0, 20.0)
 PAD_PITCH = 40.0
 PAD_LAYER = (81, 0)       # Metal5
-LABEL_LAYER = (81, 10)    # Metal5/LABEL: the gf180mcu LVS deck's label layer
+LABEL_LAYER = (81, 10)    # Metal5/LABEL: the top cell's interface pads
+#: The intra-cell routing stack (gf180mcuD layer numbers from the PDK's gf180mcu.lyp).
+METAL1, VIA1, METAL2, VIA2, METAL3, VIA3, METAL4, VIA4, METAL5 = (34, 0), (35, 0), (36, 0), (38, 0), (42, 0), (40, 0), (46, 0), (41, 0), (81, 0)
+PIN_LABEL_LAYER = (34, 10)  # Metal1/LABEL: every cell's boundary pins (the gf180mcu LVS deck's label layer)
+COMP, POLY2, CONTACT, NPLUS, PPLUS = (22, 0), (30, 0), (33, 0), (32, 0), (31, 0)
+#: Wire width, wire pitch and via cut side (um) of the routing stack: the deck's
+#: gf180mcu rules are 0.28 for Metal2..Metal5 width and space and 0.26 for a via.
+WIRE, PITCH, VIA = 0.4, 0.8, 0.26
+#: A cell's boundary pin is a Metal1 pad of this side, labelled at its centre; at the wire pitch
+#: it keeps 0.3 um to its neighbour.
+PIN = 0.5
+#: Clear space between the leftmost spine and the children, and between a channel's
+#: first/last trunk and the row it routes (um).
+CLEAR, MARGIN = 1.0, 0.6
 
 # model -> (kind, PCell function, PCell-specific arguments)
 MODELS = {
@@ -97,6 +115,10 @@ MODELS = {
     "pnp_05p00x05p00": ("pnp", "draw_bjt"),
 }
 REFUSED_MODELS = ("nfet_10v0_asym", "pfet_10v0_asym")
+#: The terminals of each device kind, in the order the netlist card names their nets
+#: (``xm d g s b ...``, ``xc a b ...``, ``xr a b vss``, ``xq c b e``) and the order
+#: the gf180mcu LVS deck's extracted device classes carry them.
+TERMINALS = {"mos": ("D", "G", "S", "B"), "mim": ("A", "B"), "res": ("A", "B", "W"), "pnp": ("C", "B", "E")}
 
 SI = {"t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15}
 _NUMBER = re.compile(r"(?<![\w.])(\d*\.?\d+(?:[eE][+-]?\d+)?)([a-z]*)")
@@ -150,6 +172,21 @@ def evaluate(token: str, scope: dict) -> float:
     return walk(tree)
 
 
+class Nets(dict):
+    """A subcircuit instance's formal net name -> the flattened net it is bound to.
+
+    A name the call site does not bind is internal to the instance, so the
+    flattened net is the name qualified by the instance's path.
+    """
+
+    def __init__(self, prefix: str):
+        super().__init__()
+        self.prefix = prefix
+
+    def __missing__(self, name: str) -> str:
+        return f"{self.prefix}{name}" if self.prefix else name
+
+
 @dataclass(frozen=True)
 class Device:
     """One drawn primitive instance: ``m`` unit devices of one model and size."""
@@ -159,6 +196,7 @@ class Device:
     width: float   # MOS width; MIM c_width; resistor r_width (um); 0 for the PNP
     length: float  # MOS length; MIM c_length; resistor r_length (um); 0 for the PNP
     m: int
+    nets: tuple[str, ...] = ()  # the flattened net of each terminal, in ``TERMINALS`` order
 
     @property
     def cell_name(self) -> str:
@@ -173,6 +211,7 @@ class Node:
     model: str
     subs: list["Node"] = field(default_factory=list)
     devices: list[Device] = field(default_factory=list)
+    nets: tuple[str, ...] = ()  # the flattened net of each port, in the subcircuit's port order
 
     @property
     def cell_name(self) -> str:
@@ -220,24 +259,40 @@ def parse(text: str):
 
 
 def flatten(text: str, top: str = TOP_SUBCKT):
-    """Resolve ``top`` to ``(node tree, devices in netlist order, its pins, undrawn lines)``."""
+    """Resolve ``top`` to ``(node tree, devices in netlist order, its pins, undrawn lines)``.
+
+    Every node and device also records the flattened net of each of its ports
+    or terminals (``Node.nets``, ``Device.nets``): the nets at its call site,
+    bound through the calling subcircuits the way the LVS reference binds them.
+    """
     lines, ports, params, undrawn = parse(text)
     if top not in lines:
         raise DesignError(f"no .subckt {top} in the netlist")
     devices: list[Device] = []
 
-    def walk(path: str, model: str, scope: dict) -> Node:
+    def walk(path: str, model: str, scope: dict, nets: Nets) -> Node:
         node = Node(path, model)
         scope = {**{k: evaluate(v, {}) for k, v in params[model].items()}, **scope}
         for inst in lines[model]:
             sub_path = f"{path}.{inst.name}" if path else inst.name
+            actual = tuple(nets[net] for net in inst.nets)
             if inst.model in lines:
-                node.subs.append(walk(sub_path, inst.model, {k: evaluate(v, scope) for k, v in inst.params.items()}))
+                if len(inst.nets) != len(ports[inst.model]):
+                    raise DesignError(
+                        f"{sub_path}: {len(inst.nets)} nets for {len(ports[inst.model])} ports of {inst.model}")
+                bound = Nets(f"{sub_path}.")
+                bound.update({formal: net for formal, net in zip(ports[inst.model], actual, strict=True)})
+                sub = walk(sub_path, inst.model, {k: evaluate(v, scope) for k, v in inst.params.items()}, bound)
+                sub.nets = actual
+                node.subs.append(sub)
                 continue
             if inst.model in REFUSED_MODELS:
                 raise DesignError(f"{inst.model} on {sub_path} is refused: it needs a decision record (CLAUDE.md)")
             if inst.model not in MODELS:
                 raise DesignError(f"unclassified device {inst.model} on {sub_path}")
+            if len(inst.nets) != len(TERMINALS[MODELS[inst.model][0]]):
+                raise DesignError(f"{sub_path}: {len(inst.nets)} nets for the {len(TERMINALS[MODELS[inst.model][0]])} "
+                                  f"terminals of {inst.model}")
             given = {k: evaluate(v, scope) for k, v in inst.params.items()}
             kind, _, *extra = MODELS[inst.model]
             if kind == "mos":
@@ -253,12 +308,19 @@ def flatten(text: str, top: str = TOP_SUBCKT):
             m = given.get("m", 1)
             if not float(m).is_integer() or m < 1:
                 raise DesignError(f"{sub_path}: m must be a positive integer, got {m}")
-            device = Device(sub_path, inst.model, width, length, int(m))
+            device = Device(sub_path, inst.model, width, length, int(m), actual)
             node.devices.append(device)
             devices.append(device)
         return node
 
-    return walk("", top, {}), devices, ports[top], undrawn
+    root = walk("", top, {}, Nets(""))
+    root.nets = tuple(ports[top])
+    return root, devices, ports[top], undrawn
+
+
+def label_of(net: str) -> str:
+    """The pin label of a flattened net: ``.`` becomes ``_``, the spelling klt writes LVS net names in."""
+    return net.replace(".", "_")
 
 
 # ---------------------------------------------------------------- placement
@@ -276,8 +338,97 @@ def to_dbu(value: float) -> int:
     return round(value / DBU)
 
 
+def channel(nets: int) -> int:
+    """Height (dbu) of a routing channel that carries one trunk per net."""
+    return 2 * to_dbu(MARGIN) + nets * to_dbu(PITCH)
+
+
 def box_um(box) -> list[float]:
     return [um(box.left), um(box.bottom), um(box.width()), um(box.height())]
+
+
+@dataclass
+class Pin:
+    """A cell's boundary pin: where the next level lands a via, and what it connects to."""
+
+    name: str   # the subcircuit's port, or the device terminal
+    net: str    # the flattened net
+    x: int
+    y: int
+
+    @property
+    def label(self) -> str:
+        return label_of(self.net)
+
+
+@dataclass
+class Placed:
+    """A child cell placed in its parent: its transform and its pins in its own coordinates."""
+
+    name: str
+    cell: object
+    trans: object
+    pins: list[tuple[str, int, int]]
+
+
+@dataclass
+class Row:
+    """One shelf of placed children: its bottom and top edges in the parent's coordinates."""
+
+    bottom: int
+    top: int
+    items: list[Placed]
+
+
+def pack(db, children: dict[str, object], pins: dict[str, list[Pin]], gap: tuple[int, int], rotated: set[str] = frozenset(),
+         square: bool = False) -> list[Row]:
+    """Place ``children`` (cell name -> Cell) in rows no wider than the widest placed child.
+
+    Children are visited tallest first, so each row's height is fixed by its
+    first item; rows grow upward and the first row sits on y = 0. A child in
+    ``rotated`` is turned 90 degrees, so the tall cells lie flat; such a child
+    is built with its pins on its right edge, which the turn puts on top, where
+    the routing channel above the row reaches the pins of every child. With
+    ``square`` (the top cell, whose outline is the stream's) the row width is
+    chosen among the widths a row of the first k children would need: the one
+    whose packing has the shortest long side, then the smallest area.
+    """
+    items = []
+    for name, child in sorted(children.items()):
+        box = child.bbox()
+        turn = name in rotated
+        items.append((name, child, box, (box.height(), box.width()) if turn else (box.width(), box.height()), turn))
+    items.sort(key=lambda item: (-item[3][1], -item[3][0], item[0]))
+    widths = [max(item[3][0] for item in items)]
+    if square:
+        widths = sorted({sum(item[3][0] for item in items[:k]) + (k - 1) * gap[0] for k in range(1, len(items) + 1)})
+    best = None
+    for width in widths:
+        rows = shelves(db, items, pins, gap, width)
+        key = (max(width, rows[-1].top), width * rows[-1].top)
+        if best is None or key < best[0]:
+            best = (key, rows)
+    return best[1]
+
+
+def shelves(db, items: list, pins: dict[str, list[Pin]], gap: tuple[int, int], width: int) -> list[Row]:
+    """Fill rows no wider than ``width`` with ``items`` in the given order (next fit)."""
+    rows: list[Row] = []
+    current: list[Placed] = []
+    x = y = height = 0
+    for name, child, box, size, turn in items:
+        if current and x + size[0] > width:
+            rows.append(Row(y, y + height, current))
+            x = 0
+            y += height + gap[1]
+            current, height = [], 0
+        trans = place_trans(db, box, x, y, turn)
+        current.append(Placed(name, child, trans, [(pin.net, pin.x, pin.y) for pin in pins.get(name, [])]))
+        x += size[0] + gap[0]
+        height = max(height, size[1])
+    if current:
+        rows.append(Row(y, y + height, current))
+    return rows
 
 
 def place_trans(db, box, x: int, y: int, rotate: bool):
@@ -287,38 +438,14 @@ def place_trans(db, box, x: int, y: int, rotate: bool):
     return db.Trans(x - box.left, y - box.bottom)
 
 
-def shelf(db, cell, children: dict[str, object], gap: tuple[int, int]) -> None:
-    """Place ``children`` (cell name -> Cell) in rows no wider than the widest placed child.
-
-    A child taller than wide is rotated 90 degrees, so every row is a
-    horizontal band and the long poly resistors and the wide devices lie flat.
-    Children are visited tallest first, so each row's height is fixed by its
-    first item; rows grow upward and the first row sits on y = 0.
-    """
-    items = []
-    for name, child in sorted(children.items()):
-        box = child.bbox()
-        wide = box.height() > box.width()
-        items.append((name, child, box, wide, (box.height(), box.width()) if wide else (box.width(), box.height())))
-    width = max(size[0] for *_, size in items)
-    x = y = row_h = 0
-    for _, child, box, wide, (w, h) in sorted(items, key=lambda item: (-item[4][1], -item[4][0], item[0])):
-        if x and x + w > width:
-            x = 0
-            y += row_h + gap[1]
-            row_h = 0
-        cell.insert(db.CellInstArray(child.cell_index(), place_trans(db, box, x, y, wide)))
-        x += w + gap[0]
-        row_h = max(row_h, h)
-
-
 class Builder:
-    """Build the GDS hierarchy of a flattened design from the PDK's PCells."""
+    """Build the GDS hierarchy of a flattened design from the PDK's PCells, and route it cell by cell."""
 
-    def __init__(self, pdk: Path):
+    def __init__(self, pdk: Path, ports: dict[str, tuple[str, ...]]):
         import klayout.db as db  # noqa: PLC0415
 
         self.db = db
+        self.ports = ports  # subcircuit -> its formal port names, in order
         sys.path.insert(0, str(pdk / PCELL_LIB))
         sys.dont_write_bytecode = True  # the PDK install is read-only input; leave no __pycache__ in it
         from draw_bjt import draw_bjt  # noqa: PLC0415
@@ -338,10 +465,19 @@ class Builder:
         self.units: dict[tuple, str] = {}
         self.unit_info: OrderedDict[str, dict] = OrderedDict()
         self.unit_instances: Counter = Counter()
+        self.unit_pins: dict[str, dict[str, tuple[int, int]]] = {}  # unit cell -> terminal -> where a via lands (dbu)
+        self.cell_pins: dict[str, list[Pin]] = {}  # every routed cell's boundary pins, in port order
+        self.cell_nets: dict[str, list[str]] = {}
+        self.rotated: set[str] = set()  # cells built with their pins on the right edge, placed turned 90 degrees
         self.pin_boxes: list = []
 
     def cell(self, name: str):
         return self.layout.cell(name)
+
+    def layer(self, spec: tuple[int, int]):
+        return self.layout.layer(*spec)
+
+    # -- unit cells ---------------------------------------------------------
 
     def unit(self, device: Device) -> str:
         """The shared unit cell for ``device``'s model and size, drawn once.
@@ -355,6 +491,14 @@ class Builder:
         "Length" for every resistor class, so a resistor is drawn with
         ``(l, w) = (r_width, r_length)`` and its current path, ``r_length``,
         lies along x (#130).
+
+        Each terminal gets a landing where the device cell's via goes
+        (``self.unit_pins``): the MOS gate, which the PCell leaves as bare
+        poly, gets a poly pad, a contact and a Metal1 lead out of the unit;
+        each MIM plate gets a lead and a via stack down to a Metal1 pad, since
+        the plates are Metal4 and Metal5. The BJT PCell's own pin labels
+        (``I1_default_B/C/E``) are removed: they would merge with the generator's
+        net labels on the LVS deck's label layer.
         """
         key = (device.model, device.width, device.length)
         if key in self.units:
@@ -382,43 +526,262 @@ class Builder:
         # unit so it holds every shape directly; flatten drops the emptied child.
         cell.flatten(-1)
         cell.name = name
+        self.unit_pins[name] = getattr(self, f"_land_{kind}")(cell, device.model)
         self.units[key] = name
         self.unit_info[name] = {"cell": name, "model": device.model, "pcell": function, "params": params}
         return name
 
+    def _boxes(self, cell, spec: tuple[int, int]) -> list:
+        return [s.box for s in cell.shapes(self.layer(spec)).each() if s.is_box()]
+
+    def _region(self, cell, spec: tuple[int, int]):
+        region = self.db.Region()
+        for s in cell.shapes(self.layer(spec)).each():
+            if s.is_box():
+                region.insert(s.box)
+            elif s.is_polygon():
+                region.insert(s.polygon)
+        return region.merged()
+
+    def _put(self, cell, spec: tuple[int, int], box) -> None:
+        cell.shapes(self.layer(spec)).insert(box)
+
+    def _via(self, cell, spec: tuple[int, int], x: int, y: int) -> None:
+        side = to_dbu(VIA) // 2
+        self._put(cell, spec, self.db.Box(x - side, y - side, x + side, y + side))
+
+    def _land_mos(self, cell, model: str) -> dict[str, tuple[int, int]]:
+        """The D/G/S/B landings of a MOS unit: source, drain and bulk tie on the PCell's own Metal1, the gate on a lead."""
+        db = self.db
+        metal = self._boxes(cell, METAL1)
+        tie = self._region(cell, PPLUS if model.startswith("nfet") else NPLUS)
+        bulk = [box for box in metal if not (db.Region(box) & tie).is_empty()]
+        if len(metal) != 3 or len(bulk) != 1:
+            raise DesignError(f"{cell.name}: expected one bulk tie and two source/drain Metal1 pads, found {len(metal)}")
+        source, drain = sorted((box for box in metal if box not in bulk), key=lambda box: box.center().x)
+        gate = self._region(cell, POLY2).bbox()
+        top = self._region(cell, COMP).bbox().top
+        cx = (gate.left + gate.right) // 2
+        # Gate landing at the top end of the gate poly: a poly pad over the gate's extension, a contact, and a
+        # Metal1 lead running right above the diffusion to a pin pad clear of the drain stub.
+        self._put(cell, POLY2, db.Box(min(gate.left, cx - 300), top + 130, max(gate.right, cx + 300), top + 640))
+        self._put(cell, CONTACT, db.Box(cx - 110, top + 350, cx + 110, top + 570))
+        gx = drain.center().x + 700
+        self._put(cell, METAL1, db.Box(cx - 210, top + 300, gx + 300, top + 750))
+        self._put(cell, METAL1, db.Box(gx - 300, top + 240, gx + 300, top + 840))
+        y = top - 200
+        return {"D": (drain.center().x, y), "G": (gx, top + 540), "S": (source.center().x, y), "B": (bulk[0].center().x, y)}
+
+    def _land_mim(self, cell, model: str) -> dict[str, tuple[int, int]]:
+        """The A (bottom plate, Metal4) and B (top plate, FuseTop/Metal5) landings, each brought down to a Metal1 pad.
+
+        A via from the top plate down would land on the bottom plate, so each plate gets a lead out of the
+        capacitor's outline first: the top plate to the right on Metal5, the bottom plate downward on Metal4,
+        and a via stack (Metal4/3/2/1 with Via4..Via1) stands at the end of each lead.
+        """
+        db = self.db
+        (bottom,) = self._boxes(cell, METAL4)
+        (top,) = self._boxes(cell, METAL5)
+        tx, ty = bottom.right + 2900, top.top - 300
+        self._put(cell, METAL5, db.Box(top.right - 1000, ty - 300, tx + 300, ty + 300))
+        for spec, side in ((METAL4, 1200), (METAL3, 600), (METAL2, 600), (METAL1, 600)):
+            self._put(cell, spec, db.Box(tx - side // 2, ty - side // 2, tx + side // 2, ty + side // 2))
+        for spec in (VIA4, VIA3, VIA2, VIA1):
+            self._via(cell, spec, tx, ty)
+        bx, by = bottom.left + 1300, bottom.bottom - 3200
+        self._put(cell, METAL4, db.Box(bx - 300, by - 400, bx + 300, bottom.bottom + 400))
+        for spec in (METAL3, METAL2, METAL1):
+            self._put(cell, spec, db.Box(bx - 300, by - 300, bx + 300, by + 300))
+        for spec in (VIA3, VIA2, VIA1):
+            self._via(cell, spec, bx, by)
+        return {"A": (bx, by), "B": (tx, ty)}
+
+    def _land_res(self, cell, model: str) -> dict[str, tuple[int, int]]:
+        """The two contacted ends (A left, B right) and the body contact (W) of a poly resistor on its own Metal1."""
+        comp = self._region(cell, COMP)
+        metal = self._boxes(cell, METAL1)
+        body = [box for box in metal if not (self.db.Region(box) & comp).is_empty()]
+        if len(metal) != 3 or len(body) != 1:
+            raise DesignError(f"{cell.name}: expected one body contact and two end contacts, found {len(metal)}")
+        left, right = sorted((box for box in metal if box not in body), key=lambda box: box.center().x)
+
+        def mid(box):
+            return (box.center().x, box.center().y)
+
+        return {"A": mid(left), "B": mid(right), "W": mid(body[0])}
+
+    def _land_pnp(self, cell, model: str) -> dict[str, tuple[int, int]]:
+        """The collector, base and emitter of the BJT, at the PCell's own B/C/E annotations.
+
+        The PCell also writes ``I1_default_*`` texts on Metal1/LABEL; they are removed here because the
+        generator's own pin labels name the nets, and KLayout merges differently-named labels on one net.
+        """
+        cell.shapes(self.layer(PIN_LABEL_LAYER)).clear()
+        texts = [(s.text.string, s.text.x, s.text.y) for s in cell.shapes(self.layer(METAL1)).each() if s.is_text()]
+        emitters = [(x, y) for tag, x, y in texts if tag == "E"]
+        bases = [(x, y) for tag, x, y in texts if tag == "B"]
+        collectors = [(x, y) for tag, x, y in texts if tag == "C"]
+        if len(emitters) != 1 or len(bases) != 4 or len(collectors) != 4:
+            raise DesignError(f"{cell.name}: expected the PCell's E, B and C annotations, found {texts}")
+        # The PCell puts B and C on each of four sides; the right-hand B and the left-hand C leave the
+        # three stubs at well-separated x positions.
+        return {"C": min(collectors), "B": max(bases), "E": emitters[0]}
+
+    # -- cells --------------------------------------------------------------
+    def oriented(self, name: str, build) -> str:
+        """Build the cell ``name`` upright; if it is taller than wide, rebuild it to be placed turned.
+
+        A cell built for the turn carries its pins on its right edge, which the
+        90-degree turn of ``pack`` puts on top, where the parent's channel
+        reaches them like those of any upright child.
+        """
+        build("top")
+        box = self.cell(name).bbox()
+        if box.height() > box.width():
+            self.layout.delete_cell(self.cell(name).cell_index())
+            build("right")
+            self.rotated.add(name)
+        return name
+
     def device_cell(self, device: Device) -> str:
-        """One device instance: ``m`` unit cells on a deterministic grid."""
+        """One device instance: ``m`` unit cells on a deterministic grid, wired in parallel per terminal."""
         unit = self.cell(self.unit(device))
         self.unit_instances[unit.name] += device.m
-        cell = self.layout.create_cell(device.cell_name)
         box = unit.bbox()
-        if MODELS[device.model][0] == "mim":
-            # The capacitor coupon's clean pitch (sim/clock-cap-screen): 1.2 um between outlines.
-            cols = math.ceil(math.sqrt(device.m))
-            pitch = (box.width() + to_dbu(MIM_GAP), box.height() + to_dbu(MIM_GAP))
-            place = [((i % cols) * pitch[0], (i // cols) * pitch[1]) for i in range(device.m)]
-        else:
-            rows = math.ceil(device.m / UNITS_PER_ROW)
-            per_row = math.ceil(device.m / rows)
-            pitch = (box.width() + to_dbu(UNIT_GAP[0]), box.height() + to_dbu(UNIT_GAP[1]))
-            place = [((i % per_row) * pitch[0], (i // per_row) * pitch[1]) for i in range(device.m)]
-        for x, y in place:
-            cell.insert(self.db.CellInstArray(unit.cell_index(), self.db.Trans(x - box.left, y - box.bottom)))
-        return cell.name
+        terms = self.unit_pins[unit.name]
+        names = list(TERMINALS[MODELS[device.model][0]])
+        mim = MODELS[device.model][0] == "mim"
+        rows_n = math.ceil(math.sqrt(device.m)) if mim else math.ceil(device.m / UNITS_PER_ROW)
+        per_row = rows_n if mim else math.ceil(device.m / rows_n)
+        pitch = (box.width() + to_dbu(MIM_GAP if mim else UNIT_GAP), box.height() + channel(len(names)))
+        shelves: dict[int, list[Placed]] = {}
+        for i in range(device.m):
+            x, y = (i % per_row) * pitch[0], (i // per_row) * pitch[1]
+            shelves.setdefault(y, []).append(
+                Placed(unit.name, unit, self.db.Trans(x - box.left, y - box.bottom), [(t, *terms[t]) for t in names]))
+
+        def build(edge: str) -> None:
+            cell = self.layout.create_cell(device.cell_name)
+            for row in shelves.values():
+                for item in row:
+                    cell.insert(self.db.CellInstArray(unit.cell_index(), item.trans))
+            rows = [Row(y, y + box.height(), shelves[y]) for y in sorted(shelves)]
+            # One net per terminal: the terminals stay apart inside the device cell whatever nets the call
+            # site binds them to, and the pins are labelled with those nets.
+            self.cell_pins[cell.name] = self.route(cell, rows, list(zip(names, names, device.nets, strict=True)), edge)
+            self.cell_nets[cell.name] = sorted(set(device.nets))
+
+        return self.oriented(device.cell_name, build)
 
     def build(self, root: Node, pins: tuple[str, ...]) -> None:
-        """Create every cell bottom-up, then the pin pads on the top cell."""
+        """Create every cell bottom-up, route each one inside itself, then the pin pads on the top cell."""
         self.node_cell(root)
         self.pin_pads(self.cell(TOP_CELL), pins)
 
     def node_cell(self, node: Node) -> str:
-        """A subcircuit instance: its child cells shelf-packed (subcircuits before devices)."""
-        cell = self.layout.create_cell(node.cell_name)
+        """A subcircuit instance: its child cells shelf-packed and its nets routed between their pins.
+
+        The top cell is only packed: the nets between the four tiles and the interface pads are #117's.
+        """
         children = {sub.cell_name: self.cell(self.node_cell(sub)) for sub in node.subs}
         children.update({d.cell_name: self.cell(self.device_cell(d)) for d in node.devices})
-        if children:
-            shelf(self.db, cell, children, BLOCK_GAP if "." not in node.path else CELL_GAP)
-        return cell.name
+        top = not node.path
+        nets = {pin.net for name in children for pin in self.cell_pins[name]} | set(node.nets)
+        rows = pack(self.db, children, self.cell_pins, BLOCK_GAP if top else (CELL_GAP[0], channel(len(nets))), self.rotated, top)
+        ports = list(zip(self.ports[node.model], node.nets, node.nets, strict=True))
+
+        def build(edge: str) -> str:
+            cell = self.layout.create_cell(node.cell_name)
+            for row in rows:
+                for item in row.items:
+                    cell.insert(self.db.CellInstArray(item.cell.cell_index(), item.trans))
+            if not top:
+                self.cell_pins[cell.name] = self.route(cell, rows, ports, edge)
+                self.cell_nets[cell.name] = sorted(nets)
+            return cell.name
+
+        return build("top") if top else self.oriented(node.cell_name, build)
+
+    def route(self, cell, rows: list[Row], ports: list[tuple[str, str, str]], edge: str = "top") -> list[Pin]:
+        """Draw every net between the pins of the placed children and expose ``ports`` as boundary pins.
+
+        Each child's pins sit on its top edge. Above every row of children lies a
+        channel one trunk per net tall: a Metal2 stub rises from each pin (a via
+        on the pin's Metal1 pad) to the trunk of its net, a Metal3 wire running
+        from the cell's left margin to the rightmost pin of that net in the row.
+        In the left margin one Metal2 spine per net joins its trunks across the
+        rows. Two wires of different nets therefore cross only as Metal2 over
+        Metal3, and no wire of this cell enters a child.
+
+        ``ports`` are ``(port, net, label)`` in port order and the pins come back
+        in the same order, as labelled Metal1 pads: on the cell's top edge, one
+        above each port's spine (``edge`` "top"), or on its right edge, one at
+        the right end of each port's trunk in the top channel ("right", for a
+        cell that will be placed turned). A device cell routes one net per
+        terminal and labels the pins with the flattened nets its terminals
+        bind to, which may coincide.
+        """
+        db = self.db
+        nets = sorted({net for row in rows for item in row.items for net, _, _ in item.pins} | {net for _, net, _ in ports})
+        order = {net: k for k, net in enumerate(nets)}
+        wire, pin = to_dbu(WIRE), to_dbu(PIN)
+        half = wire // 2
+        port_nets = {net for _, net, _ in ports}
+        top = rows[-1].top
+        pad_y = top + channel(len(nets)) + to_dbu(MARGIN) + pin // 2
+        right = max((item.trans * item.cell.bbox()).right for row in rows for item in row.items) + to_dbu(CLEAR) + pin // 2
+
+        def spine(k: int) -> int:  # left edge of net k's spine, in the left margin
+            return -to_dbu(CLEAR) - (len(nets) - k) * to_dbu(PITCH) + (to_dbu(PITCH) - wire) // 2
+
+        def track(k: int, bottom: int) -> int:  # centre line of net k's trunk in the channel above ``bottom``
+            return bottom + to_dbu(MARGIN) + k * to_dbu(PITCH) + to_dbu(PITCH) // 2
+
+        def pad(x: int, y: int, name: str, net: str) -> Pin:
+            self._put(cell, METAL1, db.Box(x - pin // 2, y - pin // 2, x + pin // 2, y + pin // 2))
+            self._via(cell, VIA1, x, y)
+            cell.shapes(self.layer(PIN_LABEL_LAYER)).insert(db.Text(label_of(net), x, y))
+            return Pin(name, net, x, y)
+
+        spans: dict[str, tuple[int, int]] = {}
+        for row in rows:
+            placed = [(net, item.trans * db.Point(x, y)) for item in row.items for net, x, y in item.pins]
+            # A cell built for the turn lands every port on its top channel's trunk, so a port with no pin in
+            # the top row still gets a trunk there, out to its pad.
+            needed = {net for net, _ in placed} | (port_nets if edge == "right" and row is rows[-1] else set())
+            for net in sorted(needed):
+                k = order[net]
+                ty, sx = track(k, row.top), spine(k)
+                end = max([p.x for n, p in placed if n == net] or [sx]) + half
+                if edge == "right" and row is rows[-1] and net in port_nets:
+                    end = right + half
+                self._put(cell, METAL3, db.Box(sx, ty - half, end, ty + half))
+                self._via(cell, VIA2, sx + half, ty)
+                for n, p in placed:
+                    if n == net:
+                        self._via(cell, VIA1, p.x, p.y)
+                        self._put(cell, METAL2, db.Box(p.x - half, p.y - half, p.x + half, ty + half))
+                        self._via(cell, VIA2, p.x, ty)
+                lo, hi = spans.get(net, (ty, ty))
+                spans[net] = (min(lo, ty), max(hi, ty))
+        pins = []
+        for name, net, label in ports:
+            k = order[net]
+            sx, lo = spine(k), spans.get(net, (pad_y, pad_y))[0]
+            if edge == "right":
+                ty = track(k, top)
+                self._put(cell, METAL2, db.Box(sx, lo - half, sx + wire, ty + half))
+                self._put(cell, METAL2, db.Box(right - pin // 2, ty - pin // 2, right + pin // 2, ty + pin // 2))
+                self._via(cell, VIA2, right, ty)
+                pins.append(pad(right, ty, name, label))
+            else:
+                self._put(cell, METAL2, db.Box(sx, lo - half, sx + wire, pad_y + half))
+                pins.append(pad(sx + half, pad_y, name, label))
+        for net in nets:
+            if net not in port_nets:
+                lo, hi = spans[net]
+                self._put(cell, METAL2, db.Box(spine(order[net]), lo - half, spine(order[net]) + wire, hi + half))
+        return pins
 
     def pin_pads(self, top, pins: tuple[str, ...]) -> None:
         """One MET5 pad per interface pin along the top edge, labelled on Metal5/LABEL."""
@@ -475,7 +838,7 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
     import klayout  # noqa: PLC0415
 
     root, devices, interface, undrawn = flatten(NETLIST.read_text())
-    builder = Builder(pdk)
+    builder = Builder(pdk, parse(NETLIST.read_text())[1])
     builder.build(root, interface)
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "stream.gds"
@@ -532,6 +895,19 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
             "instances": sum(cell.child_instances() for cell in stream.each_cell()),
             "drawn_shapes": sum(row["shapes"] for row in layers),
         },
+        "routing": {
+            "scope": "intra-cell (#116): every cell below the top; nothing between the cells of CHARGE_PUMP (#117)",
+            "stack": {"stub": list(METAL2), "trunk": list(METAL3), "spine": list(METAL2), "via1": list(VIA1), "via2": list(VIA2),
+                      "pin": list(METAL1), "pin_label": list(PIN_LABEL_LAYER)},
+            "wire_um": WIRE, "pitch_um": PITCH, "via_um": VIA, "pin_um": PIN,
+            "pin_label": "the pin's flattened net with '.' written as '_', on Metal1/LABEL",
+            "pins_on": "each cell's pins lie on its top edge; a cell with pins_on 'right' is placed turned 90 degrees",
+            "cells": [
+                {"cell": name, "pins_on": "right" if name in builder.rotated else "top", "nets": builder.cell_nets[name],
+                 "pins": [[pin.name, pin.net, pin.label, um(pin.x), um(pin.y)] for pin in cell_pins]}
+                for name, cell_pins in builder.cell_pins.items()
+            ],
+        },
         "devices": {
             model: {
                 "instances": sum(1 for d in devices if d.model == model),
@@ -567,10 +943,15 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
         },
         "claims": {
             "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
-            "connectivity": "none: devices are placed, not routed; no interconnect, guard ring, fill or well tie beyond each PCell's own is drawn",
+            "connectivity": "intra-cell only (#116): every cell below the top routes its own nets -- the m units of each "
+                            "device in parallel, and every net of every subcircuit between the pins of its children, with "
+                            "each port a labelled Metal1 pin on the cell boundary (record.json routing); nothing is routed "
+                            "between the cells of CHARGE_PUMP or to its interface pads (#117), and no supply rail, well "
+                            "tap, guard ring or fill is drawn (#115)",
             "drc": "not run on this stream (#55)",
-            "lvs": "mismatch on this stream (#56): nothing is routed, so the compare against the design netlist "
-            "(layout/lvs/report.json) matches no device; no connectivity is claimed",
+            "lvs": "mismatch on this stream (#56): the cells of CHARGE_PUMP are not connected to each other or to the "
+                   "interface pads (#117), so the whole-stream compare (layout/lvs/report.json) matches no top-level "
+                   "net; the intra-cell routing is compared cell by cell (layout/lvs/cells.json)",
             "refused_pcells": {name: "not used; needs a decision record (CLAUDE.md)" for name in REFUSED_MODELS},
         },
     }

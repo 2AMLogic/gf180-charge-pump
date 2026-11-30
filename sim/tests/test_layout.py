@@ -1,9 +1,10 @@
-"""Selected charge-pump layout stream: pin set, record binding, regeneration and the toolchain pin guard (issue #54).
+"""Selected charge-pump layout stream: pin set, record binding, the intra-cell routing record, regeneration and the
+toolchain pin guard (issues #54, #116).
 
 Pure Python for the pin set, the record and the toolchain guard (a stand-in
-``klt`` answers the guard, so nothing here skips). The regeneration tests need
-the pinned ``klayout`` package and ``klt``: they skip without them and fail
-under ``REQUIRE_SIM=1`` (CI), like the simulator-gated tests.
+``klt`` answers the guard, so nothing here skips). The regeneration and routing
+tests need the pinned ``klayout`` package and ``klt``: they skip without them
+and fail under ``REQUIRE_SIM=1`` (CI), like the simulator-gated tests.
 """
 
 import functools
@@ -304,17 +305,21 @@ class Record(unittest.TestCase):
             margins.add((round(width - device.length, 4), round(height - device.width, 4)))
         self.assertEqual(len(margins), 1, margins)  # outline = r_length + fixed end caps along x, r_width + a fixed margin along y
 
-    def test_record_makes_no_area_density_or_connectivity_claim(self):
+    def test_record_claims_only_the_intra_cell_routing_and_no_area(self):
         claims = record()["claims"]
         self.assertTrue(claims["area"].startswith("none:"), claims["area"])
         self.assertIn("#55", claims["area"])
         self.assertIn("#56", claims["area"])
-        self.assertTrue(claims["connectivity"].startswith("none:"), claims["connectivity"])
-        self.assertIn("not routed", claims["connectivity"])
+        self.assertTrue(claims["connectivity"].startswith("intra-cell only (#116):"), claims["connectivity"])
+        for needle in ("every net of every subcircuit between the pins of its children", "labelled Metal1 pin on the cell boundary",
+                       "nothing is routed between the cells of CHARGE_PUMP or to its interface pads (#117)",
+                       "no supply rail, well tap, guard ring or fill is drawn (#115)"):
+            self.assertIn(needle, claims["connectivity"])
         self.assertEqual(claims["drc"], "not run on this stream (#55)")
         self.assertTrue(claims["lvs"].startswith("mismatch on this stream (#56)"), claims["lvs"])
         self.assertIn("layout/lvs/report.json", claims["lvs"])
-        self.assertIn("no connectivity is claimed", claims["lvs"])
+        self.assertIn("compared cell by cell (layout/lvs/cells.json)", claims["lvs"])
+        self.assertIn("#117", claims["lvs"])
         self.assertIn("nfet_10v0_asym", claims["refused_pcells"])
 
     def test_record_is_host_independent_and_pinned(self):
@@ -328,9 +333,61 @@ class Record(unittest.TestCase):
 
     def test_readme_and_record_agree_on_what_is_not_claimed(self):
         text = (LAYOUT / "README.md").read_text()
-        for needle in ("Nothing is routed", "No area or density claim is made", "#55", "#56", "nfet_10v0_asym",
-                       "generate_layout.py --check", "signoff/requirements.txt"):
+        for needle in ("Nothing is routed between the tiles", "No area or density claim is made", "#55", "#56", "#116", "#117",
+                       "nfet_10v0_asym", "generate_layout.py --check", "signoff/requirements.txt"):
             self.assertIn(needle, text)
+
+    def test_record_names_every_routed_cell_its_nets_and_its_pins(self):
+        """routing.cells is the generator's own account of #116: one entry per cell below the top, each pin
+        labelled with the flattened net it connects to."""
+        data = record()
+        routing = data["routing"]
+        self.assertEqual(routing["scope"], "intra-cell (#116): every cell below the top; nothing between the cells of CHARGE_PUMP (#117)")
+        self.assertEqual(routing["stack"], {"stub": [36, 0], "trunk": [42, 0], "spine": [36, 0], "via1": [35, 0], "via2": [38, 0],
+                                            "pin": [34, 0], "pin_label": [34, 10]})
+        self.assertEqual((routing["wire_um"], routing["pitch_um"], routing["via_um"], routing["pin_um"]), (0.4, 0.8, 0.26, 0.5))
+        cells = {row["cell"]: row for row in routing["cells"]}
+        root, devices, _, _, _ = flattened()
+
+        def nodes(node):
+            return [node] + [n for sub in node.subs for n in nodes(sub)]
+
+        below = {node.cell_name for node in nodes(root) if node.path} | {d.cell_name for d in devices}
+        self.assertEqual(set(cells), below)
+        self.assertNotIn(generate_layout.TOP_CELL, cells)
+        self.assertEqual(len(cells), 66 + 83)
+        self.assertEqual({row["pins_on"] for row in cells.values()}, {"top", "right"})
+        nets = {net for row in cells.values() for net in row["nets"]}
+        for row in cells.values():
+            self.assertEqual(sorted(set(row["nets"])), row["nets"], row["cell"])
+            self.assertTrue({pin[1] for pin in row["pins"]} <= set(row["nets"]), row["cell"])
+            self.assertTrue(all(pin[2] == generate_layout.label_of(pin[1]) for pin in row["pins"]), row["cell"])
+        self.assertEqual(len({generate_layout.label_of(net) for net in nets}), len(nets))  # one label per net
+        for device in devices:
+            row = cells[device.cell_name]
+            self.assertEqual([pin[0] for pin in row["pins"]], list(generate_layout.TERMINALS[generate_layout.MODELS[device.model][0]]))
+            self.assertEqual([pin[1] for pin in row["pins"]], list(device.nets))
+            self.assertEqual(row["nets"], sorted(set(device.nets)))
+        ota = cells["XCORE_XREF_XCTL"]
+        self.assertEqual([tuple(pin[:3]) for pin in ota["pins"]], [("plus", "xcore.xref.small", "xcore_xref_small"),
+                                                             ("minus", "xcore.xref.ptat", "xcore_xref_ptat"),
+                                                             ("out", "xcore.xref.err", "xcore_xref_err"), ("vin", "vdd", "vdd"),
+                                                             ("vss", "vss", "vss")])
+        self.assertEqual(ota["nets"], sorted(["vdd", "vss", "xcore.xref.small", "xcore.xref.ptat", "xcore.xref.err",
+                                              "xcore.xref.xctl.m", "xcore.xref.xctl.s"]))
+        self.assertEqual(cells["XCORE_XREF_XCTL_XN1"]["nets"], ["vss", "xcore.xref.xctl.m"])
+        xn1 = cells["XCORE_XREF_XCTL_XN1"]
+        self.assertEqual([(pin[0], pin[3], pin[4]) for pin in xn1["pins"]], [("d", xn1["pins"][0][3], xn1["pins"][0][4]),
+                                                                             ("g", xn1["pins"][0][3], xn1["pins"][0][4]),
+                                                                             ("s", xn1["pins"][2][3], xn1["pins"][2][4]),
+                                                                             ("b", xn1["pins"][2][3], xn1["pins"][2][4])])
+        self.assertEqual(len({(pin[3], pin[4]) for pin in cells["XCORE_XREF_XCTL_XN1_XT"]["pins"]}), 4)  # one pad per terminal
+        self.assertEqual((xn1["pins_on"], cells["XCORE_XREF_XCTL_XN1_XT"]["pins_on"]), ("top", "right"))
+        ota_cells = {net for cell, row in cells.items() if cell.startswith("XCORE_XREF_XCTL") for net in row["nets"]}
+        self.assertEqual(ota_cells, {"vdd", "vss", "xcore.xref.small", "xcore.xref.ptat", "xcore.xref.err",
+                                     "xcore.xref.xctl.m", "xcore.xref.xctl.s"})
+        self.assertEqual({generate_layout.label_of(net) for net in nets}, {pin[2] for row in cells.values() for pin in row["pins"]})
+        self.assertEqual(routing["pin_label"], "the pin's flattened net with '.' written as '_', on Metal1/LABEL")
 
 
 IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
@@ -570,6 +627,37 @@ class Regeneration(unittest.TestCase):
             device = by_path[path]
             self.assertEqual((device.length, device.width, 1000 * device.length / device.width), meant, path)
             self.assertIn(meant, extracted, path)
+
+    @requires_layout(_can_generate)
+    def test_every_recorded_pin_is_a_labelled_metal1_pad_on_its_cell_edge(self):
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        metal1, label = layout.layer(34, 0), layout.layer(34, 10)
+        for row in record()["routing"]["cells"]:
+            cell = layout.cell(row["cell"])
+            box = cell.bbox()
+            texts = {(s.text.x, s.text.y): s.text.string for s in cell.shapes(label).each() if s.is_text()}
+            # Ports a call site binds to one net share a pad: the OTA's xn1 has d and g on one net.
+            self.assertEqual(len(texts), len({(pin[3], pin[4]) for pin in row["pins"]}), row["cell"])
+            for name, net, text, x, y in row["pins"]:
+                point = db.Point(round(x * 1000), round(y * 1000))
+                self.assertEqual(text, generate_layout.label_of(net))
+                self.assertTrue(any(shape.box.contains(point) for shape in cell.shapes(metal1).each() if shape.is_box()),
+                                (row["cell"], name))
+                self.assertEqual(texts.get((point.x, point.y)), generate_layout.label_of(net), (row["cell"], name))
+                half = generate_layout.to_dbu(generate_layout.PIN) // 2
+                if row["pins_on"] == "top":
+                    self.assertEqual(point.y + half, box.top, (row["cell"], name))
+                else:
+                    self.assertEqual(point.x + half, box.right, (row["cell"], name))
+        top = layout.cell(generate_layout.TOP_CELL)
+        self.assertEqual(sorted(s.text.string for s in top.shapes(label).each() if s.is_text()), [])
+        for layer in ((35, 0), (36, 0), (38, 0), (42, 0)):
+            self.assertTrue(any(cell.shapes(layout.layer(*layer)).size() for cell in layout.each_cell()), layer)
+        pcell_labels = sum(cell.shapes(label).size() for cell in layout.each_cell() if cell.name.startswith("PNP"))
+        self.assertEqual(pcell_labels, 0)
 
     @requires_layout(_can_generate)
     def test_check_fails_on_a_mutated_copy(self):

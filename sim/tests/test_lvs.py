@@ -37,6 +37,9 @@ RUNNER = LVS / "run_lvs.py"
 REQUEST = LVS / "request.json"
 REFERENCE = LVS / "reference.spice"
 REPORT = LVS / "report.json"
+CELLS = LVS / "cells.json"
+CELL_REFERENCE = LVS / "cells.spice"
+CELL_REPORTS = LVS / "cells"
 STREAM = LAYOUT / "charge_pump.gds"
 RECORD = LAYOUT / "record.json"
 NETLIST = DESIGN / "charge_pump.spice"
@@ -48,6 +51,9 @@ COMMIT = "046ba74652fc096bd97071fc3237f7159dd40183"
 #: the deck's 350 Ω/□ class, which the plain ppolyf_u PCell extracts as (#114), and its 1 kΩ/□ counterpart
 PLAIN_RESISTOR_CLASS = "ppolyf_u"
 HIGH_RS_RESISTOR_CLASS = "ppolyf_u_1k"
+#: the whole-stream layout's top-level pins (#116): the five interface pads and, until #117 connects the tiles to
+#: them, one core-side net per interface name that the tiles' own pin labels name alike
+INTERFACE_PINS = 12
 
 
 def digest(data):
@@ -230,6 +236,70 @@ class Request(unittest.TestCase):
         self.assertEqual(run_lvs.DEVICE_MAP["ppolyf_u_1k_6p0"]["length_param"], "r_length")
 
 
+class CellReference(unittest.TestCase):
+    """cells.spice: one reference circuit per subcircuit cell below the top (#116)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = CELL_REFERENCE.read_text()
+        _, cls.summaries = run_lvs.cell_netlist(NETLIST.read_text())
+        cls.headers = [line for line in cls.text.splitlines() if line.startswith(".subckt")]
+
+    def test_cell_reference_regenerates_byte_identically(self):
+        self.assertEqual(run_lvs.fresh_files()[CELL_REFERENCE], CELL_REFERENCE.read_bytes())
+        self.assertEqual(load(CELLS)["reference"]["sha256"], digest(CELL_REFERENCE.read_bytes()))
+
+    def test_one_circuit_per_subcircuit_cell_named_like_the_layout_cell(self):
+        self.assertEqual([header.split()[1] for header in self.headers], list(self.summaries))
+        self.assertEqual(len(self.headers), 66)
+        self.assertTrue(set(self.summaries) <= stream_cell_names() - {generate_layout.TOP_CELL})
+        self.assertNotIn(generate_layout.TOP_CELL, self.summaries)
+        self.assertTrue(all(line.startswith(("*", ".subckt", ".ends")) or line[0] in "xMQR" for line in self.text.splitlines()),
+                        self.text[:200])
+        self.assertNotIn(".", "".join(token for line in self.text.splitlines() if line[0] in "xMQR" and not line.startswith(".")
+                                      for token in line.split()[:1]))
+
+    def test_every_cell_states_its_ports_devices_and_subcircuit(self):
+        self.assertEqual(self.summaries["XCORE_XREF_XCTL_XN1"], {
+            "subckt": "mn3", "path": "xcore.xref.xctl.xn1", "ports": ["d", "g", "s", "b"],
+            "nets": ["xcore.xref.xctl.m", "xcore.xref.xctl.m", "vss", "vss"], "pins": ["xcore_xref_xctl_m", "vss"],
+            "devices": 1, "units": 1})
+        self.assertEqual(self.summaries["XCORE"]["devices"], 80)
+        self.assertEqual(self.summaries["XCORE"]["units"], 343)
+        core = [d for d in generate_layout.flatten(NETLIST.read_text())[1] if d.path.startswith("xcore.")]
+        self.assertEqual((self.summaries["XCORE"]["devices"], self.summaries["XCORE"]["units"]), (len(core), sum(d.m for d in core)))
+        self.assertEqual(self.summaries["XCORE"]["units"] + 56 + 56 + 109, 564)  # the core and the three MIM tiles
+        self.assertEqual(run_lvs.extremes(self.summaries), ("XCORE_XDRV_XBOT", "XCORE"))
+        self.assertEqual(".subckt XCORE_XREF_XCTL_XN1 xcore_xref_xctl_m vss", self.headers[3])
+
+    def test_bipolar_cards_state_the_emitter_geometry_of_the_pdk_cell(self):
+        """The deck's device_map gives the PNP no emitter area, so the subckt-call conversion would compare
+        AE=0 against the drawn 25 um^2; the card states it from the cell name instead."""
+        qs = [line for line in self.text.splitlines() if line.startswith("Q")]
+        self.assertEqual(len(qs), 20)  # the 10 PNPs of the bandgap, in its own circuit and in the core's
+        self.assertIn("Qxcore_xref_xsmall vss vss xcore_xref_small bjt AE=25p PE=20u", qs)
+        self.assertTrue(all(line.endswith(" bjt AE=25p PE=20u") for line in qs), qs)
+        self.assertEqual(run_lvs.bjt_card("xxcore.xref.xsmall vss vss xcore.xref.small pnp_05p00x05p00"),
+                         "Qxcore_xref_xsmall vss vss xcore_xref_small bjt AE=25p PE=20u")
+        self.assertEqual(run_lvs.bjt_card("xxcore.xref.xsmall a.b c.d e.f pnp_05p00x05p00"), "Qxcore_xref_xsmall a_b c_d e_f bjt AE=25p PE=20u")
+        for card in ("xq a b e pnp_05v5", "xm d g s b nfet_03v3 w=1u l=1u", "xr a b vss ppolyf_u_1k r_width=1u r_length=5u"):
+            with self.assertRaisesRegex(generate_layout.DesignError, "not a bipolar device card"):
+                run_lvs.bjt_card(card)
+        for card in (line for line in self.text.splitlines() if line.startswith("x")):
+            self.assertNotIn("pnp_", card)
+
+    def test_whole_stream_reference_keeps_its_subckt_call_bipolar_cards(self):
+        self.assertTrue(any("pnp_05p00x05p00" in card for card in cards(REFERENCE.read_text())))
+
+
+def stream_cell_names():
+    from klayout import db
+
+    layout = db.Layout()
+    layout.read(str(STREAM))
+    return {cell.name for cell in layout.each_cell()}
+
+
 class Report(unittest.TestCase):
     """The committed report binds the committed stream, reference, deck and engine."""
 
@@ -263,37 +333,61 @@ class Report(unittest.TestCase):
         self.assertEqual(self.report["top"], "CHARGE_PUMP")
 
     def test_report_names_the_interface_pins(self):
-        self.assertEqual(self.report["counts"]["pins"], {"layout": 5, "reference": 5, "matched": 5})
+        """The five pads are pins, and so are the core-side nets the tiles' own pin labels name alike (#116);
+        with 12 against 5 no pin is anchored until the tiles are connected to the pads (#117)."""
         self.assertIs(self.report["options"]["anchor_top_level_pins"], True)
-        anchored = [row for row in self.report["mismatches"] if row["category"] == "topology.top_level_pins_anchored"]
-        self.assertEqual(len(anchored), 1)
-        self.assertEqual(sorted(anchored[0]["details"]["pins"]), sorted(name.upper() for name in INTERFACE))
-        self.assertEqual(run_lvs.observed(self.report)["anchored"], ["EN", "PGOOD", "VDD", "VOUT", "VSS"])
-        self.assertEqual(self.report["net_correspondence"], [])
+        self.assertEqual(self.report["counts"]["pins"], {"layout": INTERFACE_PINS, "reference": 5, "matched": INTERFACE_PINS})
+        self.assertEqual(run_lvs.observed(self.report), {
+            "status": "mismatch", "devices": 564, "nets": 50, "pins": INTERFACE_PINS, "anchored": [], "rejected": [],
+            "pin_pairs": [["en", "EN"], ["pgood", "PGOOD"], ["vdd", "VDD"]], "pin_count_error": True})
+        self.assertEqual([row["category"] for row in self.report["mismatches"] if row["category"].startswith("topology")], [])
+        count = next(row for row in self.report["mismatches"] if row["category"] == "pin.count")
+        self.assertEqual((count["severity"], count["details"]), ("error", {"layout_pin_count": INTERFACE_PINS, "reference_pin_count": 5}))
+        fragments = sorted((row["details"]["supply"], row["details"]["fragment_count"]) for row in self.report["mismatches"]
+                           if row["category"] == "net.supply_fragmented")
+        self.assertEqual(fragments, [("VDD", 2), ("VSS", 3)])
 
     def test_report_verdict_is_the_recorded_mismatch(self):
         self.assertEqual(self.report["status"], "mismatch")
-        self.assertEqual(self.report["counts"]["devices"], {"layout": 564, "reference": 564, "matched": 0})
-        self.assertEqual(self.report["counts"]["nets"], {"layout": 1578, "reference": 39, "matched": 0})
-        self.assertEqual(self.report["mismatch_count"], 2746)
-        self.assertEqual(self.report["error_count"], 2740)
+        self.assertEqual(self.report["counts"]["devices"], {"layout": 564, "reference": 564, "matched": 293})
+        self.assertEqual(self.report["counts"]["nets"], {"layout": 50, "reference": 39, "matched": 30})
+        self.assertEqual(self.report["mismatch_count"], 343)
+        self.assertEqual(self.report["error_count"], 337)
         self.assertEqual(self.report["category_counts"], {
-            "device.body_unverified": 1, "device.geometry_not_compared": 2, "device.placeholder_value": 2,
-            "device.unmatched": 1128, "hints.rejected": 5, "net.merged": 34, "net.unmatched": 1573,
-            "topology.top_level_pins_anchored": 1})
+            "device.geometry_not_compared": 2, "device.placeholder_value": 2, "device.property": 60,
+            "device.unmatched": 261, "net.merged": 2, "net.split": 13, "net.supply_fragmented": 2, "pin.count": 1})
         self.assertTrue(all(row["severity"] != "error" for row in self.report["mismatches"] if row["category"] in
-                            ("device.body_unverified", "device.geometry_not_compared", "device.placeholder_value")))
+                            ("device.geometry_not_compared", "device.placeholder_value", "net.supply_fragmented")))
 
-    def test_report_shows_the_unrouted_stream(self):
+    def test_report_shows_the_tiles_routed_inside_but_not_between(self):
+        """Every layout device pairs with a reference device; what does not match is what crosses a tile: the
+        221 units of the three MIM tiles, the 40 pump units on the flying-capacitor nets, and the nets that
+        reach the tiles or the pads."""
         errors = {(row["category"], row["side"]) for row in self.report["mismatches"] if row["severity"] == "error"}
-        self.assertEqual(errors, {("net.unmatched", "layout"), ("net.merged", "reference"), ("device.unmatched", "layout"),
-                                  ("device.unmatched", "reference"), ("hints.rejected", "both")})
-        self.assertEqual(sum(1 for row in self.report["mismatches"] if row["category"] == "net.unmatched" and row["side"] == "layout"), 1573)
-        rejected = sorted(row["details"]["anchored_top_level_pin"] for row in self.report["mismatches"] if row["category"] == "hints.rejected")
-        self.assertEqual(rejected, ["EN", "PGOOD", "VDD", "VOUT", "VSS"])
-        self.assertEqual(self.report["body_verification"]["status"], "unverified")
-        self.assertEqual(self.report["body_verification"]["device_count"], 149)
+        self.assertEqual(errors, {("device.property", "both"), ("device.unmatched", "reference"), ("net.merged", "reference"),
+                                  ("net.split", "layout"), ("pin.count", "both")})
+        unmatched = [row["device"]["reference"] for row in self.report["mismatches"] if row["category"] == "device.unmatched"]
+        tiles = [name for name in unmatched if re.match(r"XCA_|XCB_|XCO_", name)]
+        self.assertEqual((len(tiles), len(unmatched) - len(tiles)), (221, 40))
+        self.assertTrue(all(name.startswith(("XCORE_XN", "XCORE_XP")) for name in unmatched if name not in tiles))
+        self.assertEqual(sorted(row["net"]["layout"] for row in self.report["mismatches"] if row["category"] == "net.split"),
+                         ["cfa", "cfa", "cfa_clk", "cfb", "cfb", "cfb_clk", "en", "pgood", "vdd", "vout", "vout", "vss", "vss"])
+        self.assertEqual(sorted(row["net"]["reference"] for row in self.report["mismatches"] if row["category"] == "net.merged"),
+                         ["CFA", "CFB"])
+        self.assertEqual(self.report["body_verification"]["status"], "verified")
+        self.assertEqual(self.report["body_verification"]["device_count"], 0)
         self.assertEqual(self.report["power_connectivity"]["status"], "unchecked")
+
+    def test_report_discloses_the_bipolar_emitter_area_it_cannot_compare(self):
+        """The subckt-call reference states no emitter area for the deck's device_map PNP, so the 10 paired BJTs
+        fail on AE (and on the secondary geometry the primary failure exposes); the cell-level reference
+        states it (test_bipolar_cards_state_the_emitter_geometry_of_the_pdk_cell) and those compares match."""
+        rows = [row for row in self.report["mismatches"] if row["category"] == "device.property"]
+        self.assertEqual(len(rows), 60)
+        self.assertEqual(sorted({row["device"]["class"] for row in rows}), ["bjt"])
+        self.assertEqual(sorted({row["property"]["name"] for row in rows}), ["ab", "ac", "ae", "pb", "pc", "pe"])
+        self.assertEqual({row["property"]["reference"] for row in rows}, {0.0})
+        self.assertEqual(next(row["property"]["layout"] for row in rows if row["property"]["name"] == "ae"), 25.0)
 
     def test_report_places_every_resistor_in_the_designs_class(self):
         """#114: no drawn resistor may extract as the 350 Ω/□ class the plain PCell produces."""
@@ -359,20 +453,25 @@ class Check(unittest.TestCase):
         self.assertEqual(list(rows), ["cut_supply_pin", "rename_supply_pin", "rewire_device"])
         self.assertTrue(all(status == "detected" for status, _, _ in rows.values()), out.getvalue())
         base = run_lvs.observed(load(REPORT))
-        self.assertEqual(base["anchored"], ["EN", "PGOOD", "VDD", "VOUT", "VSS"])
-        self.assertFalse(base["pin_count_error"])
+        self.assertEqual(base["anchored"], [])
+        self.assertTrue(base["pin_count_error"])
         for name in ("cut_supply_pin", "rename_supply_pin"):
             predicted, observed = rows[name][1:]
-            self.assertEqual(observed["anchored"], ["EN", "PGOOD", "VOUT", "VSS"])
-            self.assertEqual(observed["rejected"], ["EN", "PGOOD", "VOUT", "VSS"])
+            self.assertEqual(observed["anchored"], [])
+            self.assertEqual(observed["rejected"], [])
+            self.assertEqual(observed["pin_pairs"], [["en", "EN"], ["pgood", "PGOOD"]])
             self.assertEqual(observed["status"], "mismatch")
             self.assertTrue(all(observed[key] == value for key, value in predicted.items()))
-        self.assertEqual(rows["cut_supply_pin"][2]["pins"], 4)
+        # The cut pad is no pin any more, and neither is the core-side net its label named: 12 -> 10 pins;
+        # the renamed pad keeps a pin under its new name: one more than the cut pad.
+        self.assertEqual((rows["cut_supply_pin"][2]["pins"], rows["rename_supply_pin"][2]["pins"]), (10, 11))
         self.assertTrue(rows["cut_supply_pin"][2]["pin_count_error"])
-        self.assertEqual(rows["rename_supply_pin"][2]["pins"], 5)
-        self.assertFalse(rows["rename_supply_pin"][2]["pin_count_error"])
-        self.assertEqual(rows["rewire_device"][2]["anchored"], base["anchored"])
-        self.assertEqual(rows["rewire_device"][2]["nets"], 1576)
+        self.assertTrue(rows["rename_supply_pin"][2]["pin_count_error"])
+        self.assertEqual(rows["cut_supply_pin"][2]["nets"], 49)
+        self.assertEqual(rows["rename_supply_pin"][2]["nets"], base["nets"])
+        # The strap shorts one unit's drain, source and bulk tie: drain on xcore.xref.gate, source and bulk
+        # tie both on vss, so two nets become one.
+        self.assertEqual(rows["rewire_device"][2]["nets"], base["nets"] - 1)
         self.assertEqual(rows["rewire_device"][2]["devices"], 564)
         self.assertEqual(STREAM.read_bytes(), (ROOT / "layout/charge_pump.gds").read_bytes())
         self.assertEqual(run_lvs.fresh_files()[REFERENCE], REFERENCE.read_bytes())
@@ -403,7 +502,7 @@ class Check(unittest.TestCase):
 
     @requires_layout(_can_run)
     def test_check_fails_when_a_file_is_missing(self):
-        for name, code in (("report.json", 2), ("reference.spice", 2), ("request.json", 2)):
+        for name, code in (("report.json", 2), ("reference.spice", 2), ("request.json", 2), ("cells.spice", 2), ("cells.json", 2)):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
                 root = copy_tree(temp)
                 (root / "layout/lvs" / name).unlink()
@@ -428,6 +527,140 @@ class Check(unittest.TestCase):
         result = run_runner("--rerun")
         self.assertEqual(result.returncode, 2)
         self.assertIn("--rerun requires --check", result.stderr)
+        result = run_runner("--cells", "--check")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--cells cannot be combined", result.stderr)
+
+
+class Cells(unittest.TestCase):
+    """cells.json: every subcircuit cell compared against its own subcircuit (#116)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cells = load(CELLS)
+        cls.rows = {row["cell"]: row for row in cls.cells["cells"]}
+        _, cls.summaries = run_lvs.cell_netlist(NETLIST.read_text())
+
+    def test_every_subcircuit_cell_below_the_top_is_compared_and_matches(self):
+        self.assertEqual(list(self.rows), list(self.summaries))
+        self.assertEqual(len(self.rows), 66)
+        self.assertNotIn(generate_layout.TOP_CELL, self.rows)
+        self.assertTrue(all(row["status"] == "match" for row in self.rows.values()),
+                         [row["cell"] for row in self.rows.values() if row["status"] != "match"])
+        for cell, row in self.rows.items():
+            self.assertEqual(row["counts"]["devices"], {"layout": self.summaries[cell]["units"], "reference": self.summaries[cell]["units"],
+                                                        "matched": self.summaries[cell]["units"]}, cell)
+            self.assertEqual(row["counts"]["pins"]["layout"], len(self.summaries[cell]["pins"]), cell)
+            self.assertEqual(row["counts"]["pins"], {"layout": len(row["pins"]), "reference": len(row["pins"]), "matched": len(row["pins"])}, cell)
+            self.assertEqual((row["anchored"], row["rejected"], row["pin_count_error"], row["error_count"]),
+                             (sorted(pin.upper() for pin in row["pins"]), [], False, 0), cell)
+            self.assertNotIn("device.property", row["category_counts"], cell)
+            self.assertEqual(row["body_verification"], "verified", cell)
+
+    def test_the_smallest_and_the_largest_cells_are_named_with_their_reports(self):
+        self.assertEqual((self.cells["smallest"], self.cells["largest"]), ("XCORE_XDRV_XBOT", "XCORE"))
+        self.assertEqual(self.cells["reports"], {"XCORE_XDRV_XBOT": "layout/lvs/cells/XCORE_XDRV_XBOT.report.json",
+                                                 "XCORE": "layout/lvs/cells/XCORE.report.json"})
+        self.assertEqual((self.rows["XCORE_XDRV_XBOT"]["units"], self.rows["XCORE_XDRV_XBOT"]["counts"]["nets"]["layout"]), (1, 2))
+        self.assertEqual((self.rows["XCORE"]["units"], self.rows["XCORE"]["counts"]["nets"]["layout"]), (343, 39))
+        self.assertEqual(self.rows["XCORE_XREF"]["counts"], {"nets": {"layout": 11, "reference": 11, "matched": 11},
+                                                             "devices": {"layout": 26, "reference": 26, "matched": 26},
+                                                             "pins": {"layout": 3, "reference": 3, "matched": 3}})
+        self.assertEqual(self.rows["XCORE_XOSC"]["counts"]["devices"], {"layout": 155, "reference": 155, "matched": 155})
+        for cell, path in self.cells["reports"].items():
+            self.assertEqual(load(ROOT / path)["status"], "match", cell)
+            self.assertEqual(load(ROOT / path)["top"], cell)
+
+    def test_cells_json_binds_the_stream_the_reference_and_the_deck(self):
+        stream_sha = load(RECORD)["stream"]["sha256"]
+        self.assertEqual(self.cells["layout"], {"path": "layout/charge_pump.gds", "sha256": stream_sha,
+                                                "top": "one subcircuit cell per compare"})
+        self.assertEqual(self.cells["reference"], {"path": "layout/lvs/cells.spice", "sha256": digest(CELL_REFERENCE.read_bytes()),
+                                                   "form": "subckt-call", "top": "the cell's own .subckt, named like the cell"})
+        self.assertEqual(self.cells["deck"], {"name": "gf180mcu", "content_hash": run_lvs.DECK_HASH})
+        self.assertIs(self.cells["options"]["anchor_top_level_pins"], True)
+        self.assertIs(self.cells["options"]["strict_top_level_pin_count"], True)
+        reference_sha = digest(CELL_REFERENCE.read_bytes())
+        self.assertEqual(run_lvs.cell_binding_problems(self.cells, self.summaries, stream_sha, reference_sha), [])
+        stale = {**self.cells, "layout": {**self.cells["layout"], "sha256": "0" * 64}}
+        self.assertEqual(run_lvs.cell_binding_problems(stale, self.summaries, stream_sha, reference_sha),
+                         ["layout.sha256 does not pin the committed stream"])
+        stale = {**self.cells, "reference": {**self.cells["reference"], "sha256": "f" * 64}, "deck": {"name": "gf180mcu", "content_hash": "x"}}
+        self.assertEqual(run_lvs.cell_binding_problems(stale, self.summaries, stream_sha, reference_sha),
+                         ["reference.sha256 does not pin the committed cell reference", "deck.content_hash is not the pinned deck"])
+        other = {**self.cells, "cells": self.cells["cells"][1:]}
+        self.assertEqual(run_lvs.cell_binding_problems(other, self.summaries, stream_sha, reference_sha),
+                         ["the compared cells are not the design's subcircuit cells, in reference order"])
+        edited = {**self.cells, "cells": [{**row, "units": 0} if index == 0 else row for index, row in enumerate(self.cells["cells"])]}
+        self.assertEqual(run_lvs.cell_binding_problems(edited, self.summaries, stream_sha, reference_sha),
+                         ["cells[XCORE_XREF_XCTL_XTAIL] does not describe the design's cell"])
+
+    def test_the_summary_rows_are_their_reports(self):
+        for cell, path in self.cells["reports"].items():
+            self.assertEqual(self.rows[cell], run_lvs.cell_summary(cell, self.summaries[cell], load(ROOT / path)), cell)
+        smallest = run_lvs.cell_summary("XCORE_XREF_XCTL_XN1", self.summaries["XCORE_XREF_XCTL_XN1"], {
+            "status": "match", "counts": {"devices": {"layout": 1}, "nets": {"layout": 2}, "pins": {"layout": 2}},
+            "mismatch_count": 0, "error_count": 0, "category_counts": {},
+            "mismatches": [{"category": "topology.top_level_pins_anchored", "details": {"pins": ["VSS", "XCORE_XREF_XCTL_M"]}}],
+            "body_verification": {"status": "verified"}, "power_connectivity": {"status": "unchecked"}})
+        self.assertEqual((smallest["pins"], smallest["anchored"], smallest["nets"]),
+                         (["xcore_xref_xctl_m", "vss"], ["VSS", "XCORE_XREF_XCTL_M"],
+                          ["xcore_xref_xctl_m", "xcore_xref_xctl_m", "vss", "vss"]))
+
+    @requires_layout(_can_run)
+    def test_check_passes_on_the_committed_cells(self):
+        result = run_runner("--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"{CELLS}: current; 66 subcircuit cells, 66 match", result.stdout)
+
+    @requires_layout(_can_run)
+    def test_rerun_reproduces_the_smallest_and_the_largest_cell(self):
+        result = run_runner("--check", "--rerun")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("current and the smallest and largest cells reproduced; 66 subcircuit cells, 66 match", result.stdout)
+
+    @requires_layout(_can_run)
+    def test_check_fails_on_a_stale_cell_summary_or_report(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = copy_tree(temp)
+            cells = root / "layout/lvs/cells.json"
+            edited = load(cells)
+            edited["cells"][0]["units"] = 0
+            cells.write_text(json.dumps(edited, indent=2) + "\n")
+            result = run_runner("--check", root=root)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("cells.json: cells[XCORE_XREF_XCTL_XTAIL] does not describe the design's cell", result.stderr)
+            edited["cells"][0]["units"] = 1
+            edited["largest"] = "XCORE_XREF"
+            cells.write_text(json.dumps(edited, indent=2) + "\n")
+            result = run_runner("--check", root=root)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("cells.json: its smallest and largest cells are not the design's", result.stderr)
+        with tempfile.TemporaryDirectory() as temp:
+            root = copy_tree(temp)
+            report = root / "layout/lvs/cells/XCORE.report.json"
+            edited = load(report)
+            edited["status"] = "mismatch"
+            report.write_text(json.dumps(edited, indent=2) + "\n")
+            result = run_runner("--check", root=root)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("the cells.json summary of this cell is not its report's", result.stderr)
+            (root / "layout/lvs/cells.json").unlink()
+            result = run_runner("--check", root=root)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("cells.json: missing", result.stderr)
+
+    @requires_layout(_can_run)
+    def test_check_fails_when_the_stream_moved_and_the_cells_did_not(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = copy_tree(temp)
+            stream = root / "layout/charge_pump.gds"
+            data = bytearray(stream.read_bytes())
+            data[-1] ^= 1
+            stream.write_bytes(bytes(data))
+            result = run_runner("--check", root=root)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("klt lvs --check reports drifted", result.stderr)
 
 
 if __name__ == "__main__":
