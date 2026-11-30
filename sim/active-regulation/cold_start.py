@@ -29,7 +29,7 @@ def deck(point, fixture, models):
                     "\nsreset out sense control 0 reset_fixture\nvzero sense 0 0"
                     "\n.model reset_fixture SW(Ron=0.01 Roff=1e15 Vt=0 Vh=0)")
         signals.append("i(vzero)")
-    pairs = TerminalPairs.of(REGULATORS.read_text(), circuit, reverse_pnp=False)
+    pairs = TerminalPairs.of(REGULATORS.read_text(), circuit, reverse_pnp=True)
     saved = sorted(set(pairs.nodes) | {"en", "vin", "out", "ref", "clk", "clkb"})
     commands = [".control", "set numdgt=10", "set wr_singlescale",
                 "save " + " ".join(voltage(n) for n in saved) + (" i(vzero)" if fixture else ""),
@@ -102,6 +102,12 @@ def summarize(point, fixture, trace):
             "release_peak_v": release_peak}
 
 
+def parse(point, fixture, pairs, trace, log):
+    """Parse one run's trace and log into its record row."""
+    return {**summarize(point, fixture, trace),
+            **grouped_stress(pairs, read_measurements(log, pairs.keys))}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="Run the discharge fixture over all 135 corners")
@@ -132,8 +138,7 @@ def main():
             if not (bench.is_file() and trace.is_file() and log.is_file()):
                 trace.unlink(missing_ok=True)
                 log.write_text(run_spice(source, dest, engine))
-            return {**summarize(point, fixture, trace),
-                    **grouped_stress(pairs, read_measurements(log.read_text(), pairs.keys))}
+            return parse(point, fixture, pairs, trace, log.read_text())
 
         with ThreadPoolExecutor(args.jobs) as pool:
             rows = list(pool.map(measure, cases))
