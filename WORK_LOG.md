@@ -10,6 +10,10 @@ _None yet._
 
 ### 2026-11-30
 
+- **PR #136**: fix(layout): draw the poly resistors with r_length along the current path
+- **PR #134**: fix(signoff): item 2 inventory says LVS has run and reports mismatch
+- **Issue #133** (closed): signoff/item2.json description says LVS has not run on the stream; it has since #118
+- **Issue #130** (closed): Poly resistors are drawn with length and width transposed, so all 13 extract as L=1 um, W=<design length>
 - **PR #132**: fix(layout): draw the ppolyf_u_1k resistors with the high-Rs PCell
 - **PR #127**: fix: make check:ci fail on skipped tests like the CI workflow
 - **Issue #131** (closed): Guide docs PR receipt: WORK_PLAN render-hash does not match the spliced plan-body region
