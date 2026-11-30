@@ -129,6 +129,9 @@ quotes the same three fields beside the item 3 verdict.
   that marker counts may differ from a 0.30.12 engine.
 - Area and density claims stay held until LVS (#56) exists on a routed
   stream, as before.
+- `nfet_10v0_asym` / `pfet_10v0_asym` are not in the stream (the generator
+  refuses them, CLAUDE.md), so their known in-PCell native-deck findings are
+  not part of this verdict either way.
 
 ## Regenerate and check
 
