@@ -22,4 +22,11 @@ klt signoff --attest 2 --input layout/charge_pump.gds --inventory signoff/item2.
 # committed report must still bind the committed stream and the pinned deck,
 # and reproduce byte-for-byte from a fresh run of the deck (layout/run_drc.py).
 python3 layout/run_drc.py --check --rerun
+# Item 4 cites the committed LVS report. It is current when klt lvs --check
+# re-hashes its stream, reference and deck, when the runner reproduces it from
+# a fresh compare, and when its negative controls still detect a cut or renamed
+# supply pin and a rewired device. Whether it is clean is the grader's call below.
+klt lvs --check layout/lvs/report.json
+python3 layout/lvs/run_lvs.py --check --rerun
+python3 layout/lvs/run_lvs.py --controls
 klt signoff --manifest signoff/block-manifest.json --check signoff/block-manifest.signoff.json

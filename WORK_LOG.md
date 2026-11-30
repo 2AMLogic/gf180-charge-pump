@@ -10,6 +10,32 @@ _None yet._
 
 ### 2026-11-30
 
+- **PR #141**: refactor(sim): share the klt sim deck-list plumbing between batch.py and compare.py
+- **Issue #139** (closed): Consolidate duplicated klt sim batch deck-list plumbing across active-regulation and topology-compare
+- **Issue #116** (closed): Route intra-cell signal nets in the charge-pump layout generator
+- **PR #140**: feat(layout): route every subcircuit cell's nets between its children's pins and verify each cell with LVS
+- **Issue #142** (closed): Layout outline is far above the proposed S7 core-area figure; no floorplan/packing pass exists
+- **PR #136**: fix(layout): draw the poly resistors with r_length along the current path
+- **PR #134**: fix(signoff): item 2 inventory says LVS has run and reports mismatch
+- **Issue #133** (closed): signoff/item2.json description says LVS has not run on the stream; it has since #118
+- **Issue #130** (closed): Poly resistors are drawn with length and width transposed, so all 13 extract as L=1 um, W=<design length>
+- **PR #132**: fix(layout): draw the ppolyf_u_1k resistors with the high-Rs PCell
+- **PR #127**: fix: make check:ci fail on skipped tests like the CI workflow
+- **Issue #131** (closed): Guide docs PR receipt: WORK_PLAN render-hash does not match the spliced plan-body region
+- **Issue #121** (closed): check:ci omits CI's skip-gating (REQUIRE_SIM=1 + fail-on-skip), so a box without ngspice/PDK can report success
+- **Issue #114** (closed): Layout generator draws the 1 kΩ/□ poly resistors with the plain ppolyf_u PCell, so they extract as 350 Ω/□ devices
+- **PR #128**: docs(lvs): disclose that the LVS reference shares the layout generator's netlist parser
+- **PR #126**: refactor(sim): read the demo-variant coupon bbox through klayout.db
+- **PR #119**: chore: wire package.json test/check scripts to the real commands
+- **PR #118**: feat(layout): add a reproducible LVS of the charge-pump stream against its design netlist and bind it to T1 item 4
+- **Issue #125** (closed): Circular loom:blocked between #56 and #113 freezes the whole layout/LVS lane
+- **Issue #123** (closed): Disclose that the LVS reference shares the layout generator's netlist parser
+- **Issue #110** (closed): Wire placeholder package.json scripts (always exit 1) to the repo's real test commands
+- **Issue #103** (closed): Remove hand-rolled GDS bbox reader in demo_variant.py; use klayout.db
+- **PR #112**: refactor(sim): derive the clock-cap terminal inventory from the shared harness walker
+- **Issue #107** (closed): Consolidate clock-cap-screen's terminal inventory into harness/terminal_stress
+- **PR #109**: feat(sim): screen the reverse PNP emitter-base polarity in active-regulation
+- **Issue #105** (closed): Screen the reverse PNP emitter-base polarity in active-regulation with superseding records
 - **PR #108**: feat(layout): generate the selected charge-pump placement as a pinned, reproducible GDS bound in T1 item 2
 - **PR #106**: refactor(sim): consolidate the terminal-stress inventory into the harness
 - **PR #104**: refactor(sim): route topology-compare through the shared ngspice helpers

@@ -12,15 +12,25 @@ The check regenerates the selected design netlist from its generator and
 fails on any byte drift, runs the reference doubler at TT, 25 °C and 3.3 V
 on each bench, checks its declared measurements, repeats capacitor
 extraction and runs the simulation-gate unit tests, for item 2 binds
-`layout/charge_pump.gds` by hash after re-running its regeneration check,
-and for item 3 re-runs the pinned DRC deck on that stream and requires the
-committed report byte-for-byte. CI also runs the entire simulation suite with
-the PDK and ngspice required. The attestations cover the design sources (1),
-the committed layout stream (2), reproducible testbenches (9) and repository
-hygiene (10); DRC (3) is graded from the `klt drc` report itself. The stream is
-a device placement only: its DRC verdict is bounded by the deck's coverage
-([layout/README.md](../layout/README.md)), LVS and full-PVT performance
-evidence remain open, and no area claim is made from it.
+`layout/charge_pump.gds` by hash after re-running its regeneration check, and
+for item 3 re-runs the pinned DRC deck on that stream and requires the
+committed report byte-for-byte, and for item 4 verifies the committed LVS
+reports (`klt lvs --check`, a fresh compare reproducing the whole-stream report and those of the smallest and the
+largest subcircuit cell, and the whole-stream negative controls).
+CI also runs the entire simulation suite with the PDK and ngspice required.
+The attestations cover the design sources (1), the committed layout stream
+(2), reproducible testbenches (9) and repository hygiene (10); DRC (3) is
+graded from the `klt drc` report itself. The stream
+places every device and routes every cell inside itself (#116); nothing is
+routed between its four tiles or to its interface pads yet (#117): its DRC
+verdict is bounded by the deck's coverage
+([layout/README.md](../layout/README.md)), full-PVT performance evidence
+remains open, no area claim is made from it, and
+its whole-stream LVS report is cited for item 4 and grades `unmet`
+(`check_failed`): the tiles are not connected to each other or to the pads,
+so the compare against the design netlist matches the core's devices but no
+tile. Every subcircuit cell matches its own subcircuit
+([layout/lvs/README.md](../layout/lvs/README.md)).
 
 `klt signoff --attest` runs its declared checks with its own virtualenv's
 `bin` removed from `PATH`, so the bare `python3` they invoke is whatever the
@@ -65,5 +75,18 @@ the report, run the following and inspect its exit code. Exit 3 with the
 graded items lists outstanding evidence. Other errors require investigation.
 
     klt signoff --manifest signoff/block-manifest.json --format json > signoff/block-manifest.signoff.json
+
+Item 4 cites the LVS report and pins it to the stream hash layout/record.json
+records (the grader compares the pin with the report's own
+`provenance.input.content_hash`). After a design or layout change, rewrite the
+reports and the entry:
+
+    python3 layout/lvs/run_lvs.py
+    python3 layout/lvs/run_lvs.py --cells
+
+The report's verdict is whatever the compare says; the item is `met` only when
+the report is `status: match`. A stale stream, reference or deck makes
+`klt lvs --check layout/lvs/report.json` and the runner's `--check` exit 3,
+which fails this script before the grader runs.
 
 Run signoff/check.sh again after regenerating and review the resulting diff.

@@ -51,12 +51,14 @@ Deliberately **not** being built yet:
 - **Layout.** A device placement of the selected design exists:
   `layout/charge_pump.gds` is generated and hash-bound by
   `layout/generate_layout.py` from `design/charge_pump.spice`, with the five
-  interface pins as MET5 pads. It is not routed, DRC and LVS have not run on
-  it, and the target spec below is still proposed, so it carries no area,
-  density or connectivity claim and is regenerated whenever the design
-  changes. The topology (cross-coupled doubler, two phases, on-chip
-  oscillator) is chosen in `design/topology-selection.md` with simulated
-  evidence; its open gaps against the device-stress row are listed there.
+  interface pins as MET5 pads. It is not routed, so the LVS against the design
+  netlist (`layout/lvs/report.json`, #56) matches none of its 564 devices and
+  T1 item 4 is unmet until it is routed (#113); DRC has not run on it, and the
+  target spec below is still proposed, so it carries no area, density or
+  connectivity claim and is regenerated whenever the design changes. The
+  topology (cross-coupled doubler, two phases, on-chip oscillator) is chosen
+  in `design/topology-selection.md` with simulated evidence; its open gaps
+  against the device-stress row are listed there.
 - **A full regulator.** The first deliverable is the pump with enable,
   clocking and output-voltage limiting. Tight regulation and a programmable
   output are stretch rows.
@@ -67,7 +69,10 @@ The `sim-tests` workflow runs the whole `sim/tests` suite with ngspice and the
 gf180mcu PDK installed and `REQUIRE_SIM=1`, so a missing simulator fails the
 check instead of skipping. CodeQL green alone says nothing about the suite;
 look for a green `sim-tests` check. Locally, without `REQUIRE_SIM`, the
-simulator-dependent tests skip.
+simulator-dependent tests skip. `npm run check:ci` reproduces the CI gate
+(`REQUIRE_SIM=1`, failing on any skipped test), so it fails by design on a
+host without ngspice and the PDK; use `npm run check:all` locally, which
+skips the simulator-dependent tests instead.
 
 The [T1 reproduction instructions](signoff/README.md) cover tool installation,
 the pinned PDK and the committed checklist report.

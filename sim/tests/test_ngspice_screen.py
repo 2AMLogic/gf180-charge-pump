@@ -1,4 +1,9 @@
-"""Unit-test the shared ngspice screen helpers and prove the parser reproduces the two copies it replaced."""
+"""Unit-test the shared ngspice screen helpers.
+
+Prove the parser reproduces the two copies it replaced, and that the ``klt sim``
+deck-list helpers both batch scripts render and collect through refuse what the
+two copies refused and write what they wrote.
+"""
 
 import gzip
 import hashlib
@@ -15,11 +20,14 @@ from unittest.mock import Mock, patch
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM))
-from harness import ngspice_screen  # noqa: E402
+from harness import ngspice_screen, pdk  # noqa: E402
 
 CLOCKS = SIM / "clock-cap-screen"
 ACTIVE = SIM / "active-regulation"
 COMPARE = SIM / "topology-compare"
+LATER = ACTIVE / "records/reverse-pnp"
+LATER_LOGS = LATER / "logs"
+COMPARE_LOGS = COMPARE / "records/logs"
 RUNNERS = ((CLOCKS, "terminal_stress.py"), (ACTIVE, "host_pulses.py"), (ACTIVE, "cold_start.py"), (ACTIVE, "impedance.py"))
 PERIODS = {"twenty_clk", "twenty_clkb"}
 CURRENTS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a")
@@ -53,6 +61,28 @@ NGSPICE_OUTPUT = {
     "fail": "Error: incomplete or empty netlist\n",
 }
 MODEL_FILES = ("design.ngspice", "sm141064.ngspice", "sm141064.spice", "sm141064_mim.spice")
+PIN = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+MODEL_SHA = {name: hashlib.sha256(name.encode()).hexdigest() for name in MODEL_FILES}
+DECK_LIST_HELPERS = ("PDK_VARIANT", "NGSPICE_LIB", "pdk_pin", "verify_pdk", "write_deck_request",
+                     "load_deck_report", "archive_unit_log", "fleet_environment")
+
+
+def fake_pdk(folder, variant="gf180mcuD", version=PIN, files=MODEL_FILES):
+    """An install whose SOURCES first line is ``version`` and whose model files each hold their own name."""
+    root = folder / variant
+    models = root / "libs.tech/ngspice"
+    models.mkdir(parents=True)
+    (root / "SOURCES").write_text(version + "\n")
+    for name in files:
+        (models / name).write_text(name)
+    return pdk.Pdk(name="gf180", path=root, variant=variant, source="test",
+                   model_lib_rel="libs.tech/ngspice/sm141064.ngspice")
+
+
+def fake_pinned(install):
+    """The PDK lookup answers ``install`` and the pin reads ``PIN``."""
+    return (patch.object(ngspice_screen.pdk, "find_pdk", return_value=install),
+            patch.object(ngspice_screen.toolchain, "load_pins", return_value={"pdk_version": PIN}))
 
 
 def fake_ngspice(folder, banner, mode="ok"):
@@ -485,6 +515,234 @@ class NgspiceScreen(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     preflight(parser, 1, hashes)
                 parser.error.assert_called_once_with("The installed GF180 models differ from open_pdks f6eeac7d")
+
+
+class DeckList(unittest.TestCase):
+    """The ``klt sim`` deck-list helpers ``active-regulation/batch.py`` and ``topology-compare/compare.py`` share."""
+
+    def test_pdk_pin_is_the_committed_open_pdks_line(self):
+        self.assertRegex(ngspice_screen.pdk_pin(), r"open_pdks [0-9a-f]{40}")
+        self.assertEqual(ngspice_screen.pdk_pin(), ngspice_screen.toolchain.load_pins()["pdk_version"])
+
+    def test_verify_pdk_returns_the_pinned_install_and_names_each_drift(self):
+        with tempfile.TemporaryDirectory() as temp:
+            pinned = fake_pdk(Path(temp) / "pinned")
+            other_variant = fake_pdk(Path(temp) / "other_variant", variant="gf180mcuC")
+            other_revision = fake_pdk(Path(temp) / "other_revision", version="open_pdks " + "0" * 40)
+            edited = fake_pdk(Path(temp) / "edited")
+            (edited.model_lib.parent / "sm141064_mim.spice").write_text("edited")
+            pins = {"pdk_version": PIN}
+            with (patch.object(ngspice_screen.pdk, "find_pdk", return_value=pinned) as find,
+                  patch.object(ngspice_screen.toolchain, "load_pins", return_value=pins)):
+                self.assertIs(ngspice_screen.verify_pdk(MODEL_SHA), pinned)
+                for install, message in (
+                    (other_variant, "expected gf180mcuD at the pinned open_pdks revision, "
+                                    f"found {other_variant.provenance()}"),
+                    (other_revision, "expected gf180mcuD at the pinned open_pdks revision, "
+                                     f"found {other_revision.provenance()}"),
+                    (edited, "GF180D model hashes differ from the pinned models"),
+                ):
+                    with self.subTest(install=install.path):
+                        find.return_value = install
+                        with self.assertRaises(RuntimeError) as failure:
+                            ngspice_screen.verify_pdk(MODEL_SHA)
+                        self.assertEqual(str(failure.exception), message)
+
+    def test_write_deck_request_writes_the_decks_and_the_request(self):
+        decks = [{"id": "a", "text": "* a\n", "inputs": [], "outputs": ["trace.txt"], "timeout_s": 3000},
+                 {"id": "b", "text": "* b\n", "inputs": ["decks/charge_pump.spice"], "outputs": [],
+                  "timeout_s": 9000}]
+        with tempfile.TemporaryDirectory() as temp:
+            request = ngspice_screen.write_deck_request(temp, decks, timeout_s=3000, job_timeout_s=3400,
+                                                        max_concurrent_jobs=3)
+            self.assertEqual(request, {
+                "backend": "batch", "engine": "ngspice", "models": {"pdk": "gf180mcuD"},
+                "decks": [{"id": "a", "deck": "decks/a.cir", "inputs": [], "outputs": ["trace.txt"],
+                           "timeout_s": 3000},
+                          {"id": "b", "deck": "decks/b.cir", "inputs": ["decks/charge_pump.spice"],
+                           "outputs": [], "timeout_s": 9000}],
+                "options": {"max_workers": 4, "timeout_s": 3000},
+                "batch": {"job_timeout_s": 3400, "capacity_wait_s": 600, "max_units_per_job": 4,
+                          "max_concurrent_jobs": 3},
+            })
+            self.assertEqual((Path(temp) / "request.json").read_text(), json.dumps(request, indent=2) + "\n")
+            self.assertEqual({path.name: path.read_text() for path in (Path(temp) / "decks").iterdir()},
+                             {"a.cir": "* a\n", "b.cir": "* b\n"})
+            tuned = ngspice_screen.write_deck_request(temp, decks, timeout_s=1, job_timeout_s=2,
+                                                      max_concurrent_jobs=3, max_workers=5, max_units_per_job=6,
+                                                      capacity_wait_s=7)
+            self.assertEqual(tuned["options"], {"max_workers": 5, "timeout_s": 1})
+            self.assertEqual(tuned["batch"], {"job_timeout_s": 2, "capacity_wait_s": 7, "max_units_per_job": 6,
+                                              "max_concurrent_jobs": 3})
+            self.assertEqual(tuned["decks"], request["decks"])
+
+    def test_load_deck_report_refuses_anything_but_a_deck_list_report(self):
+        with tempfile.TemporaryDirectory() as temp:
+            report = Path(temp) / "report.json"
+            report.write_text('{"mode": "decks", "units": []}')
+            self.assertEqual(ngspice_screen.load_deck_report(temp), {"mode": "decks", "units": []})
+            report.write_text('{"mode": "bench"}')
+            with self.assertRaises(SystemExit) as failure:
+                ngspice_screen.load_deck_report(temp)
+            self.assertEqual(failure.exception.code, "not a klt sim deck-list report")
+            report.write_text('{"mode": "decks", "mode": "decks"}')
+            with self.assertRaises(ValueError) as failure:
+                ngspice_screen.load_deck_report(temp)
+            self.assertEqual(str(failure.exception), "duplicate JSON object key 'mode'")
+
+    def test_archive_unit_log_refuses_a_unit_that_did_not_pass_before_writing_anything(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for status, diagnostics in (("fail", "timestep too small"), ("error", None)):
+                with self.subTest(status=status):
+                    unit = {"id": "u", "status": status, "diagnostics": diagnostics}
+                    with self.assertRaises(SystemExit) as failure:
+                        ngspice_screen.archive_unit_log(Path(temp), unit, Path(temp))
+                    self.assertEqual(failure.exception.code, f"u: {status} {diagnostics}")
+            self.assertEqual(list(Path(temp).iterdir()), [])
+
+    def test_archive_unit_log_writes_a_reproducible_mtime_zero_archive_and_returns_the_log(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base, logs = Path(temp) / "run", Path(temp) / "logs"
+            (base / "u").mkdir(parents=True)
+            (base / "u/stdout.txt").write_bytes(b"out\n")
+            (base / "u/stderr.txt").write_bytes(b"err\n")
+            logs.mkdir()
+            unit = {"id": "u", "status": "pass", "stdout": "u/stdout.txt", "stderr": "u/stderr.txt"}
+            self.assertEqual(ngspice_screen.archive_unit_log(base, unit, logs), b"out\nerr\n")
+            archive = (logs / "u.log.gz").read_bytes()
+            self.assertEqual(archive[:8], b"\x1f\x8b\x08\x08\x00\x00\x00\x00")
+            with gzip.open(logs / "u.log.gz", "rb") as stream:
+                self.assertEqual(stream.read(), b"out\nerr\n")
+            ngspice_screen.archive_unit_log(base, unit, logs)
+            self.assertEqual((logs / "u.log.gz").read_bytes(), archive)
+
+    def test_archive_unit_log_rearchives_every_committed_log_to_its_committed_bytes(self):
+        committed = sorted(LATER_LOGS.glob("*.log.gz")) + sorted(COMPARE_LOGS.glob("*.log.gz"))
+        self.assertEqual(len(committed), 154 + 28)
+        with tempfile.TemporaryDirectory() as temp:
+            base, logs = Path(temp) / "run", Path(temp) / "logs"
+            base.mkdir()
+            logs.mkdir()
+            (base / "empty").write_bytes(b"")
+            for path in committed:
+                unit_id = path.name[:-len(".log.gz")]
+                (base / unit_id).write_bytes(gzip.decompress(path.read_bytes()))
+                with self.subTest(unit=unit_id):
+                    ngspice_screen.archive_unit_log(
+                        base, {"id": unit_id, "status": "pass", "stdout": unit_id, "stderr": "empty"}, logs)
+                    self.assertEqual((logs / path.name).read_bytes(), path.read_bytes())
+
+    def test_fleet_provenance_reads_a_single_shard_or_a_shard_list(self):
+        remote = {"provider": "aws-batch-fleet", "image_profile": "sim", "runner_klt_version": "0.9.0",
+                  "models_lib_comparison": {"status": "not_comparable", "reason": "runner_hash_unavailable"}}
+        shard = {"job_id": "klt-sim-2", "instance_type": "c7i.2xlarge"}
+        provenance = ngspice_screen.fleet_provenance
+        self.assertEqual(provenance({"environment": {"remote": {**remote, **shard}}}), {
+            "provider": "aws-batch-fleet", "image_profile": "sim", "job_ids": ["klt-sim-2"],
+            "instance_types": ["c7i.2xlarge"], "runner_klt_version": "0.9.0",
+            "models_lib_comparison": {"status": "not_comparable", "reason": "runner_hash_unavailable"},
+        })
+        shards = [shard, {"job_id": "klt-sim-1", "instance_type": "m7i.4xlarge"}, {}]
+        for key in ("shards", "fleet"):
+            with self.subTest(key=key):
+                self.assertEqual(
+                    provenance({"environment": {"remote": {**remote, key: shards}}})["job_ids"],
+                    ["klt-sim-2", "klt-sim-1"],
+                )
+                self.assertEqual(
+                    provenance({"environment": {"remote": {**remote, key: shards}}})["instance_types"],
+                    ["c7i.2xlarge", "m7i.4xlarge"],
+                )
+        self.assertEqual(provenance({}), {"provider": None, "image_profile": None, "job_ids": [],
+                                         "instance_types": [], "runner_klt_version": None,
+                                         "models_lib_comparison": None})
+        self.assertEqual(provenance({"environment": {"klt_version": "0.8.0", "remote": {}}})["runner_klt_version"],
+                         "0.8.0")
+
+    def test_fleet_environment_builds_the_record_block_from_the_report(self):
+        report = {"environment": {"engine_version": "47", "remote": {
+            "provider": "aws-batch-fleet", "image_profile": "sim", "job_id": "klt-sim-1",
+            "instance_type": "m7i.4xlarge"}}}
+        block = ngspice_screen.fleet_environment(report, MODEL_SHA, pdk_revision=PIN)
+        self.assertEqual(block, {
+            "engine": "ngspice-47",
+            "pdk": {"variant": "gf180mcuD", "revision": PIN, "model_sha256": MODEL_SHA,
+                    "note": "model hashes verified on the submitting host; the fleet image is selected by "
+                            "models.pdk and the runner did not report its model hashes"},
+            "backend": "klt sim deck list on the batch fleet (--wait-for-capacity 600, 4 decks per job)",
+            "fleet": {"provider": "aws-batch-fleet", "image_profile": "sim", "job_ids": ["klt-sim-1"],
+                      "instance_types": ["m7i.4xlarge"], "runner_klt_version": None,
+                      "models_lib_comparison": None},
+        })
+        self.assertEqual(list(block), ["engine", "pdk", "backend", "fleet"])
+
+    def test_fleet_environment_merges_a_partial_rerun_into_the_prior_record(self):
+        prior = ngspice_screen.fleet_environment({"environment": {"engine_version": "47", "remote": {
+            "provider": "aws-batch-fleet", "image_profile": "sim", "runner_klt_version": "0.9.0",
+            "shards": [{"job_id": "a", "instance_type": "m7i.4xlarge"},
+                       {"job_id": "b", "instance_type": "m7i.4xlarge"}]}}}, MODEL_SHA, pdk_revision=PIN)
+        rerun = {"environment": {"engine_version": "46", "remote": {
+            "provider": "other", "image_profile": "other",
+            "shards": [{"job_id": "b", "instance_type": "m7i.4xlarge"},
+                       {"job_id": "c", "instance_type": "c7i.2xlarge"}]}}}
+        merged = ngspice_screen.fleet_environment(rerun, MODEL_SHA, pdk_revision=PIN, prior=prior)
+        self.assertEqual(merged["engine"], "ngspice-47")
+        self.assertEqual(merged["fleet"], {
+            "provider": "aws-batch-fleet", "image_profile": "sim", "job_ids": ["a", "b", "c"],
+            "instance_types": ["c7i.2xlarge", "m7i.4xlarge"], "runner_klt_version": "0.9.0",
+            "models_lib_comparison": None,
+        })
+        self.assertEqual({k: v for k, v in merged.items() if k != "fleet"},
+                         {k: v for k, v in prior.items() if k != "fleet"})
+        self.assertEqual(ngspice_screen.fleet_environment({}, MODEL_SHA, pdk_revision=PIN, prior=prior), prior)
+
+    def test_fleet_environment_reproduces_the_committed_environment_blocks(self):
+        """What the two scripts wrote before the helpers were shared is what the helpers write from the same run."""
+        for path, revision in ((COMPARE / "records/comparison.json", PIN.removeprefix("open_pdks ")),
+                               (LATER / "pvt.json", PIN)):
+            environment = json.loads(path.read_text())["environment"]
+            fleet = environment["fleet"]
+            remote = {key: fleet[key] for key in ("provider", "image_profile", "runner_klt_version",
+                                                  "models_lib_comparison")}
+            types = fleet["instance_types"]
+            remote["shards"] = [{"job_id": job, **({"instance_type": types[i % len(types)]} if types else {})}
+                                for i, job in enumerate(fleet["job_ids"])]
+            report = {"environment": {"engine_version": environment["engine"].removeprefix("ngspice-"),
+                                      "remote": remote}}
+            with self.subTest(record=str(path.relative_to(SIM))):
+                built = ngspice_screen.fleet_environment(report, environment["pdk"]["model_sha256"],
+                                                         pdk_revision=revision)
+                self.assertEqual(json.dumps(built), json.dumps(environment))
+
+    def test_batch_and_compare_bind_the_shared_deck_list_helpers(self):
+        for directory, runner in ((ACTIVE, "batch.py"), (COMPARE, "compare.py")):
+            with (patch.object(sys, "path", [str(directory), *sys.path]), patch.dict(sys.modules)):
+                namespace = runpy.run_path(str(directory / runner))
+            for name in DECK_LIST_HELPERS:
+                with self.subTest(runner=runner, helper=name):
+                    self.assertIs(namespace.get(name), getattr(ngspice_screen, name))
+            self.assertNotRegex(
+                (directory / runner).read_text(),
+                r'(?m)^def (fleet_environment|verify_pdk)\(|GzipFile\(|"shards"|open_pdks [0-9a-f]{40}'
+                r'|^(PDK_VARIANT|NGSPICE_LIB|PDK_REV) = "',
+            )
+            if runner == "compare.py":
+                self.assertEqual(namespace["PDK_REV"], PIN.removeprefix("open_pdks "))
+                compare = namespace
+        self.assertEqual(compare["PDK_REV"], ngspice_screen.pdk_pin().removeprefix("open_pdks "))
+
+    def test_topology_compare_collect_without_a_run_directory_reproduces_the_committed_record(self):
+        with (patch.object(sys, "path", [str(COMPARE), *sys.path]), patch.dict(sys.modules)):
+            compare = runpy.run_path(str(COMPARE / "compare.py"))
+        collect = compare["collect"]
+        committed = compare["RECORD"].read_text()
+        with tempfile.TemporaryDirectory() as temp:
+            record = Path(temp) / "comparison.json"
+            record.write_text(committed)
+            with patch.dict(collect.__globals__, RECORD=record):
+                document = collect(None)
+            self.assertEqual(record.read_text(), committed)
+        self.assertEqual(document, json.loads(committed))
 
 
 if __name__ == "__main__":

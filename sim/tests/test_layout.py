@@ -1,10 +1,11 @@
-"""Selected charge-pump layout stream: pin set, record binding, regeneration, the toolchain pin guard and the T1 item 3 DRC evidence (issues #54, #55).
+"""Selected charge-pump layout stream: pin set, record binding, the intra-cell routing record, regeneration, the
+toolchain pin guard and the T1 item 3 DRC evidence (issues #54, #55, #116).
 
 Pure Python for the pin set, the record, the toolchain guard, the shelf
 packer, the committed DRC report and the DRC runner (a stand-in ``klt``
 answers the guard and serves canned reports, so nothing here skips). The
-regeneration and freshness tests need the pinned ``klayout`` package and
-``klt``: they skip without them and fail under ``REQUIRE_SIM=1`` (CI), like
+regeneration, routing and freshness tests need the pinned ``klayout`` package
+and ``klt``: they skip without them and fail under ``REQUIRE_SIM=1`` (CI), like
 the simulator-gated tests.
 """
 
@@ -45,7 +46,7 @@ BEFORE_FIX = LAYOUT / "reports/drc-54-stream-before-fix.json"
 NETLIST = DESIGN / "charge_pump.spice"
 REQUIREMENTS = ROOT / "signoff/requirements.txt"
 INTERFACE = ["vdd", "vss", "en", "vout", "pgood"]
-COMMANDS = ("drc", "pdk", "signoff", "deck")
+COMMANDS = ("drc", "pdk", "signoff", "deck", "extract", "lvs")
 COMMIT = "046ba74652fc096bd97071fc3237f7159dd40183"
 OTHER_COMMIT = "f" * 40
 PDK_STAMP = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
@@ -157,6 +158,25 @@ def flattened():
     return root, devices, list(interface), undrawn, units
 
 
+def resistor_geometry(text: str) -> list[tuple[float, float, float]]:
+    """``(L, W, r)`` in um and ohms of every poly resistor card of an extracted netlist."""
+    rows = []
+    for line in text.splitlines():
+        tokens = line.split()
+        if not tokens or not tokens[0].startswith("X") or "ppolyf_u_1k" not in tokens:
+            continue
+        params = dict(token.split("=", 1) for token in tokens if "=" in token)
+        rows.append((round(generate_layout.evaluate(params["L"].lower(), {}) * 1e6, 6),
+                     round(generate_layout.evaluate(params["W"].lower(), {}) * 1e6, 6), float(params["r"])))
+    return rows
+
+
+def design_resistors() -> list[tuple[float, float, float]]:
+    """``(r_length, r_width, r)`` the design means for every poly resistor, at 1000 ohms per square."""
+    return sorted((device.length, device.width, 1000 * device.length / device.width)
+                  for device in flattened()[1] if device.model.startswith("ppolyf_u_1k"))
+
+
 class PinSet(unittest.TestCase):
     def test_record_pins_are_the_design_interface(self):
         data = record()
@@ -257,19 +277,66 @@ class Record(unittest.TestCase):
             self.assertEqual(row["instances"], sum(1 for device in devices if device.model == model), model)
 
         drawn = {(row["layer"], row["datatype"]) for row in data["layer_map"]}
-        self.assertTrue({(81, 0), (81, 10), (46, 0), (41, 0), (34, 0), (22, 0)} <= drawn, drawn)
+        self.assertTrue({(81, 0), (81, 10), (46, 0), (41, 0), (34, 0), (22, 0), (62, 0)} <= drawn, drawn)
         self.assertTrue(all(row["name"] and row["shapes"] > 0 for row in data["layer_map"]), data["layer_map"])
 
-    def test_record_makes_no_area_density_or_connectivity_claim(self):
+    def test_every_poly_resistor_is_drawn_with_the_high_rs_pcell_at_its_design_voltage(self):
+        """#114: the deck keys the 1 kΩ/□ class on the Resistor (62/0) marker only the high-Rs PCell draws."""
+        self.assertEqual(generate_layout.MODELS["ppolyf_u_1k"], ("res", "draw_ppolyf_u_high_Rs_res", "3.3V"))
+        self.assertEqual(generate_layout.MODELS["ppolyf_u_1k_6p0"], ("res", "draw_ppolyf_u_high_Rs_res", "5/6V"))
+        self.assertNotIn("draw_ppolyf_u_res", {entry[1] for entry in generate_layout.MODELS.values()})
+        rows = {row["cell"]: row for row in record()["unit_pcells"]}
+        self.assertNotIn("draw_ppolyf_u_res", {row["pcell"] for row in rows.values()})
+        volt = {"ppolyf_u_1k": "3.3V", "ppolyf_u_1k_6p0": "5/6V"}
+        seen = {}
+        for device in flattened()[1]:
+            if device.model not in volt:
+                continue
+            name = f"{device.model.upper()}_W{generate_layout.fmt(device.width)}_L{generate_layout.fmt(device.length)}"
+            self.assertEqual(rows[name]["pcell"], "draw_ppolyf_u_high_Rs_res", name)
+            self.assertEqual(rows[name]["params"], {"l": device.width, "w": device.length, "deepnwell": False,
+                                                   "pcmpgr": False, "volt": volt[device.model]}, name)
+            seen.setdefault(device.model, set()).add(name)
+        self.assertEqual(seen["ppolyf_u_1k"], {"PPOLYF_U_1K_W1_L10", "PPOLYF_U_1K_W1_L700", "PPOLYF_U_1K_W1_L5",
+                                               "PPOLYF_U_1K_W1_L48", "PPOLYF_U_1K_W1_L1P25", "PPOLYF_U_1K_W1_L0P8",
+                                               "PPOLYF_U_1K_W1_L60"})
+        self.assertEqual(len(seen["ppolyf_u_1k_6p0"]), 5)
+        self.assertEqual(sum(rows[name]["instances"] for name in seen["ppolyf_u_1k"]), 7)
+        self.assertEqual(sum(rows[name]["instances"] for name in seen["ppolyf_u_1k_6p0"]), 6)
+        resistor = next(row for row in record()["layer_map"] if (row["layer"], row["datatype"]) == (62, 0))
+        self.assertEqual((resistor["name"], resistor["shapes"]), ("Resistor", len(seen["ppolyf_u_1k"]) + len(seen["ppolyf_u_1k_6p0"])))
+
+    def test_every_poly_resistor_is_drawn_with_its_design_length_along_the_current_path(self):
+        """#130: the PDK resistor PCell's ``l`` is the width and its ``w`` the length, so ``r_length`` is the current path."""
+        rows = {row["cell"]: row for row in record()["unit_pcells"]}
+        resistors = [device for device in flattened()[1] if device.model.startswith("ppolyf_u_1k")]
+        self.assertEqual(len(resistors), 13)
+        margins = set()
+        for device in resistors:
+            name = f"{device.model.upper()}_W{generate_layout.fmt(device.width)}_L{generate_layout.fmt(device.length)}"
+            self.assertEqual((rows[name]["params"]["l"], rows[name]["params"]["w"]), (device.width, device.length), name)
+            _, _, width, height = rows[name]["outline_um"]
+            if device.length > device.width:
+                self.assertGreater(width, height, name)
+            margins.add((round(width - device.length, 4), round(height - device.width, 4)))
+        self.assertEqual(len(margins), 1, margins)  # outline = r_length + fixed end caps along x, r_width + a fixed margin along y
+
+    def test_record_claims_only_the_intra_cell_routing_and_no_area(self):
         claims = record()["claims"]
         self.assertTrue(claims["area"].startswith("none:"), claims["area"])
         self.assertIn("#55", claims["area"])
         self.assertIn("#56", claims["area"])
-        self.assertTrue(claims["connectivity"].startswith("none:"), claims["connectivity"])
-        self.assertIn("not routed", claims["connectivity"])
+        self.assertTrue(claims["connectivity"].startswith("intra-cell only (#116):"), claims["connectivity"])
+        for needle in ("every net of every subcircuit between the pins of its children", "labelled Metal1 pin on the cell boundary",
+                       "nothing is routed between the cells of CHARGE_PUMP or to its interface pads (#117)",
+                       "no supply rail, well tap, guard ring or fill is drawn (#115)"):
+            self.assertIn(needle, claims["connectivity"])
         self.assertIn("layout/reports/drc.json", claims["drc"])
         self.assertIn("#55", claims["drc"])
-        self.assertEqual(claims["lvs"], "not run on this stream (#56)")
+        self.assertTrue(claims["lvs"].startswith("mismatch on this stream (#56)"), claims["lvs"])
+        self.assertIn("layout/lvs/report.json", claims["lvs"])
+        self.assertIn("compared cell by cell (layout/lvs/cells.json)", claims["lvs"])
+        self.assertIn("#117", claims["lvs"])
         self.assertIn("nfet_10v0_asym", claims["refused_pcells"])
 
     def test_record_is_host_independent_and_pinned(self):
@@ -283,15 +350,68 @@ class Record(unittest.TestCase):
 
     def test_readme_and_record_agree_on_what_is_not_claimed(self):
         text = (LAYOUT / "README.md").read_text()
-        for needle in ("Nothing is routed", "No area or density claim is made", "#55", "#56", "nfet_10v0_asym",
-                       "generate_layout.py --check", "signoff/requirements.txt", "What the deck did not check",
+        for needle in ("Nothing is routed between the tiles", "No area or density claim is made", "#55", "#56", "#116", "#117",
+                       "nfet_10v0_asym", "generate_layout.py --check", "signoff/requirements.txt", "What the deck did not check",
                        "run_drc.py --check --rerun", "drc_deck_hash", "coverage.unmodeled_rules",
                        "klayout_version_mismatch", "768 rule categories", "no_applicable_geometry"):
             self.assertIn(needle, text)
 
+    def test_record_names_every_routed_cell_its_nets_and_its_pins(self):
+        """routing.cells is the generator's own account of #116: one entry per cell below the top, each pin
+        labelled with the flattened net it connects to."""
+        data = record()
+        routing = data["routing"]
+        self.assertEqual(routing["scope"], "intra-cell (#116): every cell below the top; nothing between the cells of CHARGE_PUMP (#117)")
+        self.assertEqual(routing["stack"], {"stub": [36, 0], "trunk": [42, 0], "spine": [36, 0], "via1": [35, 0], "via2": [38, 0],
+                                            "pin": [34, 0], "pin_label": [34, 10]})
+        self.assertEqual((routing["wire_um"], routing["pitch_um"], routing["via_um"], routing["pin_um"]), (0.4, 0.8, 0.26, 0.5))
+        cells = {row["cell"]: row for row in routing["cells"]}
+        root, devices, _, _, _ = flattened()
+
+        def nodes(node):
+            return [node] + [n for sub in node.subs for n in nodes(sub)]
+
+        below = {node.cell_name for node in nodes(root) if node.path} | {d.cell_name for d in devices}
+        self.assertEqual(set(cells), below)
+        self.assertNotIn(generate_layout.TOP_CELL, cells)
+        self.assertEqual(len(cells), 66 + 83)
+        self.assertEqual({row["pins_on"] for row in cells.values()}, {"top", "right"})
+        nets = {net for row in cells.values() for net in row["nets"]}
+        for row in cells.values():
+            self.assertEqual(sorted(set(row["nets"])), row["nets"], row["cell"])
+            self.assertTrue({pin[1] for pin in row["pins"]} <= set(row["nets"]), row["cell"])
+            self.assertTrue(all(pin[2] == generate_layout.label_of(pin[1]) for pin in row["pins"]), row["cell"])
+        self.assertEqual(len({generate_layout.label_of(net) for net in nets}), len(nets))  # one label per net
+        for device in devices:
+            row = cells[device.cell_name]
+            self.assertEqual([pin[0] for pin in row["pins"]], list(generate_layout.TERMINALS[generate_layout.MODELS[device.model][0]]))
+            self.assertEqual([pin[1] for pin in row["pins"]], list(device.nets))
+            self.assertEqual(row["nets"], sorted(set(device.nets)))
+        ota = cells["XCORE_XREF_XCTL"]
+        self.assertEqual([tuple(pin[:3]) for pin in ota["pins"]], [("plus", "xcore.xref.small", "xcore_xref_small"),
+                                                             ("minus", "xcore.xref.ptat", "xcore_xref_ptat"),
+                                                             ("out", "xcore.xref.err", "xcore_xref_err"), ("vin", "vdd", "vdd"),
+                                                             ("vss", "vss", "vss")])
+        self.assertEqual(ota["nets"], sorted(["vdd", "vss", "xcore.xref.small", "xcore.xref.ptat", "xcore.xref.err",
+                                              "xcore.xref.xctl.m", "xcore.xref.xctl.s"]))
+        self.assertEqual(cells["XCORE_XREF_XCTL_XN1"]["nets"], ["vss", "xcore.xref.xctl.m"])
+        xn1 = cells["XCORE_XREF_XCTL_XN1"]
+        self.assertEqual([(pin[0], pin[3], pin[4]) for pin in xn1["pins"]], [("d", xn1["pins"][0][3], xn1["pins"][0][4]),
+                                                                             ("g", xn1["pins"][0][3], xn1["pins"][0][4]),
+                                                                             ("s", xn1["pins"][2][3], xn1["pins"][2][4]),
+                                                                             ("b", xn1["pins"][2][3], xn1["pins"][2][4])])
+        self.assertEqual(len({(pin[3], pin[4]) for pin in cells["XCORE_XREF_XCTL_XN1_XT"]["pins"]}), 4)  # one pad per terminal
+        self.assertEqual((xn1["pins_on"], cells["XCORE_XREF_XCTL_XN1_XT"]["pins_on"]), ("top", "right"))
+        ota_cells = {net for cell, row in cells.items() if cell.startswith("XCORE_XREF_XCTL") for net in row["nets"]}
+        self.assertEqual(ota_cells, {"vdd", "vss", "xcore.xref.small", "xcore.xref.ptat", "xcore.xref.err",
+                                     "xcore.xref.xctl.m", "xcore.xref.xctl.s"})
+        self.assertEqual({generate_layout.label_of(net) for net in nets}, {pin[2] for row in cells.values() for pin in row["pins"]})
+        self.assertEqual(routing["pin_label"], "the pin's flattened net with '.' written as '_', on Metal1/LABEL")
+
 
 IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
-HELP = "usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n  deck     identify decks\n"
+HELP = ("usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n  deck     identify decks\n"
+        "  extract  extract a netlist\n  lvs      compare netlists\n")
 
 
 class ToolchainPin(unittest.TestCase):
@@ -330,7 +450,7 @@ class ToolchainPin(unittest.TestCase):
     def test_missing_subcommand_is_drift(self):
         drifts = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
         self.assertEqual([(d.tool, d.pinned, d.found) for d in drifts],
-                         [("klt", "signoff", "absent"), ("klt", "deck", "absent")])
+                         [("klt", "signoff", "absent"), ("klt", "deck", "absent"), ("klt", "extract", "absent"), ("klt", "lvs", "absent")])
         self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")], list(COMMANDS))
 
     def test_unpinned_build_identity_is_drift(self):
@@ -360,7 +480,7 @@ class ToolchainPin(unittest.TestCase):
 
     def test_every_drift_at_once_lists_each_tool(self):
         drifts = self.drifts(version_text="klt 0.9.3.dev6074", help_text="", identity={}, klayout_version="", pdk_version="")
-        self.assertEqual(len(drifts), 9)
+        self.assertEqual(len(drifts), len(toolchain_pin.load_pins()["klt_required_commands"]) + 5)
         self.assertEqual({d.tool for d in drifts}, {"klt", "klayout", "pdk"})
         self.assertEqual([d.pinned for d in drifts if d.tool == "klt" and d.found == "absent"], list(COMMANDS))
         text = toolchain_pin.format_drifts(drifts, toolchain_pin.load_pins())
@@ -600,34 +720,42 @@ def placed_boxes(cell):
     return out
 
 
+def packed(rows):
+    """``pack``'s rows as the (child, transform) pairs ``placed_boxes`` reads."""
+    cell = _Cell()
+    for row in rows:
+        for item in row.items:
+            cell.insert((item.cell, item.trans))
+    return cell
+
+
 class Shelf(unittest.TestCase):
     """The shelf packer spaces children by the gap in um and lands every origin on the grid (#55)."""
 
     def test_children_are_spaced_by_the_gap_in_um_and_every_origin_is_on_the_grid(self):
         children = [_Child(_Box(0, 0, 10000, 10000)) for _ in range(3)] + [_Child(_Box(-1780, -400, 2820, 24600))]
-        children.append(_Child(_Box(-1781, -400, 2039, 14400)))  # a 3820-wide child: not on the grid itself
+        children.append(_Child(_Box(-1781, -400, 2041, 14400)))  # 3822 wide: its right edge is off the grid
+        named = {str(i): child for i, child in enumerate(children)}
         for gap in (generate_layout.CELL_GAP, generate_layout.BLOCK_GAP, (1.5, 2.5)):
             with self.subTest(gap=gap):
-                cell = _Cell()
-                generate_layout.shelf(_Db, cell, {str(i): child for i, child in enumerate(children)}, gap)
-                boxes = placed_boxes(cell)
+                x_gap, y_gap = generate_layout.gap_dbu(gap)
+                self.assertGreater(x_gap, 1000 * min(gap) - generate_layout.GRID)  # um, not database units
+                boxes = placed_boxes(packed(generate_layout.pack(_Db, named, {}, (x_gap, y_gap))))
                 self.assertEqual(len(boxes), len(children))
                 for box in boxes:
                     self.assertEqual((box.left % generate_layout.GRID, box.bottom % generate_layout.GRID), (0, 0),
                                      (box.left, box.bottom))
-                x_gap, y_gap = (generate_layout.to_dbu(value) for value in gap)
                 rows = sorted({box.bottom for box in boxes})
                 for lower, upper in zip(rows, rows[1:]):
-                    self.assertEqual(upper - max(b.top for b in boxes if b.bottom == lower), y_gap)
+                    self.assertLessEqual(abs(upper - max(b.top for b in boxes if b.bottom == lower) - y_gap), generate_layout.GRID)
                 for row in rows:
-                    xs = sorted(box.left for box in boxes if box.bottom == row)
-                    for left, right in zip(xs, xs[1:]):
-                        self.assertEqual(right - left, 10000 + x_gap)
-        # The rotation case: a child taller than wide lies flat with its lower-left at the origin.
+                    in_row = sorted((box for box in boxes if box.bottom == row), key=lambda box: box.left)
+                    for left, right in zip(in_row, in_row[1:]):
+                        self.assertLessEqual(abs(right.left - left.right - x_gap), generate_layout.GRID)
+        # The rotation case: a child in `rotated` lies flat with its lower-left at the origin.
         tall = _Child(_Box(-1890, -300, 1810, 700300))
-        cell = _Cell()
-        generate_layout.shelf(_Db, cell, {"tall": tall}, generate_layout.CELL_GAP)
-        (box,) = placed_boxes(cell)
+        (box,) = placed_boxes(packed(generate_layout.pack(_Db, {"tall": tall}, {}, generate_layout.gap_dbu(generate_layout.CELL_GAP),
+                                                          {"tall"})))
         self.assertEqual((box.left, box.bottom, box.right - box.left, box.top - box.bottom), (0, 0, 700600, 3700))
 
 
@@ -669,10 +797,11 @@ class DrcReport(unittest.TestCase):
         self.assertEqual([warning["marker"] for warning in coverage["voltage_domain_warnings"]], ["55/0"])
         self.assertEqual(len(coverage["deck_scope"]), 19)
         self.assertFalse(coverage["nothing_checked"])
-        # nothing is routed, so no routing-layer rule had geometry to judge
-        self.assertTrue({"metal2.width.1", "metal3.space.1", "via1.width.1", "metaltop.width.1", "pad.ongrid.1"}
+        # the intra-cell routing (#116) gives the Metal2-Metal5 and Via rules geometry; MetalTop and PAD stay unjudged
+        self.assertTrue({"metaltop.width.1", "metaltop.space.1", "pad.ongrid.1", "pad.enclosing.metal5.1"}
                         <= set(coverage["rules_skipped"]))
-        self.assertFalse({"metal2.width.1", "via1.ongrid.1", "pad.ongrid.1"} & set(coverage["rules_checked"]))
+        self.assertTrue({"metal2.width.1", "metal3.space.1", "via1.width.1"} <= set(coverage["rules_checked"]))
+        self.assertEqual((len(coverage["rules_checked"]), len(coverage["rules_skipped"])), (89, 37))
         # the deck carries no density or antenna rule at all
         self.assertFalse([rule for rule in coverage["rules_checked"] + coverage["rules_skipped"] + coverage["unmodeled_rules"]
                           if "dens" in rule or "ant" in rule])
@@ -754,7 +883,7 @@ class DrcRunner(unittest.TestCase):
             "negative_control.file": lambda r: r["negative_control"].update(file="elsewhere.gds"),
             "coverage.rules_checked + rules_skipped": lambda r: r["coverage"]["rules_skipped"].pop(),
             "coverage.nothing_checked": lambda r: r["coverage"].update(nothing_checked=True),
-            "rule_counts within coverage.rules_checked": lambda r: r.update(rule_counts={"via1.width.1": 1}, violation_count=1),
+            "rule_counts within coverage.rules_checked": lambda r: r.update(rule_counts={"metaltop.width.1": 1}, violation_count=1),
             "violation_count": lambda r: r.update(violation_count=3),
             "not on layout/charge_pump.gds": lambda r: r.update(file={"path": "other.gds", "scope": "repo"}),
         }
@@ -795,7 +924,7 @@ class DrcRunner(unittest.TestCase):
         self.assertEqual(run_drc.check(self.klt(check_exit=3), self.report_path, self.control),
                          [f"{self.report_path}: no longer consistent with the stream or deck it names (`klt drc --check`)"])
         dirty = json.loads(self.text(self.served))
-        dirty["status"], dirty["violation_count"], dirty["rule_counts"] = "violations", 1, {"stub.rule": 1}
+        dirty["status"], dirty["violation_count"], dirty["rule_counts"] = "violations", 1, {dirty["coverage"]["rules_checked"][0]: 1}
         self.report_path.write_text(self.text(dirty))
         self.assertEqual(run_drc.check(self.klt(), self.report_path, self.control),
                          [f"{self.report_path}: status 'violations' with 1 violations, not clean"])
@@ -825,6 +954,77 @@ class Regeneration(unittest.TestCase):
         self.assertEqual(fresh["interface"]["pins"], netlist_pins())
         self.assertEqual([pin["name"] for pin in fresh["pins"]], INTERFACE)
         self.assertEqual(generate_layout.render_record(fresh), RECORD.read_bytes())
+
+    @requires_layout(_can_generate)
+    def test_resistor_unit_cells_carry_the_marker_layers_of_their_voltage_class(self):
+        """#114: every poly resistor carries Resistor (62/0); only the 6 V one carries Dualgate (55/0)."""
+        import klayout.db as db  # noqa: PLC0415
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        resistor, dualgate = layout.layer(62, 0), layout.layer(55, 0)
+        checked = 0
+        for row in record()["unit_pcells"]:
+            if not row["model"].startswith("ppolyf_u_1k"):
+                continue
+            cell = layout.cell(row["cell"])
+            self.assertEqual(cell.shapes(resistor).size(), 1, row["cell"])
+            self.assertEqual(cell.shapes(dualgate).size() > 0, row["params"]["volt"] == "5/6V", row["cell"])
+            checked += 1
+        self.assertEqual(checked, 12)
+
+    @requires_layout(_can_generate)
+    def test_extract_reports_every_poly_resistor_at_its_design_length_width_and_resistance(self):
+        """#130: LVS does not compare resistor L/W, so the extracted geometry is asserted against the design here."""
+        with tempfile.TemporaryDirectory() as temp:
+            netlist = Path(temp) / "extracted.spice"
+            argv = [*toolchain_pin.KLT, "extract", "--deck", "gf180mcu", "--top", generate_layout.TOP_CELL,
+                    "--no-progress", "-o", str(netlist), str(STREAM)]
+            result = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            extracted = sorted(resistor_geometry(netlist.read_text()))
+        design = design_resistors()
+        self.assertEqual(len(design), 13)
+        self.assertEqual([geometry[:2] for geometry in extracted], [geometry[:2] for geometry in design])
+        for (_, _, found), (_, _, meant) in zip(extracted, design):
+            self.assertAlmostEqual(found, meant, delta=abs(meant) * 1e-9)
+        by_path = {device.path: device for device in flattened()[1]}
+        for path, meant in (("xcore.xref.xstart.xr", (700.0, 1.0, 700000.0)), ("xcore.xsh.xerr.xtail.xr", (0.8, 1.0, 800.0)),
+                            ("xcore.xsh.xhi.xr", (31.5, 1.0, 31500.0)), ("xcore.xpg.xhi.xr", (284.0, 1.0, 284000.0))):
+            device = by_path[path]
+            self.assertEqual((device.length, device.width, 1000 * device.length / device.width), meant, path)
+            self.assertIn(meant, extracted, path)
+
+    @requires_layout(_can_generate)
+    def test_every_recorded_pin_is_a_labelled_metal1_pad_on_its_cell_edge(self):
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        metal1, label = layout.layer(34, 0), layout.layer(34, 10)
+        for row in record()["routing"]["cells"]:
+            cell = layout.cell(row["cell"])
+            box = cell.bbox()
+            texts = {(s.text.x, s.text.y): s.text.string for s in cell.shapes(label).each() if s.is_text()}
+            # Ports a call site binds to one net share a pad: the OTA's xn1 has d and g on one net.
+            self.assertEqual(len(texts), len({(pin[3], pin[4]) for pin in row["pins"]}), row["cell"])
+            for name, net, text, x, y in row["pins"]:
+                point = db.Point(round(x * 1000), round(y * 1000))
+                self.assertEqual(text, generate_layout.label_of(net))
+                self.assertTrue(any(shape.box.contains(point) for shape in cell.shapes(metal1).each() if shape.is_box()),
+                                (row["cell"], name))
+                self.assertEqual(texts.get((point.x, point.y)), generate_layout.label_of(net), (row["cell"], name))
+                half = generate_layout.to_dbu(generate_layout.PIN) // 2
+                if row["pins_on"] == "top":
+                    self.assertEqual(point.y + half, box.top, (row["cell"], name))
+                else:
+                    self.assertEqual(point.x + half, box.right, (row["cell"], name))
+        top = layout.cell(generate_layout.TOP_CELL)
+        self.assertEqual(sorted(s.text.string for s in top.shapes(label).each() if s.is_text()), [])
+        for layer in ((35, 0), (36, 0), (38, 0), (42, 0)):
+            self.assertTrue(any(cell.shapes(layout.layer(*layer)).size() for cell in layout.each_cell()), layer)
+        pcell_labels = sum(cell.shapes(label).size() for cell in layout.each_cell() if cell.name.startswith("PNP"))
+        self.assertEqual(pcell_labels, 0)
 
     @requires_layout(_can_generate)
     def test_check_fails_on_a_mutated_copy(self):

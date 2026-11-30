@@ -261,11 +261,12 @@ with DRC and LVS, and a PGOOD comparator.
 ## Reproduce
 
 ```sh
-python3 sim/active-regulation/demo_variant.py          # rewrites the committed report
-python3 sim/active-regulation/demo_variant.py --check  # exits 1 on drift
-python3 -m unittest sim.tests.test_demo_variant -v
+uv run --no-project --with 'klayout==0.30.14' python sim/active-regulation/demo_variant.py            # rewrites the committed report
+uv run --no-project --with 'klayout==0.30.14' python sim/active-regulation/demo_variant.py --check  # exits 1 on drift
+uv run --no-project --with 'klayout==0.30.14' python -m unittest sim.tests.test_demo_variant -v
 ```
 
 The producer parses the two committed netlists, reads the committed coupon GDS
-and the six committed records, embeds the pinned shuttle and PDK constants, and
-writes the report deterministically; it needs no simulator, PDK or network.
+through the `klayout` 0.30.14 Python package (the pin `coupon.py` already uses),
+reads the six committed records, embeds the pinned shuttle and PDK constants,
+and writes the report deterministically; it needs no simulator, PDK or network.
