@@ -1,0 +1,1386 @@
+{
+  "schema_version": 1,
+  "kind": "gf180-charge-pump-taps-report",
+  "issue": 115,
+  "stream": {
+    "path": "layout/charge_pump.gds",
+    "sha256": "62d5db84c40bb5a55f307d09104dc2af4152756e473ab2d4661bb315a3a80abc"
+  },
+  "toolchain": {
+    "klt": {
+      "version": "0.9.2",
+      "git_commit": "046ba74652fc096bd97071fc3237f7159dd40183"
+    },
+    "klayout": "0.30.14"
+  },
+  "rings": {
+    "check": "klt ring-check --ignore-enclosed, per MOS device cell (--cells), on the ring's diffusion and on its Metal1",
+    "cells": 49,
+    "continuous": 98,
+    "results": [
+      {
+        "cell": "XCORE_XDRV_XERR_XN1_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XN1_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XN2_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XN2_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XP1_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XP1_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XP2_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XP2_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XPASS_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XDRV_XPASS_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XN1_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XN1_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XN2_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XN2_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP2_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP2_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP2_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP2_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMPOUT_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMPOUT_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMPOUT_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMPOUT_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XNAND1_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XNAND1_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XNAND2_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XNAND2_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XPAND1_XM",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XPAND1_XM",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XPAND2_XM",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XPAND2_XM",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XRING1_XN_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XRING1_XN_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XRING1_XP_XM",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XRING1_XP_XM",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XRING2_XN_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XRING2_XN_XM",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XRING2_XP_XM",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XRING2_XP_XM",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XSENSE_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XSENSE_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XSENSE_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XSENSE_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUEOUT_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUEOUT_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUEOUT_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUEOUT_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUE_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUE_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUE_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUE_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XP1_XM",
+        "label": "VOUT",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XP1_XM",
+        "label": "VOUT",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XP2_XM",
+        "label": "VOUT",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XP2_XM",
+        "label": "VOUT",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XINV_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XINV_XN",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XINV_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XINV_XP",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XN1_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XN1_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XN2_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XN2_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XP1_XT",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XP1_XT",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XP2_XT",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XPG_XP2_XT",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XN1_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XN1_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XN2_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XN2_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XP1_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XP1_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XP2_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XP2_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XND_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XND_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XP1_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XP1_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XP2_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XP2_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XP3_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XP3_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XPD_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XREF_XPD_XT",
+        "label": "VDD",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XCLAMP_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XCLAMP_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XN1_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XN1_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XN2_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XN2_XT",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XP1_XT",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XP1_XT",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XP2_XT",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "diffusion",
+        "layer": [
+          22,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XP2_XT",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "on": "metal",
+        "layer": [
+          34,
+          0
+        ],
+        "status": "continuous",
+        "violation_count": 0,
+        "violations": []
+      }
+    ]
+  },
+  "tap_distance": {
+    "check": "klt tap-distance --tap-net, per PDK rule, counting only taps wired to a design rail",
+    "bound_um": {
+      "3.3V": 20.0,
+      "5/6V": 15.0
+    },
+    "source": "gf180mcu DRM 7.5 Comp DF.13 (Nwell tap to PCOMP inside Nwell) and DF.14 (substrate tap to NCOMP outside Nwell): 20 um for 3.3 V diffusion, 15 um for 5/6 V diffusion; libs.tech/klayout/tech/drc/rule_decks/comp.rb at the pinned open_pdks revision",
+    "results": [
+      {
+        "rule": "DF.14_LV",
+        "voltage": "3.3V",
+        "subject": "22/0 & 32/0 - 21/0 - 55/0 - 112/1",
+        "taps": "22/0 & 31/0 - 21/0",
+        "island": null,
+        "tap_nets": [
+          "VSS"
+        ],
+        "max_distance_um": 20.0,
+        "status": "pass",
+        "violation_count": 0,
+        "island_count": 1,
+        "measured_max_distance_um": 2.181,
+        "lower_bound_um": 2.1753752990710704,
+        "error_bound_um": 0.005624700928929638,
+        "violations": []
+      },
+      {
+        "rule": "DF.14_MV",
+        "voltage": "5/6V",
+        "subject": "22/0 & 32/0 - 21/0 & 55/0",
+        "taps": "22/0 & 31/0 - 21/0",
+        "island": null,
+        "tap_nets": [
+          "VSS"
+        ],
+        "max_distance_um": 15.0,
+        "status": "pass",
+        "violation_count": 0,
+        "island_count": 1,
+        "measured_max_distance_um": 1.941,
+        "lower_bound_um": 1.9356643895818293,
+        "error_bound_um": 0.005335610418170766,
+        "violations": []
+      },
+      {
+        "rule": "DF.13_LV",
+        "voltage": "3.3V",
+        "subject": "22/0 & 31/0 & 21/0 - 55/0 - 112/1",
+        "taps": "22/0 & 32/0 & 21/0",
+        "island": "21/0",
+        "tap_nets": [
+          "VDD",
+          "VOUT",
+          "VSS",
+          "XCORE.VR"
+        ],
+        "max_distance_um": 20.0,
+        "status": "pass",
+        "violation_count": 0,
+        "island_count": 36,
+        "measured_max_distance_um": 2.821,
+        "lower_bound_um": 2.814604391042381,
+        "error_bound_um": 0.00639560895761937,
+        "violations": []
+      },
+      {
+        "rule": "DF.13_MV",
+        "voltage": "5/6V",
+        "subject": "22/0 & 31/0 & 21/0 & 55/0",
+        "taps": "22/0 & 32/0 & 21/0",
+        "island": "21/0",
+        "tap_nets": [
+          "VDD",
+          "VOUT",
+          "VSS",
+          "XCORE.VR"
+        ],
+        "max_distance_um": 15.0,
+        "status": "pass",
+        "violation_count": 0,
+        "island_count": 36,
+        "measured_max_distance_um": 1.941,
+        "lower_bound_um": 1.9356643895818293,
+        "error_bound_um": 0.005335610418170766,
+        "violations": []
+      }
+    ]
+  },
+  "status": "pass"
+}

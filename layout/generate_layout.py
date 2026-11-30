@@ -27,10 +27,16 @@ What the stream is, and is not (layout/record.json records the same):
   unsalicided p+ poly resistors and the 5x5 um PNP. Assumed parasitics (the
   ``cpa``/``cpb`` plate loads and the ``cr0``-``cr2`` wire loads) are not
   devices and are not drawn; the record lists them.
-- nothing is routed. There is no interconnect between devices, no guard ring,
-  no fill and no well tie beyond each PCell's own. DRC (#55), LVS (#56),
-  extraction (#59) and the supply/well check (#61) consume this stream; none
-  has run on it, so no area, density or connectivity claim is made.
+- every MOS device cell ties its bodies to a rail (#115): a guard ring of the
+  body's doping around the cell's units, strapped on Metal1 to every unit's own
+  bulk tie and labelled with the cell's body net from the netlist. The PNP's
+  collector (substrate) and base (Nwell) rings carry their nets too. Nothing
+  else is routed: there is no interconnect between devices, no fill, and the
+  rails do not reach the interface pads or each other across cells (#113).
+  DRC (#55), LVS (#56), extraction (#59) and the supply/well check (#61)
+  consume this stream; ``layout/taps/report.json`` holds the guard-ring and
+  tap-distance checks (#115), and no area, density or signal-connectivity
+  claim is made.
 - ``nfet_10v0_asym`` is not used (CLAUDE.md); the generator refuses it.
 
 Exit codes: 0 written or verified; 2 a committed file is missing; 3 drift
@@ -84,6 +90,37 @@ PAD = (20.0, 20.0)
 PAD_PITCH = 40.0
 PAD_LAYER = (81, 0)       # Metal5
 LABEL_LAYER = (81, 10)    # Metal5/LABEL: the gf180mcu LVS deck's label layer
+
+#: The body rails (#115). Every MOS device cell carries a guard ring of its body's
+#: doping -- P+ in the p-substrate for an NMOS cell, N+ inside one solid Nwell for a
+#: PMOS cell -- with one row of contacts and Metal1 over it, a Metal1 strap from every
+#: unit's own bulk tie down its column to the ring, and the body net's name on
+#: Metal1/LABEL. The ring's Metal1 is the cell's rail. Sizes in um, each at or above
+#: the gf180mcu DRM rule it quotes (libs.tech/klayout/tech/drc/rule_decks/*.rb).
+LAYERS = {"nwell": (21, 0), "comp": (22, 0), "pplus": (31, 0), "nplus": (32, 0),
+          "contact": (33, 0), "metal1": (34, 0), "rail_label": (34, 10)}
+RING_GAP = 1.0            # unit array to ring diffusion; DF.3a (COMP space) is 0.36 at most
+RING_WIDTH = 0.6          # the ring's diffusion and its Metal1; DF.1a (COMP width) 0.30, M1.1 (Metal1 width) 0.23
+RING_CONTACT = 0.22       # CO.1
+RING_CONTACT_PITCH = 0.5  # at most; CO.2b (contact space in arrays) 0.28, and 0.19 of diffusion beyond each
+RING_IMPLANT_ENC = 0.16   # implant beyond the ring's diffusion; PP.5d/NP.5d for a well that overlaps the implant by under 0.43
+NWELL_ENC = 0.16          # Nwell beyond the ring's N+; DF.4d (Nwell overlap of a well tap) 0.16 at 5/6 V
+GRID = 5                  # dbu: the PDK's grid, which the ring's contacts are snapped to
+
+#: The tap-distance bound (#115): gf180mcu DRM 7.5 Comp, DF.13 (an Nwell tap, NCOMP
+#: inside Nwell, within reach of every PCOMP inside Nwell) and DF.14 (a substrate tap,
+#: PCOMP outside Nwell, within reach of every NCOMP outside Nwell) -- 20 um for 3.3 V
+#: diffusion and 15 um for 5/6 V diffusion. layout/taps/run_taps.py asserts it.
+TAP_DISTANCE_UM = {"3.3V": 20.0, "5/6V": 15.0}
+TAP_DISTANCE_SOURCE = ("gf180mcu DRM 7.5 Comp DF.13 (Nwell tap to PCOMP inside Nwell) and DF.14 (substrate tap to "
+                       "NCOMP outside Nwell): 20 um for 3.3 V diffusion, 15 um for 5/6 V diffusion; "
+                       "libs.tech/klayout/tech/drc/rule_decks/comp.rb at the pinned open_pdks revision")
+
+#: The BJT PCell labels its own terminals inside the fixed cell (``I1_default_B/C/E`` on
+#: Metal1/LABEL). Its collector ring is a substrate tie and its base ring a well tie, so
+#: the generator replaces those two with the instance's own nets (#115); the emitter
+#: label belongs to a signal terminal and stays for the routing (#113).
+PNP_TIE_LABELS = {"I1_default_C": 0, "I1_default_B": 1}
 
 # model -> (kind, PCell function, PCell-specific arguments)
 MODELS = {
@@ -152,17 +189,34 @@ def evaluate(token: str, scope: dict) -> float:
 
 @dataclass(frozen=True)
 class Device:
-    """One drawn primitive instance: ``m`` unit devices of one model and size."""
+    """One drawn primitive instance: ``m`` unit devices of one model and size.
+
+    ``nets`` are the instance's nets as the netlist names them at the top level:
+    a formal port of a wrapper is bound to the net at its call site, and a node
+    internal to an instance is qualified by the instance's path, so the body of
+    ``xcore.xref.xctl.xp1.xt`` (``vin`` of the ``ota`` it sits in) is ``vdd``.
+    For a MOS that is ``d g s b``; for the PNP ``c b e``.
+    """
 
     path: str      # "xcore.xref.xctl.xp1.xm"
     model: str
     width: float   # MOS width; MIM c_width; resistor r_width (um); 0 for the PNP
     length: float  # MOS length; MIM c_length; resistor r_length (um); 0 for the PNP
     m: int
+    nets: tuple[str, ...] = ()
 
     @property
     def cell_name(self) -> str:
         return self.path.replace(".", "_").upper()
+
+    @property
+    def kind(self) -> str:
+        return MODELS[self.model][0]
+
+    @property
+    def body_net(self) -> str:
+        """The net the bodies of this MOS device tie to (its fourth net)."""
+        return self.nets[3]
 
 
 @dataclass
@@ -185,6 +239,31 @@ class Instance:
     nets: tuple[str, ...]
     model: str
     params: dict[str, str]
+
+
+class Nets(dict):
+    """Formal net name -> actual net for one subcircuit instance; names local to it are qualified by ``prefix``."""
+
+    def __init__(self, prefix: str):
+        super().__init__()
+        self.prefix = prefix
+
+    def __missing__(self, name: str) -> str:
+        return f"{self.prefix}{name}" if self.prefix else name
+
+
+def rail_label(net: str) -> str:
+    """A body net's rail label: the net in upper case.
+
+    Upper case is the spelling klt's own supply nets use (``VDD``, ``VSS``). It
+    also differs on purpose from the lower-case labels of the interface pads:
+    klt 0.9.2's ``top_cell_pins`` keeps a net that is named only below the top
+    cell internal only while its label string is not also drawn in the top
+    cell, so a rail island labelled ``vdd`` would be promoted to a second
+    ``vdd`` port of the block. The compare is case-insensitive, so ``VDD`` still
+    pairs with the reference's ``vdd``.
+    """
+    return net.upper()
 
 
 def parse(text: str):
@@ -226,13 +305,18 @@ def flatten(text: str, top: str = TOP_SUBCKT):
         raise DesignError(f"no .subckt {top} in the netlist")
     devices: list[Device] = []
 
-    def walk(path: str, model: str, scope: dict) -> Node:
+    def walk(path: str, model: str, scope: dict, nets: Nets) -> Node:
         node = Node(path, model)
         scope = {**{k: evaluate(v, {}) for k, v in params[model].items()}, **scope}
         for inst in lines[model]:
             sub_path = f"{path}.{inst.name}" if path else inst.name
             if inst.model in lines:
-                node.subs.append(walk(sub_path, inst.model, {k: evaluate(v, scope) for k, v in inst.params.items()}))
+                if len(inst.nets) != len(ports[inst.model]):
+                    raise DesignError(
+                        f"{sub_path}: {len(inst.nets)} nets for {len(ports[inst.model])} ports of {inst.model}")
+                bound = Nets(f"{sub_path}.")
+                bound.update({formal: nets[actual] for formal, actual in zip(ports[inst.model], inst.nets, strict=True)})
+                node.subs.append(walk(sub_path, inst.model, {k: evaluate(v, scope) for k, v in inst.params.items()}, bound))
                 continue
             if inst.model in REFUSED_MODELS:
                 raise DesignError(f"{inst.model} on {sub_path} is refused: it needs a decision record (CLAUDE.md)")
@@ -253,12 +337,12 @@ def flatten(text: str, top: str = TOP_SUBCKT):
             m = given.get("m", 1)
             if not float(m).is_integer() or m < 1:
                 raise DesignError(f"{sub_path}: m must be a positive integer, got {m}")
-            device = Device(sub_path, inst.model, width, length, int(m))
+            device = Device(sub_path, inst.model, width, length, int(m), tuple(nets[net] for net in inst.nets))
             node.devices.append(device)
             devices.append(device)
         return node
 
-    return walk("", top, {}), devices, ports[top], undrawn
+    return walk("", top, {}, Nets("")), devices, ports[top], undrawn
 
 
 # ---------------------------------------------------------------- placement
@@ -274,6 +358,16 @@ def um(dbu: int) -> float:
 
 def to_dbu(value: float) -> int:
     return round(value / DBU)
+
+
+def snap(value: float) -> int:
+    return round(value / GRID) * GRID
+
+
+def spaced(first: int, last: int, pitch: int) -> list[int]:
+    """Positions from ``first`` to ``last`` inclusive, no two further apart than ``pitch``, on the PDK grid."""
+    count = max(1, math.ceil((last - first) / pitch))
+    return [snap(first + (last - first) * step / count) for step in range(count + 1)]
 
 
 def box_um(box) -> list[float]:
@@ -339,6 +433,9 @@ class Builder:
         self.unit_info: OrderedDict[str, dict] = OrderedDict()
         self.unit_instances: Counter = Counter()
         self.pin_boxes: list = []
+        self.rails: list[dict] = []        # one row per MOS device cell: its guard ring and body rail
+        self.pnp_ties: list[dict] = []     # one row per PNP device cell: the nets its tie rings carry
+        self.tie_labels: dict[str, list] = {}  # unit cell -> [(net index, x, y)] of the PDK tie labels it lost
 
     def cell(self, name: str):
         return self.layout.cell(name)
@@ -371,12 +468,32 @@ class Builder:
         # unit so it holds every shape directly; flatten drops the emptied child.
         cell.flatten(-1)
         cell.name = name
+        if kind == "pnp":
+            self.tie_labels[name] = self.relabel_pnp_ties(cell)
         self.units[key] = name
         self.unit_info[name] = {"cell": name, "model": device.model, "pcell": function, "params": params}
         return name
 
+    def relabel_pnp_ties(self, unit) -> list[tuple[int, int, int]]:
+        """Take the PDK's placeholder tie labels off a BJT unit; return where each sat, with its terminal.
+
+        The fixed cell names its collector ring (a substrate tie) ``I1_default_C`` and its
+        base ring (a well tie) ``I1_default_B``; each PNP device cell then labels those
+        rings with its own nets (``device_cell``). The emitter keeps its label.
+        """
+        shapes = unit.shapes(self.layout.layer(*LAYERS["rail_label"]))
+        lost = [(PNP_TIE_LABELS[shape.text.string], shape.text.x, shape.text.y)
+                for shape in shapes.each() if shape.is_text() and shape.text.string in PNP_TIE_LABELS]
+        missing = {"collector", "base"} - {("collector", "base")[index] for index, _, _ in lost}
+        if missing:
+            raise DesignError(f"the BJT PCell labels no {', '.join(sorted(missing))} ring on Metal1/LABEL: {sorted(PNP_TIE_LABELS)}")
+        for shape in list(shapes.each()):
+            if shape.is_text() and shape.text.string in PNP_TIE_LABELS:
+                shapes.erase(shape)
+        return lost
+
     def device_cell(self, device: Device) -> str:
-        """One device instance: ``m`` unit cells on a deterministic grid."""
+        """One device instance: ``m`` unit cells on a deterministic grid, and its body rail."""
         unit = self.cell(self.unit(device))
         self.unit_instances[unit.name] += device.m
         cell = self.layout.create_cell(device.cell_name)
@@ -393,7 +510,79 @@ class Builder:
             place = [((i % per_row) * pitch[0], (i // per_row) * pitch[1]) for i in range(device.m)]
         for x, y in place:
             cell.insert(self.db.CellInstArray(unit.cell_index(), self.db.Trans(x - box.left, y - box.bottom)))
+        if device.kind == "mos":
+            self.body_rail(cell, device, unit, place, per_row)
+        elif device.kind == "pnp":
+            self.pnp_tie_labels(cell, device, unit, place)
         return cell.name
+
+    def pnp_tie_labels(self, cell, device: Device, unit, place: list[tuple[int, int]]) -> None:
+        """Label a PNP's collector and base rings with the instance's own nets where the PDK's placeholders sat."""
+        box, label = unit.bbox(), self.layout.layer(*LAYERS["rail_label"])
+        for x, y in place:
+            for terminal, tx, ty in self.tie_labels[unit.name]:
+                cell.shapes(label).insert(self.db.Text(rail_label(device.nets[terminal]), x - box.left + tx, y - box.bottom + ty))
+        self.pnp_ties.append({"cell": cell.name, "model": device.model, "units": device.m,
+                              "collector_net": device.nets[0], "base_net": device.nets[1],
+                              "collector_label": rail_label(device.nets[0]), "base_label": rail_label(device.nets[1])})
+
+    def bulk_tie(self, unit, nmos: bool):
+        """The Metal1 over a unit PCell's own bulk tie: the diffusion of the body's doping, at the unit's left."""
+        db = self.db
+        comp = db.Region(unit.shapes(self.layout.layer(*LAYERS["comp"])))
+        doping = db.Region(unit.shapes(self.layout.layer(*LAYERS["pplus" if nmos else "nplus"])))
+        tie = comp & doping
+        if tie.count() != 1:
+            raise DesignError(f"unit {unit.name} has {tie.count()} bulk-tie diffusions, expected one")
+        metal = db.Region(unit.shapes(self.layout.layer(*LAYERS["metal1"]))) & tie
+        if metal.count() != 1 or metal.bbox() != tie.bbox():
+            raise DesignError(f"unit {unit.name}: the Metal1 over its bulk tie does not match the tie")
+        return tie.bbox()
+
+    def body_rail(self, cell, device: Device, unit, place: list[tuple[int, int]], per_row: int) -> None:
+        """The guard ring and body rail of one MOS device cell (#115).
+
+        The ring runs ``RING_GAP`` outside the array of units on the body's doping, one
+        contact row centred in it, Metal1 over it, and -- for a PMOS cell -- one solid
+        Nwell over ring and array alike. Every unit's own bulk tie is strapped on Metal1
+        down its column to the unit below and, in the bottom row, to the ring, so the
+        ring's label reaches every unit's body. The label sits on the ring's Metal1.
+        """
+        db = self.db
+        nmos = device.model.startswith("nfet")
+        layer = {name: self.layout.layer(*pair) for name, pair in LAYERS.items()}
+        box = unit.bbox()
+        left, bottom = min(x for x, _ in place), min(y for _, y in place)
+        right, top = max(x for x, _ in place) + box.width(), max(y for _, y in place) + box.height()
+        gap, width, enc = to_dbu(RING_GAP), to_dbu(RING_WIDTH), to_dbu(RING_IMPLANT_ENC)
+        inner = db.Box(left - gap, bottom - gap, right + gap, top + gap)
+        outer = inner.enlarged(width, width)
+        ring = db.Region(outer) - db.Region(inner)
+        cell.shapes(layer["comp"]).insert(ring)
+        cell.shapes(layer["pplus" if nmos else "nplus"]).insert(db.Region(outer.enlarged(enc, enc)) - db.Region(inner.enlarged(-enc, -enc)))
+        cell.shapes(layer["metal1"]).insert(ring)
+        if not nmos:
+            cell.shapes(layer["nwell"]).insert(db.Box(outer).enlarged(enc + to_dbu(NWELL_ENC), enc + to_dbu(NWELL_ENC)))
+        # One contact row centred in the ring, snapped to the PDK grid, on all four sides.
+        half, size, pitch = width // 2, to_dbu(RING_CONTACT), to_dbu(RING_CONTACT_PITCH)
+        xs, ys = spaced(outer.left + half, outer.right - half, pitch), spaced(outer.bottom + half, outer.top - half, pitch)
+        contacts = [db.Box(x - size // 2, y - size // 2, x - size // 2 + size, y - size // 2 + size)
+                    for x in xs for y in (outer.bottom + half, outer.top - half)]
+        contacts += [db.Box(x - size // 2, y - size // 2, x - size // 2 + size, y - size // 2 + size)
+                     for y in ys[1:-1] for x in (outer.left + half, outer.right - half)]
+        for contact in contacts:
+            cell.shapes(layer["contact"]).insert(contact)
+        # Every unit's bulk tie, strapped on Metal1 to the unit below and -- in the bottom row -- to the ring.
+        tie = self.bulk_tie(unit, nmos)
+        for index, (x, y) in enumerate(place):
+            below = place[index - per_row] if index >= per_row else None
+            floor = below[1] - box.bottom + tie.top if below else inner.bottom - half
+            cell.shapes(layer["metal1"]).insert(
+                db.Box(x - box.left + tie.left, floor, x - box.left + tie.right, y - box.bottom + tie.bottom))
+        label = rail_label(device.body_net)
+        cell.shapes(layer["rail_label"]).insert(db.Text(label, (outer.left + outer.right) // 2, outer.bottom + half))
+        self.rails.append({"cell": cell.name, "model": device.model, "units": device.m, "body_net": device.body_net,
+                           "label": label, "ring": "p-substrate" if nmos else "n-well", "bbox_um": box_um(outer)})
 
     def build(self, root: Node, pins: tuple[str, ...]) -> None:
         """Create every cell bottom-up, then the pin pads on the top cell."""
@@ -484,6 +673,11 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
         for name, info in builder.unit_info.items()
     ]
     counts = Counter(d.model for d in devices)
+    rails: dict[str, dict] = {}
+    for row in builder.rails:
+        summary = rails.setdefault(row["label"], {"body_net": row["body_net"], "cells": 0, "units": 0})
+        summary["cells"] += 1
+        summary["units"] += row["units"]
     library = sorted(p for p in (pdk / PCELL_LIB).rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
     library_digest = sha256("".join(f"{p.relative_to(pdk).as_posix()}:{file_sha256(p)}\n" for p in library).encode())
     return data, {
@@ -531,6 +725,33 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
         "unit_pcells": unit_rows,
         "layer_map": layers,
         "undrawn": [{"subckt": sub, "line": line} for sub, line in undrawn],
+        "body_rails": {
+            "issue": 115,
+            "label_layer": list(LAYERS["rail_label"]),
+            "labels": ("the body net as layout/lvs/reference.spice names it (design/charge_pump.spice, every "
+                       "subcircuit's formal ports bound at its call site and internal nodes qualified by the "
+                       "instance path), in upper case so klt keeps the rail islands internal under top_cell_pins"),
+            "ring": {
+                "nmos": "P+ diffusion in the p-substrate, Pplus, one contact row, Metal1",
+                "pmos": "N+ diffusion inside one solid Nwell over ring and array, Nplus, one contact row, Metal1",
+                "layers": {"nmos": [list(LAYERS[name]) for name in ("comp", "pplus", "contact", "metal1")],
+                           "pmos": [list(LAYERS[name]) for name in ("nwell", "comp", "nplus", "contact", "metal1")]},
+                "gap_um": RING_GAP,
+                "width_um": RING_WIDTH,
+                "contact_um": RING_CONTACT,
+                "contact_pitch_um": RING_CONTACT_PITCH,
+                "implant_enclosure_um": RING_IMPLANT_ENC,
+                "nwell_enclosure_um": NWELL_ENC,
+                "strap": "every unit's own bulk tie is strapped on Metal1 down its column to the ring; the label sits on the ring's Metal1",
+            },
+            "tap_distance": {"bound_um": TAP_DISTANCE_UM, "source": TAP_DISTANCE_SOURCE},
+            "rails": rails,
+            "cells": builder.rails,
+            "pnp_ties": builder.pnp_ties,
+            "pnp_placeholders": sorted(PNP_TIE_LABELS),
+            "checks": ("layout/taps/report.json (#115): klt ring-check on every ring's diffusion and Metal1, and "
+                       "klt tap-distance at the DF.13/DF.14 bounds counting only taps wired to a rail"),
+        },
         "inputs": {
             name: {"path": path.relative_to(ROOT).as_posix(), "sha256": file_sha256(path)}
             for name, path in (
@@ -556,10 +777,19 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
         },
         "claims": {
             "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
-            "connectivity": "none: devices are placed, not routed; no interconnect, guard ring, fill or well tie beyond each PCell's own is drawn",
+            "connectivity": ("body rails only (#115): every MOS device cell carries a guard ring of its body's doping "
+                             "(P+ in the p-substrate for NMOS, N+ in one solid Nwell for PMOS) strapped on Metal1 to "
+                             "every unit's own bulk tie and labelled on Metal1/LABEL (34/10) with its body net from "
+                             "design/charge_pump.spice (NMOS: VSS; PMOS: VDD, VOUT, XCORE.VR); the PNP collector and "
+                             "base rings are relabelled with their design nets. Nothing else is drawn between devices: "
+                             "no signal interconnect, no fill, and the rails are not routed to the interface pads or "
+                             "to each other across cells (#113)"),
             "drc": "not run on this stream (#55)",
-            "lvs": "mismatch on this stream (#56): nothing is routed, so the compare against the design netlist "
-            "(layout/lvs/report.json) matches no device; no connectivity is claimed",
+            "lvs": ("mismatch on this stream (#56): nothing is routed, so the compare against the design netlist "
+                    "(layout/lvs/report.json) matches no device; every body resolves to a named rail "
+                    "(body_verification: verified) and no connectivity is claimed beyond that"),
+            "wells": ("klt ring-check on every guard ring (diffusion and Metal1) and klt tap-distance at the "
+                      "DF.13/DF.14 bounds pass on this stream (layout/taps/report.json, #115)"),
             "refused_pcells": {name: "not used; needs a decision record (CLAUDE.md)" for name in REFUSED_MODELS},
         },
     }

@@ -83,7 +83,10 @@ def copy_tree(temp):
     return Path(temp)
 
 
-def fake_klt(folder, version="0.9.2", commands=("drc", "pdk", "signoff", "extract", "lvs"), identity=None, pdk=PDK_STAMP, pdk_exit=0):
+COMMANDS = ("drc", "pdk", "signoff", "extract", "lvs", "ring-check", "tap-distance")
+
+
+def fake_klt(folder, version="0.9.2", commands=COMMANDS, identity=None, pdk=PDK_STAMP, pdk_exit=0):
     """A stand-in ``klt`` (a Python script, plus a ``bin/klt`` wrapper) answering the guard's four calls."""
     identity = IDENTITY if identity is None else identity
     script = Path(folder) / "fake_klt.py"
@@ -95,7 +98,7 @@ if args == ["--version"]:
 elif args == ["--help"]:
     print("usage: klt [-h]")
     for name in {commands!r}:
-        print("  " + name.ljust(8) + " summary")
+        print("  " + name.ljust(14) + " summary")
 elif args[:2] == ["version", "--format"]:
     print(json.dumps({identity!r}))
 elif args[:2] == ["pdk", "find"]:
@@ -241,7 +244,8 @@ class Record(unittest.TestCase):
             self.assertEqual(row["instances"], sum(1 for device in devices if device.model == model), model)
 
         drawn = {(row["layer"], row["datatype"]) for row in data["layer_map"]}
-        self.assertTrue({(81, 0), (81, 10), (46, 0), (41, 0), (34, 0), (22, 0), (62, 0)} <= drawn, drawn)
+        self.assertTrue({(81, 0), (81, 10), (46, 0), (41, 0), (34, 0), (34, 10), (33, 0), (22, 0), (21, 0), (31, 0), (32, 0), (62, 0)}
+                        <= drawn, drawn)
         self.assertTrue(all(row["name"] and row["shapes"] > 0 for row in data["layer_map"]), data["layer_map"])
 
     def test_every_poly_resistor_is_drawn_with_the_high_rs_pcell_at_its_design_voltage(self):
@@ -270,13 +274,15 @@ class Record(unittest.TestCase):
         resistor = next(row for row in record()["layer_map"] if (row["layer"], row["datatype"]) == (62, 0))
         self.assertEqual((resistor["name"], resistor["shapes"]), ("Resistor", len(seen["ppolyf_u_1k"]) + len(seen["ppolyf_u_1k_6p0"])))
 
-    def test_record_makes_no_area_density_or_connectivity_claim(self):
+    def test_record_makes_no_area_density_or_signal_connectivity_claim(self):
         claims = record()["claims"]
         self.assertTrue(claims["area"].startswith("none:"), claims["area"])
         self.assertIn("#55", claims["area"])
         self.assertIn("#56", claims["area"])
-        self.assertTrue(claims["connectivity"].startswith("none:"), claims["connectivity"])
-        self.assertIn("not routed", claims["connectivity"])
+        self.assertTrue(claims["connectivity"].startswith("body rails only (#115):"), claims["connectivity"])
+        for needle in ("guard ring", "P+", "N+", "Metal1/LABEL (34/10)", "design/charge_pump.spice", "VSS", "VDD", "VOUT",
+                       "XCORE.VR", "PNP", "not routed", "#113", "no signal interconnect", "no fill"):
+            self.assertIn(needle, claims["connectivity"])
         self.assertEqual(claims["drc"], "not run on this stream (#55)")
         self.assertTrue(claims["lvs"].startswith("mismatch on this stream (#56)"), claims["lvs"])
         self.assertIn("layout/lvs/report.json", claims["lvs"])
@@ -295,13 +301,200 @@ class Record(unittest.TestCase):
     def test_readme_and_record_agree_on_what_is_not_claimed(self):
         text = (LAYOUT / "README.md").read_text()
         for needle in ("Nothing is routed", "No area or density claim is made", "#55", "#56", "nfet_10v0_asym",
-                       "generate_layout.py --check", "signoff/requirements.txt"):
+                       "generate_layout.py --check", "signoff/requirements.txt", "#115", "guard ring", "layout/taps/report.json"):
             self.assertIn(needle, text)
 
 
+#: body net -> (rail label, unit devices): the design's three PMOS rails and its one NMOS rail (#115)
+MOS_RAILS = {"vss": ("VSS", 146), "vdd": ("VDD", 48), "vout": ("VOUT", 20), "xcore.vr": ("XCORE.VR", 81)}
+
+
+def stream():
+    import klayout.db as db  # noqa: PLC0415
+
+    layout = db.Layout()
+    layout.read(str(STREAM))
+    return layout
+
+
+def ring_of(region):
+    """The one polygon of a merged region that has a hole: a guard ring."""
+    merged = region.merged()
+    rings = [p for p in merged.each() if p.holes() == 1]
+    assert len(rings) == 1, [p.holes() for p in merged.each()]
+    return rings[0]
+
+
+def covers(region, other):
+    """Whether ``region`` covers every shape of ``other`` (a region with a hole covers its own band)."""
+    return (other - region).is_empty()
+
+
+def flat(cell, layer):
+    """The cell's own shapes on ``layer`` together with those of the unit instances it holds."""
+    import klayout.db as db  # noqa: PLC0415
+
+    region = db.Region(cell.shapes(layer))
+    for inst in cell.each_inst():
+        region.insert(db.Region(inst.cell.shapes(layer)).transformed(inst.trans))
+    return region
+
+
+class BodyRails(unittest.TestCase):
+    """#115: every MOS device cell carries a guard ring strapped to its units' bulk ties, labelled with its body net."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.devices = flattened()[1]
+        cls.by_path = {device.path: device for device in cls.devices}
+        cls.mos = [device for device in cls.devices if generate_layout.MODELS[device.model][0] == "mos"]
+        cls.cells = {row["cell"]: row for row in record()["body_rails"]["cells"]}
+
+    def test_device_nets_are_the_design_nets_resolved_through_the_hierarchy(self):
+        self.assertEqual(self.by_path["xcore.xref.xctl.xp1.xt"].nets,
+                         ("xcore.xref.xctl.m", "xcore.xref.small", "xcore.xref.xctl.s", "vdd"))
+        self.assertEqual(self.by_path["xcore.xosc.xpand1.xm"].nets[3], "xcore.vr")
+        self.assertEqual(self.by_path["xcore.xpg.xinv.xp"].nets[3], "xcore.vr")
+        self.assertEqual(self.by_path["xcore.xp1.xm"].nets[3], "vout")
+        self.assertEqual(self.by_path["xcore.xsh.xclamp.xt"].nets[3], "vss")
+        self.assertEqual(self.by_path["xcore.xref.xsmall"].nets, ("vss", "vss", "xcore.xref.small"))
+        units = {}
+        for device in self.mos:
+            label, count = units.get(device.nets[3], (generate_layout.rail_label(device.nets[3]), 0))
+            units[device.nets[3]] = (label, count + device.m)
+        self.assertEqual(units, MOS_RAILS)
+        self.assertEqual(len(self.mos), 49)
+        self.assertTrue(all(device.model.startswith("nfet") == (device.nets[3] == "vss") for device in self.mos))
+
+    def test_rail_labels_are_upper_case_so_klt_keeps_the_rail_islands_internal(self):
+        self.assertEqual(generate_layout.rail_label("vdd"), "VDD")
+        self.assertEqual(generate_layout.rail_label("xcore.vr"), "XCORE.VR")
+        for needle in ("upper case", "top_cell_pins", "case-insensitive"):
+            self.assertIn(needle, generate_layout.rail_label.__doc__)
+
+    def test_tap_distance_bound_is_the_pdk_rule_and_names_its_source(self):
+        self.assertEqual(generate_layout.TAP_DISTANCE_UM, {"3.3V": 20.0, "5/6V": 15.0})
+        for needle in ("DF.13", "DF.14", "20 um", "15 um", "rule_decks/comp.rb"):
+            self.assertIn(needle, generate_layout.TAP_DISTANCE_SOURCE)
+
+    def test_record_body_rails_section_states_what_is_drawn(self):
+        section = record()["body_rails"]
+        self.assertEqual(section["issue"], 115)
+        self.assertEqual(section["label_layer"], [34, 10])
+        self.assertEqual(section["ring"]["layers"],
+                         {"nmos": [[22, 0], [31, 0], [33, 0], [34, 0]], "pmos": [[21, 0], [22, 0], [32, 0], [33, 0], [34, 0]]})
+        for key, value in (("gap_um", 1.0), ("width_um", 0.6), ("contact_um", 0.22), ("contact_pitch_um", 0.5),
+                           ("implant_enclosure_um", 0.16), ("nwell_enclosure_um", 0.16)):
+            self.assertEqual(section["ring"][key], value, key)
+        self.assertEqual(section["tap_distance"], {"bound_um": generate_layout.TAP_DISTANCE_UM,
+                                                   "source": generate_layout.TAP_DISTANCE_SOURCE})
+        self.assertEqual(len(section["cells"]), 49)
+        self.assertEqual(set(self.cells), {device.cell_name for device in self.mos})
+        for device in self.mos:
+            row = self.cells[device.cell_name]
+            self.assertEqual((row["model"], row["units"], row["body_net"], row["label"]),
+                             (device.model, device.m, device.nets[3], generate_layout.rail_label(device.nets[3])), device.path)
+            self.assertEqual(row["ring"], "p-substrate" if device.model.startswith("nfet") else "n-well", device.path)
+            self.assertEqual((row["bbox_um"][0] < 0, row["bbox_um"][1] < 0), (True, True), device.path)
+        self.assertEqual(section["rails"], {label: {"body_net": net, "cells": sum(1 for d in self.mos if d.nets[3] == net), "units": count}
+                                            for net, (label, count) in MOS_RAILS.items()})
+        pnps = [device for device in self.devices if generate_layout.MODELS[device.model][0] == "pnp"]
+        self.assertEqual(len(section["pnp_ties"]), len(pnps))
+        for row, device in zip(section["pnp_ties"], pnps, strict=True):
+            self.assertEqual((row["cell"], row["collector_net"], row["base_net"], row["collector_label"], row["base_label"]),
+                             (device.cell_name, device.nets[0], device.nets[1], "VSS", "VSS"))
+        self.assertEqual(section["pnp_placeholders"], ["I1_default_B", "I1_default_C"])
+        for needle in ("layout/taps/report.json", "ring-check", "tap-distance"):
+            self.assertIn(needle, section["checks"])
+
+    @requires_layout(_can_generate)
+    def test_every_mos_device_cell_has_a_closed_ring_on_diffusion_implant_and_metal(self):
+        """Reads the stream: on diffusion, on the body's implant and on Metal1 the cell holds exactly one ring,
+        all three of one outline, the ring's contacts on diffusion under metal, Nwell over a PMOS ring and none
+        in an NMOS cell, and one label, the body net, on the ring's Metal1."""
+        import klayout.db as db  # noqa: PLC0415
+
+        layout = stream()
+        layer = {name: layout.layer(*pair) for name, pair in
+                 (("nwell", (21, 0)), ("comp", (22, 0)), ("pplus", (31, 0)), ("nplus", (32, 0)), ("contact", (33, 0)),
+                  ("metal", (34, 0)), ("label", (34, 10)))}
+        for cell_name, row in sorted(self.cells.items()):
+            cell = layout.cell(cell_name)
+            nmos = row["ring"] == "p-substrate"
+            region = {name: flat(cell, index) for name, index in layer.items() if name != "label"}
+            diffusion = ring_of(region["comp"])
+            metal = ring_of(region["metal"])
+            self.assertEqual(metal.bbox(), diffusion.bbox(), cell_name)
+            self.assertEqual(ring_of(region["pplus" if nmos else "nplus"]).bbox(), diffusion.bbox().enlarged(160, 160), cell_name)
+            box = diffusion.bbox()
+            self.assertEqual([round(v * layout.dbu, 3) for v in (box.left, box.bottom, box.width(), box.height())],
+                             [round(v, 3) for v in row["bbox_um"]], cell_name)
+            units = db.Region()
+            for inst in cell.each_inst():
+                units.insert(inst.bbox())
+            self.assertTrue(covers(db.Region(box), units), cell_name)
+            self.assertTrue((units & db.Region(diffusion)).is_empty(), cell_name)
+            if nmos:
+                self.assertTrue(region["nwell"].is_empty(), cell_name)
+            else:
+                self.assertTrue(covers(region["nwell"], region["comp"]), cell_name)
+                self.assertTrue(covers(region["nwell"], region["nplus"]), cell_name)
+            contacts = region["contact"]
+            self.assertGreater(contacts.count(), 20, cell_name)
+            self.assertTrue(covers(region["comp"], contacts), cell_name)
+            self.assertTrue(covers(region["metal"], contacts), cell_name)
+            self.assertGreater(contacts.inside(db.Region(diffusion)).count(), 20, cell_name)
+            texts = [s.text for s in cell.shapes(layer["label"]).each() if s.is_text()]
+            self.assertEqual([t.string for t in texts], [row["label"]], cell_name)
+            self.assertTrue(covers(region["metal"], db.Region(db.Box(texts[0].x - 1, texts[0].y - 1, texts[0].x + 1, texts[0].y + 1))), cell_name)
+
+    @requires_layout(_can_generate)
+    def test_every_units_bulk_tie_is_strapped_to_the_ring_on_metal(self):
+        """Reads the stream: each unit's own bulk tie (its diffusion of the body's doping) has Metal1 that is part
+        of the one Metal1 ring polygon, so the ring's label reaches every unit's body."""
+        import klayout.db as db  # noqa: PLC0415
+
+        layout = stream()
+        metal, comp = layout.layer(34, 0), layout.layer(22, 0)
+        pplus, nplus = layout.layer(31, 0), layout.layer(32, 0)
+        for cell_name, row in sorted(self.cells.items()):
+            cell = layout.cell(cell_name)
+            rail = db.Region(ring_of(flat(cell, metal)))
+            instances = list(cell.each_inst())
+            self.assertEqual(len(instances), row["units"], cell_name)
+            for inst in instances:
+                unit = inst.cell
+                tie = db.Region(unit.shapes(comp)) & db.Region(unit.shapes(pplus if row["ring"] == "p-substrate" else nplus))
+                self.assertEqual(tie.count(), 1, cell_name)
+                tie_metal = (db.Region(unit.shapes(metal)) & tie).transformed(inst.trans)
+                self.assertEqual(tie_metal.count(), 1, cell_name)
+                self.assertTrue(covers(rail, tie_metal), (cell_name, inst.trans))
+
+    @requires_layout(_can_generate)
+    def test_pnp_tie_rings_carry_the_design_nets_not_the_pdk_placeholders(self):
+        """Reads the stream: the BJT PCell's ``I1_default_C``/``I1_default_B`` placeholders are gone from the unit;
+        each PNP device cell labels its collector and base rings with its own nets, and keeps ``I1_default_E``."""
+        import klayout.db as db  # noqa: PLC0415
+
+        layout = stream()
+        label, metal = layout.layer(34, 10), layout.layer(34, 0)
+        unit = layout.cell("PNP_05P00X05P00")
+        self.assertEqual([s.text.string for s in unit.shapes(label).each() if s.is_text()], ["I1_default_E"])
+        for row in record()["body_rails"]["pnp_ties"]:
+            cell = layout.cell(row["cell"])
+            texts = [s.text for s in cell.shapes(label).each() if s.is_text()]
+            self.assertEqual([t.string for t in texts], ["VSS"] * 8, row["cell"])  # four collector rings' labels, four base
+            merged = flat(cell, metal).merged()
+            for text in texts:
+                if text.string == "VSS":
+                    self.assertTrue(covers(merged, db.Region(db.Box(text.x - 1, text.y - 1, text.x + 1, text.y + 1))),
+                                    (row["cell"], text.x, text.y))
+
+
 IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
-HELP = ("usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n"
-        "  extract  extract a netlist\n  lvs      compare netlists\n")
+HELP = ("usage: klt [-h]\n\n  drc         run DRC\n  pdk         find the PDK\n  signoff     grade evidence\n"
+        "  extract     extract a netlist\n  lvs         compare netlists\n  ring-check  assert a closed ring\n"
+        "  tap-distance  assert tap reach\n")
 
 
 class ToolchainPin(unittest.TestCase):
@@ -323,9 +516,9 @@ class ToolchainPin(unittest.TestCase):
         self.assertEqual(pins["klt_install"], f"git+https://github.com/2AMLogic/klayout-tools@{COMMIT}")
         self.assertEqual(pins["klt_last_verified_commit"], COMMIT)
         self.assertEqual(pins["pdk_version"], json.loads((SIM / "toolchain.json").read_text())["pdk_version"])
-        self.assertTrue({"drc", "pdk", "signoff", "extract", "lvs"} <= set(pins["klt_required_commands"]))
+        self.assertEqual(pins["klt_required_commands"], list(COMMANDS))
         self.assertEqual(self.drifts(), [])
-        self.assertEqual(toolchain_pin.commands_in_help(HELP), ["drc", "pdk", "signoff", "extract", "lvs"])
+        self.assertEqual(toolchain_pin.commands_in_help(HELP), list(COMMANDS))
 
     def test_version_drift(self):
         for version in ("klt 0.9.3.dev6074+g439a0a2c79de", "klt 0.9.1", "klt 0.9.2.post1", ""):
@@ -338,9 +531,8 @@ class ToolchainPin(unittest.TestCase):
     def test_missing_subcommand_is_drift(self):
         drifts = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
         self.assertEqual([(d.tool, d.pinned, d.found) for d in drifts],
-                         [("klt", "signoff", "absent"), ("klt", "extract", "absent"), ("klt", "lvs", "absent")])
-        self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")],
-                         ["drc", "pdk", "signoff", "extract", "lvs"])
+                         [("klt", name, "absent") for name in COMMANDS[2:]])
+        self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")], list(COMMANDS))
 
     def test_unpinned_build_identity_is_drift(self):
         for identity in (None, {}, {**IDENTITY, "git_commit": OTHER_COMMIT}, {**IDENTITY, "is_release": False},

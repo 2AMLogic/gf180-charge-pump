@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +31,7 @@ sys.path.insert(0, str(LAYOUT))
 sys.path.insert(0, str(LAYOUT / "lvs"))
 import generate_layout  # noqa: E402
 import run_lvs  # noqa: E402
+import toolchain_pin  # noqa: E402
 from harness import simgate  # noqa: E402
 from harness.strict_json import no_duplicate_keys  # noqa: E402
 
@@ -200,6 +202,20 @@ class Reference(unittest.TestCase):
         fractional = text.replace("xn1 cfa cfb vdd vss n6 w=40u fingers=10", "xn1 cfa cfb vdd vss n6 w=40u fingers=2.5")
         with self.assertRaisesRegex(generate_layout.DesignError, "m must be a positive integer"):
             run_lvs.reference_netlist(fractional)
+        short = text.replace("xcore vdd vss en vout pgood cfa cfa_clk cfb cfb_clk charge_pump_core",
+                             "xcore vdd vss en vout pgood cfa cfa_clk cfb charge_pump_core")
+        with self.assertRaisesRegex(generate_layout.DesignError, "8 nets for 9 ports of charge_pump_core"):
+            generate_layout.flatten(short)
+
+    def test_device_nets_match_the_reference_cards(self):
+        """#115: the generator resolves each device's nets as the reference does, so a body rail's label is the
+        reference's own name for that body net."""
+        devices = {device.path: device for device in generate_layout.flatten(NETLIST.read_text())[1]}
+        self.assertEqual(len(devices), len(self.cards))
+        for card in self.cards:
+            tokens = card.split()
+            nets = [token for token in tokens[1:] if "=" not in token][:-1]
+            self.assertEqual(list(devices[tokens[0][1:]].nets), nets, card)
 
 
 class Request(unittest.TestCase):
@@ -274,26 +290,43 @@ class Report(unittest.TestCase):
     def test_report_verdict_is_the_recorded_mismatch(self):
         self.assertEqual(self.report["status"], "mismatch")
         self.assertEqual(self.report["counts"]["devices"], {"layout": 564, "reference": 564, "matched": 0})
-        self.assertEqual(self.report["counts"]["nets"], {"layout": 1578, "reference": 39, "matched": 0})
-        self.assertEqual(self.report["mismatch_count"], 2746)
-        self.assertEqual(self.report["error_count"], 2740)
+        self.assertEqual(self.report["counts"]["nets"], {"layout": 1455, "reference": 39, "matched": 0})
+        self.assertEqual(self.report["mismatch_count"], 2624)
+        self.assertEqual(self.report["error_count"], 2617)
         self.assertEqual(self.report["category_counts"], {
-            "device.body_unverified": 1, "device.geometry_not_compared": 2, "device.placeholder_value": 2,
-            "device.unmatched": 1128, "hints.rejected": 5, "net.merged": 34, "net.unmatched": 1573,
+            "device.geometry_not_compared": 2, "device.placeholder_value": 2, "device.unmatched": 1128,
+            "hints.rejected": 5, "net.merged": 34, "net.supply_fragmented": 2, "net.unmatched": 1450,
             "topology.top_level_pins_anchored": 1})
         self.assertTrue(all(row["severity"] != "error" for row in self.report["mismatches"] if row["category"] in
-                            ("device.body_unverified", "device.geometry_not_compared", "device.placeholder_value")))
+                            ("net.supply_fragmented", "device.geometry_not_compared", "device.placeholder_value")))
 
     def test_report_shows_the_unrouted_stream(self):
         errors = {(row["category"], row["side"]) for row in self.report["mismatches"] if row["severity"] == "error"}
         self.assertEqual(errors, {("net.unmatched", "layout"), ("net.merged", "reference"), ("device.unmatched", "layout"),
                                   ("device.unmatched", "reference"), ("hints.rejected", "both")})
-        self.assertEqual(sum(1 for row in self.report["mismatches"] if row["category"] == "net.unmatched" and row["side"] == "layout"), 1573)
+        self.assertEqual(sum(1 for row in self.report["mismatches"] if row["category"] == "net.unmatched" and row["side"] == "layout"), 1450)
         rejected = sorted(row["details"]["anchored_top_level_pin"] for row in self.report["mismatches"] if row["category"] == "hints.rejected")
         self.assertEqual(rejected, ["EN", "PGOOD", "VDD", "VOUT", "VSS"])
-        self.assertEqual(self.report["body_verification"]["status"], "unverified")
-        self.assertEqual(self.report["body_verification"]["device_count"], 149)
         self.assertEqual(self.report["power_connectivity"]["status"], "unchecked")
+
+    def test_report_verifies_every_body_and_keeps_the_five_pin_interface(self):
+        """#115: no body sits on an anonymous net any more, and the rail islands named after the supply ports
+        (VDD, VSS, VOUT) stay internal nodes rather than becoming extra ports."""
+        self.assertNotIn("device.body_unverified", self.report["category_counts"])
+        self.assertEqual(self.report["body_verification"], {
+            "status": "verified", "reason": None, "device_classes": [], "device_count": 0, "findings": [], "finding_count": 0})
+        self.assertNotIn("pin.count", self.report["category_counts"])
+        self.assertEqual(self.report["counts"]["pins"], {"layout": 5, "reference": 5, "matched": 5})
+        self.assertFalse(run_lvs.observed(self.report)["pin_count_error"])
+
+    def test_report_discloses_the_unrouted_rails_as_fragmented_supplies(self):
+        """#115: the rails are islands until the supply is routed (#113); klt names that state rather than
+        hiding it -- VDD is the pad plus nine PMOS rails, VSS the pad, the substrate and the ten PNP wells."""
+        fragmented = {row["details"]["supply"]: row["details"]["fragment_count"]
+                      for row in self.report["mismatches"] if row["category"] == "net.supply_fragmented"}
+        self.assertEqual(fragmented, {"VDD": 10, "VSS": 12})
+        self.assertTrue(all(row["severity"] == "warning" and row["side"] == "layout"
+                            for row in self.report["mismatches"] if row["category"] == "net.supply_fragmented"))
 
     def test_report_places_every_resistor_in_the_designs_class(self):
         """#114: no drawn resistor may extract as the 350 Ω/□ class the plain PCell produces."""
@@ -372,7 +405,7 @@ class Check(unittest.TestCase):
         self.assertEqual(rows["rename_supply_pin"][2]["pins"], 5)
         self.assertFalse(rows["rename_supply_pin"][2]["pin_count_error"])
         self.assertEqual(rows["rewire_device"][2]["anchored"], base["anchored"])
-        self.assertEqual(rows["rewire_device"][2]["nets"], 1576)
+        self.assertEqual(rows["rewire_device"][2]["nets"], 1453)
         self.assertEqual(rows["rewire_device"][2]["devices"], 564)
         self.assertEqual(STREAM.read_bytes(), (ROOT / "layout/charge_pump.gds").read_bytes())
         self.assertEqual(run_lvs.fresh_files()[REFERENCE], REFERENCE.read_bytes())
@@ -428,6 +461,37 @@ class Check(unittest.TestCase):
         result = run_runner("--rerun")
         self.assertEqual(result.returncode, 2)
         self.assertIn("--rerun requires --check", result.stderr)
+
+    @requires_layout(_can_run)
+    def test_extraction_puts_every_body_on_its_design_rail(self):
+        """#115, read from the extractor rather than the record: every NFET body is the one substrate net, named
+        VSS by the rails; every PMOS body is its own cell's rail; the PNP collectors and bases are VSS too; no PMOS
+        body is anonymous; and the top cell keeps exactly the five pad pins (the rail islands stay internal)."""
+        with tempfile.TemporaryDirectory() as temp:  # klt writes its netlist beside the input unless told otherwise
+            argv = [*toolchain_pin.KLT, "extract", str(STREAM), "--deck", "gf180mcu", "--top", "CHARGE_PUMP", "--top-cell-pins",
+                    "-o", str(Path(temp) / "extracted.spice"), "--format", "json"]
+            proc = subprocess.run(argv, capture_output=True, text=True, check=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        extraction = json.loads(proc.stdout)
+        self.assertEqual(extraction["pin_count"], 5)
+        self.assertEqual(extraction["unbiased_pmos_body_nets"], [])
+        cells = {row["cell"]: row for row in load(RECORD)["body_rails"]["cells"]}
+        bodies = Counter()
+        for device in extraction["devices"]:
+            path = [entry["cell"] for entry in device["instance_path"]]
+            if device["class"] in ("nfet", "pfet"):
+                rail = cells[path[-2]]["label"]
+                written = rail.replace(".", "_")  # klt writes a dotted net name with an underscore
+                body = device["nets"]["b"]
+                self.assertTrue(body == written or body.startswith(written + "_"), ("/".join(path), body, rail))
+                bodies[rail] += 1
+            elif device["class"] == "bjt":
+                self.assertEqual((device["nets"]["b"], device["nets"]["c"]), ("VSS", "VSS"), "/".join(path))
+        self.assertEqual(bodies, Counter({"XCORE.VR": 81, "VSS": 146, "VDD": 48, "VOUT": 20}))
+        kept = [w for w in extraction["warnings"] if w.startswith("kept ") and "label-named net(s) internal" in w]
+        self.assertEqual(len(kept), 1, extraction["warnings"])
+        for label in ("VDD", "VSS", "VOUT", "XCORE.VR"):
+            self.assertIn(label, kept[0])
 
 
 if __name__ == "__main__":

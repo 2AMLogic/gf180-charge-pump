@@ -9,14 +9,14 @@
     "library": "CHARGE_PUMP",
     "dbu_um": 0.001,
     "write_timestamps": false,
-    "bytes": 1067608,
-    "sha256": "5ff74e8deef7fd25cc19e513cc01c683632e48d300bc03f717bbed9417b79a14"
+    "bytes": 1759280,
+    "sha256": "62d5db84c40bb5a55f307d09104dc2af4152756e473ab2d4661bb315a3a80abc"
   },
   "outline_um": {
     "left": 0.0,
     "bottom": 0.0,
     "width": 700.8,
-    "height": 1067.196
+    "height": 1074.556
   },
   "interface": {
     "subckt": "charge_pump",
@@ -43,7 +43,7 @@
       ],
       "bbox_um": [
         0.0,
-        1047.196,
+        1054.556,
         20.0,
         20.0
       ],
@@ -64,7 +64,7 @@
       ],
       "bbox_um": [
         40.0,
-        1047.196,
+        1054.556,
         20.0,
         20.0
       ],
@@ -85,7 +85,7 @@
       ],
       "bbox_um": [
         80.0,
-        1047.196,
+        1054.556,
         20.0,
         20.0
       ],
@@ -106,7 +106,7 @@
       ],
       "bbox_um": [
         120.0,
-        1047.196,
+        1054.556,
         20.0,
         20.0
       ],
@@ -127,7 +127,7 @@
       ],
       "bbox_um": [
         160.0,
-        1047.196,
+        1054.556,
         20.0,
         20.0
       ],
@@ -142,7 +142,7 @@
       "cell": "XCA",
       "bbox_um": [
         0.0,
-        731.596,
+        738.956,
         338.0,
         295.6
       ]
@@ -151,7 +151,7 @@
       "cell": "XCB",
       "bbox_um": [
         338.02,
-        731.596,
+        738.956,
         338.0,
         295.6
       ]
@@ -171,14 +171,14 @@
         0.0,
         422.82,
         700.8,
-        308.756
+        316.116
       ]
     }
   ],
   "hierarchy": {
     "cells": 185,
     "instances": 713,
-    "drawn_shapes": 16034
+    "drawn_shapes": 26779
   },
   "devices": {
     "cap_mim_2f0_m4m5_noshield": {
@@ -950,7 +950,7 @@
       "layer": 22,
       "datatype": 0,
       "name": "COMP",
-      "shapes": 51
+      "shapes": 100
     },
     {
       "layer": 30,
@@ -962,25 +962,25 @@
       "layer": 32,
       "datatype": 0,
       "name": "Nplus",
-      "shapes": 19
+      "shapes": 45
     },
     {
       "layer": 31,
       "datatype": 0,
       "name": "Pplus",
-      "shapes": 56
+      "shapes": 79
     },
     {
       "layer": 33,
       "datatype": 0,
       "name": "Contact",
-      "shapes": 11151
+      "shapes": 21307
     },
     {
       "layer": 34,
       "datatype": 0,
       "name": "Metal1",
-      "shapes": 111
+      "shapes": 455
     },
     {
       "layer": 55,
@@ -992,7 +992,7 @@
       "layer": 21,
       "datatype": 0,
       "name": "Nwell",
-      "shapes": 10
+      "shapes": 36
     },
     {
       "layer": 49,
@@ -1011,6 +1011,12 @@
       "datatype": 0,
       "name": "Resistor",
       "shapes": 12
+    },
+    {
+      "layer": 34,
+      "datatype": 10,
+      "name": "Metal1_Label",
+      "shapes": 130
     },
     {
       "layer": 46,
@@ -1061,12 +1067,6 @@
       "shapes": 1
     },
     {
-      "layer": 34,
-      "datatype": 10,
-      "name": "Metal1_Label",
-      "shapes": 9
-    },
-    {
       "layer": 81,
       "datatype": 10,
       "name": "Metal5_Label",
@@ -1095,6 +1095,881 @@
       "line": "cpb cfb vss 1.8004p"
     }
   ],
+  "body_rails": {
+    "issue": 115,
+    "label_layer": [
+      34,
+      10
+    ],
+    "labels": "the body net as layout/lvs/reference.spice names it (design/charge_pump.spice, every subcircuit's formal ports bound at its call site and internal nodes qualified by the instance path), in upper case so klt keeps the rail islands internal under top_cell_pins",
+    "ring": {
+      "nmos": "P+ diffusion in the p-substrate, Pplus, one contact row, Metal1",
+      "pmos": "N+ diffusion inside one solid Nwell over ring and array, Nplus, one contact row, Metal1",
+      "layers": {
+        "nmos": [
+          [
+            22,
+            0
+          ],
+          [
+            31,
+            0
+          ],
+          [
+            33,
+            0
+          ],
+          [
+            34,
+            0
+          ]
+        ],
+        "pmos": [
+          [
+            21,
+            0
+          ],
+          [
+            22,
+            0
+          ],
+          [
+            32,
+            0
+          ],
+          [
+            33,
+            0
+          ],
+          [
+            34,
+            0
+          ]
+        ]
+      },
+      "gap_um": 1.0,
+      "width_um": 0.6,
+      "contact_um": 0.22,
+      "contact_pitch_um": 0.5,
+      "implant_enclosure_um": 0.16,
+      "nwell_enclosure_um": 0.16,
+      "strap": "every unit's own bulk tie is strapped on Metal1 down its column to the ring; the label sits on the ring's Metal1"
+    },
+    "tap_distance": {
+      "bound_um": {
+        "3.3V": 20.0,
+        "5/6V": 15.0
+      },
+      "source": "gf180mcu DRM 7.5 Comp DF.13 (Nwell tap to PCOMP inside Nwell) and DF.14 (substrate tap to NCOMP outside Nwell): 20 um for 3.3 V diffusion, 15 um for 5/6 V diffusion; libs.tech/klayout/tech/drc/rule_decks/comp.rb at the pinned open_pdks revision"
+    },
+    "rails": {
+      "VDD": {
+        "body_net": "vdd",
+        "cells": 9,
+        "units": 48
+      },
+      "VSS": {
+        "body_net": "vss",
+        "cells": 23,
+        "units": 146
+      },
+      "XCORE.VR": {
+        "body_net": "xcore.vr",
+        "cells": 15,
+        "units": 81
+      },
+      "VOUT": {
+        "body_net": "vout",
+        "cells": 2,
+        "units": 20
+      }
+    },
+    "cells": [
+      {
+        "cell": "XCORE_XREF_XCTL_XP1_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          7.43,
+          64.06
+        ]
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XP2_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          7.43,
+          64.06
+        ]
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XN1_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          7.16,
+          33.66
+        ]
+      },
+      {
+        "cell": "XCORE_XREF_XCTL_XN2_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          7.16,
+          33.66
+        ]
+      },
+      {
+        "cell": "XCORE_XREF_XPD_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.43,
+          12.06
+        ]
+      },
+      {
+        "cell": "XCORE_XREF_XND_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.16,
+          11.66
+        ]
+      },
+      {
+        "cell": "XCORE_XREF_XP1_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          7.43,
+          12.06
+        ]
+      },
+      {
+        "cell": "XCORE_XREF_XP2_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          7.43,
+          12.06
+        ]
+      },
+      {
+        "cell": "XCORE_XREF_XP3_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          7.43,
+          12.06
+        ]
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XN1_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.16,
+          39.66
+        ]
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XN2_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.16,
+          39.66
+        ]
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XP1_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.43,
+          64.06
+        ]
+      },
+      {
+        "cell": "XCORE_XDRV_XERR_XP2_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.43,
+          64.06
+        ]
+      },
+      {
+        "cell": "XCORE_XDRV_XPASS_XT",
+        "model": "pfet_03v3",
+        "units": 40,
+        "body_net": "vdd",
+        "label": "VDD",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          91.4,
+          88.92
+        ]
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XN1_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.16,
+          39.66
+        ]
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XN2_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.16,
+          39.66
+        ]
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XP1_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.43,
+          64.06
+        ]
+      },
+      {
+        "cell": "XCORE_XSH_XERR_XP2_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.43,
+          64.06
+        ]
+      },
+      {
+        "cell": "XCORE_XSH_XCLAMP_XT",
+        "model": "nfet_06v0",
+        "units": 40,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          98.4,
+          69.68
+        ]
+      },
+      {
+        "cell": "XCORE_XPG_XN1_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.16,
+          13.66
+        ]
+      },
+      {
+        "cell": "XCORE_XPG_XN2_XT",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.16,
+          13.66
+        ]
+      },
+      {
+        "cell": "XCORE_XPG_XP1_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.43,
+          24.06
+        ]
+      },
+      {
+        "cell": "XCORE_XPG_XP2_XT",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.43,
+          24.06
+        ]
+      },
+      {
+        "cell": "XCORE_XPG_XINV_XN",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          5.44,
+          13.66
+        ]
+      },
+      {
+        "cell": "XCORE_XPG_XINV_XP",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          5.71,
+          24.06
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XNAND1_XM",
+        "model": "nfet_06v0",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.06,
+          12.44
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XNAND2_XM",
+        "model": "nfet_06v0",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.06,
+          12.44
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XPAND1_XM",
+        "model": "pfet_06v0",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.42,
+          12.44
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XPAND2_XM",
+        "model": "pfet_06v0",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.42,
+          12.44
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XRING1_XN_XM",
+        "model": "nfet_06v0",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.06,
+          8.44
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XRING1_XP_XM",
+        "model": "pfet_06v0",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.42,
+          12.44
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XRING2_XN_XM",
+        "model": "nfet_06v0",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.06,
+          8.44
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XRING2_XP_XM",
+        "model": "pfet_06v0",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          6.42,
+          12.44
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XSENSE_XN",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          5.44,
+          13.66
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XSENSE_XP",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          5.71,
+          24.06
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUE_XN",
+        "model": "nfet_03v3",
+        "units": 5,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          22.4,
+          13.66
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUE_XP",
+        "model": "pfet_03v3",
+        "units": 5,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          23.75,
+          24.06
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUEOUT_XN",
+        "model": "nfet_03v3",
+        "units": 30,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          64.8,
+          28.12
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XTRUEOUT_XP",
+        "model": "pfet_03v3",
+        "units": 30,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          68.85,
+          48.92
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP_XN",
+        "model": "nfet_03v3",
+        "units": 1,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          5.44,
+          13.66
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP_XP",
+        "model": "pfet_03v3",
+        "units": 1,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          5.71,
+          24.06
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP2_XN",
+        "model": "nfet_03v3",
+        "units": 5,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          22.4,
+          13.66
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMP2_XP",
+        "model": "pfet_03v3",
+        "units": 5,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          23.75,
+          24.06
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMPOUT_XN",
+        "model": "nfet_03v3",
+        "units": 30,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          64.8,
+          28.12
+        ]
+      },
+      {
+        "cell": "XCORE_XOSC_XCOMPOUT_XP",
+        "model": "pfet_03v3",
+        "units": 30,
+        "body_net": "xcore.vr",
+        "label": "XCORE.VR",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          68.85,
+          48.92
+        ]
+      },
+      {
+        "cell": "XCORE_XN1_XM",
+        "model": "nfet_06v0",
+        "units": 10,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          49.8,
+          44.44
+        ]
+      },
+      {
+        "cell": "XCORE_XN2_XM",
+        "model": "nfet_06v0",
+        "units": 10,
+        "body_net": "vss",
+        "label": "VSS",
+        "ring": "p-substrate",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          49.8,
+          44.44
+        ]
+      },
+      {
+        "cell": "XCORE_XP1_XM",
+        "model": "pfet_06v0",
+        "units": 10,
+        "body_net": "vout",
+        "label": "VOUT",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          53.4,
+          84.44
+        ]
+      },
+      {
+        "cell": "XCORE_XP2_XM",
+        "model": "pfet_06v0",
+        "units": 10,
+        "body_net": "vout",
+        "label": "VOUT",
+        "ring": "n-well",
+        "bbox_um": [
+          -1.6,
+          -1.6,
+          53.4,
+          84.44
+        ]
+      }
+    ],
+    "pnp_ties": [
+      {
+        "cell": "XCORE_XREF_XSMALL",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XLARGE0",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XLARGE1",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XLARGE2",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XLARGE3",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XLARGE4",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XLARGE5",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XLARGE6",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XLARGE7",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      },
+      {
+        "cell": "XCORE_XREF_XOUT",
+        "model": "pnp_05p00x05p00",
+        "units": 1,
+        "collector_net": "vss",
+        "base_net": "vss",
+        "collector_label": "VSS",
+        "base_label": "VSS"
+      }
+    ],
+    "pnp_placeholders": [
+      "I1_default_B",
+      "I1_default_C"
+    ],
+    "checks": "layout/taps/report.json (#115): klt ring-check on every ring's diffusion and Metal1, and klt tap-distance at the DF.13/DF.14 bounds counting only taps wired to a rail"
+  },
   "inputs": {
     "design_netlist": {
       "path": "design/charge_pump.spice",
@@ -1106,7 +1981,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "715bf65f16a626fe730737bac94c3a5c266fe18f12a094e750a348f3580f2363"
+      "sha256": "326b4d672639f0610e34c647e3ccfb13168afc03a0c336539e1c7af1301c4d13"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
@@ -1114,7 +1989,7 @@
     },
     "layout_toolchain": {
       "path": "layout/toolchain.json",
-      "sha256": "29720ecd83de6186463b533980e21602e0d6ee5eb0f04b96d55a9b9e5153e384"
+      "sha256": "f335bb84f5a5759b1ee854956ba50ee93cd9154afc420d8279f59c45df418740"
     }
   },
   "environment": {
@@ -1133,9 +2008,10 @@
   },
   "claims": {
     "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
-    "connectivity": "none: devices are placed, not routed; no interconnect, guard ring, fill or well tie beyond each PCell's own is drawn",
+    "connectivity": "body rails only (#115): every MOS device cell carries a guard ring of its body's doping (P+ in the p-substrate for NMOS, N+ in one solid Nwell for PMOS) strapped on Metal1 to every unit's own bulk tie and labelled on Metal1/LABEL (34/10) with its body net from design/charge_pump.spice (NMOS: VSS; PMOS: VDD, VOUT, XCORE.VR); the PNP collector and base rings are relabelled with their design nets. Nothing else is drawn between devices: no signal interconnect, no fill, and the rails are not routed to the interface pads or to each other across cells (#113)",
     "drc": "not run on this stream (#55)",
-    "lvs": "mismatch on this stream (#56): nothing is routed, so the compare against the design netlist (layout/lvs/report.json) matches no device; no connectivity is claimed",
+    "lvs": "mismatch on this stream (#56): nothing is routed, so the compare against the design netlist (layout/lvs/report.json) matches no device; every body resolves to a named rail (body_verification: verified) and no connectivity is claimed beyond that",
+    "wells": "klt ring-check on every guard ring (diffusion and Metal1) and klt tap-distance at the DF.13/DF.14 bounds pass on this stream (layout/taps/report.json, #115)",
     "refused_pcells": {
       "nfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)",
       "pfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)"
