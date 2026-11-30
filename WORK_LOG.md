@@ -8,6 +8,67 @@ _None yet._
 
 ## Entries
 
+### 2026-11-30
+
+- **PR #108**: feat(layout): generate the selected charge-pump placement as a pinned, reproducible GDS bound in T1 item 2
+- **PR #106**: refactor(sim): consolidate the terminal-stress inventory into the harness
+- **PR #104**: refactor(sim): route topology-compare through the shared ngspice helpers
+- **PR #102**: fix(sim): box non-Manhattan GDS paths like KLayout in demo_variant
+- **PR #100**: fix(sim): round PATH half-widths to whole dbu like KLayout in the demo_variant GDS reader
+- **Issue #101** (closed): Consolidate topology-compare's ngspice measurement parser and hash helpers into harness/ngspice_screen
+- **Issue #99** (closed): Consolidate duplicated terminal-stress inventory between active-regulation and topology-compare
+- **Issue #98** (closed): demo_variant GDS reader under-estimates an odd-width PATH bbox by half a dbu per perpendicular side
+- **Issue #96** (closed): demo_variant GDS path reader disagrees with KLayout on non-Manhattan PATH segments
+- **Issue #90** (closed): Replay both screens' records with the shared harness helpers on ngspice 46
+- **Issue #54** (closed): Generate and publish the selected charge-pump block layout
+
+### 2026-11-29
+
+- **PR #97**: fix(sim): honour PATHTYPE in the demo_variant GDS path reader
+- **PR #95**: test(sim): consolidate the duplicated ngspice_screen helper tests
+- **PR #92**: feat(design): select the cross-coupled doubler with a Dickson comparison, generated netlist and T1 item 1 attestation
+- **PR #91**: refactor: consolidate the screens' ngspice helpers into sim/harness
+- **PR #89**: feat: pin the sim toolchain and test the drift guard
+- **PR #88**: feat: size the minimum demo pump and compare capacitor placements
+- **PR #85**: feat: record the release peak and terminal screen in the 1 ns-edge benches
+- **PR #83**: Measure discharged-output enable timing against the proposed S4 target
+- **PR #82**: Complete the 135-point transistor pump and MIM corner grid
+- **PR #78**: refactor: share ngspice preflight, runner, parser in clock-cap-screen
+- **Issue #94** (closed): demo_variant.py GDS reader ignores PATHTYPE, over-estimating a path bbox by half the width at each end
+- **Issue #93** (closed): Consolidate duplicated ngspice_screen helper unit tests into sim/tests/test_ngspice_screen.py
+- **Issue #87** (closed): Consolidate cross-directory duplicated ngspice preflight, runner and parser between clock-cap-screen and active-regulation
+- **Issue #86** (closed): Define the minimum demo-size shuttle variant of the charge pump
+- **Issue #84** (closed): Measurement coverage of the 1 ns-edge benches: unrecorded release window and absent six-pair screen
+- **Issue #77** (closed): Reproduce the clock-cap-screen records with the shared runners on ngspice 46
+- **Issue #75** (closed): Consolidate duplicated ngspice preflight, runner, and measurement parser in sim/clock-cap-screen
+- **Issue #53** (closed): Select a pump topology and regenerate its design netlist
+- **Issue #41** (closed): Toolchain pin drift guard is inert: no pin file exists, no tests (activate or remove)
+
+### 2026-11-27
+
+- **PR #79**: refactor: share one native GF180D coupon DRC runner between both experiments
+- **PR #74**: refactor: unify ngspice measurement parsing and CLI preflight
+- **PR #71**: test: assert hashes and point coverage for pvt/controls/isolation
+- **Issue #76** (closed): Consolidate duplicated native GF180D coupon DRC runners across clock-cap-screen and active-regulation
+- **Issue #73** (closed): Consolidate drifted ngspice measurement parsers and preflight in sim/active-regulation
+- **Issue #70** (closed): Assert provenance and point coverage for pvt, controls, and isolation records in test_active_regulation.py
+
+### 2026-11-26
+
+- **PR #68**: fix: align clock-cap-screen MOS stress table with terminal-stress.json
+- **PR #66**: Measure the pump with transistor-level shunt and oscillator-rail regulation
+- **PR #65**: Measure candidate clock, capacitor stress, and S7 footprint
+- **PR #64**: Preserve non-finite pump measurements in strict companion JSON
+- **PR #63**: Use the device map for charge-pump load-step stress checks
+- **PR #52**: Record the analog T1 baseline and reproduce bench evidence in CI
+- **PR #47**: fix: persist the companion JSON record the Markdown record points to
+- **Issue #69** (closed): Guard the remaining hand-transcribed clock-cap-screen README tables against their records
+- **Issue #67** (closed): Align two non-binding cells in sim/clock-cap-screen/README.md MOS stress table with terminal-stress.json
+- **Issue #51** (closed): Bootstrap the analog T1 manifest and verify shipped testbenches and repo hygiene
+- **Issue #49** (closed): Remove hardcoded vds_peak_pmos_during_step_v and unused CORNERS from sim/benches/generate.py
+- **Issue #48** (closed): Companion JSON record: render before creating the file, and non-finite measurements serialize as bare Infinity
+- **Issue #46** (closed): pump_evidence.render_lines points readers to 'scope.output_lines in the JSON record', but write_record never writes a JSON file
+
 ### 2026-11-25
 
 - **PR #42**: docs: index sim/records/ in sim/README.md
