@@ -1,14 +1,14 @@
 """The ngspice plumbing shared by the screen experiments (block-specific; extends, does not fork, the core).
 
-``clock-cap-screen`` and ``active-regulation`` write their own decks and run
-them through ``ngspice -b``; this module is the one implementation of the three
-helpers both used to carry. :func:`preflight` pins ngspice 46 and the GF180
-model files before a grid starts, :func:`run_spice` runs one deck, and
-:func:`read_measurements` reads the ``key = value`` lines back out of the log.
-The screens produce append-only records through these, so the parser is the
-union of the two it replaced: it reads every key either screen requested,
-fills absent ``optional`` keys with ``None`` and refuses a missing, duplicated
-or non-finite value.
+``clock-cap-screen``, ``active-regulation`` and ``topology-compare`` write their
+own decks and run them through ``ngspice -b``; this module is the one
+implementation of the helpers they used to carry. :func:`preflight` pins ngspice 46
+and the GF180 model files before a grid starts, :func:`run_spice` runs one deck,
+:func:`read_measurements` reads the ``key = value`` lines back out of the log
+and :func:`digest` hashes an input for a record. The screens produce
+append-only records through these, so the parser is the union of the copies it
+replaced: it reads every key a screen requested, fills absent ``optional`` keys
+with ``None`` and refuses a missing, duplicated or non-finite value.
 
 Not ``runner.py``: that core composes ``tb.json`` benches and reads
 ``m_``-prefixed ``print`` lines.
@@ -52,17 +52,18 @@ def preflight(parser, jobs, model_sha):
     return models, tool
 
 
-def run_spice(deck, folder, ngspice, *, label="ngspice run"):
+def run_spice(deck, folder, ngspice, *, label="ngspice run", env=None):
     """Run ``deck`` through ``ngspice -b`` inside ``folder`` and return its log.
 
     The deck stays as ``folder/bench.cir`` and is ngspice's working directory,
-    so a ``wrdata`` in the deck lands beside it. A nonzero exit, a timestep
+    so a ``wrdata`` in the deck lands beside it. ``env`` is the child's whole
+    environment; ``None`` inherits this one. A nonzero exit, a timestep
     collapse or a fatal error raises ``ValueError`` naming ``label`` with the
     log tail.
     """
     (folder / "bench.cir").write_text(deck)
     run = subprocess.run(
-        [ngspice, "-b", "bench.cir"], cwd=folder, capture_output=True, text=True
+        [ngspice, "-b", "bench.cir"], cwd=folder, capture_output=True, text=True, env=env
     )
     output = run.stdout + "\n" + run.stderr
     if (
