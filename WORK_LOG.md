@@ -10,6 +10,14 @@ _None yet._
 
 ### 2026-11-30
 
+- **PR #128**: docs(lvs): disclose that the LVS reference shares the layout generator's netlist parser
+- **PR #126**: refactor(sim): read the demo-variant coupon bbox through klayout.db
+- **PR #119**: chore: wire package.json test/check scripts to the real commands
+- **PR #118**: feat(layout): add a reproducible LVS of the charge-pump stream against its design netlist and bind it to T1 item 4
+- **Issue #125** (closed): Circular loom:blocked between #56 and #113 freezes the whole layout/LVS lane
+- **Issue #123** (closed): Disclose that the LVS reference shares the layout generator's netlist parser
+- **Issue #110** (closed): Wire placeholder package.json scripts (always exit 1) to the repo's real test commands
+- **Issue #103** (closed): Remove hand-rolled GDS bbox reader in demo_variant.py; use klayout.db
 - **PR #112**: refactor(sim): derive the clock-cap terminal inventory from the shared harness walker
 - **Issue #107** (closed): Consolidate clock-cap-screen's terminal inventory into harness/terminal_stress
 - **PR #109**: feat(sim): screen the reverse PNP emitter-base polarity in active-regulation
