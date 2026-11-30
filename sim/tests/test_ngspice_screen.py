@@ -19,8 +19,10 @@ from harness import ngspice_screen  # noqa: E402
 
 CLOCKS = SIM / "clock-cap-screen"
 ACTIVE = SIM / "active-regulation"
+COMPARE = SIM / "topology-compare"
 RUNNERS = ((CLOCKS, "terminal_stress.py"), (ACTIVE, "host_pulses.py"), (ACTIVE, "cold_start.py"), (ACTIVE, "impedance.py"))
 PERIODS = {"twenty_clk", "twenty_clkb"}
+CURRENTS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a")
 ROWS = (
     "  Measurements for Transient Analysis\n"
     "\n"
@@ -110,6 +112,25 @@ def active_regulation_parser(output, required, optional=frozenset()):
     return values
 
 
+def topology_compare_parser(output, required, optional=()):
+    """``topology-compare/compare.py::read_measurements`` as of c006c0b, before #101."""
+    values = {}
+    for key, value in re.findall(r"(?m)^([a-z][a-z0-9_]*)[ \t]*=[ \t]*([-+.Ee0-9]+)", output):
+        if key in required or key in optional:
+            if key in values:
+                raise ValueError(f"Duplicate ngspice measurement {key}")
+            values[key] = float(value)
+    missing = set(required) - values.keys()
+    if missing or not all(math.isfinite(v) for v in values.values()):
+        raise ValueError(f"Missing or non-finite ngspice measurements: {sorted(missing)}\n{output[-700:]}")
+    for key in sorted(set(optional) - values.keys()):
+        values[key] = None
+    for key in CURRENTS:
+        if key in values:
+            values[key] = -values[key]
+    return values
+
+
 def outcome(parse, *args):
     """A parser's result: its items in output order, or the text of its ValueError."""
     try:
@@ -155,6 +176,43 @@ def samples():
     return cases
 
 
+def delivered(output, required, optional=frozenset()):
+    """The shared parser with the sign flip ``compare.record_from_log`` applies."""
+    values = ngspice_screen.read_measurements(output, required, optional)
+    for key in CURRENTS:
+        if key in values:
+            values[key] = -values[key]
+    return values
+
+
+def topology_compare_samples():
+    """Rows carrying the VIN-source currents, then the committed topology-compare logs."""
+    currents = ROWS + (
+        "idle_input_a        = -4.417190e-02 from=  6.000000e-06\n"
+        "loaded_input_a      = -4.423090e-02 from=  1.000000e-05\n"
+        "post_input_a        = -4.417660e-02 from=  2.000000e-05\n"
+    )
+    keys = REQUIRED | {"idle_input_a", "loaded_input_a"}
+    cases = [
+        (currents, keys, set()),
+        (currents, keys, {"post_input_a", "unrelated"}),
+        (currents, keys | {"post_input_a"}, set()),
+        (currents.replace("-4.417190e-02", "1e400"), keys, set()),
+        (currents.replace("5.5058211864e+00", "1e400"), keys, set()),
+        (currents + currents, keys, set()),
+    ]
+    for log in sorted((COMPARE / "records/logs").glob("*.log.gz")):
+        with gzip.open(log, "rt") as stream:
+            output = stream.read()
+        printed = set(re.findall(r"(?m)^([a-z][a-z0-9_]*)[ \t]*=", output))
+        cases += [
+            (output, printed, set()),
+            (output, printed | {"never_printed"}, set()),
+            (output + output, printed, set()),
+        ]
+    return cases
+
+
 def keys_read_today():
     """Every measurement key the two screens' decks ask ngspice for."""
     keys = {"full_t", "release_peak", "hold_min", "xunit_pf", "operating_v"}
@@ -196,6 +254,22 @@ class NgspiceScreen(unittest.TestCase):
                 if shared[0] == "returns":
                     self.assertEqual(shared, legacy)
 
+    def test_shared_parser_reproduces_the_topology_compare_parser(self):
+        logs = list((COMPARE / "records/logs").glob("*.log.gz"))
+        self.assertTrue(logs)
+        cases = topology_compare_samples()
+        self.assertEqual(len(cases), 6 + 3 * len(logs))
+        for index, (output, required, optional) in enumerate(cases):
+            with self.subTest(sample=index):
+                shared = outcome(delivered, output, required, optional)
+                legacy = outcome(topology_compare_parser, output, required, optional)
+                self.assertEqual(shared[0], legacy[0])
+                if shared[0] == "returns":
+                    self.assertEqual(shared, legacy)
+        rows, keys, _ = cases[0]
+        self.assertLess(ngspice_screen.read_measurements(rows, keys)["idle_input_a"], 0)
+        self.assertGreater(delivered(rows, keys)["idle_input_a"], 0)
+
     def test_every_key_both_screens_read_is_accepted(self):
         keys = keys_read_today()
         self.assertGreater(len(keys), 100)
@@ -220,6 +294,20 @@ class NgspiceScreen(unittest.TestCase):
                         namespace = runpy.run_path(str(directory / runner))
                     bound = namespace[name] if name in namespace else getattr(namespace["screen"], name)
                     self.assertIs(bound, getattr(ngspice_screen, name))
+
+    def test_topology_compare_and_demo_variant_bind_the_shared_helpers(self):
+        for directory, runner, names in ((COMPARE, "compare.py", ("read_measurements", "run_spice", "digest")),
+                                         (ACTIVE, "demo_variant.py", ("digest",))):
+            with (
+                patch.object(sys, "path", [str(directory), *sys.path]),
+                patch.dict(sys.modules),
+            ):
+                namespace = runpy.run_path(str(directory / runner))
+            for name in names:
+                with self.subTest(runner=runner, helper=name):
+                    self.assertIs(namespace.get(name), getattr(ngspice_screen, name))
+            self.assertFalse(re.search(r"(?m)^def (read_measurements|sha256)\(", (directory / runner).read_text()),
+                             f"{runner} still defines a local parser or hash helper")
 
     def test_read_measurements_keeps_output_order_and_rejects_bad_values(self):
         read = ngspice_screen.read_measurements
@@ -339,6 +427,15 @@ class NgspiceScreen(unittest.TestCase):
                     self.assertEqual(calls[0], "-b")
                     self.assertEqual(calls[1], "bench.cir")
                     self.assertEqual(calls[2:], [*lines, ""])
+
+    def test_run_spice_forwards_env_to_ngspice(self):
+        run = Mock(return_value=Mock(returncode=0, stdout="", stderr=""))
+        with tempfile.TemporaryDirectory() as temp, patch.object(ngspice_screen.subprocess, "run", run):
+            folder = Path(temp)
+            ngspice_screen.run_spice(".end\n", folder, "ngspice")
+            ngspice_screen.run_spice(".end\n", folder, "ngspice", env={"PDK_ROOT": "/pinned"})
+        self.assertEqual([call.kwargs.get("env") for call in run.call_args_list],
+                         [None, {"PDK_ROOT": "/pinned"}])
 
     def test_preflight_rejects_bad_arguments_before_looking_up_the_pdk(self):
         preflight, parser = ngspice_screen.preflight, Mock()
