@@ -67,15 +67,15 @@ def synthetic_gds(path, pathtype=2):
     path.write_bytes(header + child + top + gds_record(0x04))
 
 
-def path_gds(path, pts, pathtype=None, ext=None):
-    """A library whose top cell holds one 200 dbu PATH, for checking the reader's path box against KLayout."""
+def path_gds(path, pts, pathtype=None, ext=None, width=200):
+    """A library whose top cell holds one PATH (200 dbu wide unless told), for checking the reader's path box against KLayout."""
     lib = gds_record(0x00, struct.pack(">H", 600)) + gds_record(0x01, b"\0" * 24)
     lib += gds_record(0x02, b"LIB\0") + gds_record(0x03, gds_real8(0.001) + gds_real8(1e-9))
     lib += gds_record(0x05, b"\0" * 12) + gds_record(0x06, b"TOP\0")
     element = gds_record(0x09) + gds_record(0x0D, struct.pack(">h", 1)) + gds_record(0x0E, struct.pack(">h", 0))
     if pathtype is not None:
         element += gds_record(0x21, struct.pack(">h", pathtype))
-    element += gds_record(0x0F, struct.pack(">i", 200))
+    element += gds_record(0x0F, struct.pack(">i", width))
     if ext is not None:
         element += gds_record(0x30, struct.pack(">i", ext[0])) + gds_record(0x31, struct.pack(">i", ext[1]))
     element += gds_record(0x10, struct.pack(f">{2 * len(pts)}i", *(c for pt in pts for c in pt))) + gds_record(0x11)
@@ -166,6 +166,14 @@ class DemoVariant(unittest.TestCase):
         back = [(3000, 2000), (0, 2000), (0, 0)]
         zigzag = [(0, 0), (1000, 0), (1000, 1000), (2000, 1000)]
         doubling = [(0, 0), (0, 2000), (0, 500)]
+        diagonal = [(0, 0), (1000, 1000)]
+        stair = [(0, 0), (1000, 1000), (3000, 1000)]
+        peak = [(0, 0), (1000, 1000), (2000, 0)]
+        hairpin = [(0, 0), (1000, 10), (0, 20)]
+        peaks = [(0, 0), (1000, 1000), (2000, 0), (3000, 1000)]
+        shallow = [(0, 0), (1000, 300)]
+        horizontal = [(0, 0), (1000, 0)]
+        dot = [(0, 0)]
         # The bbox KLayout 0.30.12 (RBA Layout#read, top.bbox) reports for each file, in database units.
         cases = [
             ("no PATHTYPE record reads as flush", {"pts": single}, (-5100, -5000, -4900, -3000)),
@@ -195,6 +203,49 @@ class DemoVariant(unittest.TestCase):
             ("zero-length end segment", {"pts": [(0, 0), (0, 1000), (0, 1000)], "pathtype": 2}, (-100, -100, 100, 1100)),
             ("zero-length start segment", {"pts": [(0, 0), (0, 0), (1000, 0)], "pathtype": 2}, (-100, -100, 1100, 100)),
             ("single point", {"pts": [(0, 0)], "pathtype": 2}, (-100, -100, 100, 100)),
+            ("flush diagonal", {"pts": diagonal, "pathtype": 0}, (-71, -71, 1071, 1071)),
+            ("round diagonal", {"pts": diagonal, "pathtype": 1}, (-142, -142, 1142, 1142)),
+            ("square diagonal", {"pts": diagonal, "pathtype": 2}, (-142, -142, 1142, 1142)),
+            ("custom diagonal, 35", {"pts": diagonal, "pathtype": 4, "ext": (35, 35)}, (-96, -96, 1096, 1096)),
+            ("custom diagonal, 50", {"pts": diagonal, "pathtype": 4, "ext": (50, 50)}, (-106, -106, 1106, 1106)),
+            ("custom diagonal, 150", {"pts": diagonal, "pathtype": 4, "ext": (150, 150)}, (-177, -177, 1177, 1177)),
+            ("custom diagonal, 200", {"pts": diagonal, "pathtype": 4, "ext": (200, 200)}, (-212, -212, 1212, 1212)),
+            ("custom diagonal, asymmetric", {"pts": diagonal, "pathtype": 4, "ext": (-100, 150)}, (0, 0, 1177, 1177)),
+            ("custom diagonal, cut back", {"pts": diagonal, "pathtype": 4, "ext": (-150, -150)}, (35, 35, 965, 965)),
+            ("flush diagonal then horizontal", {"pts": stair, "pathtype": 0}, (-71, -71, 3000, 1100)),
+            ("square diagonal then horizontal", {"pts": stair, "pathtype": 2}, (-142, -142, 3100, 1100)),
+            ("flush diagonal peak", {"pts": peak, "pathtype": 0}, (-71, -71, 2071, 1142)),
+            ("square diagonal peak", {"pts": peak, "pathtype": 2}, (-142, -142, 2142, 1142)),
+            ("flush diagonal cut-off corner", {"pts": [(0, 0), (1000, 1000), (1000, 0)], "pathtype": 0}, (-71, -71, 1100, 1142)),
+            ("flush diagonal doubling back", {"pts": [(0, 0), (1000, 1000), (0, 0)], "pathtype": 0}, (-71, -71, 1142, 1142)),
+            ("flush diagonal hairpin", {"pts": hairpin, "pathtype": 0}, (-1, -100, 1101, 120)),
+            ("square diagonal hairpin", {"pts": hairpin, "pathtype": 2}, (-101, -101, 1101, 121)),
+            ("flush acute join", {"pts": [(0, 0), (1000, 0), (500, 200)], "pathtype": 0}, (0, -100, 1130, 293)),
+            ("flush short hairpin", {"pts": [(0, 0), (100, 0), (0, 10)], "pathtype": 0}, (-10, -100, 209, 110)),
+            ("flush shallow diagonal", {"pts": shallow, "pathtype": 0}, (-29, -96, 1029, 396)),
+            ("square shallow diagonal", {"pts": shallow, "pathtype": 2}, (-125, -125, 1125, 425)),
+            ("flush steep diagonal", {"pts": [(y, x) for x, y in shallow], "pathtype": 0}, (-96, -29, 396, 1029)),
+            ("flush zigzag of diagonals", {"pts": peaks, "pathtype": 0}, (-71, -142, 3071, 1142)),
+            ("square zigzag of diagonals", {"pts": peaks, "pathtype": 2}, (-142, -142, 3142, 1142)),
+            ("custom zigzag of diagonals", {"pts": peaks, "pathtype": 4, "ext": (-50, 150)}, (-36, -142, 3177, 1177)),
+            ("flush diagonal with a collinear point", {"pts": [(0, 0), (500, 500), (1000, 1000)], "pathtype": 0}, (-71, -71, 1071, 1071)),
+            ("odd width flush horizontal", {"pts": horizontal, "pathtype": 0, "width": 201}, (0, -101, 1000, 101)),
+            ("odd width square horizontal", {"pts": horizontal, "pathtype": 2, "width": 201}, (-100, -101, 1100, 101)),
+            ("odd width square elbow", {"pts": elbow, "pathtype": 2, "width": 201}, (-101, -100, 3100, 2101)),
+            ("odd width flush diagonal", {"pts": diagonal, "pathtype": 0, "width": 201}, (-71, -71, 1071, 1071)),
+            ("odd width round diagonal", {"pts": diagonal, "pathtype": 1, "width": 201}, (-142, -142, 1142, 1142)),
+            ("odd width custom diagonal", {"pts": diagonal, "pathtype": 4, "ext": (49, 151), "width": 201},
+             (-106, -106, 1178, 1178)),
+            ("narrow odd width square", {"pts": [(0, 0), (10, 0)], "pathtype": 2, "width": 3}, (-1, -2, 11, 2)),
+            ("unit width square", {"pts": [(0, 0), (10, 0)], "pathtype": 2, "width": 1}, (0, -1, 10, 1)),
+            ("zero width diagonal", {"pts": diagonal, "pathtype": 2, "width": 0}, (0, 0, 1000, 1000)),
+            ("single point, flush", {"pts": dot, "pathtype": 0}, (0, -100, 0, 100)),
+            ("single point, no PATHTYPE record", {"pts": dot}, (0, -100, 0, 100)),
+            ("single point, custom", {"pts": [(5, 7)], "pathtype": 4, "ext": (50, 150)}, (-45, -93, 155, 107)),
+            ("single point, odd width", {"pts": dot, "pathtype": 0, "width": 201}, (0, -101, 0, 101)),
+            ("repeated single point", {"pts": [(3, 4), (3, 4), (3, 4)], "pathtype": 0}, (3, -96, 3, 104)),
+            ("repeated points along a diagonal", {"pts": [(0, 0), (0, 0), (1000, 1000), (1000, 1000)], "pathtype": 1},
+             (-142, -142, 1142, 1142)),
         ]
         with tempfile.TemporaryDirectory() as folder:
             for name, fixture, expected in cases:
