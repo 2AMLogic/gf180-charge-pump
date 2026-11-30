@@ -1,0 +1,1137 @@
+{
+  "schema_version": 1,
+  "kind": "gf180-charge-pump-layout-record",
+  "issue": 54,
+  "cell": "CHARGE_PUMP",
+  "stream": {
+    "path": "layout/charge_pump.gds",
+    "format": "GDSII",
+    "library": "CHARGE_PUMP",
+    "dbu_um": 0.001,
+    "write_timestamps": false,
+    "bytes": 1066712,
+    "sha256": "fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed"
+  },
+  "outline_um": {
+    "left": 0.0,
+    "bottom": 0.0,
+    "width": 700.6,
+    "height": 1066.956
+  },
+  "interface": {
+    "subckt": "charge_pump",
+    "pins": [
+      "vdd",
+      "vss",
+      "en",
+      "vout",
+      "pgood"
+    ],
+    "source": "design/charge_pump.spice .subckt charge_pump port list (the #53 interface)",
+    "clock": "on die: the oscillator is inside the design, so the interface has no clock pin"
+  },
+  "pins": [
+    {
+      "name": "vdd",
+      "layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "bbox_um": [
+        0.0,
+        1046.956,
+        20.0,
+        20.0
+      ],
+      "size_um": [
+        20.0,
+        20.0
+      ]
+    },
+    {
+      "name": "vss",
+      "layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "bbox_um": [
+        40.0,
+        1046.956,
+        20.0,
+        20.0
+      ],
+      "size_um": [
+        20.0,
+        20.0
+      ]
+    },
+    {
+      "name": "en",
+      "layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "bbox_um": [
+        80.0,
+        1046.956,
+        20.0,
+        20.0
+      ],
+      "size_um": [
+        20.0,
+        20.0
+      ]
+    },
+    {
+      "name": "vout",
+      "layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "bbox_um": [
+        120.0,
+        1046.956,
+        20.0,
+        20.0
+      ],
+      "size_um": [
+        20.0,
+        20.0
+      ]
+    },
+    {
+      "name": "pgood",
+      "layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "bbox_um": [
+        160.0,
+        1046.956,
+        20.0,
+        20.0
+      ],
+      "size_um": [
+        20.0,
+        20.0
+      ]
+    }
+  ],
+  "tiles": [
+    {
+      "cell": "XCA",
+      "bbox_um": [
+        0.0,
+        731.356,
+        338.0,
+        295.6
+      ]
+    },
+    {
+      "cell": "XCB",
+      "bbox_um": [
+        338.02,
+        731.356,
+        338.0,
+        295.6
+      ]
+    },
+    {
+      "cell": "XCO",
+      "bbox_um": [
+        0.0,
+        0.0,
+        465.2,
+        422.8
+      ]
+    },
+    {
+      "cell": "XCORE",
+      "bbox_um": [
+        0.0,
+        422.82,
+        700.6,
+        308.516
+      ]
+    }
+  ],
+  "hierarchy": {
+    "cells": 185,
+    "instances": 713,
+    "drawn_shapes": 16020
+  },
+  "devices": {
+    "cap_mim_2f0_m4m5_noshield": {
+      "instances": 11,
+      "units": 246
+    },
+    "nfet_03v3": {
+      "instances": 16,
+      "units": 82
+    },
+    "nfet_06v0": {
+      "instances": 7,
+      "units": 64
+    },
+    "pfet_03v3": {
+      "instances": 20,
+      "units": 125
+    },
+    "pfet_06v0": {
+      "instances": 6,
+      "units": 24
+    },
+    "pnp_05p00x05p00": {
+      "instances": 10,
+      "units": 10
+    },
+    "ppolyf_u_1k": {
+      "instances": 7,
+      "units": 7
+    },
+    "ppolyf_u_1k_6p0": {
+      "instances": 6,
+      "units": 6
+    }
+  },
+  "unit_pcells": [
+    {
+      "cell": "PPOLYF_U_1K_W1_L10",
+      "model": "ppolyf_u_1k",
+      "pcell": "draw_ppolyf_u_res",
+      "params": {
+        "l": 10.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.89,
+        -0.3,
+        3.7,
+        10.6
+      ]
+    },
+    {
+      "cell": "PFET_03V3_W60_L2",
+      "model": "pfet_03v3",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 2.0,
+        "w": 60.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 2,
+      "outline_um": [
+        -0.92,
+        -0.43,
+        4.23,
+        60.86
+      ]
+    },
+    {
+      "cell": "NFET_03V3_W30_L2",
+      "model": "nfet_03v3",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 2.0,
+        "w": 30.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 2,
+      "outline_um": [
+        -0.92,
+        -0.23,
+        3.96,
+        30.46
+      ]
+    },
+    {
+      "cell": "PFET_03V3_W8_L1",
+      "model": "pfet_03v3",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 1.0,
+        "w": 8.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -0.92,
+        -0.43,
+        3.23,
+        8.86
+      ]
+    },
+    {
+      "cell": "NFET_03V3_W8_L1",
+      "model": "nfet_03v3",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 1.0,
+        "w": 8.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -0.92,
+        -0.23,
+        2.96,
+        8.46
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L700",
+      "model": "ppolyf_u_1k",
+      "pcell": "draw_ppolyf_u_res",
+      "params": {
+        "l": 700.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.89,
+        -0.3,
+        3.7,
+        700.6
+      ]
+    },
+    {
+      "cell": "PFET_03V3_W8_L2",
+      "model": "pfet_03v3",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 2.0,
+        "w": 8.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 3,
+      "outline_um": [
+        -0.92,
+        -0.43,
+        4.23,
+        8.86
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L5",
+      "model": "ppolyf_u_1k",
+      "pcell": "draw_ppolyf_u_res",
+      "params": {
+        "l": 5.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.89,
+        -0.3,
+        3.7,
+        5.6
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L48",
+      "model": "ppolyf_u_1k",
+      "pcell": "draw_ppolyf_u_res",
+      "params": {
+        "l": 48.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.89,
+        -0.3,
+        3.7,
+        48.6
+      ]
+    },
+    {
+      "cell": "PNP_05P00X05P00",
+      "model": "pnp_05p00x05p00",
+      "pcell": "draw_bjt",
+      "params": {
+        "device_name": "pnp_05p00x05p00"
+      },
+      "instances": 10,
+      "outline_um": [
+        0.06,
+        0.06,
+        8.28,
+        8.28
+      ]
+    },
+    {
+      "cell": "MIM_MIM_B_W40_L40",
+      "model": "cap_mim_2f0_m4m5_noshield",
+      "pcell": "draw_cap_mim",
+      "params": {
+        "l": 40.0,
+        "w": 40.0,
+        "mim_option": "MIM-B",
+        "metal_level": "M5"
+      },
+      "instances": 241,
+      "outline_um": [
+        -0.6,
+        -0.6,
+        41.2,
+        41.2
+      ]
+    },
+    {
+      "cell": "MIM_MIM_B_W26_L26",
+      "model": "cap_mim_2f0_m4m5_noshield",
+      "pcell": "draw_cap_mim",
+      "params": {
+        "l": 26.0,
+        "w": 26.0,
+        "mim_option": "MIM-B",
+        "metal_level": "M5"
+      },
+      "instances": 1,
+      "outline_um": [
+        -0.6,
+        -0.6,
+        27.2,
+        27.2
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L14",
+      "model": "ppolyf_u_1k_6p0",
+      "pcell": "draw_ppolyf_u_high_Rs_res",
+      "params": {
+        "l": 14.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false,
+        "volt": "5/6V"
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.78,
+        -0.4,
+        3.82,
+        14.8
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L10",
+      "model": "ppolyf_u_1k_6p0",
+      "pcell": "draw_ppolyf_u_high_Rs_res",
+      "params": {
+        "l": 10.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false,
+        "volt": "5/6V"
+      },
+      "instances": 2,
+      "outline_um": [
+        -1.78,
+        -0.4,
+        3.82,
+        10.8
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L1P25",
+      "model": "ppolyf_u_1k",
+      "pcell": "draw_ppolyf_u_res",
+      "params": {
+        "l": 1.25,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.89,
+        -0.3,
+        3.7,
+        1.85
+      ]
+    },
+    {
+      "cell": "NFET_03V3_W36_L1",
+      "model": "nfet_03v3",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 1.0,
+        "w": 36.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 4,
+      "outline_um": [
+        -0.92,
+        -0.23,
+        2.96,
+        36.46
+      ]
+    },
+    {
+      "cell": "PFET_03V3_W60_L1",
+      "model": "pfet_03v3",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 1.0,
+        "w": 60.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 4,
+      "outline_um": [
+        -0.92,
+        -0.43,
+        3.23,
+        60.86
+      ]
+    },
+    {
+      "cell": "PFET_03V3_W40_L0P28",
+      "model": "pfet_03v3",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 0.28,
+        "w": 40.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 40,
+      "outline_um": [
+        -0.92,
+        -0.43,
+        2.51,
+        40.86
+      ]
+    },
+    {
+      "cell": "MIM_MIM_B_W20_L20",
+      "model": "cap_mim_2f0_m4m5_noshield",
+      "pcell": "draw_cap_mim",
+      "params": {
+        "l": 20.0,
+        "w": 20.0,
+        "mim_option": "MIM-B",
+        "metal_level": "M5"
+      },
+      "instances": 1,
+      "outline_um": [
+        -0.6,
+        -0.6,
+        21.2,
+        21.2
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L31P5",
+      "model": "ppolyf_u_1k_6p0",
+      "pcell": "draw_ppolyf_u_high_Rs_res",
+      "params": {
+        "l": 31.5,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false,
+        "volt": "5/6V"
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.78,
+        -0.4,
+        3.82,
+        32.3
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L0P8",
+      "model": "ppolyf_u_1k",
+      "pcell": "draw_ppolyf_u_res",
+      "params": {
+        "l": 0.8,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.89,
+        -0.3,
+        3.7,
+        1.4
+      ]
+    },
+    {
+      "cell": "NFET_06V0_W30_L0P7",
+      "model": "nfet_06v0",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 0.7,
+        "w": 30.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "6V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 40,
+      "outline_um": [
+        -1.04,
+        -0.62,
+        2.86,
+        31.24
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L284",
+      "model": "ppolyf_u_1k_6p0",
+      "pcell": "draw_ppolyf_u_high_Rs_res",
+      "params": {
+        "l": 284.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false,
+        "volt": "5/6V"
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.78,
+        -0.4,
+        3.82,
+        284.8
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L100",
+      "model": "ppolyf_u_1k_6p0",
+      "pcell": "draw_ppolyf_u_high_Rs_res",
+      "params": {
+        "l": 100.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false,
+        "volt": "5/6V"
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.78,
+        -0.4,
+        3.82,
+        100.8
+      ]
+    },
+    {
+      "cell": "NFET_03V3_W10_L1",
+      "model": "nfet_03v3",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 1.0,
+        "w": 10.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 2,
+      "outline_um": [
+        -0.92,
+        -0.23,
+        2.96,
+        10.46
+      ]
+    },
+    {
+      "cell": "PFET_03V3_W20_L1",
+      "model": "pfet_03v3",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 1.0,
+        "w": 20.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 2,
+      "outline_um": [
+        -0.92,
+        -0.43,
+        3.23,
+        20.86
+      ]
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L60",
+      "model": "ppolyf_u_1k",
+      "pcell": "draw_ppolyf_u_res",
+      "params": {
+        "l": 60.0,
+        "w": 1.0,
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 1,
+      "outline_um": [
+        -1.89,
+        -0.3,
+        3.7,
+        60.6
+      ]
+    },
+    {
+      "cell": "NFET_03V3_W10_L0P28",
+      "model": "nfet_03v3",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 0.28,
+        "w": 10.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 73,
+      "outline_um": [
+        -0.92,
+        -0.23,
+        2.24,
+        10.46
+      ]
+    },
+    {
+      "cell": "PFET_03V3_W20_L0P28",
+      "model": "pfet_03v3",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 0.28,
+        "w": 20.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "3.3V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 73,
+      "outline_um": [
+        -0.92,
+        -0.43,
+        2.51,
+        20.86
+      ]
+    },
+    {
+      "cell": "NFET_06V0_W8_L0P7",
+      "model": "nfet_06v0",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 0.7,
+        "w": 8.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "6V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 2,
+      "outline_um": [
+        -1.04,
+        -0.62,
+        2.86,
+        9.24
+      ]
+    },
+    {
+      "cell": "PFET_06V0_W8_L0P7",
+      "model": "pfet_06v0",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 0.7,
+        "w": 8.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "6V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 4,
+      "outline_um": [
+        -1.04,
+        -0.62,
+        3.22,
+        9.24
+      ]
+    },
+    {
+      "cell": "NFET_06V0_W4_L0P7",
+      "model": "nfet_06v0",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 0.7,
+        "w": 4.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "6V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 2,
+      "outline_um": [
+        -1.04,
+        -0.62,
+        2.86,
+        5.24
+      ]
+    },
+    {
+      "cell": "MIM_MIM_B_W8_L8",
+      "model": "cap_mim_2f0_m4m5_noshield",
+      "pcell": "draw_cap_mim",
+      "params": {
+        "l": 8.0,
+        "w": 8.0,
+        "mim_option": "MIM-B",
+        "metal_level": "M5"
+      },
+      "instances": 3,
+      "outline_um": [
+        -0.6,
+        -0.6,
+        9.2,
+        9.2
+      ]
+    },
+    {
+      "cell": "NFET_06V0_W40_L0P7",
+      "model": "nfet_06v0",
+      "pcell": "draw_nfet",
+      "params": {
+        "l": 0.7,
+        "w": 40.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "6V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 20,
+      "outline_um": [
+        -1.04,
+        -0.62,
+        2.86,
+        41.24
+      ]
+    },
+    {
+      "cell": "PFET_06V0_W80_L0P7",
+      "model": "pfet_06v0",
+      "pcell": "draw_pfet",
+      "params": {
+        "l": 0.7,
+        "w": 80.0,
+        "ld": 0.44,
+        "nf": 1,
+        "grw": 0.36,
+        "bulk": "Bulk Tie",
+        "volt": "6V",
+        "deepnwell": false,
+        "pcmpgr": false
+      },
+      "instances": 20,
+      "outline_um": [
+        -1.04,
+        -0.62,
+        3.22,
+        81.24
+      ]
+    }
+  ],
+  "layer_map": [
+    {
+      "layer": 22,
+      "datatype": 0,
+      "name": "COMP",
+      "shapes": 51
+    },
+    {
+      "layer": 30,
+      "datatype": 0,
+      "name": "Poly2",
+      "shapes": 30
+    },
+    {
+      "layer": 31,
+      "datatype": 0,
+      "name": "Pplus",
+      "shapes": 49
+    },
+    {
+      "layer": 32,
+      "datatype": 0,
+      "name": "Nplus",
+      "shapes": 19
+    },
+    {
+      "layer": 33,
+      "datatype": 0,
+      "name": "Contact",
+      "shapes": 11151
+    },
+    {
+      "layer": 34,
+      "datatype": 0,
+      "name": "Metal1",
+      "shapes": 111
+    },
+    {
+      "layer": 55,
+      "datatype": 0,
+      "name": "Dualgate",
+      "shapes": 11
+    },
+    {
+      "layer": 21,
+      "datatype": 0,
+      "name": "Nwell",
+      "shapes": 10
+    },
+    {
+      "layer": 49,
+      "datatype": 0,
+      "name": "SAB",
+      "shapes": 12
+    },
+    {
+      "layer": 110,
+      "datatype": 5,
+      "name": "RES_MK",
+      "shapes": 12
+    },
+    {
+      "layer": 62,
+      "datatype": 0,
+      "name": "Resistor",
+      "shapes": 5
+    },
+    {
+      "layer": 46,
+      "datatype": 0,
+      "name": "Metal4",
+      "shapes": 4
+    },
+    {
+      "layer": 81,
+      "datatype": 0,
+      "name": "Metal5",
+      "shapes": 9
+    },
+    {
+      "layer": 41,
+      "datatype": 0,
+      "name": "Via4",
+      "shapes": 4518
+    },
+    {
+      "layer": 75,
+      "datatype": 0,
+      "name": "FuseTop",
+      "shapes": 4
+    },
+    {
+      "layer": 117,
+      "datatype": 5,
+      "name": "CAP_MK",
+      "shapes": 4
+    },
+    {
+      "layer": 117,
+      "datatype": 10,
+      "name": "MIM_L_MK",
+      "shapes": 4
+    },
+    {
+      "layer": 118,
+      "datatype": 5,
+      "name": "LVS_BJT",
+      "shapes": 1
+    },
+    {
+      "layer": 127,
+      "datatype": 5,
+      "name": "DRC_BJT",
+      "shapes": 1
+    },
+    {
+      "layer": 34,
+      "datatype": 10,
+      "name": "Metal1_Label",
+      "shapes": 9
+    },
+    {
+      "layer": 81,
+      "datatype": 10,
+      "name": "Metal5_Label",
+      "shapes": 5
+    }
+  ],
+  "undrawn": [
+    {
+      "subckt": "oscillator",
+      "line": "cr0 r0 vss {wire_c}"
+    },
+    {
+      "subckt": "oscillator",
+      "line": "cr1 r1 vss {wire_c}"
+    },
+    {
+      "subckt": "oscillator",
+      "line": "cr2 r2 vss {wire_c}"
+    },
+    {
+      "subckt": "charge_pump",
+      "line": "cpa cfa vss 1.8004p"
+    },
+    {
+      "subckt": "charge_pump",
+      "line": "cpb cfb vss 1.8004p"
+    }
+  ],
+  "inputs": {
+    "design_netlist": {
+      "path": "design/charge_pump.spice",
+      "sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5"
+    },
+    "netlist_generator": {
+      "path": "design/generate_netlist.py",
+      "sha256": "b7a7afb3b407c99ed9c9825b6c0e4376e7cdc718d027d397a3a447092623347e"
+    },
+    "layout_generator": {
+      "path": "layout/generate_layout.py",
+      "sha256": "f01db24aed37023be2e23e02c50c4c7478d4e282ae09458e747825ad6a6bd354"
+    },
+    "toolchain_pin": {
+      "path": "layout/toolchain_pin.py",
+      "sha256": "4dc8e96d312bb7bd1bb6df77d128bfff4d802738d05e476c1dcf2bc8cb9bc786"
+    },
+    "layout_toolchain": {
+      "path": "layout/toolchain.json",
+      "sha256": "45fa07cd2eedb5f402a9ba8128981d35def1890552042201c764480fbced467e"
+    }
+  },
+  "environment": {
+    "klt": {
+      "version": "0.9.2",
+      "git_commit": "046ba74652fc096bd97071fc3237f7159dd40183"
+    },
+    "klayout": "0.30.14",
+    "pdk": {
+      "variant": "gf180mcuD",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "has_pcell_library": true,
+      "pcell_library": "libs.tech/klayout/tech/pymacros/klayout_api_cells",
+      "pcell_library_sha256": "cd4455acca2a6185bad8c03553dbb6484bd31ad06c2811364b68a8090a65b521"
+    }
+  },
+  "claims": {
+    "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
+    "connectivity": "none: devices are placed, not routed; no interconnect, guard ring, fill or well tie beyond each PCell's own is drawn",
+    "drc": "not run on this stream (#55)",
+    "lvs": "not run on this stream (#56)",
+    "refused_pcells": {
+      "nfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)",
+      "pfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)"
+    }
+  }
+}
