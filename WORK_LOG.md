@@ -10,6 +10,10 @@ _None yet._
 
 ### 2026-11-30
 
+- **PR #112**: refactor(sim): derive the clock-cap terminal inventory from the shared harness walker
+- **Issue #107** (closed): Consolidate clock-cap-screen's terminal inventory into harness/terminal_stress
+- **PR #109**: feat(sim): screen the reverse PNP emitter-base polarity in active-regulation
+- **Issue #105** (closed): Screen the reverse PNP emitter-base polarity in active-regulation with superseding records
 - **PR #108**: feat(layout): generate the selected charge-pump placement as a pinned, reproducible GDS bound in T1 item 2
 - **PR #106**: refactor(sim): consolidate the terminal-stress inventory into the harness
 - **PR #104**: refactor(sim): route topology-compare through the shared ngspice helpers
