@@ -144,6 +144,17 @@ Disclosed, not implied clean:
   supplies take part in the ordinary compare, which is why they are asserted
   by name above; this is not a rail or well-tie continuity check (#61, #113).
 - **Parasitics.** Not extracted and not in the reference (above).
+- **One parser behind both inputs.** The reference side is written by
+  `run_lvs.py` with the layout generator's own parser and model map
+  (`generate_layout.parse`, `.evaluate`, `.MODELS`), the code that drew
+  `charge_pump.gds` from the same `design/charge_pump.spice`. The extraction
+  is independent of the reference (above), but the geometry and the reference
+  descend from one reading of the netlist: the compare shows the shapes
+  implement what `generate_layout` read the design to mean, and a parse- or
+  model-mapping-level misreading of the design is drawn into the layout and
+  written into the reference alike, invisible to this compare. `sim/` runs the
+  same netlist through ngspice, an independent parser: that is the partial
+  mitigation, the simulation harness's coverage and not this LVS's.
 
 ## klt 0.9.2 limits the runner works around
 
