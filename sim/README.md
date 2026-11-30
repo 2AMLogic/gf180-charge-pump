@@ -1,9 +1,11 @@
 # sim
 
 Testbenches and PVT corner results (ngspice). `harness/` is the generic
-sim-harness-core (see `harness/README.md`) plus `harness/pump_evidence.py`
-and `harness/ngspice_screen.py`, the ngspice preflight, runner and parser the
-two screen experiments share.
+sim-harness-core (see `harness/README.md`) plus `harness/pump_evidence.py`,
+`harness/ngspice_screen.py`, the ngspice preflight, runner and parser the
+two screen experiments share, and `harness/terminal_stress.py`, the one
+hierarchical device-terminal inventory and terminal-pair screen behind the
+active-regulation and topology-compare stress accounting.
 
 ## Bench index
 

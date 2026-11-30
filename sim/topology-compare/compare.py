@@ -49,6 +49,7 @@ ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
 from harness import pdk
 from harness.strict_json import no_duplicate_keys
+from harness.terminal_stress import TERMINALS, TerminalPairs
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump.spice"
 RECORD = HERE / "records" / "comparison.json"
@@ -104,8 +105,6 @@ SHORT_TIMELINE = {
 #: comparator, slow enough that its delay moves the trip points by < 5 mV.
 PGOOD_TIMELINE = {"tstop_s": 4.6e-3, "ramp_s": (0.5e-3, 2.5e-3, 2.6e-3, 4.6e-3), "peak_v": 6.0,
                   "step_s": 0.5e-6}
-TERMINALS = (("gs", 1, 2), ("gd", 1, 0), ("gb", 1, 3), ("ds", 0, 2), ("db", 0, 3), ("sb", 2, 3))
-MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0")
 FORWARD_METRICS = ("db_forward", "sb_forward")
 CURRENT_KEYS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a")
 
@@ -262,7 +261,7 @@ def header(candidate, point, variant):
 def build_pgood_deck(point):
     """The PGOOD comparator under a slow VOUT ramp: rising and falling DC thresholds."""
     dut = ["xref vdd ref 0 bandgap", "xdrv vdd ref vr 0 regdriver", "xpg ref vr out pgood 0 pgood"]
-    pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut))
+    pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut), reverse_pnp=True)
     t = PGOOD_TIMELINE
     up0, up1, down0, down1 = t["ramp_s"]
     stimulus = [f"vinput vdd 0 {point.vin:g}",
@@ -308,7 +307,7 @@ def build_deck(candidate, point, variant=None, timeline=None):
             core = [line for line in core if line != SHUNT_LINE]
     soft = " vsoft" if variant == "soft_start" else ""
     dut = core + [f"xdut vdd 0 en out pgood{soft} {top}"]
-    pairs = TerminalPairs.of(design, "\n".join(extra + dut))
+    pairs = TerminalPairs.of(design, "\n".join(extra + dut), reverse_pnp=True)
     vdd = f"{point.vin:g}"
     if variant == "en_low":
         stimulus = [f"vinput vdd 0 {vdd}", "ven en 0 0", "iload out 0 0"]
@@ -381,131 +380,45 @@ def build_deck(candidate, point, variant=None, timeline=None):
 # --------------------------------------------------------------- stress screen
 
 
-def inventory(*texts):
-    """Resolve every hierarchical primitive terminal that ngspice simulates."""
-    blocks, ports = {"": []}, {}
-    current = ""
-    for text in texts:
-        for raw in text.lower().splitlines():
-            tokens = raw.split()
-            if not tokens or tokens[0].startswith("*"):
-                continue
-            if tokens[0] == ".control":
-                break
-            if tokens[0] == ".subckt":
-                current = tokens[1]
-                if current in blocks:
-                    raise ValueError(f"Duplicate subcircuit {current}")
-                ports[current] = tokens[2:tokens.index("params:") if "params:" in tokens else None]
-                blocks[current] = []
-            elif tokens[0] == ".ends":
-                current = ""
-            elif tokens[0].startswith("x"):
-                end = next((i for i, word in enumerate(tokens) if "=" in word), len(tokens))
-                blocks[current].append((tokens[0], tokens[end - 1], tokens[1:end - 1]))
-    mos, caps, bipolar = {}, {}, {}
+def stress(pairs, result):
+    """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
+    extrema = pairs.extrema(result)
 
-    def walk(block, prefix, mapping):
-        for name, model, nets in blocks[block]:
-            instance = prefix + name
-            actual = [mapping.get(n, "0" if n == "0" else prefix + n) for n in nets]
-            if model in blocks:
-                if len(ports[model]) != len(actual):
-                    raise ValueError(f"Port-count mismatch on {instance}")
-                walk(model, instance + ".", dict(zip(ports[model], actual)))
-            elif model in MOS_MODELS:
-                mos[instance] = (model, actual)
-            elif model.startswith("cap_mim_"):
-                caps[instance] = actual
-            elif model.startswith("pnp_"):
-                bipolar[instance] = actual
-            elif not model.startswith("ppolyf_"):
-                raise ValueError(f"Unclassified device {model} on {instance}")
+    def span(a, b):
+        return (0.0, 0.0) if a == b else extrema[a, b]
 
-    walk("", "", {})
-    return mos, caps, bipolar
-
-
-def voltage(node):
-    return "0" if node == "0" else "v(" + node + ")"
-
-
-@dataclass(frozen=True)
-class TerminalPairs:
-    """The terminal pairs of one deck and how a run reports their extrema."""
-
-    devices: dict
-    caps: dict
-    bipolar: dict
-    pairs: tuple
-
-    @classmethod
-    def of(cls, *texts):
-        devices, caps, bipolar = inventory(*texts)
-        pairs = set()
-        for _, nets in devices.values():
-            pairs.update((nets[a], nets[b]) for _, a, b in TERMINALS)
-        pairs.update(tuple(nets) for nets in caps.values())
-        pairs.update(pair for nets in bipolar.values() for pair in ((nets[2], nets[1]), (nets[1], nets[2])))
-        return cls(devices, caps, bipolar, tuple(sorted((a, b) for a, b in pairs if a != b)))
-
-    @property
-    def keys(self):
-        return {f"pair{i}_{op}" for i in range(len(self.pairs)) for op in ("min", "max")}
-
-    @property
-    def nodes(self):
-        return sorted({n for pair in self.pairs for n in pair if n != "0"})
-
-    @property
-    def lines(self):
-        lines = []
-        for i, (a, b) in enumerate(self.pairs):
-            lines.append(f"let delta_v = {voltage(a)} - {voltage(b)}")
-            for op in ("min", "max"):
-                lines += [f"let pair{i}_{op} = vec{op}(delta_v)", f"print pair{i}_{op}"]
-        return lines
-
-    def stress(self, result):
-        """Remove the printed extrema and group them by device family."""
-        extrema = {pair: tuple(result.pop(f"pair{i}_{op}") for op in ("min", "max"))
-                   for i, pair in enumerate(self.pairs)}
-
-        def span(a, b):
-            return (0.0, 0.0) if a == b else extrema[a, b]
-
-        families, exceedances = {"03v3": {}, "06v0": {}}, []
-        for instance, (model, nets) in sorted(self.devices.items()):
-            family = model[5:]
-            for label, a, b in TERMINALS:
-                lo, hi = span(nets[a], nets[b])
-                metrics = {label: max(abs(lo), abs(hi))}
-                if label in ("db", "sb"):
-                    metrics[label + "_forward"] = hi if model.startswith("p") else -lo
-                for metric, value in metrics.items():
-                    bound = S6["forward"] if metric in FORWARD_METRICS else S6[family]
-                    group = families[family]
-                    if metric not in group or value > group[metric][0]:
-                        group[metric] = [value, instance]
-                    if value > bound:
-                        exceedances.append({"instance": instance, "model": model, "metric": metric,
-                                            "value_v": value, "bound_v": bound})
-        mims = {name: max(abs(x) for x in span(*nets)) for name, nets in self.caps.items()}
-        pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
-                for name, nets in self.bipolar.items()}
-        max_mim = max((v, k) for k, v in mims.items())
-        max_pnp = max((v[0], k) for k, v in pnps.items())
-        max_pnp_rev = max((v[1], k) for k, v in pnps.items())
-        for name, value in mims.items():
-            if value > S6["mim"]:
-                exceedances.append({"instance": name, "model": MIM, "metric": "plate",
-                                    "value_v": value, "bound_v": S6["mim"]})
-        if max_pnp_rev[0] > S6["pnp_reverse"]:
-            exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
-                                "metric": "eb_reverse", "value_v": max_pnp_rev[0],
-                                "bound_v": S6["pnp_reverse"]})
-        return {"mos_v": families, "max_mim_v": list(max_mim), "max_pnp_eb_v": list(max_pnp),
-                "max_pnp_be_v": list(max_pnp_rev), "exceedances": exceedances}
+    families, exceedances = {"03v3": {}, "06v0": {}}, []
+    for instance, (model, nets) in sorted(pairs.devices.items()):
+        family = model[5:]
+        for label, a, b in TERMINALS:
+            lo, hi = span(nets[a], nets[b])
+            metrics = {label: max(abs(lo), abs(hi))}
+            if label in ("db", "sb"):
+                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
+            for metric, value in metrics.items():
+                bound = S6["forward"] if metric in FORWARD_METRICS else S6[family]
+                group = families[family]
+                if metric not in group or value > group[metric][0]:
+                    group[metric] = [value, instance]
+                if value > bound:
+                    exceedances.append({"instance": instance, "model": model, "metric": metric,
+                                        "value_v": value, "bound_v": bound})
+    mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
+    pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
+            for name, nets in pairs.bipolar.items()}
+    max_mim = max((v, k) for k, v in mims.items())
+    max_pnp = max((v[0], k) for k, v in pnps.items())
+    max_pnp_rev = max((v[1], k) for k, v in pnps.items())
+    for name, value in mims.items():
+        if value > S6["mim"]:
+            exceedances.append({"instance": name, "model": MIM, "metric": "plate",
+                                "value_v": value, "bound_v": S6["mim"]})
+    if max_pnp_rev[0] > S6["pnp_reverse"]:
+        exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
+                            "metric": "eb_reverse", "value_v": max_pnp_rev[0],
+                            "bound_v": S6["pnp_reverse"]})
+    return {"mos_v": families, "max_mim_v": list(max_mim), "max_pnp_eb_v": list(max_pnp),
+            "max_pnp_be_v": list(max_pnp_rev), "exceedances": exceedances}
 
 
 # -------------------------------------------------------------------- results
@@ -589,7 +502,7 @@ def make_record(unit_id, point, measurements, pairs, timeline, deck_sha256=None)
     candidate, sentinel, variant = parse_unit(unit_id)
     record = {"id": unit_id, "candidate": candidate, "sentinel": sentinel, "variant": variant,
               "point": point.key(), "deck_sha256": deck_sha256,
-              "measurements": measurements, **pairs.stress(measurements)}
+              "measurements": measurements, **stress(pairs, measurements)}
     record["derived"] = derive(record, timeline)
     return record
 

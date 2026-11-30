@@ -10,8 +10,8 @@ from pathlib import Path
 import tempfile
 
 from screen import (MIM, MODEL_SHA, MOS, ORIGINAL, REGULATORS, TEMPS, VINS, Point,
-                    TerminalPairs, header, integrated, preflight, read_measurements, replace_once,
-                    run_spice, voltage)
+                    TerminalPairs, grouped_stress, header, integrated, preflight, read_measurements,
+                    replace_once, run_spice, voltage)
 
 PILOT = (Point("typical", "typical", "typical", "typical", 25, 3.30),
          Point("ss", "ff", "ss", "ss", 125, 2.97),
@@ -29,7 +29,7 @@ def deck(point, fixture, models):
                     "\nsreset out sense control 0 reset_fixture\nvzero sense 0 0"
                     "\n.model reset_fixture SW(Ron=0.01 Roff=1e15 Vt=0 Vh=0)")
         signals.append("i(vzero)")
-    pairs = TerminalPairs.of(circuit)
+    pairs = TerminalPairs.of(REGULATORS.read_text(), circuit, reverse_pnp=False)
     saved = sorted(set(pairs.nodes) | {"en", "vin", "out", "ref", "clk", "clkb"})
     commands = [".control", "set numdgt=10", "set wr_singlescale",
                 "save " + " ".join(voltage(n) for n in saved) + (" i(vzero)" if fixture else ""),
@@ -133,7 +133,7 @@ def main():
                 trace.unlink(missing_ok=True)
                 log.write_text(run_spice(source, dest, engine))
             return {**summarize(point, fixture, trace),
-                    **pairs.stress(read_measurements(log.read_text(), pairs.keys))}
+                    **grouped_stress(pairs, read_measurements(log.read_text(), pairs.keys))}
 
         with ThreadPoolExecutor(args.jobs) as pool:
             rows = list(pool.map(measure, cases))

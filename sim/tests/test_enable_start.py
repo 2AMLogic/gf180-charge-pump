@@ -102,12 +102,14 @@ class EnableStartTests(unittest.TestCase):
     def test_deck_screens_every_terminal_pair_and_keeps_the_trace_columns(self):
         bench = cold_start()
         point = bench["PILOT"][0]
-        pairs = bench["TerminalPairs"].of(bench["integrated"]()).pairs
+        pairs = bench["TerminalPairs"].of(
+            bench["REGULATORS"].read_text(), bench["integrated"](), reverse_pnp=False
+        ).pairs
         for fixture in (True, False):
             with self.subTest(fixture=fixture):
                 source, screened = bench["deck"](point, fixture, "/pdk")
                 circuit, control = source.split("\n.control\n")
-                self.assertEqual(screened, bench["TerminalPairs"].of(circuit))
+                self.assertEqual(screened, bench["TerminalPairs"].of(circuit, reverse_pnp=False))
                 self.assertEqual(screened.pairs, pairs)
                 lines = control.splitlines()
                 saved = {token[2:-1] for token in lines[2].split()[1:] if token.startswith("v(")}

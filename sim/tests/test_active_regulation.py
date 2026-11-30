@@ -13,6 +13,9 @@ from unittest.mock import patch
 import unittest
 
 HERE = Path(__file__).resolve().parents[1] / "active-regulation"
+sys.path.insert(0, str(HERE.parent))
+from harness import terminal_stress  # noqa: E402
+
 TOOLS_NGSPICE = "/tools/ngspice"
 BANNER_46 = "** ngspice-46 : Circuit level simulation program\n"
 
@@ -76,7 +79,9 @@ class ActiveRegulation(unittest.TestCase):
 
     def test_transient_deck_saves_and_prints_every_terminal_pair(self):
         producer = runpy.run_path(str(HERE / "screen.py"))
-        pairs = producer["TerminalPairs"].of(producer["integrated"]())
+        pairs = producer["TerminalPairs"].of(
+            producer["REGULATORS"].read_text(), producer["integrated"](), reverse_pnp=False
+        )
         decks = []
 
         def capture(deck, folder, ngspice):
@@ -157,7 +162,9 @@ class ActiveRegulation(unittest.TestCase):
         with patch.object(sys, "path", [str(HERE), *sys.path]):
             bench = runpy.run_path(str(HERE / "host_pulses.py"))
         data = record("host-pulses")
-        pairs = bench["TerminalPairs"].of(bench["integrated"]())
+        pairs = bench["TerminalPairs"].of(
+            bench["REGULATORS"].read_text(), bench["integrated"](), reverse_pnp=False
+        )
         screen = {model: list(group) for model, group in record("smoke")["records"][0]["mos_v"].items()}
         for point, row in zip(bench["POINTS"], data["records"], strict=True):
             with self.subTest(point=row["point"]):
@@ -172,7 +179,7 @@ class ActiveRegulation(unittest.TestCase):
                     measured = bench["measure"](point, Path("/pdk"), "/ngspice", None)
                 self.assertEqual(json.loads(json.dumps(measured, allow_nan=False)), row)
                 circuit, control = decks[0].split("\n.control\n")
-                self.assertEqual(bench["TerminalPairs"].of(circuit), pairs)
+                self.assertEqual(bench["TerminalPairs"].of(circuit, reverse_pnp=False), pairs)
                 lines = control.splitlines()
                 saved = {token[2:-1] for token in lines[1].split()[1:] if token.startswith("v(")}
                 self.assertEqual(saved, set(pairs.nodes) | {"out", "vin"})
@@ -215,8 +222,8 @@ class ActiveRegulation(unittest.TestCase):
         self.assertNotIn("vdriver vr 0", netlist)
         self.assertIn("xref vin ref bandgap", netlist)
         self.assertIn("xdrv vin ref drv regdriver", netlist)
-        mos, caps, bipolars = producer["inventory"](
-            producer["REGULATORS"].read_text() + netlist
+        mos, caps, bipolars = terminal_stress.inventory(
+            producer["REGULATORS"].read_text(), netlist
         )
         self.assertEqual(len(bipolars), 10)
         self.assertIn("xsh.xclamp.xt", mos)
