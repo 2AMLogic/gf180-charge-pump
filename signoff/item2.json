@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 2,
+  "description": "Selected charge-pump block layout (#54): the committed GDSII stream layout/charge_pump.gds, placed from design/charge_pump.spice (#53) by layout/generate_layout.py. The declared check regenerates the stream and its record in memory under the pinned layout toolchain (layout/toolchain.json) and exits non-zero on any byte drift. This attests that a readable, reproducible stream exists and is bound by hash. It is a device placement only: nothing is routed, and DRC (#55) and LVS (#56) have not run on it, so it supports no area, density, connectivity or DRC-clean claim.",
+  "checks": [
+    {
+      "name": "layout stream and record regenerate byte-identically under the pinned toolchain",
+      "argv": [
+        "python3",
+        "layout/generate_layout.py",
+        "--check"
+      ],
+      "timeout_s": 600
+    }
+  ]
+}

@@ -307,11 +307,12 @@ def resolve_pdk(pins: dict, klt: tuple[str, ...] = KLT) -> tuple[dict | None, li
     code, out, err = _run([*argv, "--format", "json"])
     if code == 6:
         try:
-            found = json.loads(out).get("version")
+            report = json.loads(out)
         except ValueError:
-            found = "unknown"
-        return None, [
-            Drift(tool="pdk", pinned=stamp, found=str(found or "unknown"),
+            report = None
+        found = (report or {}).get("version") or "unknown"
+        return report, [
+            Drift(tool="pdk", pinned=stamp, found=str(found),
                   detail="`klt pdk find` resolved a different PDK revision than the pin")
         ]
     if code != 0:
@@ -344,10 +345,13 @@ def require_pinned(klt: tuple[str, ...] = KLT) -> tuple[dict, dict]:
         klayout_version = klayout.__version__
     except ImportError:
         klayout_version = ""
-    pdk_report, drifts = resolve_pdk(pins, klt)
+    pdk_report, pdk_drifts = resolve_pdk(pins, klt)
+    # A PDK drift is reported once: by resolve_pdk when the resolve itself
+    # refused (it names the revision it found), otherwise by check().
     drifts = [
-        *check(version, help_text, identity, klayout_version, (pdk_report or {}).get("version", ""), pins),
-        *drifts,
+        *(d for d in check(version, help_text, identity, klayout_version, (pdk_report or {}).get("version", ""), pins)
+          if not (d.tool == "pdk" and pdk_drifts)),
+        *pdk_drifts,
     ]
     if drifts:
         raise ToolchainDrift(format_drifts(drifts, pins))

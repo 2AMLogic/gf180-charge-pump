@@ -1099,11 +1099,11 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "c7f3f64b5ee648daa81b7e5504e7884ca19a5d2a526da78d41b8cfd025c9eb14"
+      "sha256": "f01db24aed37023be2e23e02c50c4c7478d4e282ae09458e747825ad6a6bd354"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
-      "sha256": "b9382dfd24366179b8715d4a53b8a6917f713d856eb7ea562d39bc64c7d1227d"
+      "sha256": "4dc8e96d312bb7bd1bb6df77d128bfff4d802738d05e476c1dcf2bc8cb9bc786"
     },
     "layout_toolchain": {
       "path": "layout/toolchain.json",

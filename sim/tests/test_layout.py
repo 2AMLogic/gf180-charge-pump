@@ -1,0 +1,491 @@
+"""Selected charge-pump layout stream: pin set, record binding, regeneration and the toolchain pin guard (issue #54).
+
+Pure Python for the pin set, the record and the toolchain guard (a stand-in
+``klt`` answers the guard, so nothing here skips). The regeneration tests need
+the pinned ``klayout`` package and ``klt``: they skip without them and fail
+under ``REQUIRE_SIM=1`` (CI), like the simulator-gated tests.
+"""
+
+import functools
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+SIM = ROOT / "sim"
+LAYOUT = ROOT / "layout"
+DESIGN = ROOT / "design"
+sys.path.insert(0, str(SIM))
+sys.path.insert(0, str(LAYOUT))
+import generate_layout  # noqa: E402
+import toolchain_pin  # noqa: E402
+from harness import simgate  # noqa: E402
+from harness.strict_json import no_duplicate_keys  # noqa: E402
+
+GENERATOR = LAYOUT / "generate_layout.py"
+STREAM = LAYOUT / "charge_pump.gds"
+RECORD = LAYOUT / "record.json"
+PINS = LAYOUT / "toolchain.json"
+NETLIST = DESIGN / "charge_pump.spice"
+REQUIREMENTS = ROOT / "signoff/requirements.txt"
+INTERFACE = ["vdd", "vss", "en", "vout", "pgood"]
+COMMIT = "046ba74652fc096bd97071fc3237f7159dd40183"
+OTHER_COMMIT = "f" * 40
+PDK_STAMP = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+OTHER_PDK = "open_pdks " + "0" * 40
+PARASITICS = {
+    ("oscillator", "cr0 r0 vss {wire_c}"),
+    ("oscillator", "cr1 r1 vss {wire_c}"),
+    ("oscillator", "cr2 r2 vss {wire_c}"),
+    ("charge_pump", "cpa cfa vss 1.8004p"),
+    ("charge_pump", "cpb cfb vss 1.8004p"),
+}
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def record():
+    return json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys)
+
+
+def netlist_pins():
+    match = re.search(r"(?m)^\.subckt charge_pump (.+)$", NETLIST.read_text())
+    return match.group(1).split()
+
+
+def requirement(name):
+    matches = re.findall(r"(?m)^%s==(.+)$" % re.escape(name), REQUIREMENTS.read_text())
+    assert len(matches) == 1, matches
+    return matches[0]
+
+
+def run_generator(*argv, generator=GENERATOR, cwd=ROOT, env=None):
+    return subprocess.run([sys.executable, str(generator), *argv], cwd=cwd, env=env,
+                          capture_output=True, text=True, check=False)
+
+
+def copy_tree(temp):
+    """A clean-checkout copy of everything the generator reads."""
+    for folder in ("layout", "design", "sim/harness"):
+        shutil.copytree(ROOT / folder, Path(temp) / folder, ignore=shutil.ignore_patterns("__pycache__"))
+    return Path(temp)
+
+
+def fake_klt(folder, version="0.9.2", commands=("drc", "pdk", "signoff"), identity=None, pdk=PDK_STAMP, pdk_exit=0):
+    """A stand-in ``klt`` (a Python script, plus a ``bin/klt`` wrapper) answering the guard's four calls."""
+    identity = IDENTITY if identity is None else identity
+    script = Path(folder) / "fake_klt.py"
+    script.write_text(f'''
+import json, sys
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("klt {version}")
+elif args == ["--help"]:
+    print("usage: klt [-h]")
+    for name in {commands!r}:
+        print("  " + name.ljust(8) + " summary")
+elif args[:2] == ["version", "--format"]:
+    print(json.dumps({identity!r}))
+elif args[:2] == ["pdk", "find"]:
+    print(json.dumps({{"root": "/pdk", "variant": "gf180mcuD", "version": {pdk!r}, "has_pcell_library": True}}))
+    sys.exit({pdk_exit})
+else:
+    sys.exit(2)
+''')
+    bindir = Path(folder) / "bin"
+    bindir.mkdir(exist_ok=True)
+    wrapper = bindir / "klt"
+    wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
+    wrapper.chmod(0o755)
+    return script
+
+
+def _can_generate():
+    return importlib.util.find_spec("klayout") is not None and shutil.which("klt") is not None
+
+
+def requires_layout(can_generate):
+    """Skip without the layout toolchain; fail when REQUIRE_SIM (CI) is set."""
+
+    def decorate(fn):
+        @functools.wraps(fn)
+        def wrapper(self, *args, **kwargs):
+            if not can_generate():
+                if simgate.require_sim_enabled():
+                    self.fail("REQUIRE_SIM is set but the layout toolchain is unavailable: needs klayout and klt")
+                raise unittest.SkipTest("needs klayout and klt")
+            return fn(self, *args, **kwargs)
+
+        return wrapper
+
+    return decorate
+
+
+def flattened():
+    root, devices, interface, undrawn = generate_layout.flatten(NETLIST.read_text())
+    units = {}
+    for device in devices:
+        units[device.model] = units.get(device.model, 0) + device.m
+    return root, devices, list(interface), undrawn, units
+
+
+class PinSet(unittest.TestCase):
+    def test_record_pins_are_the_design_interface(self):
+        data = record()
+        self.assertEqual(netlist_pins(), INTERFACE)
+        self.assertEqual(data["interface"]["subckt"], "charge_pump")
+        self.assertEqual(data["interface"]["pins"], INTERFACE)
+        self.assertEqual([pin["name"] for pin in data["pins"]], INTERFACE)
+        self.assertTrue({"vdd", "vss"} <= set(data["interface"]["pins"]))
+        for pin in data["pins"]:
+            self.assertEqual((pin["layer"], pin["label_layer"]), ([81, 0], [81, 10]))
+            self.assertEqual(pin["size_um"], [20.0, 20.0])
+
+    def test_generator_reads_the_pins_from_the_netlist(self):
+        root, _, interface, _, _ = flattened()
+        self.assertEqual(root.cell_name, "CHARGE_PUMP")
+        self.assertEqual(interface, INTERFACE)
+
+    def test_flatten_inventory_matches_the_design(self):
+        _, devices, _, undrawn, units = flattened()
+        self.assertEqual(units["cap_mim_2f0_m4m5_noshield"], 2 * 56 + 109 + 25)
+        self.assertEqual(units["pnp_05p00x05p00"], 10)
+        self.assertEqual((units["nfet_06v0"], units["pfet_06v0"]), (64, 24))
+        self.assertEqual({(sub, line) for sub, line in undrawn}, PARASITICS)
+        self.assertNotIn("nfet_10v0_asym", units)
+        by_path = {device.path: device for device in devices}
+        switch = by_path["xcore.xn1.xm"]
+        self.assertEqual((switch.model, switch.width, switch.length, switch.m), ("nfet_06v0", 40.0, 0.7, 10))
+        start = by_path["xcore.xref.xstart.xr"]
+        self.assertEqual((start.model, start.width, start.length, start.m), ("ppolyf_u_1k", 1.0, 700.0, 1))
+
+    def test_refused_unclassified_and_malformed_devices_are_errors(self):
+        cases = {
+            "xn d g s b nfet_10v0_asym w=1u": "refused",
+            "xn d g s b nfet_99v9 w=1u l=1u": "unclassified device",
+            "xn d g s b nfet_06v0 w=1u l=1u m=2.5": "m must be a positive integer",
+            "xr a b vss poly units={wid}": "unknown parameter",
+        }
+        for line, message in cases.items():
+            with self.subTest(line=line):
+                text = (".subckt poly a b vss params: units=5 wid=1u\n"
+                        "xr a b vss ppolyf_u_1k r_width={wid} r_length={units*wid}\n.ends\n"
+                        ".subckt charge_pump vdd vss\n" + line + "\n.ends\n")
+                with self.assertRaisesRegex(generate_layout.DesignError, re.escape(message)):
+                    generate_layout.flatten(text)
+        with self.assertRaisesRegex(generate_layout.DesignError, "no .subckt charge_pump"):
+            generate_layout.flatten(".subckt poly a b vss\n.ends\n")
+        with self.assertRaisesRegex(generate_layout.DesignError, "statement outside a subcircuit"):
+            generate_layout.flatten("r1 a b 1k\n.subckt other a b\n.ends\n")
+
+    def test_spice_values_and_expressions(self):
+        evaluate = generate_layout.evaluate
+        self.assertAlmostEqual(evaluate("40u", {}), 40e-6)
+        self.assertAlmostEqual(evaluate("1.8004p", {}), 1.8004e-12)
+        self.assertAlmostEqual(evaluate("{w*0.18u}", {"w": 40e-6}), 40e-6 * 0.18e-6)
+        self.assertAlmostEqual(evaluate("{units*wid}", {"units": 31.5, "wid": 1e-6}), 31.5e-6)
+        self.assertAlmostEqual(evaluate("{2*(w+0.18u)}", {"w": 4e-6}), 2 * (4e-6 + 0.18e-6))
+        for token in ("40x", "{w+}", "{unknown*2}", "__import__('os').system('')", "w"):
+            with self.subTest(token=token), self.assertRaises(generate_layout.DesignError):
+                evaluate(token, {"w": 1e-6})
+
+
+class Record(unittest.TestCase):
+    def test_record_binds_the_committed_stream_and_its_inputs(self):
+        data = record()
+        raw = STREAM.read_bytes()
+        self.assertEqual(data["stream"]["sha256"], digest(raw))
+        self.assertEqual(data["stream"]["bytes"], len(raw))
+        self.assertEqual(data["stream"]["path"], "layout/charge_pump.gds")
+        self.assertEqual((data["cell"], data["stream"]["library"]), ("CHARGE_PUMP", "CHARGE_PUMP"))
+        self.assertEqual(data["stream"]["write_timestamps"], False)
+        self.assertEqual(set(data["inputs"]), {"design_netlist", "netlist_generator", "layout_generator",
+                                               "toolchain_pin", "layout_toolchain"})
+        for name, path in (("design_netlist", NETLIST), ("netlist_generator", DESIGN / "generate_netlist.py"),
+                           ("layout_generator", GENERATOR), ("toolchain_pin", LAYOUT / "toolchain_pin.py"),
+                           ("layout_toolchain", PINS)):
+            self.assertEqual(digest(path.read_bytes()), data["inputs"][name]["sha256"], name)
+            self.assertEqual(data["inputs"][name]["path"], path.relative_to(ROOT).as_posix())
+
+    def test_record_outline_hierarchy_and_layer_map_describe_the_design(self):
+        data = record()
+        self.assertEqual(set(data["outline_um"]), {"left", "bottom", "width", "height"})
+        self.assertEqual((data["outline_um"]["left"], data["outline_um"]["bottom"]), (0.0, 0.0))
+        self.assertGreater(data["outline_um"]["width"], 0)
+        self.assertGreater(data["outline_um"]["height"], 0)
+        self.assertEqual({tile["cell"] for tile in data["tiles"]}, {"XCORE", "XCA", "XCB", "XCO"})
+
+        def nodes(node):
+            return sum(1 + nodes(sub) for sub in node.subs)
+
+        root, devices, _, _, units = flattened()
+        unit_cells = len({(device.model, device.width, device.length) for device in devices})
+        self.assertEqual(data["hierarchy"]["cells"], 1 + nodes(root) + len(devices) + unit_cells)
+        self.assertEqual(data["hierarchy"]["instances"], nodes(root) + len(devices) + sum(units.values()))
+        self.assertEqual(len(data["unit_pcells"]), unit_cells)
+        self.assertEqual(sum(row["instances"] for row in data["unit_pcells"]), sum(units.values()))
+        self.assertEqual({model: row["units"] for model, row in data["devices"].items()}, units)
+        for model, row in data["devices"].items():
+            self.assertEqual(row["instances"], sum(1 for device in devices if device.model == model), model)
+
+        drawn = {(row["layer"], row["datatype"]) for row in data["layer_map"]}
+        self.assertTrue({(81, 0), (81, 10), (46, 0), (41, 0), (34, 0), (22, 0)} <= drawn, drawn)
+        self.assertTrue(all(row["name"] and row["shapes"] > 0 for row in data["layer_map"]), data["layer_map"])
+
+    def test_record_makes_no_area_density_or_connectivity_claim(self):
+        claims = record()["claims"]
+        self.assertTrue(claims["area"].startswith("none:"), claims["area"])
+        self.assertIn("#55", claims["area"])
+        self.assertIn("#56", claims["area"])
+        self.assertTrue(claims["connectivity"].startswith("none:"), claims["connectivity"])
+        self.assertIn("not routed", claims["connectivity"])
+        self.assertEqual(claims["drc"], "not run on this stream (#55)")
+        self.assertEqual(claims["lvs"], "not run on this stream (#56)")
+        self.assertIn("nfet_10v0_asym", claims["refused_pcells"])
+
+    def test_record_is_host_independent_and_pinned(self):
+        for needle in ("/home/", "/tmp/", "/Users/", "resolved_via", "2026-"):
+            self.assertNotIn(needle, RECORD.read_text())
+        environment = record()["environment"]
+        self.assertEqual(environment["klt"], {"version": requirement("klayout-tools"), "git_commit": COMMIT})
+        self.assertEqual(environment["klayout"], requirement("klayout"))
+        self.assertEqual(environment["pdk"]["version"], PDK_STAMP)
+        self.assertRegex(environment["pdk"]["pcell_library_sha256"], r"^[0-9a-f]{64}$")
+
+    def test_readme_and_record_agree_on_what_is_not_claimed(self):
+        text = (LAYOUT / "README.md").read_text()
+        for needle in ("Nothing is routed", "No area or density claim is made", "#55", "#56", "nfet_10v0_asym",
+                       "generate_layout.py --check", "signoff/requirements.txt"):
+            self.assertIn(needle, text)
+
+
+IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
+HELP = "usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n"
+
+
+class ToolchainPin(unittest.TestCase):
+    """layout/toolchain.json pins the toolchain; check() and require_pinned() see every drift."""
+
+    CONFORMING = dict(version_text="klt 0.9.2", help_text=HELP, identity=IDENTITY,
+                      klayout_version="0.30.14", pdk_version=PDK_STAMP)
+
+    def drifts(self, **overrides):
+        state = {**self.CONFORMING, **overrides}
+        return toolchain_pin.check(state["version_text"], state["help_text"], state["identity"],
+                                   state["klayout_version"], state["pdk_version"], toolchain_pin.load_pins())
+
+    def test_committed_pin_is_well_formed_and_agrees_with_the_other_pins(self):
+        pins = toolchain_pin.load_pins()
+        self.assertEqual(set(pins), set(toolchain_pin.PIN_KEYS))
+        self.assertEqual(pins["klt_version"], requirement("klayout-tools"))
+        self.assertEqual(pins["klayout_package_exact"], requirement("klayout"))
+        self.assertEqual(pins["klt_install"], f"git+https://github.com/2AMLogic/klayout-tools@{COMMIT}")
+        self.assertEqual(pins["klt_last_verified_commit"], COMMIT)
+        self.assertEqual(pins["pdk_version"], json.loads((SIM / "toolchain.json").read_text())["pdk_version"])
+        self.assertTrue({"drc", "pdk", "signoff"} <= set(pins["klt_required_commands"]))
+        self.assertEqual(self.drifts(), [])
+        self.assertEqual(toolchain_pin.commands_in_help(HELP), ["drc", "pdk", "signoff"])
+
+    def test_version_drift(self):
+        for version in ("klt 0.9.3.dev6074+g439a0a2c79de", "klt 0.9.1", "klt 0.9.2.post1", ""):
+            with self.subTest(version=version):
+                (drift,) = self.drifts(version_text=version)
+                self.assertEqual((drift.tool, drift.pinned, drift.found), ("klt", "0.9.2", version or "unknown"))
+                self.assertIn("floating version", drift.detail)
+        self.assertEqual(self.drifts(version_text="  klt 0.9.2\n"), [])
+
+    def test_missing_subcommand_is_drift(self):
+        (drift,) = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
+        self.assertEqual((drift.tool, drift.pinned, drift.found), ("klt", "signoff", "absent"))
+        self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")], ["drc", "pdk", "signoff"])
+
+    def test_unpinned_build_identity_is_drift(self):
+        for identity in (None, {}, {**IDENTITY, "git_commit": OTHER_COMMIT}, {**IDENTITY, "is_release": False},
+                        {**IDENTITY, "dirty": True}, "0.9.2"):
+            with self.subTest(identity=identity):
+                (drift,) = self.drifts(identity=identity)
+                self.assertEqual((drift.tool, drift.pinned), ("klt", COMMIT))
+                self.assertIn("clean release build", drift.detail)
+
+    def test_klayout_release_drift(self):
+        for version in ("0.30.13", "0.30.15", "0.31.0"):
+            with self.subTest(version=version):
+                (drift,) = self.drifts(klayout_version=version)
+                self.assertEqual((drift.tool, drift.pinned, drift.found), ("klayout", "== 0.30.14", version))
+        for version in ("", "unknown", "0.29.9"):
+            with self.subTest(version=version):
+                drifts = self.drifts(klayout_version=version)
+                self.assertEqual({d.pinned for d in drifts}, {">= 0.30", "== 0.30.14"})
+                self.assertTrue(all(d.found == (version or "unknown") for d in drifts))
+
+    def test_pdk_revision_drift(self):
+        (drift,) = self.drifts(pdk_version=OTHER_PDK)
+        self.assertEqual((drift.tool, drift.pinned, drift.found), ("pdk", PDK_STAMP, OTHER_PDK))
+        (drift,) = self.drifts(pdk_version="")
+        self.assertEqual((drift.tool, drift.found), ("pdk", "unknown"))
+
+    def test_every_drift_at_once_lists_each_tool(self):
+        drifts = self.drifts(version_text="klt 0.9.3.dev6074", help_text="", identity={}, klayout_version="", pdk_version="")
+        self.assertEqual(len(drifts), 8)
+        self.assertEqual({d.tool for d in drifts}, {"klt", "klayout", "pdk"})
+        text = toolchain_pin.format_drifts(drifts, toolchain_pin.load_pins())
+        for needle in ("layout toolchain drift", "found klt 0.9.3.dev6074", "Nothing was generated",
+                       "pip install klayout-tools==0.9.2", "pip install klayout==0.30.14",
+                       "ciel enable --pdk-family gf180mcu " + PDK_STAMP.split()[1], "klayout-tools@" + COMMIT):
+            self.assertIn(needle, text)
+
+    def test_malformed_pins_are_refused(self):
+        base = toolchain_pin.load_pins()
+        bad = {
+            "typo": {**base, "klt_verison": "0.9.2"},
+            "branch install": {**base, "klt_install": "git+https://github.com/2AMLogic/klayout-tools@main"},
+            "short commit": {**base, "klt_last_verified_commit": "046ba74"},
+            "install and commit disagree": {**base, "klt_last_verified_commit": OTHER_COMMIT},
+            "floating version": {**base, "klt_version": "0.9.3.dev6074"},
+            "empty commands": {**base, "klt_required_commands": []},
+            "duplicate commands": {**base, "klt_required_commands": ["drc", "drc"]},
+            "bare pdk hash": {**base, "pdk_version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"},
+            "non-object": [],
+        }
+        for label, pins in bad.items():
+            with self.subTest(label=label), self.assertRaises(toolchain_pin.PinsError):
+                toolchain_pin.validate_pins(pins)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "toolchain.json"
+            path.write_text(json.dumps(base)[:-1] + ', "klt_version": "0.9.2"}')
+            with self.assertRaisesRegex(toolchain_pin.PinsError, "duplicate JSON object key 'klt_version'"):
+                toolchain_pin.load_pins(Path(temp))
+            path.write_text("{not json")
+            with self.assertRaisesRegex(toolchain_pin.PinsError, "is not valid JSON"):
+                toolchain_pin.load_pins(Path(temp))
+
+    def require(self, script, klayout_version="0.30.14", pins_dir=None):
+        """require_pinned() against a stand-in klt; a fake klayout module stands in for the import."""
+        fake = types.ModuleType("klayout")
+        fake.__version__ = klayout_version
+        with patch.dict(sys.modules, {"klayout": fake}), patch.object(toolchain_pin, "HERE", pins_dir or LAYOUT):
+            return toolchain_pin.require_pinned((sys.executable, str(script)))
+
+    def test_require_pinned_accepts_the_pinned_toolchain(self):
+        with tempfile.TemporaryDirectory() as temp:
+            pins, report = self.require(fake_klt(temp))
+        self.assertEqual(pins["klt_version"], "0.9.2")
+        self.assertEqual((report["root"], report["version"]), ("/pdk", PDK_STAMP))
+
+    def test_require_pinned_fails_loudly_on_every_drift(self):
+        cases = {
+            "dev version": dict(version="0.9.3.dev6074+g439a0a2c79de", needle="floating version", listed=True),
+            "missing command": dict(commands=("drc", "pdk"), needle="does not list the required subcommand", listed=True),
+            "dirty build": dict(identity={**IDENTITY, "dirty": True}, needle="clean release build", listed=True),
+            "other pdk": dict(pdk=OTHER_PDK, pdk_exit=6, needle="resolved a different PDK revision", listed=True),
+            "pdk unusable": dict(pdk_exit=1, needle="exited 1"),
+            "no json": dict(needle="printed no JSON report"),
+        }
+        for label, case in cases.items():
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as temp:
+                script = no_json_klt(temp) if label == "no json" else fake_klt(temp, **{
+                    k: v for k, v in case.items() if k not in ("needle", "listed")})
+                with self.assertRaises(toolchain_pin.ToolchainDrift) as caught:
+                    self.require(script)
+                message = str(caught.exception)
+                self.assertIn(case["needle"], message)
+                self.assertEqual("Install the pinned tools" in message, case.get("listed", False), message)
+        with tempfile.TemporaryDirectory() as temp:
+            script = fake_klt(temp)
+            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "== 0.30.14"):
+                self.require(script, klayout_version="0.30.13")
+            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "found unknown"):
+                self.require(script, klayout_version="")
+            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "exited 2"):
+                self.require(Path(temp) / "no-such-klt")
+            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "pins nothing"):
+                self.require(script, pins_dir=Path(temp))
+
+    def test_generator_cli_fails_loudly_on_a_drifted_or_missing_pin(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = copy_tree(temp)
+            fake_klt(temp, version="0.9.3.dev6074+g439a0a2c79de", pdk=OTHER_PDK, pdk_exit=6)
+            env = {**os.environ, "PATH": str(Path(temp) / "bin") + os.pathsep + os.environ["PATH"]}
+            copied = root / "layout/generate_layout.py"
+
+            def run_copy():
+                return run_generator("--check", generator=copied, cwd=root, env=env)
+
+            drifted = run_copy()
+            self.assertEqual(drifted.returncode, 3)
+            self.assertEqual(drifted.stdout, "")
+            self.assertIn("layout toolchain drift", drifted.stderr)
+            self.assertIn("found klt 0.9.3.dev6074+g439a0a2c79de", drifted.stderr)
+            self.assertIn("pip install klayout-tools==0.9.2", drifted.stderr)
+            self.assertIn("resolved a different PDK revision than the pin", drifted.stderr)
+            self.assertEqual(drifted.stderr.count(" - pdk:"), 1, drifted.stderr)
+            (root / "layout/toolchain.json").unlink()
+            unpinned = run_copy()
+            self.assertEqual(unpinned.returncode, 3)
+            self.assertIn("pins nothing", unpinned.stderr)
+
+
+def no_json_klt(folder):
+    """A ``klt`` whose ``pdk find`` exits 0 without printing JSON."""
+    script = Path(folder) / "no_json_klt.py"
+    script.write_text(
+        "import json, sys\n"
+        "args = sys.argv[1:]\n"
+        "if args == ['--version']:\n    print('klt 0.9.2')\n"
+        "elif args[:2] == ['version', '--format']:\n    print(json.dumps(%r))\n"
+        "elif args[:2] == ['pdk', 'find']:\n    print('not json')\n" % IDENTITY
+    )
+    return script
+
+
+class Regeneration(unittest.TestCase):
+    @requires_layout(_can_generate)
+    def test_check_passes_on_the_committed_stream(self):
+        result = run_generator("--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @requires_layout(_can_generate)
+    def test_fresh_generation_matches_the_recorded_hash_and_pins(self):
+        pins, pdk_report = toolchain_pin.require_pinned()
+        data, fresh = generate_layout.generate(Path(pdk_report["root"]) / pdk_report["variant"], pins, pdk_report)
+        self.assertEqual(digest(data), record()["stream"]["sha256"])
+        self.assertEqual(data, STREAM.read_bytes())
+        self.assertEqual(fresh["interface"]["pins"], netlist_pins())
+        self.assertEqual([pin["name"] for pin in fresh["pins"]], INTERFACE)
+        self.assertEqual(generate_layout.render_record(fresh), RECORD.read_bytes())
+
+    @requires_layout(_can_generate)
+    def test_check_fails_on_a_mutated_copy(self):
+        for name in ("charge_pump.gds", "record.json"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
+                root = copy_tree(temp)
+                target = root / "layout" / name
+                target.write_bytes(target.read_bytes()[:-1] + b" ")
+                result = run_generator("--check", generator=root / "layout/generate_layout.py", cwd=root)
+                self.assertEqual(result.returncode, 3)
+                self.assertIn(f"{name}: differs", result.stderr)
+
+    @requires_layout(_can_generate)
+    def test_check_fails_when_the_stream_is_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = copy_tree(temp)
+            (root / "layout/charge_pump.gds").unlink()
+            result = run_generator("--check", generator=root / "layout/generate_layout.py", cwd=root)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("charge_pump.gds: missing", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

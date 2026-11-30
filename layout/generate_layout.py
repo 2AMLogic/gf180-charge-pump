@@ -126,6 +126,10 @@ def evaluate(token: str, scope: dict) -> float:
             raise DesignError(f"not a SPICE value: {token!r}")
         return _scale(*match.groups())
     text = _NUMBER.sub(lambda m: repr(_scale(m.group(1), m.group(2) or "")), token[1:-1])
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError as exc:
+        raise DesignError(f"unsupported expression {token}") from exc
 
     def walk(node):
         if isinstance(node, ast.Expression):
@@ -143,7 +147,7 @@ def evaluate(token: str, scope: dict) -> float:
             return -value if isinstance(node.op, ast.USub) else value
         raise DesignError(f"unsupported expression {token}")
 
-    return walk(ast.parse(text, mode="eval"))
+    return walk(tree)
 
 
 @dataclass(frozen=True)

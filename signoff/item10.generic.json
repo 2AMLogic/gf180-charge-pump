@@ -31,28 +31,28 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:fb71f413ea858686fc6b47e766ee6e50a672cef4b84426d06a188c570a8787b1"
+        "content_hash": "sha256:28060371990118bf8b1b516df6d12542700ad09365f5f6d3ba18cde610c78e32"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "signoff/README.md",
         "passed": true,
-        "content_hash": "sha256:8172a1e98aebb736adf0b6b63b468e113c45e6582f0288d77e5abcb6f764e9c8"
+        "content_hash": "sha256:005d33f089fcd35a50d7de61a2735a648263b266d6e2e93e0eae0b2928d7a2eb"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "signoff/check.sh",
         "passed": true,
-        "content_hash": "sha256:7eff30ac1314007beeb554ca384ae84bb1656a80780b57bacbb8e1a3045f6469"
+        "content_hash": "sha256:039daaadb66ff7645cbea8ce45b5f70c2cd7478474839473388eb9538cc5fbac"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "signoff/requirements.txt",
         "passed": true,
-        "content_hash": "sha256:8a7edeed028822126a351cd439ac65fe44a95adde7bdd5fff759425b262ace2e"
+        "content_hash": "sha256:e60b9bd175f0ccac2b60dc76b583daa21119f8b531278e8e046dce26d14400cc"
       },
       {
         "check": "present",
