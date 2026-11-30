@@ -207,7 +207,10 @@ def check(klt: tuple[str, ...] = KLT, report_path: Path = REPORT, control: Path 
     toolchain_pin.require_deck(pins, klt)
     if control.read_bytes() != fresh_control():
         drifts.append(f"{control}: differs from the control layout/run_drc.py draws")
-    verify(load_report(report_path), record(), pins, deck_rules(klt), control)
+    report = load_report(report_path)
+    verify(report, record(), pins, deck_rules(klt), control)
+    if report["status"] != "clean":
+        drifts.append(f"{report_path}: status {report['status']!r} with {report['violation_count']} violations, not clean")
     if check_report(klt, report_path) != 0:
         drifts.append(f"{report_path}: no longer consistent with the stream or deck it names (`klt drc --check`)")
     if rerun and not drifts:

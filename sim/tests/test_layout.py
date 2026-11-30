@@ -794,6 +794,12 @@ class DrcRunner(unittest.TestCase):
         self.report_path.write_text(self.text(self.served))
         self.assertEqual(run_drc.check(self.klt(check_exit=3), self.report_path, self.control),
                          [f"{self.report_path}: no longer consistent with the stream or deck it names (`klt drc --check`)"])
+        dirty = json.loads(self.text(self.served))
+        dirty["status"], dirty["violation_count"], dirty["rule_counts"] = "violations", 1, {"stub.rule": 1}
+        self.report_path.write_text(self.text(dirty))
+        self.assertEqual(run_drc.check(self.klt(), self.report_path, self.control),
+                         [f"{self.report_path}: status 'violations' with 1 violations, not clean"])
+        self.report_path.write_text(self.text(self.served))
         again = json.loads(self.text(self.served))
         again["coverage"]["rules_skipped"] = []
         self.assertEqual(run_drc.check(self.klt(again=again), self.report_path, self.control, rerun=True),
@@ -853,6 +859,13 @@ class Regeneration(unittest.TestCase):
                              (0, 0, 0, 0), tile)
         layout.cell("CHARGE_PUMP").shapes(layout.layer(34, 0)).insert(db.Box(0, 0, 1001, 1001))
         self.assertEqual(generate_layout.off_grid_vertices(layout), 1)
+        self.assertEqual(generate_layout.off_grid_placements(layout), 0)
+        # An off-grid instance origin leaves every shape of the parent on-grid:
+        # only the placement check can see it.
+        child = layout.create_cell("OFF_GRID_CHILD")
+        child.shapes(layout.layer(34, 0)).insert(db.Box(0, 0, 100, 100))
+        layout.cell("CHARGE_PUMP").insert(db.CellInstArray(child.cell_index(), db.Trans(3, 7)))
+        self.assertEqual(generate_layout.off_grid_placements(layout), 1)
         self.assertEqual([generate_layout.on_grid(value) for value in (731356, 8821, -2, 422.82 * 1000)], [731355, 8820, 0, 422820])
 
     @requires_layout(_can_generate)

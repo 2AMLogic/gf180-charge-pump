@@ -29,7 +29,8 @@ What the stream is, and is not (layout/record.json records the same):
   devices and are not drawn; the record lists them.
 - every placement origin sits on the 0.005 um manufacturing grid and the
   cells are spaced by ``UNIT_GAP``/``CELL_GAP``/``BLOCK_GAP``; the generator
-  refuses a stream with an off-grid vertex (#55).
+  refuses a stream with an off-grid vertex or an off-grid
+  instance origin (#55).
 - nothing is routed. There is no interconnect between devices, no guard ring,
   no fill and no well tie beyond each PCell's own. DRC (#55) runs on it
   (layout/run_drc.py; the evidence is layout/reports/drc.json); LVS (#56),
@@ -463,6 +464,20 @@ def off_grid_vertices(layout) -> int:
     return count
 
 
+def off_grid_placements(layout) -> int:
+    """How many instance origins of ``layout`` miss the manufacturing grid.
+
+    ``off_grid_vertices`` inspects each cell's own shapes only, so an off-grid
+    child origin (which moves every vertex inside the child off-grid) is
+    invisible to it; this is the placement half of the same invariant.
+    """
+    return sum(1
+               for cell in layout.each_cell()
+               for inst in cell.each_inst()
+               for trans in inst.cell_inst.each_trans()
+               if trans.disp.x % GRID or trans.disp.y % GRID)
+
+
 def layer_map(layout, pdk: Path) -> list[dict]:
     """Every drawn (layer, datatype) of ``layout`` with its name from the PDK's gf180mcu.lyp."""
     names = {}
@@ -509,6 +524,9 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
     off_grid = off_grid_vertices(builder.layout)
     if off_grid:
         raise DesignError(f"{off_grid} drawn vertices are off the {GRID * DBU:g} um manufacturing grid")
+    off_grid = off_grid_placements(builder.layout)
+    if off_grid:
+        raise DesignError(f"{off_grid} instance origins are off the {GRID * DBU:g} um manufacturing grid")
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "stream.gds"
         write_stream(builder.db, builder.layout, out)

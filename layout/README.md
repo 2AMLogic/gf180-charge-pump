@@ -86,7 +86,7 @@ in um and used them as database units, so every subcircuit cell and top-level ti
 `pplus.enclosing.comp.1` markers), and those origins put every vertex inside
 them off the manufacturing grid (the `*.ongrid.1` markers). The packer now
 converts the gaps and snaps every origin to the grid, the generator refuses
-an off-grid vertex, and the regenerated stream is clean under the deck: no
+an off-grid vertex or instance origin, and the regenerated stream is clean under the deck: no
 finding was waived, and `--waivers` is not used.
 
 ### What the deck did not check
