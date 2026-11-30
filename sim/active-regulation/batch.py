@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -35,16 +34,16 @@ import cold_start  # noqa: E402
 import host_pulses  # noqa: E402
 import screen  # noqa: E402
 sys.path.insert(0, str(SIM))
-from harness import pdk, toolchain  # noqa: E402
-from harness.ngspice_screen import digest  # noqa: E402
+from harness.ngspice_screen import (  # noqa: E402
+    NGSPICE_LIB, PDK_VARIANT, archive_unit_log, fleet_environment, load_deck_report, pdk_pin,
+    verify_pdk, write_deck_request,
+)
 from harness.strict_json import no_duplicate_keys  # noqa: E402
 from harness.terminal_stress import TerminalPairs  # noqa: E402
 
 RECORDS = HERE / "records"
 LATER = RECORDS / "reverse-pnp"
 LOGS = LATER / "logs"
-PDK_VARIANT = "gf180mcuD"
-NGSPICE_LIB = "libs.tech/ngspice"
 MODELS = f"$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}"
 TRACE = "trace.txt"
 SCREEN_SUITES = ("pvt", "mim-cross", "controls", "isolation", "smoke")
@@ -71,7 +70,7 @@ def with_trace(parse, point, fixture, pairs):
 
 
 def plan():
-    """Every unit in record order: id, suite, position, deck text, parser, declared outputs, timeout.
+    """Every unit in record order: id, suite, position, deck text, parser, inputs, outputs, timeout.
 
     The parser takes the unit's collected directory and its log, and returns
     the record row the suite's local runner would have produced.
@@ -86,14 +85,14 @@ def plan():
                 "id": f"{suite}-{position:03d}-{slug(point, *tags)}", "suite": suite, "position": position,
                 "text": text,
                 "parse": later(screen.parse, point, step_ns, ramp, variant, pairs, required, optional),
-                "outputs": [], "timeout_s": UNIT_TIMEOUT_S,
+                "inputs": [], "outputs": [], "timeout_s": UNIT_TIMEOUT_S,
             })
     for position, point in enumerate(host_pulses.POINTS):
         text, pairs, measurements = host_pulses.deck(point, MODELS)
         units.append({
             "id": f"host-pulses-{position:03d}-{slug(point)}", "suite": "host-pulses", "position": position,
             "text": text, "parse": later(host_pulses.parse, point, pairs, measurements),
-            "outputs": [], "timeout_s": LONG_TIMEOUT_S,
+            "inputs": [], "outputs": [], "timeout_s": LONG_TIMEOUT_S,
         })
     pilots = [(p, True) for p in cold_start.PILOT] + [(p, False) for p in cold_start.PILOT]
     for position, (point, fixture) in enumerate(pilots):
@@ -102,37 +101,19 @@ def plan():
             "id": f"cold-start-{position:03d}-{slug(point, 'discharged' if fixture else 'free')}",
             "suite": "cold-start", "position": position, "text": text,
             "parse": with_trace(cold_start.parse, point, fixture, pairs),
-            "outputs": [TRACE], "timeout_s": UNIT_TIMEOUT_S,
+            "inputs": [], "outputs": [TRACE], "timeout_s": UNIT_TIMEOUT_S,
         })
     return units
 
 
 def render(destination):
     """Write every deck and the ``klt sim`` deck-list request into ``destination``."""
-    destination = Path(destination)
-    decks = destination / "decks"
-    decks.mkdir(parents=True, exist_ok=True)
-    install = pdk.find_pdk(SIM)
-    if (install.variant, install.version) != (PDK_VARIANT, toolchain.load_pins(SIM)["pdk_version"]):
-        raise SystemExit(
-            f"expected {PDK_VARIANT} at the pinned open_pdks revision, found {install.provenance()}"
-        )
-    if {n: digest(install.model_lib.parent / n) for n in screen.MODEL_SHA} != screen.MODEL_SHA:
-        raise SystemExit("GF180D model hashes differ from the pinned models")
-    manifest = []
-    for u in plan():
-        (decks / f"{u['id']}.cir").write_text(u["text"])
-        manifest.append({"id": u["id"], "deck": f"decks/{u['id']}.cir", "inputs": [],
-                         "outputs": u["outputs"], "timeout_s": u["timeout_s"]})
-    request = {
-        "backend": "batch", "engine": "ngspice", "models": {"pdk": PDK_VARIANT},
-        "decks": manifest,
-        "options": {"max_workers": 4, "timeout_s": UNIT_TIMEOUT_S},
-        "batch": {"job_timeout_s": JOB_TIMEOUT_S, "capacity_wait_s": 600, "max_units_per_job": 4,
-                  "max_concurrent_jobs": MAX_CONCURRENT_JOBS},
-    }
-    (destination / "request.json").write_text(json.dumps(request, indent=2) + "\n")
-    return request
+    try:
+        verify_pdk(screen.MODEL_SHA)
+    except RuntimeError as exc:
+        raise SystemExit(str(exc))
+    return write_deck_request(destination, plan(), timeout_s=UNIT_TIMEOUT_S, job_timeout_s=JOB_TIMEOUT_S,
+                              max_concurrent_jobs=MAX_CONCURRENT_JOBS)
 
 
 def committed(suite):
@@ -194,33 +175,10 @@ def supersession(suite):
     }
 
 
-def fleet_environment(report):
-    environment = report.get("environment", {})
-    remote = environment.get("remote") or {}
-    shards = remote.get("shards") or remote.get("fleet") or ([remote] if remote.get("job_id") else [])
-    return {
-        "engine": f"ngspice-{environment.get('engine_version')}",
-        "pdk": {"variant": PDK_VARIANT, "revision": toolchain.load_pins(SIM)["pdk_version"],
-                "model_sha256": screen.MODEL_SHA,
-                "note": "model hashes verified on the submitting host; the fleet image is selected "
-                        "by models.pdk and the runner did not report its model hashes"},
-        "backend": "klt sim deck list on the batch fleet (--wait-for-capacity 600, 4 decks per job)",
-        "fleet": {
-            "provider": remote.get("provider"), "image_profile": remote.get("image_profile"),
-            "job_ids": [s.get("job_id") for s in shards if s.get("job_id")],
-            "instance_types": sorted({s.get("instance_type") for s in shards if s.get("instance_type")}),
-            "runner_klt_version": remote.get("runner_klt_version") or environment.get("klt_version"),
-            "models_lib_comparison": remote.get("models_lib_comparison"),
-        },
-    }
-
-
 def collect(run_dir):
     """Turn a completed deck-list run into one superseding record per suite; returns the suites written."""
     base = Path(run_dir)
-    report = json.loads((base / "report.json").read_text(), object_pairs_hook=no_duplicate_keys)
-    if report.get("mode") != "decks":
-        raise SystemExit("not a klt sim deck-list report")
+    report = load_deck_report(base)
     planned = {u["id"]: u for u in plan()}
     if [ran["id"] for ran in report["units"]] != list(planned):
         raise SystemExit("the report's units differ from the rendered plan")
@@ -232,11 +190,7 @@ def collect(run_dir):
             raise SystemExit(f"{ran['id']}: {ran['status']} {ran.get('diagnostics')}")
         if any(name not in ran.get("outputs", []) for name in u["outputs"]):
             raise SystemExit(f"{ran['id']}: declared outputs missing {ran.get('missing_outputs')}")
-        log = (base / ran["stdout"]).read_bytes() + (base / ran["stderr"]).read_bytes()
-        # mtime=0 keeps the archive bytes reproducible across collections
-        with open(LOGS / f"{ran['id']}.log.gz", "wb") as raw, \
-                gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
-            handle.write(log)
+        log = archive_unit_log(base, ran, LOGS)
         row = u["parse"](base / ran["id"], log.decode())
         try:
             engine = int(ran.get("engine_version"))
@@ -249,7 +203,7 @@ def collect(run_dir):
     if len(engines) != 1:
         raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")
     engine = engines.pop()
-    environment = fleet_environment(report)
+    environment = fleet_environment(report, screen.MODEL_SHA, pdk_revision=pdk_pin())
     written = []
     for suite in SUITES:
         if not rows[suite]:
