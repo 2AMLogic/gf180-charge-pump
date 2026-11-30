@@ -35,6 +35,11 @@ What the stream is, and is not (layout/record.json records the same):
   one name at every level. Nothing is routed between the four cells of
   ``CHARGE_PUMP`` or to its interface pads (#117); no supply rail, well tap,
   guard ring or fill is drawn (#115).
+- every placement origin sits on the 0.005 um manufacturing grid and the
+  cells are spaced by ``UNIT_GAP``/``CELL_GAP``/``BLOCK_GAP`` (um, converted
+  to database units); the generator refuses a stream with an off-grid vertex
+  or an off-grid instance origin (#55). DRC (#55) runs on the stream
+  (layout/run_drc.py; the evidence is layout/reports/drc.json).
 - ``nfet_10v0_asym`` is not used (CLAUDE.md); the generator refuses it.
 
 Exit codes: 0 written or verified; 2 a committed file is missing; 3 drift
@@ -89,6 +94,10 @@ PAD = (20.0, 20.0)
 PAD_PITCH = 40.0
 PAD_LAYER = (81, 0)       # Metal5
 LABEL_LAYER = (81, 10)    # Metal5/LABEL: the top cell's interface pads
+#: The gf180mcu manufacturing grid (dbu): every vertex the stream places must
+#: sit on it (the deck's *.ongrid.1 rules, #55). The PCells are drawn on it, so
+#: it holds as soon as every placement origin does.
+GRID = 5
 #: The intra-cell routing stack (gf180mcuD layer numbers from the PDK's gf180mcu.lyp).
 METAL1, VIA1, METAL2, VIA2, METAL3, VIA3, METAL4, VIA4, METAL5 = (34, 0), (35, 0), (36, 0), (38, 0), (42, 0), (40, 0), (46, 0), (41, 0), (81, 0)
 PIN_LABEL_LAYER = (34, 10)  # Metal1/LABEL: every cell's boundary pins (the gf180mcu LVS deck's label layer)
@@ -338,6 +347,16 @@ def to_dbu(value: float) -> int:
     return round(value / DBU)
 
 
+def on_grid(dbu: int) -> int:
+    """The nearest vertex of the manufacturing grid."""
+    return round(dbu / GRID) * GRID
+
+
+def gap_dbu(gap: tuple[float, float]) -> tuple[int, int]:
+    """An (x, y) gap in um as database units on the manufacturing grid."""
+    return on_grid(to_dbu(gap[0])), on_grid(to_dbu(gap[1]))
+
+
 def channel(nets: int) -> int:
     """Height (dbu) of a routing channel that carries one trunk per net."""
     return 2 * to_dbu(MARGIN) + nets * to_dbu(PITCH)
@@ -420,11 +439,11 @@ def shelves(db, items: list, pins: dict[str, list[Pin]], gap: tuple[int, int], w
         if current and x + size[0] > width:
             rows.append(Row(y, y + height, current))
             x = 0
-            y += height + gap[1]
+            y = on_grid(y + height + gap[1])
             current, height = [], 0
         trans = place_trans(db, box, x, y, turn)
         current.append(Placed(name, child, trans, [(pin.net, pin.x, pin.y) for pin in pins.get(name, [])]))
-        x += size[0] + gap[0]
+        x = on_grid(x + size[0] + gap[0])
         height = max(height, size[1])
     if current:
         rows.append(Row(y, y + height, current))
@@ -653,7 +672,7 @@ class Builder:
         mim = MODELS[device.model][0] == "mim"
         rows_n = math.ceil(math.sqrt(device.m)) if mim else math.ceil(device.m / UNITS_PER_ROW)
         per_row = rows_n if mim else math.ceil(device.m / rows_n)
-        pitch = (box.width() + to_dbu(MIM_GAP if mim else UNIT_GAP), box.height() + channel(len(names)))
+        pitch = (on_grid(box.width() + to_dbu(MIM_GAP if mim else UNIT_GAP)), on_grid(box.height() + channel(len(names))))
         shelves: dict[int, list[Placed]] = {}
         for i in range(device.m):
             x, y = (i % per_row) * pitch[0], (i // per_row) * pitch[1]
@@ -687,7 +706,9 @@ class Builder:
         children.update({d.cell_name: self.cell(self.device_cell(d)) for d in node.devices})
         top = not node.path
         nets = {pin.net for name in children for pin in self.cell_pins[name]} | set(node.nets)
-        rows = pack(self.db, children, self.cell_pins, BLOCK_GAP if top else (CELL_GAP[0], channel(len(nets))), self.rotated, top)
+        # BLOCK_GAP/CELL_GAP are um: a gap read as database units left the cells 0.005-0.02 um apart (#55).
+        gap = gap_dbu(BLOCK_GAP) if top else (gap_dbu(CELL_GAP)[0], channel(len(nets)))
+        rows = pack(self.db, children, self.cell_pins, gap, self.rotated, top)
         ports = list(zip(self.ports[node.model], node.nets, node.nets, strict=True))
 
         def build(edge: str) -> str:
@@ -785,7 +806,7 @@ class Builder:
 
     def pin_pads(self, top, pins: tuple[str, ...]) -> None:
         """One MET5 pad per interface pin along the top edge, labelled on Metal5/LABEL."""
-        y0 = top.bbox().top + to_dbu(BLOCK_GAP[1]) if top.child_instances() else 0
+        y0 = on_grid(top.bbox().top) + to_dbu(BLOCK_GAP[1]) if top.child_instances() else 0
         size = (to_dbu(PAD[0]), to_dbu(PAD[1]))
         metal, label = self.layout.layer(*PAD_LAYER), self.layout.layer(*LABEL_LAYER)
         self.pin_boxes = []
@@ -795,6 +816,38 @@ class Builder:
             top.shapes(metal).insert(box)
             top.shapes(label).insert(self.db.Text(name, box.center().x, box.center().y))
             self.pin_boxes.append((name, box))
+
+
+def off_grid_vertices(layout) -> int:
+    """How many drawn vertices of ``layout`` miss the manufacturing grid."""
+    count = 0
+    for cell in layout.each_cell():
+        for index in layout.layer_indexes():
+            for shape in cell.shapes(index).each():
+                if shape.is_box():
+                    points = (shape.box.p1, shape.box.p2)
+                elif shape.is_polygon():
+                    points = tuple(shape.polygon.each_point_hull())
+                elif shape.is_path():
+                    points = tuple(shape.path.each_point())
+                else:
+                    continue
+                count += sum(1 for point in points if point.x % GRID or point.y % GRID)
+    return count
+
+
+def off_grid_placements(layout) -> int:
+    """How many instance origins of ``layout`` miss the manufacturing grid.
+
+    ``off_grid_vertices`` inspects each cell's own shapes only, so an off-grid
+    child origin (which moves every vertex inside the child off-grid) is
+    invisible to it; this is the placement half of the same invariant.
+    """
+    return sum(1
+               for cell in layout.each_cell()
+               for inst in cell.each_inst()
+               for trans in inst.cell_inst.each_trans()
+               if trans.disp.x % GRID or trans.disp.y % GRID)
 
 
 def layer_map(layout, pdk: Path) -> list[dict]:
@@ -840,6 +893,9 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
     root, devices, interface, undrawn = flatten(NETLIST.read_text())
     builder = Builder(pdk, parse(NETLIST.read_text())[1])
     builder.build(root, interface)
+    for count, what in ((off_grid_vertices(builder.layout), "drawn vertices"), (off_grid_placements(builder.layout), "instance origins")):
+        if count:
+            raise DesignError(f"{count} {what} are off the {GRID * DBU:g} um manufacturing grid")
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "stream.gds"
         write_stream(builder.db, builder.layout, out)
@@ -948,7 +1004,8 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
                             "each port a labelled Metal1 pin on the cell boundary (record.json routing); nothing is routed "
                             "between the cells of CHARGE_PUMP or to its interface pads (#117), and no supply rail, well "
                             "tap, guard ring or fill is drawn (#115)",
-            "drc": "not run on this stream (#55)",
+            "drc": "see layout/reports/drc.json (#55): the T1 item 3 evidence, bound to this stream by sha256 and "
+                   "to the pinned deck by content hash; the claim is that report's status and coverage, never this text",
             "lvs": "mismatch on this stream (#56): the cells of CHARGE_PUMP are not connected to each other or to the "
                    "interface pads (#117), so the whole-stream compare (layout/lvs/report.json) matches no top-level "
                    "net; the intra-cell routing is compared cell by cell (layout/lvs/cells.json)",

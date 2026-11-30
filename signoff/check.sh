@@ -18,6 +18,10 @@ stream_hash=$(python3 -c "import json; print(json.load(open('layout/record.json'
 klt signoff --attest 2 --input layout/charge_pump.gds --inventory signoff/item2.json \
     --generator "python3 layout/generate_layout.py" --regenerated-hash "sha256:$stream_hash" \
     --check signoff/item2.generic.json
+# Item 3 is the native `klt drc` report (there is no `--attest 3`): the
+# committed report must still bind the committed stream and the pinned deck,
+# and reproduce byte-for-byte from a fresh run of the deck (layout/run_drc.py).
+python3 layout/run_drc.py --check --rerun
 # Item 4 cites the committed LVS report. It is current when klt lvs --check
 # re-hashes its stream, reference and deck, when the runner reproduces it from
 # a fresh compare, and when its negative controls still detect a cut or renamed

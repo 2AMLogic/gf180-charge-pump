@@ -418,11 +418,11 @@ class Signoff(unittest.TestCase):
 
     def test_grade_reads_the_report_for_item_4_and_records_the_verdict(self):
         grade = load(GRADE)
-        self.assertEqual(grade["t1_met_count"], 4)
+        self.assertEqual(grade["t1_met_count"], 5)
         item = next(row for row in grade["items"] if row["id"] == 4)
         self.assertEqual((item["status"], item["reason"], item["citation"]), ("unmet", "check_failed", None))
         self.assertTrue(item["graded_by_build"])
-        for met in (1, 2, 9, 10):
+        for met in (1, 2, 3, 9, 10):
             self.assertEqual(next(row for row in grade["items"] if row["id"] == met)["status"], "met")
         self.assertEqual(grade["build"]["git_commit"], COMMIT)
 
