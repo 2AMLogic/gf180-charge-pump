@@ -11,13 +11,17 @@ the pinned tools and enable the PDK revision recorded in the evidence.
 The check regenerates the selected design netlist from its generator and
 fails on any byte drift, runs the reference doubler at TT, 25 °C and 3.3 V
 on each bench, checks its declared measurements, repeats capacitor
-extraction and runs the simulation-gate unit tests, and, for item 2, binds
-`layout/charge_pump.gds` by hash after re-running its regeneration check.
+extraction and runs the simulation-gate unit tests, for item 2 binds
+`layout/charge_pump.gds` by hash after re-running its regeneration check, and
+for item 4 verifies the committed LVS report (`klt lvs --check`, a fresh
+compare reproducing it, and its negative controls).
 CI also runs the entire simulation suite with the PDK and ngspice required.
 The attestations cover the design sources (1), the committed layout stream
 (2), reproducible testbenches (9) and repository hygiene (10). The stream is
-a device placement only: DRC, LVS and full-PVT performance evidence remain
-open, and no area claim is made from it.
+a device placement only: DRC and full-PVT performance evidence remain open,
+no area claim is made from it, and its LVS report is cited for item 4 and
+grades `unmet` (`check_failed`): nothing is routed, so the compare matches no
+device ([layout/lvs/README.md](../layout/lvs/README.md)).
 
 The design-source attestation inventories `design/generate_netlist.py` and
 the netlist derived from it, `design/charge_pump.spice`. The netlist is never
@@ -41,5 +45,17 @@ the report, run the following and inspect its exit code. Exit 3 with the
 graded items lists outstanding evidence. Other errors require investigation.
 
     klt signoff --manifest signoff/block-manifest.json --format json > signoff/block-manifest.signoff.json
+
+Item 4 cites the LVS report and pins it to the stream hash layout/record.json
+records (the grader compares the pin with the report's own
+`provenance.input.content_hash`). After a design or layout change, rewrite the
+report and the entry:
+
+    python3 layout/lvs/run_lvs.py
+
+The report's verdict is whatever the compare says; the item is `met` only when
+the report is `status: match`. A stale stream, reference or deck makes
+`klt lvs --check layout/lvs/report.json` and the runner's `--check` exit 3,
+which fails this script before the grader runs.
 
 Run signoff/check.sh again after regenerating and review the resulting diff.
