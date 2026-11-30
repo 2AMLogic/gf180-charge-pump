@@ -274,6 +274,110 @@ def gds_real8(body):
     return (-1 if body[0] & 0x80 else 1) * mantissa * 16.0 ** exponent / (1 << 56)
 
 
+def gds_path_outline(points, width, begin, end):
+    """Outline of a GDSII PATH in database units, mirrored from KLayout 0.30.12 (db::Path::update_bbox).
+
+    KLayout drops repeated and collinear points, then offsets the polyline once per side: the
+    end extensions push the first and last points, interior vertices are mitred (cut off where
+    the miter would exceed the offset, looped where the path doubles back) and every offset is
+    rounded to whole database units. A lone point becomes a horizontal zero-length segment.
+    """
+    epsilon = 1e-10
+
+    def rounded(value):
+        return int(value + 0.5) if value > 0 else int(value - 0.5)
+
+    def scaled(x, y, factor):
+        if abs(x) < epsilon or abs(y) < epsilon:
+            factor = float(rounded(factor))
+        elif abs(abs(x) - abs(y)) < epsilon:
+            factor = math.sqrt(2) * rounded(factor * math.sqrt(0.5))
+        return x * factor, y * factor
+
+    def on_edge(a, b, p):
+        if a == b:
+            return a == p
+        dx, dy = float(b[0] - a[0]), float(b[1] - a[1])
+        if abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / math.sqrt(dx * dx + dy * dy) >= 0.5:
+            return False
+        return ((b[0] - a[0]) * (p[0] - a[0]) + (b[1] - a[1]) * (p[1] - a[1]) >= 0
+                and (b[0] - a[0]) * (p[0] - b[0]) + (b[1] - a[1]) * (p[1] - b[1]) <= 0)
+
+    real = []
+    i = 0
+    while i < len(points):
+        real.append(points[i])
+        j = i + 1
+        while j < len(points) and points[j] == real[-1]:
+            j += 1
+        if j < len(points):
+            k = j + 1
+            while k < len(points) and points[k] == points[j]:
+                k += 1
+            while k < len(points) and on_edge(real[-1], points[k], points[j]):
+                j = k
+                k += 1
+                while k < len(points) and points[k] == points[j]:
+                    k += 1
+        i = j
+
+    def side(start, finish, forward):
+        vertices = real if forward else real[::-1]
+        half = width * 0.5
+        if len(vertices) == 1:
+            (x, y), = vertices
+            dx, dy = (1.0 if forward else -1.0), 0.0
+            yield (x + rounded(dx * -start - dy * half), y + rounded(dy * -start + dx * half))
+            yield (x + rounded(dx * finish - dy * half), y + rounded(dy * finish + dx * half))
+            return
+        p, pp, first = 0, 1, True
+        while pp < len(vertices):
+            ppp = pp + 1
+            ux, uy = float(vertices[pp][0] - vertices[p][0]), float(vertices[pp][1] - vertices[p][1])
+            length = math.sqrt(ux * ux + uy * uy)
+            ex, ey = ux * (1.0 / length), uy * (1.0 / length)
+            nx, ny = scaled(-ey, ex, half)
+            if first:
+                first = False
+                ax, ay = scaled(ex, ey, -start)
+                yield (vertices[p][0] + rounded(ax + nx), vertices[p][1] + rounded(ay + ny))
+            if ppp == len(vertices):
+                ax, ay = scaled(ex, ey, finish)
+                yield (vertices[pp][0] + rounded(ax + nx), vertices[pp][1] + rounded(ay + ny))
+            else:
+                vx, vy = float(vertices[ppp][0] - vertices[pp][0]), float(vertices[ppp][1] - vertices[pp][1])
+                length2 = math.sqrt(vx * vx + vy * vy)
+                fx, fy = vx * (1.0 / length2), vy * (1.0 / length2)
+                mx, my = scaled(-fy, fx, half)
+                l1max, l2max = math.sqrt(nx * nx + ny * ny), math.sqrt(mx * mx + my * my)
+                turn = ex * fy - ey * fx
+                if abs(turn) > epsilon:
+                    l1 = ((mx - nx) * fy - (my - ny) * fx) / turn
+                    l2 = ((nx - mx) * ey - (ny - my) * ex) / turn
+                    if l1 < -length - l1max - epsilon or l2 < -length2 - l2max - epsilon:
+                        yield (vertices[pp][0] + rounded(nx), vertices[pp][1] + rounded(ny))
+                        yield vertices[pp]
+                        yield (vertices[pp][0] + rounded(mx), vertices[pp][1] + rounded(my))
+                    elif l1 < l1max + epsilon and l2 < l2max + epsilon:
+                        yield (vertices[pp][0] + rounded(nx + ex * l1), vertices[pp][1] + rounded(ny + ey * l1))
+                    else:
+                        yield (vertices[pp][0] + rounded(nx + ex * min(l1max, l1)),
+                               vertices[pp][1] + rounded(ny + ey * min(l1max, l1)))
+                        yield (vertices[pp][0] + rounded(mx - fx * min(l2max, l2)),
+                               vertices[pp][1] + rounded(my - fy * min(l2max, l2)))
+                    p = pp
+                elif ex * fx + ey * fy < -epsilon:
+                    ax, ay = scaled(ex, ey, half)
+                    bx, by = scaled(fx, fy, half)
+                    yield (vertices[pp][0] + rounded(nx + ax), vertices[pp][1] + rounded(ny + ay))
+                    yield (vertices[pp][0] + rounded(mx - bx), vertices[pp][1] + rounded(my - by))
+                    p = pp
+            pp = ppp
+
+    yield from side(begin, end, True)
+    yield from side(end, begin, False)
+
+
 def gds_bbox(path):
     """Top-cell bounding box of a GDSII file in database units, its dbu in µm and element counts."""
     boundary, path_rec, box, sref, aref = 0x08, 0x09, 0x2D, 0x0A, 0x0B
@@ -342,43 +446,12 @@ def gds_bbox(path):
                             xs.append(ox + dx)
                             ys.append(oy + dy)
                 elif e["kind"] == path_rec:
-                    half, cap = (abs(e["width"]) + 1) // 2, int(e["width"] / 2)
-                    ext_begin, ext_end = ((e["bgnextn"], e["endextn"]) if e["pathtype"] == 4
-                                          else (cap, cap) if e["pathtype"] in (1, 2) else (0, 0))
-                    segments = [[p, q] for p, q in zip(pts, pts[1:]) if p != q] or [[pts[0], pts[0]]]
-                    if segments[0][0] == segments[0][1]:
-                        px, py = segments[0][0]
-                        xs += [px - ext_begin, px + ext_end]
-                        ys += [py - half, py + half]
-                        continue
-                    for ((ax, ay), (bx, by)), (_, (dx, dy)) in zip(segments, segments[1:]):
-                        if ax == bx == dx and (ay - by) * (dy - by) > 0:
-                            ys.append(by + (half if by > ay else -half))
-                        elif ay == by == dy and (ax - bx) * (dx - bx) > 0:
-                            xs.append(bx + (half if bx > ax else -half))
-                    caps = []
-                    for index, v, (vx, vy), (wx, wy), ext in ((0, 0, segments[0][0], segments[0][1], ext_begin),
-                                                               (-1, 1, segments[-1][1], segments[-1][0], ext_end)):
-                        if vy == wy and vx != wx:
-                            segments[index][v] = (vx + (ext if vx > wx else -ext), vy)
-                        elif vx == wx and vy != wy:
-                            segments[index][v] = (vx, vy + (ext if vy > wy else -ext))
-                        else:
-                            reach = max(ext, half)
-                            caps += [(vx - reach, vy - reach), (vx + reach, vy + reach)]
-                    for (px, py), (qx, qy) in segments:
-                        x0, y0, x1, y1 = min(px, qx), min(py, qy), max(px, qx), max(py, qy)
-                        if py == qy and px != qx:
-                            y0, y1 = py - half, py + half
-                        elif px == qx and py != qy:
-                            x0, x1 = px - half, px + half
-                        else:
-                            x0, y0, x1, y1 = x0 - half, y0 - half, x1 + half, y1 + half
-                        xs += [x0, x1]
-                        ys += [y0, y1]
-                    for px, py in caps:
-                        xs.append(px)
-                        ys.append(py)
+                    cap = int(e["width"] / 2)
+                    begin, end = ((e["bgnextn"], e["endextn"]) if e["pathtype"] == 4
+                                  else (cap, cap) if e["pathtype"] in (1, 2) else (0, 0))
+                    for x, y in gds_path_outline(pts, abs(e["width"]), begin, end):
+                        xs.append(x)
+                        ys.append(y)
                 else:
                     for px, py in pts:
                         xs.append(px)
