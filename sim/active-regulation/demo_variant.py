@@ -446,10 +446,10 @@ def gds_bbox(path):
                             xs.append(ox + dx)
                             ys.append(oy + dy)
                 elif e["kind"] == path_rec:
-                    half = e["width"] // 2
+                    cap = int(e["width"] / 2)
                     begin, end = ((e["bgnextn"], e["endextn"]) if e["pathtype"] == 4
-                                  else (half, half) if e["pathtype"] in (1, 2) else (0, 0))
-                    for x, y in gds_path_outline(pts, e["width"], begin, end):
+                                  else (cap, cap) if e["pathtype"] in (1, 2) else (0, 0))
+                    for x, y in gds_path_outline(pts, abs(e["width"]), begin, end):
                         xs.append(x)
                         ys.append(y)
                 else:
