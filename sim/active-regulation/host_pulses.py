@@ -14,6 +14,7 @@ from screen import (
     REGULATORS,
     Point,
     TerminalPairs,
+    grouped_stress,
     header,
     integrated,
     preflight,
@@ -33,7 +34,8 @@ POINTS = (
 PULSES = ((2, 1), (5, 10), (17, 100))
 
 
-def measure(point, models, ngspice, log_dir):
+def deck(point, models):
+    """One self-contained 119 µs deck: (deck text, terminal pairs, measurement expressions)."""
     edges = ["0 0"]
     measurements = {}
     for start, duration in PULSES:
@@ -61,7 +63,7 @@ def measure(point, models, ngspice, log_dir):
     circuit = replace_once(
         integrated(), "iload out 0 pwl(0 0 2u 0 12u 10m 22u 10m 22.1u 0)", load
     )
-    pairs = TerminalPairs.of(circuit)
+    pairs = TerminalPairs.of(REGULATORS.read_text(), circuit, reverse_pnp=True)
     measurements.update(
         {
             "before_first_pulse_v": "find v(out) at=1.999u",
@@ -87,17 +89,13 @@ def measure(point, models, ngspice, log_dir):
     commands.extend(
         ["let end_time = vecmax(time)", "print end_time", "quit", ".endc", ".end"]
     )
-    with tempfile.TemporaryDirectory() as work:
-        output = run_spice(
-            "\n".join([header(point, models), circuit, *commands, ""]),
-            Path(work),
-            ngspice,
-        )
-    if log_dir is not None:
-        name = point.key().replace("/", "_") + ".log"
-        (log_dir / name).write_text(output)
+    return "\n".join([header(point, models), circuit, *commands, ""]), pairs, measurements
+
+
+def parse(point, pairs, measurements, output):
+    """Parse one run's log into its record row; a truncated or inconsistent run raises ``ValueError``."""
     observed = read_measurements(output, set(measurements) | {"end_time"} | pairs.keys)
-    stress = pairs.stress(observed)
+    stress = grouped_stress(pairs, observed)
     if not math.isclose(observed["end_time"], 119e-6):
         raise ValueError(
             f"Truncated transient at {point.key()}: {observed['end_time']}"
@@ -115,6 +113,17 @@ def measure(point, models, ngspice, log_dir):
             )
         observed[prefix + "efficiency_pct"] = 100 * power / observed[prefix + "pin_w"]
     return {"point": point.key(), "measurements": observed, **stress}
+
+
+def measure(point, models, ngspice, log_dir):
+    """Run one deck locally (a probe, never the suite) and parse its log."""
+    text, pairs, measurements = deck(point, models)
+    with tempfile.TemporaryDirectory() as work:
+        output = run_spice(text, Path(work), ngspice)
+    if log_dir is not None:
+        name = point.key().replace("/", "_") + ".log"
+        (log_dir / name).write_text(output)
+    return parse(point, pairs, measurements, output)
 
 
 def main():

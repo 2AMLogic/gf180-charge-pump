@@ -20,6 +20,7 @@ import compare
 from harness import pdk
 from harness.simgate import requires_sim
 from harness.strict_json import no_duplicate_keys
+from harness.terminal_stress import inventory
 
 DESIGN = ROOT / "design"
 GENERATOR = DESIGN / "generate_netlist.py"
@@ -112,7 +113,7 @@ class NetlistInterface(unittest.TestCase):
                 self.assertIn("vss", tokens, line)
 
     def test_primitive_inventory(self):
-        mos, caps, bipolar = compare.inventory(NETLIST.read_text(),
+        mos, caps, bipolar = inventory(NETLIST.read_text(),
                                                "xdut vdd 0 en out pgood charge_pump")
         self.assertTrue(mos)
         self.assertEqual({model for model, _ in mos.values()},
@@ -214,6 +215,14 @@ class ComparisonRecord(unittest.TestCase):
                 replayed = compare.record_from_log(row["id"], raw.decode())
                 committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256")}
                 self.assertEqual(replayed, committed)
+
+    def test_record_from_log_names_a_non_finite_measurement(self):
+        with gzip.open(SIM / "topology-compare/records/logs/cross_coupled-nominal.log.gz", "rt") as log:
+            corrupted, replaced = re.subn(r"(?m)^(hold_min\s*=\s*)\S+", r"\g<1>1e400", log.read())
+        self.assertEqual(replaced, 1)
+        with self.assertRaises(ValueError) as failure:
+            compare.record_from_log("cross_coupled-nominal", corrupted)
+        self.assertIn("Missing or non-finite ngspice measurements ['hold_min']", str(failure.exception))
 
     def test_summary_key_figures_are_quoted_in_the_selection_record(self):
         text = SELECTION.read_text()

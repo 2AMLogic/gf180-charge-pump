@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from harness import pdk  # noqa: E402,F401
 from harness.ngspice_screen import preflight, read_measurements, run_spice  # noqa: E402
+from harness.terminal_stress import TERMINALS, TerminalPairs, voltage  # noqa: E402
 
 ORIGINAL = HERE.parent / "clock-cap-screen" / "candidate.spice"
 REGULATORS = HERE / "regulators.spice"
@@ -25,16 +26,12 @@ MOS = ("typical", "ff", "ss", "fs", "sf")
 MIM = ("typical", "ff", "ss")
 TEMPS = (-40, 25, 125)
 VINS = (2.97, 3.30, 3.63)
-TERMINALS = (
-    ("gs", 1, 2),
-    ("gd", 1, 0),
-    ("gb", 1, 3),
-    ("ds", 0, 2),
-    ("db", 0, 3),
-    ("sb", 2, 3),
-)
 SHUNT_BIASES_MA = (5, 15, 30)
 FREQ_HZ = (1e3, 1e5, 1e6, 1e7, 1e8, 3e8)
+#: The proposed S6 bound the reverse PNP emitter-base junction is scored against,
+#: the value topology-compare/compare.py scores it with (PR #6,
+#: spec/0001-target-spec.md @ 06ee017). Not a spec row of this record.
+PNP_REVERSE_MAX_V = 3.63
 
 
 @dataclass(frozen=True)
@@ -85,52 +82,6 @@ def integrated():
     )
 
 
-def inventory(netlist):
-    """Resolve the hierarchical primitive terminals that ngspice will actually simulate."""
-    blocks, ports = {"": []}, {}
-    current = ""
-    for raw in netlist.lower().splitlines():
-        tokens = raw.split()
-        if not tokens:
-            continue
-        if tokens[0] == ".subckt":
-            current = tokens[1]
-            ports[current] = tokens[
-                2 : tokens.index("params:") if "params:" in tokens else None
-            ]
-            blocks[current] = []
-        elif tokens[0] == ".ends":
-            current = ""
-        elif tokens[0].startswith("x"):
-            end = next((i for i, word in enumerate(tokens) if "=" in word), len(tokens))
-            blocks[current].append((tokens[0], tokens[end - 1], tokens[1 : end - 1]))
-    mos, caps, bipolar = {}, {}, {}
-
-    def walk(block, prefix, mapping):
-        for name, model, nets in blocks[block]:
-            instance = prefix + name
-            actual = [mapping.get(n, "0" if n == "0" else prefix + n) for n in nets]
-            if model in blocks:
-                if len(ports[model]) != len(actual):
-                    raise ValueError(f"Port-count mismatch on {instance}")
-                walk(model, instance + ".", dict(zip(ports[model], actual)))
-            elif model in ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0"):
-                mos[instance] = (model, actual)
-            elif model.startswith("cap_mim_"):
-                caps[instance] = actual
-            elif model.startswith("pnp_"):
-                bipolar[instance] = actual
-            elif not model.startswith("ppolyf_"):
-                raise ValueError(f"Unclassified device {model} on {instance}")
-
-    walk("", "", {})
-    return mos, caps, bipolar
-
-
-def voltage(node):
-    return "0" if node == "0" else "v(" + node + ")"
-
-
 def header(point, models):
     return "\n".join(
         [
@@ -153,21 +104,23 @@ def header(point, models):
     )
 
 
-def extrema_pairs(devices, caps, bipolar):
-    pairs = set()
-    for model, nets in devices.values():
-        pairs.update((nets[a], nets[b]) for _, a, b in TERMINALS)
-    pairs.update(tuple(nets) for nets in caps.values())
-    pairs.update((nets[2], nets[1]) for nets in bipolar.values())
-    return sorted((a, b) for a, b in pairs if a != b)
+def grouped_stress(pairs, result):
+    """Remove the printed extrema from parsed measurements and group them by device family.
 
+    ``pairs`` must have been derived with ``reverse_pnp=True``: the PNP
+    base-emitter junction is scored against the proposed S6 reverse bound and
+    an exceedance names the most reverse-biased instance. That is the one
+    family this screen scores, so ``exceedances`` holds ``eb_reverse`` entries
+    alone and is not the whole-S6 verdict ``compare.stress`` returns; the MOS
+    and MIM groups are retained unscored, as the committed records have them.
+    """
+    extrema = pairs.extrema(result)
 
-def grouped_stress(devices, caps, bipolar, extrema):
     def values(a, b):
         return (0.0, 0.0) if a == b else extrema[a, b]
 
     groups = {}
-    for name, (model, nets) in devices.items():
+    for name, (model, nets) in pairs.devices.items():
         group = groups.setdefault(model[5:], {})
         for label, a, b in TERMINALS:
             lo, hi = values(nets[a], nets[b])
@@ -178,54 +131,29 @@ def grouped_stress(devices, caps, bipolar, extrema):
                 if k not in group or v > group[k][0]:
                     group[k] = [v, name]
     max_mim = max(
-        (max(abs(x) for x in values(*nets)), name) for name, nets in caps.items()
+        (max(abs(x) for x in values(*nets)), name) for name, nets in pairs.caps.items()
     )
-    max_be = max((values(nets[2], nets[1])[1], name) for name, nets in bipolar.items())
-    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_be}
+    max_be = max(
+        (values(nets[2], nets[1])[1], name) for name, nets in pairs.bipolar.items()
+    )
+    max_reverse = max(
+        (values(nets[1], nets[2])[1], name) for name, nets in pairs.bipolar.items()
+    )
+    exceedances = []
+    if max_reverse[0] > PNP_REVERSE_MAX_V:
+        exceedances.append({"instance": max_reverse[1], "model": "pnp_05p00x05p00",
+                            "metric": "eb_reverse", "value_v": max_reverse[0],
+                            "bound_v": PNP_REVERSE_MAX_V})
+    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_be,
+            "max_pnp_be_v": max_reverse, "exceedances": exceedances}
 
 
-@dataclass(frozen=True)
-class TerminalPairs:
-    """The terminal pairs of one integrated circuit, and how a run reports their extrema."""
+def deck(point, models, step_ns=0.2, ramp=False, variant=None):
+    """One self-contained 24 µs deck: (deck text, terminal pairs, required keys, optional keys).
 
-    devices: dict
-    caps: dict
-    bipolar: dict
-    pairs: list
-
-    @classmethod
-    def of(cls, circuit):
-        devices, caps, bipolar = inventory(REGULATORS.read_text() + "\n" + circuit)
-        return cls(devices, caps, bipolar, extrema_pairs(devices, caps, bipolar))
-
-    @property
-    def keys(self):
-        return {f"pair{i}_{op}" for i in range(len(self.pairs)) for op in ("min", "max")}
-
-    @property
-    def nodes(self):
-        return sorted({n for pair in self.pairs for n in pair if n != "0"})
-
-    @property
-    def lines(self):
-        """Control-block lines that print each pair's extrema once the transient has run."""
-        lines = []
-        for i, (a, b) in enumerate(self.pairs):
-            lines.append(f"let delta_v = {voltage(a)} - {voltage(b)}")
-            for op in ("min", "max"):
-                lines += [f"let pair{i}_{op} = vec{op}(delta_v)", f"print pair{i}_{op}"]
-        return lines
-
-    def stress(self, result):
-        """Remove the printed extrema from parsed measurements and group them by device family."""
-        extrema = {
-            pair: tuple(result.pop(f"pair{i}_{op}") for op in ("min", "max"))
-            for i, pair in enumerate(self.pairs)
-        }
-        return grouped_stress(self.devices, self.caps, self.bipolar, extrema)
-
-
-def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
+    ``models`` is the ngspice model directory the header includes, a local
+    path for a probe or ``$PDK_ROOT/<variant>/libs.tech/ngspice`` for the fleet.
+    """
     circuit = integrated()
     if variant == "open_shunt":
         circuit = replace_once(circuit, "xsh vin ref sh regshunt", "rprobe sh 0 1t")
@@ -253,7 +181,7 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
             "ven en 0 pwl(0 0 100n 0 102n {driver_v})",
             "ven en 0 pwl(0 0 1.5u 0 1.502u {driver_v})",
         )
-    pairs = TerminalPairs.of(circuit)
+    pairs = TerminalPairs.of(REGULATORS.read_text(), circuit, reverse_pnp=True)
     nodes = sorted(set(pairs.nodes) | {"clk", "out", "vr", "ref", "vin"})
     commands = [
         ".control",
@@ -298,12 +226,11 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
         )
         optional.add(name)
     commands += [*pairs.lines, "quit", ".endc", ".end"]
-    with tempfile.TemporaryDirectory() as tmp:
-        output = run_spice(
-            header(point, models) + "\n" + circuit + "\n" + "\n".join(commands) + "\n",
-            Path(tmp),
-            ngspice,
-        )
+    return "\n".join([header(point, models), circuit, "\n".join(commands)]) + "\n", pairs, required, optional
+
+
+def parse(point, step_ns, ramp, variant, pairs, required, optional, output):
+    """Parse one run's log into its record row; an incomplete transient raises ``ValueError``."""
     try:
         result = read_measurements(output, required, optional)
     except ValueError as exc:
@@ -319,8 +246,41 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
         "supply_ramp": ramp,
         **({"variant": variant} if variant is not None else {}),
         "measurements": result,
-        **pairs.stress(result),
+        **grouped_stress(pairs, result),
     }
+
+
+def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
+    """Run one deck locally (a probe, never the grid) and parse its log."""
+    text, pairs, required, optional = deck(point, models, step_ns, ramp, variant)
+    with tempfile.TemporaryDirectory() as tmp:
+        output = run_spice(text, Path(tmp), ngspice)
+    return parse(point, step_ns, ramp, variant, pairs, required, optional, output)
+
+
+def cases(suite):
+    """The ``(point, step_ns, supply_ramp, variant)`` transients of one suite, in record order."""
+    if suite == "smoke":
+        return [(Point("typical", "typical", "typical", "typical", 25, 3.3), 0.2, False, None)]
+    if suite == "controls":
+        return [
+            (Point("ff", "ff", "ff", "ff", -40, 3.63), 0.1, False, None),
+            (Point("ss", "ff", "ss", "ss", 125, 2.97), 0.1, False, None),
+            (Point("typical", "typical", "typical", "typical", 25, 3.3), 0.1, True, None),
+            (Point("ss", "ff", "ff", "ff", 125, 2.97), 0.2, False, None),
+            (Point("ff", "ss", "ss", "ss", -40, 3.63), 0.2, False, None),
+        ]
+    if suite == "isolation":
+        cold, hot = Point("ff", "ff", "ff", "ff", -40, 3.63), Point("ss", "ss", "ss", "ss", 125, 2.97)
+        return [
+            (cold, 0.2, False, "open_shunt"),
+            (hot, 0.2, False, "prescribed_driver"),
+            (cold, 0.2, False, "one_ns_load"),
+            (hot, 0.2, False, "one_ns_load"),
+        ]
+    if suite not in ("pvt", "mim-cross"):
+        raise ValueError(f"Unknown suite {suite}")
+    return [(p, 0.2, False, None) for p in points(missing_mims=suite == "mim-cross")]
 
 
 def main():
@@ -329,32 +289,9 @@ def main():
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
     models, device = preflight(parser, args.jobs, MODEL_SHA)
-    cases = [(p, 0.2, False) for p in points(missing_mims=args.suite == "mim-cross")]
-    if args.suite == "smoke":
-        cases = [
-            (Point("typical", "typical", "typical", "typical", 25, 3.3), 0.2, False)
-        ]
-    if args.suite == "controls":
-        cases = [
-            (Point("ff", "ff", "ff", "ff", -40, 3.63), 0.1, False),
-            (Point("ss", "ff", "ss", "ss", 125, 2.97), 0.1, False),
-            (Point("typical", "typical", "typical", "typical", 25, 3.3), 0.1, True),
-            (Point("ss", "ff", "ff", "ff", 125, 2.97), 0.2, False),
-            (Point("ff", "ss", "ss", "ss", -40, 3.63), 0.2, False),
-        ]
-    cases = [(*case, None) for case in cases]
-    if args.suite == "isolation":
-        cold = Point("ff", "ff", "ff", "ff", -40, 3.63)
-        hot = Point("ss", "ss", "ss", "ss", 125, 2.97)
-        cases = [
-            (cold, 0.2, False, "open_shunt"),
-            (hot, 0.2, False, "prescribed_driver"),
-            (cold, 0.2, False, "one_ns_load"),
-            (hot, 0.2, False, "one_ns_load"),
-        ]
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         rows = list(
-            pool.map(lambda t: transient(t[0], models, device, t[1], t[2], t[3]), cases)
+            pool.map(lambda t: transient(t[0], models, device, t[1], t[2], t[3]), cases(args.suite))
         )
     print(
         json.dumps(

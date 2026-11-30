@@ -1,0 +1,1687 @@
+{
+  "schema": "gf180-charge-pump/demo-variant/1",
+  "issue": 86,
+  "basis": {
+    "netlists": {
+      "candidate.spice": "3509f086865b6faf7dfd0ef95e112c9c3315ace89a5bc688ede5bee40ebcf126",
+      "regulators.spice": "de236a629091538d9f63d1a9d5c5ba707879c2512b10c1745bac72bb4f427a46"
+    },
+    "coupon_gds": {
+      "file": "sim/active-regulation/records/capacitors.gds",
+      "sha256": "481f4edbdeadc6baaa2c0058f17a296affb870d17cef646370802ca11b7fd630",
+      "dbu_um": 0.001,
+      "top_cell": "ACTIVE_REG_CAP_ARRAY",
+      "bbox_um": [
+        804.4,
+        550.0
+      ],
+      "cells": {
+        "cap_mim$3": 105,
+        "cap_mim$2": 630,
+        "cap_mim$1": 1094,
+        "cap_mim": 2709,
+        "ACTIVE_REG_CAP_ARRAY": 246
+      }
+    },
+    "record_sha256": {
+      "pvt": "69410c9fe6f7689a1c539653b90d67300024faba875a664ac03681780b5508ad",
+      "mim-cross": "99a657068eb951defbe6164ab040503201ff5b9345fae62259e65e1857b7f6fb",
+      "cold-start": "d0a3d430a5b2ca670d8b8ddfc074dd4319a6d04ff3eec6deca5dffe08e0d9e10",
+      "host-pulses": "9db2a639f034c6d95f0a290826e97f7a36c2368087f0bc572c5cd694a0a6d8c1"
+    },
+    "clock_cap_screen_sha256": {
+      "capacitance": "7dfa389ab040714e21afea607d427302b75e116d58a3ad424752865b524888b7",
+      "terminal-stress": "88b8ad38e26154a01af17e814f8738c60975f355e9463701b527af5e39b9b716"
+    }
+  },
+  "sources": {
+    "precheck": {
+      "repo": "wafer-space/gf180mcu-precheck",
+      "commit": "493be696a6573dc3ff0431f2c5eca061cdbe3733",
+      "files": {
+        "precheck.py": "ffdc8da31a2ec69eee95d18190a044957d148d7ed217ab553726e0c2825cc4d8",
+        "scripts/klayout/check_size.py": "c2c7e0ed1d946371aa34580b7a106036fef8b34ae2a0b2b3035abb5167002bdb"
+      }
+    },
+    "template": {
+      "repo": "wafer-space/gf180mcu-project-template",
+      "commit": "01a69b1d2581e11bb1fa3cdd433ccd70d85929be",
+      "files": {
+        "README.md": "f96eeee64b42501b10a4b236048f261e14ad93e66e0a88c330c8137b48dd8284",
+        "librelane/slots/slot_0p5x0p5.yaml": "683e070cbd1137c4f3673aaa0eee92de97e749c71a5c51f42e56d0185c1a5a69"
+      }
+    },
+    "pdk": {
+      "variant": "gf180mcuD",
+      "upstream": "fossi-foundation/open-pdks",
+      "commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "check_size": {
+      "USER_PROJECT_WIDTH": 3880,
+      "USER_PROJECT_HEIGHT": 5070,
+      "SEAL_RING_SIZE": 26,
+      "SAW_STREET_MINIMUM": 60,
+      "slots": {
+        "1x1": [
+          1,
+          1
+        ],
+        "0p5x1": [
+          2,
+          1
+        ],
+        "1x0p5": [
+          1,
+          2
+        ],
+        "0p5x0p5": [
+          2,
+          2
+        ]
+      },
+      "dbu_um": 0.001,
+      "required": {
+        "GUARD_RING_MK": [
+          167,
+          5
+        ]
+      },
+      "forbidden": {
+        "Via5": [
+          82,
+          0
+        ],
+        "MetalTop": [
+          53,
+          0
+        ],
+        "ESD": [
+          24,
+          0
+        ],
+        "FuseWindow_D": [
+          96,
+          0
+        ],
+        "POLYFUSE": [
+          96,
+          0
+        ]
+      }
+    },
+    "slot_0p5x0p5": {
+      "DIE_AREA": [
+        0,
+        0,
+        1936,
+        2531
+      ],
+      "CORE_AREA": [
+        442,
+        442,
+        1494,
+        2089
+      ],
+      "PAD_SOUTH": [
+        "clk_pad",
+        "rst_n_pad",
+        "dvss_pads[0].pad",
+        "dvdd_pads[0].pad",
+        "bidir[0].pad",
+        "bidir[1].pad",
+        "bidir[2].pad",
+        "bidir[3].pad",
+        "bidir[4].pad",
+        "bidir[5].pad",
+        "bidir[6].pad"
+      ],
+      "PAD_EAST": [
+        "bidir[7].pad",
+        "bidir[8].pad",
+        "bidir[9].pad",
+        "bidir[10].pad",
+        "bidir[11].pad",
+        "bidir[12].pad",
+        "bidir[13].pad",
+        "bidir[14].pad",
+        "dvss_pads[1].pad",
+        "dvdd_pads[1].pad",
+        "bidir[15].pad",
+        "bidir[16].pad",
+        "bidir[17].pad",
+        "bidir[18].pad",
+        "bidir[19].pad",
+        "bidir[20].pad",
+        "bidir[21].pad"
+      ],
+      "PAD_NORTH": [
+        "analog[3].pad",
+        "analog[2].pad",
+        "dvss_pads[2].pad",
+        "dvdd_pads[2].pad",
+        "analog[1].pad",
+        "analog[0].pad",
+        "bidir[26].pad",
+        "bidir[25].pad",
+        "bidir[24].pad",
+        "bidir[23].pad",
+        "bidir[22].pad"
+      ],
+      "PAD_WEST": [
+        "bidir[37].pad",
+        "bidir[36].pad",
+        "bidir[35].pad",
+        "bidir[34].pad",
+        "bidir[33].pad",
+        "bidir[32].pad",
+        "bidir[31].pad",
+        "bidir[30].pad",
+        "bidir[29].pad",
+        "bidir[28].pad",
+        "bidir[27].pad",
+        "inputs[3].pad",
+        "inputs[2].pad",
+        "vss_pads[0].pad",
+        "vdd_pads[0].pad",
+        "inputs[1].pad",
+        "inputs[0].pad"
+      ]
+    },
+    "pad_lef_um": {
+      "gf180mcu_fd_io__asig_5p0": [
+        75.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__in_s": [
+        75.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__in_c": [
+        75.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__bi_t": [
+        75.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__bi_24t": [
+        75.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__dvdd": [
+        75.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__dvss": [
+        75.0,
+        350.0
+      ],
+      "gf180mcu_ef_io__bi_t": [
+        75.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__cor": [
+        355.0,
+        355.0
+      ],
+      "gf180mcu_fd_io__fill10": [
+        10.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__fill5": [
+        5.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__fill1": [
+        1.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__fillnc": [
+        0.1,
+        350.0
+      ],
+      "gf180mcu_fd_io__brk2": [
+        2.0,
+        350.0
+      ],
+      "gf180mcu_fd_io__brk5": [
+        5.0,
+        350.0
+      ]
+    },
+    "guard_ring": {
+      "deck": "libs.tech/klayout/tech/drc/rule_decks/guard_ring.rb",
+      "GR.6": {
+        "rule": "Min PCOMP width",
+        "um": 16
+      },
+      "GR.4": {
+        "rule": "Minimum metal-n width (n=1 to 6)",
+        "um": 12
+      },
+      "GR.2": {
+        "rule": "Min GUARD_RING_MK space to prime die COMP, NWELL, Poly2, Metal 1-5 and metal Top",
+        "um": 10
+      }
+    },
+    "asig_5p0": {
+      "file": "libs.ref/gf180mcu_fd_io/cdl/gf180mcu_fd_io.cdl",
+      "subckt": "gf180mcu_fd_io__asig_5p0 ASIG5V DVDD DVSS VDD VSS",
+      "devices": [
+        [
+          "D0",
+          "DVSS",
+          "DVDD",
+          "diode_nd2ps_06v0"
+        ],
+        [
+          "C1",
+          "DVDD",
+          "DVSS",
+          "$[cap_nmos_06v0]"
+        ],
+        [
+          "D2",
+          "DVSS",
+          "ASIG5V",
+          "diode_nd2ps_06v0"
+        ],
+        [
+          "D3",
+          "ASIG5V",
+          "DVDD",
+          "diode_pd2nw_06v0"
+        ]
+      ]
+    }
+  },
+  "not_public": [
+    "Any standalone slot smaller than 0p5x0p5: check_size.py and precheck.py accept exactly 1x1, 0p5x1, 1x0p5 and 0p5x0p5, and no smaller slot is defined.",
+    "A shared multi-project sub-slot allocation rule: neither the project template README nor the precheck defines how a die is split between projects.",
+    "A custom bondpad pitch: every slot fixes pad positions through PAD_SOUTH/EAST/NORTH/WEST, and the README says not to change the pad count or any power or ground pad.",
+    "The gf180mcu_ocd_io pad-cell schematic: it is not in the pinned open_pdks install and no public repository with its cells was found, so its 5 V pad ESD structure is unverified.",
+    "A block-level guard-ring rule: guard_ring.rb is the seal-ring deck, so the block ring here reuses GR.6 plus GR.2 as its floor."
+  ],
+  "assumptions": {
+    "demo_load_ma": 1.0,
+    "base_load_ma": 10.0,
+    "vin_min_v": 2.97,
+    "vin_max_v": 3.63,
+    "s2_low_v": 4.5,
+    "s4_limit_us": 10.0,
+    "s5_limit_mv": 100.0,
+    "s8_limit_v": 5.5,
+    "mim_min_ff_um2": 1.791,
+    "pitch_um": 42.4,
+    "pcell_margin_um": 0.6,
+    "block_gap_um": 10.0,
+    "active_utilization": 0.35,
+    "mos_pitch_um": {
+      "0.28": 3.0,
+      "0.7": 4.3,
+      "1.0": 4.6,
+      "2.0": 5.6
+    },
+    "resistor_width_um": 1.0,
+    "resistor_factor": 1.5,
+    "resistor_overhead_um2": 30.0,
+    "pnp_um2": 400.0,
+    "guard_ring_um": 26.0,
+    "bond_esl_nh": 3.0,
+    "bond_esr_ohm": 0.1,
+    "hf_retained_fraction": 0.5,
+    "ext_cout_nf": 1.0,
+    "delivery_edge_ns": 0.3,
+    "delivery_peak_factor": 2.0,
+    "s7_margin": 1.25,
+    "s7_step_mm2": 0.05,
+    "ext_cfly_pf": 34.387
+  },
+  "scaled_devices": {
+    "clock_drivers": {
+      "xtrue": 5,
+      "xtrueout": 30,
+      "xcomp2": 5,
+      "xcompout": 30
+    },
+    "pump_switches": {
+      "xn1": 10,
+      "xn2": 10,
+      "xp1": 10,
+      "xp2": 10
+    },
+    "clock_rail_ldo": {
+      "xpass": 40
+    },
+    "output_shunt": {
+      "xclamp": 40
+    }
+  },
+  "measured_anchors": {
+    "records": [
+      "pvt.json (65 cases)",
+      "mim-cross.json (70 cases)",
+      "cold-start.json",
+      "clock-cap-screen/records/capacitance.json",
+      "host-pulses.json",
+      "clock-cap-screen/records/terminal-stress.json (135-case grid, ideal shunt)"
+    ],
+    "cases": 135,
+    "flying_node_ranges_v": {
+      "CA_TOP": [
+        -0.958,
+        5.893
+      ],
+      "CB_TOP": [
+        -0.991,
+        5.945
+      ],
+      "CA_CLK": [
+        -0.02,
+        2.952
+      ],
+      "CB_CLK": [
+        -0.093,
+        3.082
+      ]
+    },
+    "fsw_min_mhz": 122.83,
+    "fsw_max_mhz": 343.83,
+    "vout_floor_min_v": 4.62248,
+    "vout_floor_min_point": "ss/ff/ss/ss/125C/2.97V",
+    "hold_swing_max_mv": 40.19,
+    "hold_swing_max_point": "ss/ff/ss/ss/125C/2.97V",
+    "release_100ns_max_v": 5.44194,
+    "unloaded_shunt_a_max_ma": 27.021,
+    "unloaded_shunt_w_max_mw": 131.535,
+    "en_entry_us": [
+      0.12164,
+      0.18607
+    ],
+    "release_1ns_max_v": 5.50468,
+    "no_load_setpoint_v": 5.01614,
+    "unit_40um_pf": {
+      "mimcap_ff": 2.899915,
+      "mimcap_typical": 3.222128,
+      "mimcap_ss": 3.544341
+    }
+  },
+  "shuttle_floor": {
+    "slot": "0p5x0p5",
+    "slots": {
+      "1x1": {
+        "die_um": [
+          3932.0,
+          5122.0
+        ],
+        "die_mm2": 20.139704
+      },
+      "0p5x1": {
+        "die_um": [
+          1936.0,
+          5122.0
+        ],
+        "die_mm2": 9.916192
+      },
+      "1x0p5": {
+        "die_um": [
+          3932.0,
+          2531.0
+        ],
+        "die_mm2": 9.951892
+      },
+      "0p5x0p5": {
+        "die_um": [
+          1936.0,
+          2531.0
+        ],
+        "die_mm2": 4.900016
+      }
+    },
+    "die_um": [
+      1936,
+      2531
+    ],
+    "die_mm2": 4.900016,
+    "core_um": [
+      1052,
+      1647
+    ],
+    "core_mm2": 1.732644,
+    "seal_ring_um": 26,
+    "saw_street_um": 60,
+    "pad_frame": {
+      "count": 56,
+      "by_type": {
+        "analog": 4,
+        "bidir": 38,
+        "clk": 1,
+        "dvdd": 3,
+        "dvss": 3,
+        "inputs": 4,
+        "rst_n": 1,
+        "vdd": 1,
+        "vss": 1
+      },
+      "cell_um": [
+        75.0,
+        350.0
+      ],
+      "cell_mm2": 0.02625,
+      "cells_mm2": 1.47,
+      "corner_um": [
+        355.0,
+        355.0
+      ],
+      "corners_mm2": 0.5041
+    },
+    "stack": {
+      "dbu_um": 0.001,
+      "required": {
+        "GUARD_RING_MK": [
+          167,
+          5
+        ]
+      },
+      "forbidden": {
+        "Via5": [
+          82,
+          0
+        ],
+        "MetalTop": [
+          53,
+          0
+        ],
+        "ESD": [
+          24,
+          0
+        ],
+        "FuseWindow_D": [
+          96,
+          0
+        ],
+        "POLYFUSE": [
+          96,
+          0
+        ]
+      }
+    }
+  },
+  "mim_inventory": {
+    "baseline": {
+      "units": {
+        "flying": 112,
+        "reservoir": 109,
+        "timing": 3,
+        "bandgap": 3,
+        "clock_rail_ldo": 17,
+        "output_shunt": 2
+      },
+      "by_size": {
+        "flying": {
+          "40": 112
+        },
+        "reservoir": {
+          "40": 109
+        },
+        "timing": {
+          "8": 3
+        },
+        "bandgap": {
+          "26": 1,
+          "40": 2
+        },
+        "clock_rail_ldo": {
+          "20": 1,
+          "40": 16
+        },
+        "output_shunt": {
+          "40": 2
+        }
+      },
+      "plates_mm2": 0.386868
+    },
+    "demo_scale_k": 0.1,
+    "demo_units_rule": "flying and reservoir units become ceil(n k); the 16-unit clock-rail bypass becomes ceil(16 k); timing, bandgap, bypass-cross and shunt compensation units do not change",
+    "demo": {
+      "units": {
+        "flying": 12,
+        "reservoir": 11,
+        "timing": 3,
+        "bandgap": 3,
+        "clock_rail_ldo": 3,
+        "output_shunt": 2
+      },
+      "by_size": {
+        "flying": {
+          "40": 12
+        },
+        "reservoir": {
+          "40": 11
+        },
+        "timing": {
+          "8": 3
+        },
+        "bandgap": {
+          "26": 1,
+          "40": 2
+        },
+        "clock_rail_ldo": {
+          "20": 1,
+          "40": 2
+        },
+        "output_shunt": {
+          "40": 2
+        }
+      },
+      "plates_mm2": 0.047668
+    }
+  },
+  "options": [
+    {
+      "id": "on_die",
+      "name": "All on-die",
+      "flying_off_die": false,
+      "reservoir_off_die": false,
+      "demo": {
+        "load_ma": 1.0,
+        "scale_k": 0.1,
+        "mim_units": 34,
+        "mim_plates_mm2": 0.047668,
+        "mim_coupon_um": [
+          253.2,
+          253.2
+        ],
+        "mim_coupon_mm2": 0.06411,
+        "active_devices_um2": 9856.0,
+        "active_block_mm2": 0.02816,
+        "core_inner_mm2": 0.109132,
+        "core_outline_um": [
+          305.2,
+          483.0
+        ],
+        "core_outline_mm2": 0.147415,
+        "guard_ring_um": 26.0,
+        "mim_units_by_role": {
+          "flying": 12,
+          "reservoir": 11,
+          "timing": 3,
+          "bandgap": 3,
+          "clock_rail_ldo": 3,
+          "output_shunt": 2
+        },
+        "pads": {
+          "count": 5,
+          "dedicated_count": 3,
+          "area_mm2": 0.13125,
+          "marginal_area_in_shared_subslot_mm2": 0.07875,
+          "marginal_area_in_fixed_frame_mm2": 0.0
+        },
+        "esd": {
+          "nodes_over_3v3": [],
+          "resolution": "No node above VDD leaves the die: VOUT is observed through an on-die divider and the load is switched on-die, so gf180mcu_fd_io with DVDD = VDD = 3.3 V applies."
+        },
+        "rows": {
+          "S2": {
+            "r_out_measured_ohm": 131.752,
+            "r_ssl_ohm": 236.755,
+            "r_fsl_ohm": 1063.854,
+            "r_ext_ohm": 0.0,
+            "vout_floor_v": 4.63939,
+            "margin_to_s2_low_mv": 139.39,
+            "meets_s2": true,
+            "basis": "first-order: R_SSL = 1/(f_sw C_fly) and R_FSL both scale as 1/k at constant f_sw, so the recorded 4.62248 V floor carries over; the off-die flying path adds 2(ESR + 2 pi f_sw ESL) per phase, which does not scale"
+          },
+          "S4": {
+            "c_out_total_pf": 31.522,
+            "i_chg_ma": 2.801,
+            "t_en_us": [
+              0.1221,
+              0.18653
+            ],
+            "c_out_max_for_s4_nf": 6.139,
+            "meets_s4": true,
+            "basis": "first-order: t_EN = t_fixed + C_out 4.5 V / I_chg with I_chg = (2 VIN - 2.25 V)/R_out scaled by k; t_fixed is the measured EN entry minus the baseline charge term and does not scale"
+          },
+          "S5": {
+            "ripple_fsw_mv": 37.09,
+            "ripple_edge_mv": 2.73,
+            "ripple_total_mv": 39.82,
+            "meets_s5": true,
+            "loop_factor": 0.2872,
+            "esl_equivalent_pf": 559.6,
+            "basis": "first-order: I/(2 f_sw C_eff) plus the delivery-edge spike I_peak |Z_C || 2 pi f_edge ESL|, with C_eff = C_on + 1/(omega^2 ESL) for an off-die reservoir; the sum is scaled by the ratio that reproduces the recorded 40.19 mV hold swing at the baseline"
+          },
+          "S8": {
+            "no_load_shunt_ma": 2.702,
+            "release_1ns_peak_v": 5.50024,
+            "margin_to_s8_mv": -0.24,
+            "meets_s8": false,
+            "basis": "first-order: the shunt current and the release charge both scale with k, so the recorded 5.50468 V 1 ns release peak carries over; an off-die reservoir lowers it in proportion to total C, unverified against a loop compensated for the on-die reservoir"
+          }
+        },
+        "electrical_basis": "first-order scaling / analytic estimate; not simulated"
+      },
+      "baseline_10ma": {
+        "load_ma": 10.0,
+        "scale_k": 1.0,
+        "mim_units": 246,
+        "mim_plates_mm2": 0.386868,
+        "mim_coupon_um": [
+          804.4,
+          550.0
+        ],
+        "mim_coupon_mm2": 0.44242,
+        "active_devices_um2": 35529.8,
+        "active_block_mm2": 0.101514,
+        "core_inner_mm2": 0.706756,
+        "core_outline_um": [
+          856.4,
+          930.6
+        ],
+        "core_outline_mm2": 0.796976,
+        "guard_ring_um": 26.0,
+        "mim_units_by_role": {
+          "flying": 112,
+          "reservoir": 109,
+          "timing": 3,
+          "bandgap": 3,
+          "clock_rail_ldo": 17,
+          "output_shunt": 2
+        },
+        "pads": {
+          "count": 5,
+          "dedicated_count": 3,
+          "area_mm2": 0.13125,
+          "marginal_area_in_shared_subslot_mm2": 0.07875,
+          "marginal_area_in_fixed_frame_mm2": 0.0
+        },
+        "esd": {
+          "nodes_over_3v3": [],
+          "resolution": "No node above VDD leaves the die: VOUT is observed through an on-die divider and the load is switched on-die, so gf180mcu_fd_io with DVDD = VDD = 3.3 V applies."
+        },
+        "rows": {
+          "S2": {
+            "r_out_measured_ohm": 131.752,
+            "r_ssl_ohm": 25.367,
+            "r_fsl_ohm": 106.385,
+            "r_ext_ohm": 0.0,
+            "vout_floor_v": 4.62248,
+            "margin_to_s2_low_mv": 122.48,
+            "meets_s2": true,
+            "basis": "first-order: R_SSL = 1/(f_sw C_fly) and R_FSL both scale as 1/k at constant f_sw, so the recorded 4.62248 V floor carries over; the off-die flying path adds 2(ESR + 2 pi f_sw ESL) per phase, which does not scale"
+          },
+          "S4": {
+            "c_out_total_pf": 312.35,
+            "i_chg_ma": 28.007,
+            "t_en_us": [
+              0.12164,
+              0.18607
+            ],
+            "c_out_max_for_s4_nf": 61.392,
+            "meets_s4": true,
+            "basis": "first-order: t_EN = t_fixed + C_out 4.5 V / I_chg with I_chg = (2 VIN - 2.25 V)/R_out scaled by k; t_fixed is the measured EN entry minus the baseline charge term and does not scale"
+          },
+          "S5": {
+            "ripple_fsw_mv": 37.43,
+            "ripple_edge_mv": 2.76,
+            "ripple_total_mv": 40.19,
+            "meets_s5": true,
+            "loop_factor": 0.2872,
+            "esl_equivalent_pf": 559.6,
+            "basis": "first-order: I/(2 f_sw C_eff) plus the delivery-edge spike I_peak |Z_C || 2 pi f_edge ESL|, with C_eff = C_on + 1/(omega^2 ESL) for an off-die reservoir; the sum is scaled by the ratio that reproduces the recorded 40.19 mV hold swing at the baseline"
+          },
+          "S8": {
+            "no_load_shunt_ma": 27.021,
+            "release_1ns_peak_v": 5.50468,
+            "margin_to_s8_mv": -4.68,
+            "meets_s8": false,
+            "basis": "first-order: the shunt current and the release charge both scale with k, so the recorded 5.50468 V 1 ns release peak carries over; an off-die reservoir lowers it in proportion to total C, unverified against a loop compensated for the on-die reservoir"
+          }
+        },
+        "electrical_basis": "first-order scaling / analytic estimate; not simulated"
+      }
+    },
+    {
+      "id": "ext_reservoir",
+      "name": "Off-die reservoir",
+      "flying_off_die": false,
+      "reservoir_off_die": true,
+      "demo": {
+        "load_ma": 1.0,
+        "scale_k": 0.1,
+        "mim_units": 29,
+        "mim_plates_mm2": 0.039668,
+        "mim_coupon_um": [
+          253.2,
+          210.8
+        ],
+        "mim_coupon_mm2": 0.053375,
+        "active_devices_um2": 9856.0,
+        "active_block_mm2": 0.02816,
+        "core_inner_mm2": 0.098396,
+        "core_outline_um": [
+          305.2,
+          440.6
+        ],
+        "core_outline_mm2": 0.134474,
+        "guard_ring_um": 26.0,
+        "mim_units_by_role": {
+          "flying": 12,
+          "reservoir": 6,
+          "timing": 3,
+          "bandgap": 3,
+          "clock_rail_ldo": 3,
+          "output_shunt": 2
+        },
+        "pads": {
+          "count": 7,
+          "dedicated_count": 5,
+          "area_mm2": 0.18375,
+          "marginal_area_in_shared_subslot_mm2": 0.13125,
+          "marginal_area_in_fixed_frame_mm2": 0.0
+        },
+        "esd": {
+          "nodes_over_3v3": [
+            {
+              "node": "VOUT",
+              "range_v": [
+                "0 (EN low)",
+                "5.50468 (1 ns release, cold-start.json)"
+              ],
+              "d3": "D3 forward-biased into DVDD = 3.3 V under gf180mcu_fd_io"
+            }
+          ],
+          "resolution": "gf180mcu_ocd_io ring with DVDD >= 5.5 V supplied from the board (DVDD >= VDD), as the project template README describes; gf180mcu_fd_io ties DVDD to VDD and cannot carry these nodes."
+        },
+        "rows": {
+          "S2": {
+            "r_out_measured_ohm": 131.752,
+            "r_ssl_ohm": 236.755,
+            "r_fsl_ohm": 1063.854,
+            "r_ext_ohm": 0.0,
+            "vout_floor_v": 4.63939,
+            "margin_to_s2_low_mv": 139.39,
+            "meets_s2": true,
+            "basis": "first-order: R_SSL = 1/(f_sw C_fly) and R_FSL both scale as 1/k at constant f_sw, so the recorded 4.62248 V floor carries over; the off-die flying path adds 2(ESR + 2 pi f_sw ESL) per phase, which does not scale"
+          },
+          "S4": {
+            "c_out_total_pf": 1017.194,
+            "i_chg_ma": 2.801,
+            "t_en_us": [
+              1.70581,
+              1.77024
+            ],
+            "c_out_max_for_s4_nf": 6.139,
+            "meets_s4": true,
+            "basis": "first-order: t_EN = t_fixed + C_out 4.5 V / I_chg with I_chg = (2 VIN - 2.25 V)/R_out scaled by k; t_fixed is the measured EN entry minus the baseline charge term and does not scale"
+          },
+          "S5": {
+            "ripple_fsw_mv": 2.03,
+            "ripple_edge_mv": 3.49,
+            "ripple_total_mv": 5.52,
+            "meets_s5": true,
+            "loop_factor": 0.2872,
+            "esl_equivalent_pf": 559.6,
+            "basis": "first-order: I/(2 f_sw C_eff) plus the delivery-edge spike I_peak |Z_C || 2 pi f_edge ESL|, with C_eff = C_on + 1/(omega^2 ESL) for an off-die reservoir; the sum is scaled by the ratio that reproduces the recorded 40.19 mV hold swing at the baseline"
+          },
+          "S8": {
+            "no_load_shunt_ma": 2.702,
+            "release_1ns_peak_v": 5.03114,
+            "margin_to_s8_mv": 468.86,
+            "meets_s8": true,
+            "basis": "first-order: the shunt current and the release charge both scale with k, so the recorded 5.50468 V 1 ns release peak carries over; an off-die reservoir lowers it in proportion to total C, unverified against a loop compensated for the on-die reservoir"
+          }
+        },
+        "electrical_basis": "first-order scaling / analytic estimate; not simulated"
+      },
+      "baseline_10ma": {
+        "load_ma": 10.0,
+        "scale_k": 1.0,
+        "mim_units": 192,
+        "mim_plates_mm2": 0.300468,
+        "mim_coupon_um": [
+          592.4,
+          592.4
+        ],
+        "mim_coupon_mm2": 0.350938,
+        "active_devices_um2": 35529.8,
+        "active_block_mm2": 0.101514,
+        "core_inner_mm2": 0.545608,
+        "core_outline_um": [
+          644.4,
+          973.0
+        ],
+        "core_outline_mm2": 0.627009,
+        "guard_ring_um": 26.0,
+        "mim_units_by_role": {
+          "flying": 112,
+          "reservoir": 55,
+          "timing": 3,
+          "bandgap": 3,
+          "clock_rail_ldo": 17,
+          "output_shunt": 2
+        },
+        "pads": {
+          "count": 7,
+          "dedicated_count": 5,
+          "area_mm2": 0.18375,
+          "marginal_area_in_shared_subslot_mm2": 0.13125,
+          "marginal_area_in_fixed_frame_mm2": 0.0
+        },
+        "esd": {
+          "nodes_over_3v3": [
+            {
+              "node": "VOUT",
+              "range_v": [
+                "0 (EN low)",
+                "5.50468 (1 ns release, cold-start.json)"
+              ],
+              "d3": "D3 forward-biased into DVDD = 3.3 V under gf180mcu_fd_io"
+            }
+          ],
+          "resolution": "gf180mcu_ocd_io ring with DVDD >= 5.5 V supplied from the board (DVDD >= VDD), as the project template README describes; gf180mcu_fd_io ties DVDD to VDD and cannot carry these nodes."
+        },
+        "rows": {
+          "S2": {
+            "r_out_measured_ohm": 131.752,
+            "r_ssl_ohm": 25.367,
+            "r_fsl_ohm": 106.385,
+            "r_ext_ohm": 0.0,
+            "vout_floor_v": 4.62248,
+            "margin_to_s2_low_mv": 122.48,
+            "meets_s2": true,
+            "basis": "first-order: R_SSL = 1/(f_sw C_fly) and R_FSL both scale as 1/k at constant f_sw, so the recorded 4.62248 V floor carries over; the off-die flying path adds 2(ESR + 2 pi f_sw ESL) per phase, which does not scale"
+          },
+          "S4": {
+            "c_out_total_pf": 1157.608,
+            "i_chg_ma": 28.007,
+            "t_en_us": [
+              0.25745,
+              0.32188
+            ],
+            "c_out_max_for_s4_nf": 61.392,
+            "meets_s4": true,
+            "basis": "first-order: t_EN = t_fixed + C_out 4.5 V / I_chg with I_chg = (2 VIN - 2.25 V)/R_out scaled by k; t_fixed is the measured EN entry minus the baseline charge term and does not scale"
+          },
+          "S5": {
+            "ripple_fsw_mv": 16.3,
+            "ripple_edge_mv": 5.22,
+            "ripple_total_mv": 21.52,
+            "meets_s5": true,
+            "loop_factor": 0.2872,
+            "esl_equivalent_pf": 559.6,
+            "basis": "first-order: I/(2 f_sw C_eff) plus the delivery-edge spike I_peak |Z_C || 2 pi f_edge ESL|, with C_eff = C_on + 1/(omega^2 ESL) for an off-die reservoir; the sum is scaled by the ratio that reproduces the recorded 40.19 mV hold swing at the baseline"
+          },
+          "S8": {
+            "no_load_shunt_ma": 27.021,
+            "release_1ns_peak_v": 5.14796,
+            "margin_to_s8_mv": 352.04,
+            "meets_s8": true,
+            "basis": "first-order: the shunt current and the release charge both scale with k, so the recorded 5.50468 V 1 ns release peak carries over; an off-die reservoir lowers it in proportion to total C, unverified against a loop compensated for the on-die reservoir"
+          }
+        },
+        "electrical_basis": "first-order scaling / analytic estimate; not simulated"
+      }
+    },
+    {
+      "id": "ext_flying",
+      "name": "Off-die flying",
+      "flying_off_die": true,
+      "reservoir_off_die": false,
+      "demo": {
+        "load_ma": 1.0,
+        "scale_k": 0.1,
+        "mim_units": 22,
+        "mim_plates_mm2": 0.028468,
+        "mim_coupon_um": [
+          210.8,
+          210.8
+        ],
+        "mim_coupon_mm2": 0.044437,
+        "active_devices_um2": 9856.0,
+        "active_block_mm2": 0.02816,
+        "core_inner_mm2": 0.081919,
+        "core_outline_um": [
+          262.8,
+          440.6
+        ],
+        "core_outline_mm2": 0.115792,
+        "guard_ring_um": 26.0,
+        "mim_units_by_role": {
+          "flying": 0,
+          "reservoir": 11,
+          "timing": 3,
+          "bandgap": 3,
+          "clock_rail_ldo": 3,
+          "output_shunt": 2
+        },
+        "pads": {
+          "count": 9,
+          "dedicated_count": 7,
+          "area_mm2": 0.23625,
+          "marginal_area_in_shared_subslot_mm2": 0.18375,
+          "marginal_area_in_fixed_frame_mm2": 0.0
+        },
+        "esd": {
+          "nodes_over_3v3": [
+            {
+              "node": "CA_TOP",
+              "range_v": [
+                -0.958,
+                5.893
+              ],
+              "d3": "D3 clamps the boosted plate near DVDD + 0.6 V = 3.9 V; D2 clamps the undershoot"
+            },
+            {
+              "node": "CB_TOP",
+              "range_v": [
+                -0.991,
+                5.945
+              ],
+              "d3": "D3 clamps the boosted plate near DVDD + 0.6 V = 3.9 V; D2 clamps the undershoot"
+            },
+            {
+              "node": "CA_CLK",
+              "range_v": [
+                -0.02,
+                2.952
+              ],
+              "d3": "within the 3.3 V domain; D3 and D2 stay reverse-biased"
+            },
+            {
+              "node": "CB_CLK",
+              "range_v": [
+                -0.093,
+                3.082
+              ],
+              "d3": "within the 3.3 V domain; D3 and D2 stay reverse-biased"
+            }
+          ],
+          "resolution": "gf180mcu_ocd_io ring with DVDD >= 5.5 V supplied from the board (DVDD >= VDD), as the project template README describes; gf180mcu_fd_io ties DVDD to VDD and cannot carry these nodes. The boosted plates still peak at 5.945 V, above a 5.5 V ring domain, so no pad resolution exists for the flying-cap top plates on either library."
+        },
+        "rows": {
+          "S2": {
+            "r_out_measured_ohm": 131.752,
+            "r_ssl_ohm": 236.755,
+            "r_fsl_ohm": 1063.854,
+            "r_ext_ohm": 4.831,
+            "vout_floor_v": 4.63456,
+            "margin_to_s2_low_mv": 134.56,
+            "meets_s2": true,
+            "basis": "first-order: R_SSL = 1/(f_sw C_fly) and R_FSL both scale as 1/k at constant f_sw, so the recorded 4.62248 V floor carries over; the off-die flying path adds 2(ESR + 2 pi f_sw ESL) per phase, which does not scale"
+          },
+          "S4": {
+            "c_out_total_pf": 31.522,
+            "i_chg_ma": 2.801,
+            "t_en_us": [
+              0.1221,
+              0.18653
+            ],
+            "c_out_max_for_s4_nf": 6.139,
+            "meets_s4": true,
+            "basis": "first-order: t_EN = t_fixed + C_out 4.5 V / I_chg with I_chg = (2 VIN - 2.25 V)/R_out scaled by k; t_fixed is the measured EN entry minus the baseline charge term and does not scale"
+          },
+          "S5": {
+            "ripple_fsw_mv": 37.09,
+            "ripple_edge_mv": 2.73,
+            "ripple_total_mv": 39.82,
+            "meets_s5": true,
+            "loop_factor": 0.2872,
+            "esl_equivalent_pf": 559.6,
+            "basis": "first-order: I/(2 f_sw C_eff) plus the delivery-edge spike I_peak |Z_C || 2 pi f_edge ESL|, with C_eff = C_on + 1/(omega^2 ESL) for an off-die reservoir; the sum is scaled by the ratio that reproduces the recorded 40.19 mV hold swing at the baseline"
+          },
+          "S8": {
+            "no_load_shunt_ma": 2.702,
+            "release_1ns_peak_v": 5.50024,
+            "margin_to_s8_mv": -0.24,
+            "meets_s8": false,
+            "basis": "first-order: the shunt current and the release charge both scale with k, so the recorded 5.50468 V 1 ns release peak carries over; an off-die reservoir lowers it in proportion to total C, unverified against a loop compensated for the on-die reservoir"
+          }
+        },
+        "electrical_basis": "first-order scaling / analytic estimate; not simulated"
+      },
+      "baseline_10ma": {
+        "load_ma": 10.0,
+        "scale_k": 1.0,
+        "mim_units": 134,
+        "mim_plates_mm2": 0.207668,
+        "mim_coupon_um": [
+          507.6,
+          507.6
+        ],
+        "mim_coupon_mm2": 0.257658,
+        "active_devices_um2": 35529.8,
+        "active_block_mm2": 0.101514,
+        "core_inner_mm2": 0.424461,
+        "core_outline_um": [
+          559.6,
+          888.2
+        ],
+        "core_outline_mm2": 0.497043,
+        "guard_ring_um": 26.0,
+        "mim_units_by_role": {
+          "flying": 0,
+          "reservoir": 109,
+          "timing": 3,
+          "bandgap": 3,
+          "clock_rail_ldo": 17,
+          "output_shunt": 2
+        },
+        "pads": {
+          "count": 9,
+          "dedicated_count": 7,
+          "area_mm2": 0.23625,
+          "marginal_area_in_shared_subslot_mm2": 0.18375,
+          "marginal_area_in_fixed_frame_mm2": 0.0
+        },
+        "esd": {
+          "nodes_over_3v3": [
+            {
+              "node": "CA_TOP",
+              "range_v": [
+                -0.958,
+                5.893
+              ],
+              "d3": "D3 clamps the boosted plate near DVDD + 0.6 V = 3.9 V; D2 clamps the undershoot"
+            },
+            {
+              "node": "CB_TOP",
+              "range_v": [
+                -0.991,
+                5.945
+              ],
+              "d3": "D3 clamps the boosted plate near DVDD + 0.6 V = 3.9 V; D2 clamps the undershoot"
+            },
+            {
+              "node": "CA_CLK",
+              "range_v": [
+                -0.02,
+                2.952
+              ],
+              "d3": "within the 3.3 V domain; D3 and D2 stay reverse-biased"
+            },
+            {
+              "node": "CB_CLK",
+              "range_v": [
+                -0.093,
+                3.082
+              ],
+              "d3": "within the 3.3 V domain; D3 and D2 stay reverse-biased"
+            }
+          ],
+          "resolution": "gf180mcu_ocd_io ring with DVDD >= 5.5 V supplied from the board (DVDD >= VDD), as the project template README describes; gf180mcu_fd_io ties DVDD to VDD and cannot carry these nodes. The boosted plates still peak at 5.945 V, above a 5.5 V ring domain, so no pad resolution exists for the flying-cap top plates on either library."
+        },
+        "rows": {
+          "S2": {
+            "r_out_measured_ohm": 131.752,
+            "r_ssl_ohm": 25.367,
+            "r_fsl_ohm": 106.385,
+            "r_ext_ohm": 4.831,
+            "vout_floor_v": 4.57417,
+            "margin_to_s2_low_mv": 74.17,
+            "meets_s2": true,
+            "basis": "first-order: R_SSL = 1/(f_sw C_fly) and R_FSL both scale as 1/k at constant f_sw, so the recorded 4.62248 V floor carries over; the off-die flying path adds 2(ESR + 2 pi f_sw ESL) per phase, which does not scale"
+          },
+          "S4": {
+            "c_out_total_pf": 312.35,
+            "i_chg_ma": 28.007,
+            "t_en_us": [
+              0.12164,
+              0.18607
+            ],
+            "c_out_max_for_s4_nf": 61.392,
+            "meets_s4": true,
+            "basis": "first-order: t_EN = t_fixed + C_out 4.5 V / I_chg with I_chg = (2 VIN - 2.25 V)/R_out scaled by k; t_fixed is the measured EN entry minus the baseline charge term and does not scale"
+          },
+          "S5": {
+            "ripple_fsw_mv": 37.43,
+            "ripple_edge_mv": 2.76,
+            "ripple_total_mv": 40.19,
+            "meets_s5": true,
+            "loop_factor": 0.2872,
+            "esl_equivalent_pf": 559.6,
+            "basis": "first-order: I/(2 f_sw C_eff) plus the delivery-edge spike I_peak |Z_C || 2 pi f_edge ESL|, with C_eff = C_on + 1/(omega^2 ESL) for an off-die reservoir; the sum is scaled by the ratio that reproduces the recorded 40.19 mV hold swing at the baseline"
+          },
+          "S8": {
+            "no_load_shunt_ma": 27.021,
+            "release_1ns_peak_v": 5.50468,
+            "margin_to_s8_mv": -4.68,
+            "meets_s8": false,
+            "basis": "first-order: the shunt current and the release charge both scale with k, so the recorded 5.50468 V 1 ns release peak carries over; an off-die reservoir lowers it in proportion to total C, unverified against a loop compensated for the on-die reservoir"
+          }
+        },
+        "electrical_basis": "first-order scaling / analytic estimate; not simulated"
+      }
+    },
+    {
+      "id": "ext_both",
+      "name": "Flying and reservoir off-die",
+      "flying_off_die": true,
+      "reservoir_off_die": true,
+      "demo": {
+        "load_ma": 1.0,
+        "scale_k": 0.1,
+        "mim_units": 17,
+        "mim_plates_mm2": 0.020468,
+        "mim_coupon_um": [
+          210.8,
+          168.4
+        ],
+        "mim_coupon_mm2": 0.035499,
+        "active_devices_um2": 9856.0,
+        "active_block_mm2": 0.02816,
+        "core_inner_mm2": 0.072981,
+        "core_outline_um": [
+          262.8,
+          398.2
+        ],
+        "core_outline_mm2": 0.104649,
+        "guard_ring_um": 26.0,
+        "mim_units_by_role": {
+          "flying": 0,
+          "reservoir": 6,
+          "timing": 3,
+          "bandgap": 3,
+          "clock_rail_ldo": 3,
+          "output_shunt": 2
+        },
+        "pads": {
+          "count": 11,
+          "dedicated_count": 9,
+          "area_mm2": 0.28875,
+          "marginal_area_in_shared_subslot_mm2": 0.23625,
+          "marginal_area_in_fixed_frame_mm2": 0.0
+        },
+        "esd": {
+          "nodes_over_3v3": [
+            {
+              "node": "VOUT",
+              "range_v": [
+                "0 (EN low)",
+                "5.50468 (1 ns release, cold-start.json)"
+              ],
+              "d3": "D3 forward-biased into DVDD = 3.3 V under gf180mcu_fd_io"
+            },
+            {
+              "node": "CA_TOP",
+              "range_v": [
+                -0.958,
+                5.893
+              ],
+              "d3": "D3 clamps the boosted plate near DVDD + 0.6 V = 3.9 V; D2 clamps the undershoot"
+            },
+            {
+              "node": "CB_TOP",
+              "range_v": [
+                -0.991,
+                5.945
+              ],
+              "d3": "D3 clamps the boosted plate near DVDD + 0.6 V = 3.9 V; D2 clamps the undershoot"
+            },
+            {
+              "node": "CA_CLK",
+              "range_v": [
+                -0.02,
+                2.952
+              ],
+              "d3": "within the 3.3 V domain; D3 and D2 stay reverse-biased"
+            },
+            {
+              "node": "CB_CLK",
+              "range_v": [
+                -0.093,
+                3.082
+              ],
+              "d3": "within the 3.3 V domain; D3 and D2 stay reverse-biased"
+            }
+          ],
+          "resolution": "gf180mcu_ocd_io ring with DVDD >= 5.5 V supplied from the board (DVDD >= VDD), as the project template README describes; gf180mcu_fd_io ties DVDD to VDD and cannot carry these nodes. The boosted plates still peak at 5.945 V, above a 5.5 V ring domain, so no pad resolution exists for the flying-cap top plates on either library."
+        },
+        "rows": {
+          "S2": {
+            "r_out_measured_ohm": 131.752,
+            "r_ssl_ohm": 236.755,
+            "r_fsl_ohm": 1063.854,
+            "r_ext_ohm": 4.831,
+            "vout_floor_v": 4.63456,
+            "margin_to_s2_low_mv": 134.56,
+            "meets_s2": true,
+            "basis": "first-order: R_SSL = 1/(f_sw C_fly) and R_FSL both scale as 1/k at constant f_sw, so the recorded 4.62248 V floor carries over; the off-die flying path adds 2(ESR + 2 pi f_sw ESL) per phase, which does not scale"
+          },
+          "S4": {
+            "c_out_total_pf": 1017.194,
+            "i_chg_ma": 2.801,
+            "t_en_us": [
+              1.70581,
+              1.77024
+            ],
+            "c_out_max_for_s4_nf": 6.139,
+            "meets_s4": true,
+            "basis": "first-order: t_EN = t_fixed + C_out 4.5 V / I_chg with I_chg = (2 VIN - 2.25 V)/R_out scaled by k; t_fixed is the measured EN entry minus the baseline charge term and does not scale"
+          },
+          "S5": {
+            "ripple_fsw_mv": 2.03,
+            "ripple_edge_mv": 3.49,
+            "ripple_total_mv": 5.52,
+            "meets_s5": true,
+            "loop_factor": 0.2872,
+            "esl_equivalent_pf": 559.6,
+            "basis": "first-order: I/(2 f_sw C_eff) plus the delivery-edge spike I_peak |Z_C || 2 pi f_edge ESL|, with C_eff = C_on + 1/(omega^2 ESL) for an off-die reservoir; the sum is scaled by the ratio that reproduces the recorded 40.19 mV hold swing at the baseline"
+          },
+          "S8": {
+            "no_load_shunt_ma": 2.702,
+            "release_1ns_peak_v": 5.03114,
+            "margin_to_s8_mv": 468.86,
+            "meets_s8": true,
+            "basis": "first-order: the shunt current and the release charge both scale with k, so the recorded 5.50468 V 1 ns release peak carries over; an off-die reservoir lowers it in proportion to total C, unverified against a loop compensated for the on-die reservoir"
+          }
+        },
+        "electrical_basis": "first-order scaling / analytic estimate; not simulated"
+      },
+      "baseline_10ma": {
+        "load_ma": 10.0,
+        "scale_k": 1.0,
+        "mim_units": 80,
+        "mim_plates_mm2": 0.121268,
+        "mim_coupon_um": [
+          380.4,
+          380.4
+        ],
+        "mim_coupon_mm2": 0.144704,
+        "active_devices_um2": 35529.8,
+        "active_block_mm2": 0.101514,
+        "core_inner_mm2": 0.269708,
+        "core_outline_um": [
+          432.4,
+          761.0
+        ],
+        "core_outline_mm2": 0.329062,
+        "guard_ring_um": 26.0,
+        "mim_units_by_role": {
+          "flying": 0,
+          "reservoir": 55,
+          "timing": 3,
+          "bandgap": 3,
+          "clock_rail_ldo": 17,
+          "output_shunt": 2
+        },
+        "pads": {
+          "count": 11,
+          "dedicated_count": 9,
+          "area_mm2": 0.28875,
+          "marginal_area_in_shared_subslot_mm2": 0.23625,
+          "marginal_area_in_fixed_frame_mm2": 0.0
+        },
+        "esd": {
+          "nodes_over_3v3": [
+            {
+              "node": "VOUT",
+              "range_v": [
+                "0 (EN low)",
+                "5.50468 (1 ns release, cold-start.json)"
+              ],
+              "d3": "D3 forward-biased into DVDD = 3.3 V under gf180mcu_fd_io"
+            },
+            {
+              "node": "CA_TOP",
+              "range_v": [
+                -0.958,
+                5.893
+              ],
+              "d3": "D3 clamps the boosted plate near DVDD + 0.6 V = 3.9 V; D2 clamps the undershoot"
+            },
+            {
+              "node": "CB_TOP",
+              "range_v": [
+                -0.991,
+                5.945
+              ],
+              "d3": "D3 clamps the boosted plate near DVDD + 0.6 V = 3.9 V; D2 clamps the undershoot"
+            },
+            {
+              "node": "CA_CLK",
+              "range_v": [
+                -0.02,
+                2.952
+              ],
+              "d3": "within the 3.3 V domain; D3 and D2 stay reverse-biased"
+            },
+            {
+              "node": "CB_CLK",
+              "range_v": [
+                -0.093,
+                3.082
+              ],
+              "d3": "within the 3.3 V domain; D3 and D2 stay reverse-biased"
+            }
+          ],
+          "resolution": "gf180mcu_ocd_io ring with DVDD >= 5.5 V supplied from the board (DVDD >= VDD), as the project template README describes; gf180mcu_fd_io ties DVDD to VDD and cannot carry these nodes. The boosted plates still peak at 5.945 V, above a 5.5 V ring domain, so no pad resolution exists for the flying-cap top plates on either library."
+        },
+        "rows": {
+          "S2": {
+            "r_out_measured_ohm": 131.752,
+            "r_ssl_ohm": 25.367,
+            "r_fsl_ohm": 106.385,
+            "r_ext_ohm": 4.831,
+            "vout_floor_v": 4.57417,
+            "margin_to_s2_low_mv": 74.17,
+            "meets_s2": true,
+            "basis": "first-order: R_SSL = 1/(f_sw C_fly) and R_FSL both scale as 1/k at constant f_sw, so the recorded 4.62248 V floor carries over; the off-die flying path adds 2(ESR + 2 pi f_sw ESL) per phase, which does not scale"
+          },
+          "S4": {
+            "c_out_total_pf": 1157.608,
+            "i_chg_ma": 28.007,
+            "t_en_us": [
+              0.25745,
+              0.32188
+            ],
+            "c_out_max_for_s4_nf": 61.392,
+            "meets_s4": true,
+            "basis": "first-order: t_EN = t_fixed + C_out 4.5 V / I_chg with I_chg = (2 VIN - 2.25 V)/R_out scaled by k; t_fixed is the measured EN entry minus the baseline charge term and does not scale"
+          },
+          "S5": {
+            "ripple_fsw_mv": 16.3,
+            "ripple_edge_mv": 5.22,
+            "ripple_total_mv": 21.52,
+            "meets_s5": true,
+            "loop_factor": 0.2872,
+            "esl_equivalent_pf": 559.6,
+            "basis": "first-order: I/(2 f_sw C_eff) plus the delivery-edge spike I_peak |Z_C || 2 pi f_edge ESL|, with C_eff = C_on + 1/(omega^2 ESL) for an off-die reservoir; the sum is scaled by the ratio that reproduces the recorded 40.19 mV hold swing at the baseline"
+          },
+          "S8": {
+            "no_load_shunt_ma": 27.021,
+            "release_1ns_peak_v": 5.14796,
+            "margin_to_s8_mv": 352.04,
+            "meets_s8": true,
+            "basis": "first-order: the shunt current and the release charge both scale with k, so the recorded 5.50468 V 1 ns release peak carries over; an off-die reservoir lowers it in proportion to total C, unverified against a loop compensated for the on-die reservoir"
+          }
+        },
+        "electrical_basis": "first-order scaling / analytic estimate; not simulated"
+      }
+    }
+  ],
+  "recommendation": {
+    "option": "on_die",
+    "name": "All on-die",
+    "reasons": {
+      "on_die": "Smallest core with every node above VDD kept on-die; no ESD-domain change.",
+      "ext_reservoir": "Removes 5 of 11 on-die reservoir units (0.008989 mm² at pitch) for one VOUT pad cell (0.026250 mm²) plus its return, a net area increase, and the 5 V VOUT pad needs the gf180mcu_ocd_io ring at DVDD >= 5.5 V.",
+      "ext_flying": "Four pad cells (0.105000 mm²) against 12 on-die units (0.021573 mm² at pitch); gf180mcu_fd_io__asig_5p0 D3 clamps the boosted plate near 3.9 V, and the plates peak at 5.945 V, above a 5.5 V ring domain.",
+      "ext_both": "Combines the pad area and the unresolved ESD path of both off-die options."
+    },
+    "scale_up_note": "At the 10 mA scale the reservoir trade flips: the 109-unit reservoir is 0.196 mm² at pitch inside the 0.442420 mm² committed coupon, against one 0.026250 mm² pad, so the scale-up record should evaluate an off-die reservoir first.",
+    "on_die_pads": 5
+  },
+  "pad_budget": {
+    "per_option": {
+      "on_die": {
+        "list": [
+          {
+            "name": "VIN",
+            "class": "supply",
+            "placement": "frame vdd (fixed power pad); DVDD = VDD = VIN under gf180mcu_fd_io"
+          },
+          {
+            "name": "VSS",
+            "class": "supply",
+            "placement": "frame vss (fixed power pad); DVSS = VSS"
+          },
+          {
+            "name": "EN",
+            "class": "input",
+            "placement": "3.3 V logic; frame inputs/bidir position"
+          },
+          {
+            "name": "LOAD_EN",
+            "class": "input",
+            "placement": "on-die switched load control; frame inputs/bidir position"
+          },
+          {
+            "name": "VOUT_SENSE",
+            "class": "analog",
+            "placement": "divided VOUT, pad voltage <= VDD; frame analog position"
+          }
+        ],
+        "count": 5,
+        "delta_vs_on_die": 0
+      },
+      "ext_reservoir": {
+        "list": [
+          {
+            "name": "VIN",
+            "class": "supply",
+            "placement": "frame vdd (fixed power pad); DVDD = VDD = VIN under gf180mcu_fd_io"
+          },
+          {
+            "name": "VSS",
+            "class": "supply",
+            "placement": "frame vss (fixed power pad); DVSS = VSS"
+          },
+          {
+            "name": "EN",
+            "class": "input",
+            "placement": "3.3 V logic; frame inputs/bidir position"
+          },
+          {
+            "name": "LOAD_EN",
+            "class": "input",
+            "placement": "on-die switched load control; frame inputs/bidir position"
+          },
+          {
+            "name": "VOUT_SENSE",
+            "class": "analog",
+            "placement": "divided VOUT, pad voltage <= VDD; frame analog position"
+          },
+          {
+            "name": "VOUT",
+            "class": "analog_5v",
+            "placement": "5 V reservoir node off-die"
+          },
+          {
+            "name": "VSS_RET",
+            "class": "supply",
+            "placement": "low-inductance return next to VOUT; frame dvss position"
+          }
+        ],
+        "count": 7,
+        "delta_vs_on_die": 2
+      },
+      "ext_flying": {
+        "list": [
+          {
+            "name": "VIN",
+            "class": "supply",
+            "placement": "frame vdd (fixed power pad); DVDD = VDD = VIN under gf180mcu_fd_io"
+          },
+          {
+            "name": "VSS",
+            "class": "supply",
+            "placement": "frame vss (fixed power pad); DVSS = VSS"
+          },
+          {
+            "name": "EN",
+            "class": "input",
+            "placement": "3.3 V logic; frame inputs/bidir position"
+          },
+          {
+            "name": "LOAD_EN",
+            "class": "input",
+            "placement": "on-die switched load control; frame inputs/bidir position"
+          },
+          {
+            "name": "VOUT_SENSE",
+            "class": "analog",
+            "placement": "divided VOUT, pad voltage <= VDD; frame analog position"
+          },
+          {
+            "name": "CA_TOP",
+            "class": "analog_5v",
+            "placement": "boosted plate of flying bank A"
+          },
+          {
+            "name": "CA_CLK",
+            "class": "analog",
+            "placement": "clock plate of flying bank A"
+          },
+          {
+            "name": "CB_TOP",
+            "class": "analog_5v",
+            "placement": "boosted plate of flying bank B"
+          },
+          {
+            "name": "CB_CLK",
+            "class": "analog",
+            "placement": "clock plate of flying bank B"
+          }
+        ],
+        "count": 9,
+        "delta_vs_on_die": 4
+      },
+      "ext_both": {
+        "list": [
+          {
+            "name": "VIN",
+            "class": "supply",
+            "placement": "frame vdd (fixed power pad); DVDD = VDD = VIN under gf180mcu_fd_io"
+          },
+          {
+            "name": "VSS",
+            "class": "supply",
+            "placement": "frame vss (fixed power pad); DVSS = VSS"
+          },
+          {
+            "name": "EN",
+            "class": "input",
+            "placement": "3.3 V logic; frame inputs/bidir position"
+          },
+          {
+            "name": "LOAD_EN",
+            "class": "input",
+            "placement": "on-die switched load control; frame inputs/bidir position"
+          },
+          {
+            "name": "VOUT_SENSE",
+            "class": "analog",
+            "placement": "divided VOUT, pad voltage <= VDD; frame analog position"
+          },
+          {
+            "name": "VOUT",
+            "class": "analog_5v",
+            "placement": "5 V reservoir node off-die"
+          },
+          {
+            "name": "VSS_RET",
+            "class": "supply",
+            "placement": "low-inductance return next to VOUT; frame dvss position"
+          },
+          {
+            "name": "CA_TOP",
+            "class": "analog_5v",
+            "placement": "boosted plate of flying bank A"
+          },
+          {
+            "name": "CA_CLK",
+            "class": "analog",
+            "placement": "clock plate of flying bank A"
+          },
+          {
+            "name": "CB_TOP",
+            "class": "analog_5v",
+            "placement": "boosted plate of flying bank B"
+          },
+          {
+            "name": "CB_CLK",
+            "class": "analog",
+            "placement": "clock plate of flying bank B"
+          }
+        ],
+        "count": 11,
+        "delta_vs_on_die": 6
+      }
+    },
+    "minimum_active_pads_on_die": [
+      {
+        "name": "VIN",
+        "class": "supply",
+        "placement": "frame vdd (fixed power pad); DVDD = VDD = VIN under gf180mcu_fd_io"
+      },
+      {
+        "name": "VSS",
+        "class": "supply",
+        "placement": "frame vss (fixed power pad); DVSS = VSS"
+      },
+      {
+        "name": "EN",
+        "class": "input",
+        "placement": "3.3 V logic; frame inputs/bidir position"
+      },
+      {
+        "name": "LOAD_EN",
+        "class": "input",
+        "placement": "on-die switched load control; frame inputs/bidir position"
+      },
+      {
+        "name": "VOUT_SENSE",
+        "class": "analog",
+        "placement": "divided VOUT, pad voltage <= VDD; frame analog position"
+      }
+    ],
+    "dvdd_dvss_domain": {
+      "gf180mcu_fd_io": "DVDD = VDD = VIN and DVSS = VSS; no extra pads.",
+      "gf180mcu_ocd_io": "DVDD >= 5.5 V from the board on the frame dvdd pads, VDD = VIN 3.3 V on the frame vdd pad, DVSS = VSS; an extra board supply, not an extra pad."
+    }
+  },
+  "s7_restatement": {
+    "status": "proposed",
+    "withdrawn": "PR #6 S7 core area <= 0.50 mm², withdrawn by operator ruling r21-ws6 (2026-11-29)",
+    "proposed_s7_mm2": 0.2,
+    "basis": "first-order core outline 0.147415 mm² (PCell-pitch MIM coupon, first-order active allowance and 26 µm block guard ring) times a 1.25 margin, rounded up to 0.05 mm²",
+    "includes": "all on-die capacitors and the block guard ring; excludes the pad ring and the seal ring",
+    "baseline_reference_core_mm2": 0.796976,
+    "baseline_coupon_plus_active_mm2": 0.543934,
+    "companion_rows": {
+      "S3": ">= 1 mA continuous for >= 10 µs (was >= 10 mA)",
+      "S2": "4.5-5.5 V at 1 mA instead of 10 mA; the window is unchanged",
+      "S4": "<= 10 µs unchanged; an off-die reservoir is bounded by c_out_max_for_s4_nf",
+      "S5": "<= 100 mV p-p unchanged at the demo load",
+      "S8": "<= 5.5 V unchanged; the recorded 5.50468 V 1 ns release peak is inherited"
+    }
+  },
+  "scope_delta": {
+    "demonstrates": [
+      "3.3 V to about 5.0 V closed-loop regulated step-up with bandgap-referenced shunt regulation",
+      "Unloaded limiting at <= 5.5 V (S8), with the recorded 5.50468 V 1 ns release peak inherited",
+      "EN startup from a discharged reservoir (S4)",
+      "Pulsed-load response from an on-die switched load at 1 mA host-style pulses",
+      "Terminal voltages within 3.3 V / 6.0 V ratings (S6) as a goal: the candidate fails S6 as recorded on PR #6, and RC scaling preserves every terminal voltage, so the demo inherits that"
+    ],
+    "cut_or_deferred": [
+      "The on-die 10 mA MIM bank (112 flying and 109 reservoir units) and its 0.442420 mm² coupon",
+      "Optional CLK_EXT and TRIM[1:0] pins",
+      "The stretch programmable output and the >= 20 mA stretch",
+      "Full on-die scaling to the 10 mA target; a routed core, DRC and LVS",
+      "A PGOOD comparator: status is the divided VOUT on VOUT_SENSE"
+    ]
+  },
+  "headline": {
+    "slot_die": "1936 × 2531 µm",
+    "slot_die_mm2": "4.900016 mm²",
+    "slot_core": "1052 × 1647 µm",
+    "slot_core_mm2": "1.732644 mm²",
+    "slot_pads": "56 fixed pad positions",
+    "pad_cell": "75 × 350 µm",
+    "pad_cell_mm2": "0.026250 mm²",
+    "demo_core_outline": "305.2 × 483.0 µm",
+    "demo_core_mm2": "0.147415 mm²",
+    "demo_mim_units": "34 MIM units",
+    "demo_mim_plates": "0.047668 mm²",
+    "demo_coupon": "253.2 × 253.2 µm",
+    "demo_active_block": "0.028160 mm²",
+    "demo_pads": "5 active pads",
+    "s7_proposed": "≤ 0.20 mm²",
+    "demo_load": "1 mA",
+    "recommended": "All on-die",
+    "baseline_coupon": "804.4 × 550.0 µm"
+  }
+}

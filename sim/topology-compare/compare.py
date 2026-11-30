@@ -35,9 +35,7 @@ import hashlib
 import json
 import math
 import os
-import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -47,17 +45,19 @@ HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
-from harness import pdk
+from harness.ngspice_screen import (
+    NGSPICE_LIB, PDK_VARIANT, archive_unit_log, digest, fleet_environment, load_deck_report, pdk_pin,
+    read_measurements, run_spice, verify_pdk, write_deck_request,
+)
 from harness.strict_json import no_duplicate_keys
+from harness.terminal_stress import TERMINALS, TerminalPairs
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump.spice"
 RECORD = HERE / "records" / "comparison.json"
 LOGS = HERE / "records" / "logs"
 MODEL_SHA = json.loads((SIM / "clock-cap-screen/records/capacitance.json").read_text(),
                        object_pairs_hook=no_duplicate_keys)["model_sha256"]
-PDK_REV = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
-PDK_VARIANT = "gf180mcuD"
-NGSPICE_LIB = "libs.tech/ngspice"
+PDK_REV = pdk_pin().removeprefix("open_pdks ")
 MIM = "cap_mim_2f0_m4m5_noshield"
 
 #: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
@@ -104,8 +104,6 @@ SHORT_TIMELINE = {
 #: comparator, slow enough that its delay moves the trip points by < 5 mV.
 PGOOD_TIMELINE = {"tstop_s": 4.6e-3, "ramp_s": (0.5e-3, 2.5e-3, 2.6e-3, 4.6e-3), "peak_v": 6.0,
                   "step_s": 0.5e-6}
-TERMINALS = (("gs", 1, 2), ("gd", 1, 0), ("gb", 1, 3), ("ds", 0, 2), ("db", 0, 3), ("sb", 2, 3))
-MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0")
 FORWARD_METRICS = ("db_forward", "sb_forward")
 CURRENT_KEYS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a")
 
@@ -262,7 +260,7 @@ def header(candidate, point, variant):
 def build_pgood_deck(point):
     """The PGOOD comparator under a slow VOUT ramp: rising and falling DC thresholds."""
     dut = ["xref vdd ref 0 bandgap", "xdrv vdd ref vr 0 regdriver", "xpg ref vr out pgood 0 pgood"]
-    pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut))
+    pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut), reverse_pnp=True)
     t = PGOOD_TIMELINE
     up0, up1, down0, down1 = t["ramp_s"]
     stimulus = [f"vinput vdd 0 {point.vin:g}",
@@ -308,7 +306,7 @@ def build_deck(candidate, point, variant=None, timeline=None):
             core = [line for line in core if line != SHUNT_LINE]
     soft = " vsoft" if variant == "soft_start" else ""
     dut = core + [f"xdut vdd 0 en out pgood{soft} {top}"]
-    pairs = TerminalPairs.of(design, "\n".join(extra + dut))
+    pairs = TerminalPairs.of(design, "\n".join(extra + dut), reverse_pnp=True)
     vdd = f"{point.vin:g}"
     if variant == "en_low":
         stimulus = [f"vinput vdd 0 {vdd}", "ven en 0 0", "iload out 0 0"]
@@ -381,152 +379,48 @@ def build_deck(candidate, point, variant=None, timeline=None):
 # --------------------------------------------------------------- stress screen
 
 
-def inventory(*texts):
-    """Resolve every hierarchical primitive terminal that ngspice simulates."""
-    blocks, ports = {"": []}, {}
-    current = ""
-    for text in texts:
-        for raw in text.lower().splitlines():
-            tokens = raw.split()
-            if not tokens or tokens[0].startswith("*"):
-                continue
-            if tokens[0] == ".control":
-                break
-            if tokens[0] == ".subckt":
-                current = tokens[1]
-                if current in blocks:
-                    raise ValueError(f"Duplicate subcircuit {current}")
-                ports[current] = tokens[2:tokens.index("params:") if "params:" in tokens else None]
-                blocks[current] = []
-            elif tokens[0] == ".ends":
-                current = ""
-            elif tokens[0].startswith("x"):
-                end = next((i for i, word in enumerate(tokens) if "=" in word), len(tokens))
-                blocks[current].append((tokens[0], tokens[end - 1], tokens[1:end - 1]))
-    mos, caps, bipolar = {}, {}, {}
+def stress(pairs, result):
+    """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
+    extrema = pairs.extrema(result)
 
-    def walk(block, prefix, mapping):
-        for name, model, nets in blocks[block]:
-            instance = prefix + name
-            actual = [mapping.get(n, "0" if n == "0" else prefix + n) for n in nets]
-            if model in blocks:
-                if len(ports[model]) != len(actual):
-                    raise ValueError(f"Port-count mismatch on {instance}")
-                walk(model, instance + ".", dict(zip(ports[model], actual)))
-            elif model in MOS_MODELS:
-                mos[instance] = (model, actual)
-            elif model.startswith("cap_mim_"):
-                caps[instance] = actual
-            elif model.startswith("pnp_"):
-                bipolar[instance] = actual
-            elif not model.startswith("ppolyf_"):
-                raise ValueError(f"Unclassified device {model} on {instance}")
+    def span(a, b):
+        return (0.0, 0.0) if a == b else extrema[a, b]
 
-    walk("", "", {})
-    return mos, caps, bipolar
-
-
-def voltage(node):
-    return "0" if node == "0" else "v(" + node + ")"
-
-
-@dataclass(frozen=True)
-class TerminalPairs:
-    """The terminal pairs of one deck and how a run reports their extrema."""
-
-    devices: dict
-    caps: dict
-    bipolar: dict
-    pairs: tuple
-
-    @classmethod
-    def of(cls, *texts):
-        devices, caps, bipolar = inventory(*texts)
-        pairs = set()
-        for _, nets in devices.values():
-            pairs.update((nets[a], nets[b]) for _, a, b in TERMINALS)
-        pairs.update(tuple(nets) for nets in caps.values())
-        pairs.update(pair for nets in bipolar.values() for pair in ((nets[2], nets[1]), (nets[1], nets[2])))
-        return cls(devices, caps, bipolar, tuple(sorted((a, b) for a, b in pairs if a != b)))
-
-    @property
-    def keys(self):
-        return {f"pair{i}_{op}" for i in range(len(self.pairs)) for op in ("min", "max")}
-
-    @property
-    def nodes(self):
-        return sorted({n for pair in self.pairs for n in pair if n != "0"})
-
-    @property
-    def lines(self):
-        lines = []
-        for i, (a, b) in enumerate(self.pairs):
-            lines.append(f"let delta_v = {voltage(a)} - {voltage(b)}")
-            for op in ("min", "max"):
-                lines += [f"let pair{i}_{op} = vec{op}(delta_v)", f"print pair{i}_{op}"]
-        return lines
-
-    def stress(self, result):
-        """Remove the printed extrema and group them by device family."""
-        extrema = {pair: tuple(result.pop(f"pair{i}_{op}") for op in ("min", "max"))
-                   for i, pair in enumerate(self.pairs)}
-
-        def span(a, b):
-            return (0.0, 0.0) if a == b else extrema[a, b]
-
-        families, exceedances = {"03v3": {}, "06v0": {}}, []
-        for instance, (model, nets) in sorted(self.devices.items()):
-            family = model[5:]
-            for label, a, b in TERMINALS:
-                lo, hi = span(nets[a], nets[b])
-                metrics = {label: max(abs(lo), abs(hi))}
-                if label in ("db", "sb"):
-                    metrics[label + "_forward"] = hi if model.startswith("p") else -lo
-                for metric, value in metrics.items():
-                    bound = S6["forward"] if metric in FORWARD_METRICS else S6[family]
-                    group = families[family]
-                    if metric not in group or value > group[metric][0]:
-                        group[metric] = [value, instance]
-                    if value > bound:
-                        exceedances.append({"instance": instance, "model": model, "metric": metric,
-                                            "value_v": value, "bound_v": bound})
-        mims = {name: max(abs(x) for x in span(*nets)) for name, nets in self.caps.items()}
-        pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
-                for name, nets in self.bipolar.items()}
-        max_mim = max((v, k) for k, v in mims.items())
-        max_pnp = max((v[0], k) for k, v in pnps.items())
-        max_pnp_rev = max((v[1], k) for k, v in pnps.items())
-        for name, value in mims.items():
-            if value > S6["mim"]:
-                exceedances.append({"instance": name, "model": MIM, "metric": "plate",
-                                    "value_v": value, "bound_v": S6["mim"]})
-        if max_pnp_rev[0] > S6["pnp_reverse"]:
-            exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
-                                "metric": "eb_reverse", "value_v": max_pnp_rev[0],
-                                "bound_v": S6["pnp_reverse"]})
-        return {"mos_v": families, "max_mim_v": list(max_mim), "max_pnp_eb_v": list(max_pnp),
-                "max_pnp_be_v": list(max_pnp_rev), "exceedances": exceedances}
+    families, exceedances = {"03v3": {}, "06v0": {}}, []
+    for instance, (model, nets) in sorted(pairs.devices.items()):
+        family = model[5:]
+        for label, a, b in TERMINALS:
+            lo, hi = span(nets[a], nets[b])
+            metrics = {label: max(abs(lo), abs(hi))}
+            if label in ("db", "sb"):
+                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
+            for metric, value in metrics.items():
+                bound = S6["forward"] if metric in FORWARD_METRICS else S6[family]
+                group = families[family]
+                if metric not in group or value > group[metric][0]:
+                    group[metric] = [value, instance]
+                if value > bound:
+                    exceedances.append({"instance": instance, "model": model, "metric": metric,
+                                        "value_v": value, "bound_v": bound})
+    mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
+    pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
+            for name, nets in pairs.bipolar.items()}
+    max_mim = max((v, k) for k, v in mims.items())
+    max_pnp = max((v[0], k) for k, v in pnps.items())
+    max_pnp_rev = max((v[1], k) for k, v in pnps.items())
+    for name, value in mims.items():
+        if value > S6["mim"]:
+            exceedances.append({"instance": name, "model": MIM, "metric": "plate",
+                                "value_v": value, "bound_v": S6["mim"]})
+    if max_pnp_rev[0] > S6["pnp_reverse"]:
+        exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
+                            "metric": "eb_reverse", "value_v": max_pnp_rev[0],
+                            "bound_v": S6["pnp_reverse"]})
+    return {"mos_v": families, "max_mim_v": list(max_mim), "max_pnp_eb_v": list(max_pnp),
+            "max_pnp_be_v": list(max_pnp_rev), "exceedances": exceedances}
 
 
 # -------------------------------------------------------------------- results
-
-
-def read_measurements(output, required, optional=()):
-    values = {}
-    for key, value in re.findall(r"(?m)^([a-z][a-z0-9_]*)[ \t]*=[ \t]*([-+.Ee0-9]+)", output):
-        if key in required or key in optional:
-            if key in values:
-                raise ValueError(f"Duplicate ngspice measurement {key}")
-            values[key] = float(value)
-    missing = set(required) - values.keys()
-    if missing or not all(math.isfinite(v) for v in values.values()):
-        raise ValueError(f"Missing or non-finite ngspice measurements: {sorted(missing)}\n{output[-700:]}")
-    for key in sorted(set(optional) - values.keys()):
-        values[key] = None
-    for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
-        if key in values:
-            values[key] = -values[key]
-    return values
 
 
 def last_entry_before_load(m, load_on):
@@ -589,7 +483,7 @@ def make_record(unit_id, point, measurements, pairs, timeline, deck_sha256=None)
     candidate, sentinel, variant = parse_unit(unit_id)
     record = {"id": unit_id, "candidate": candidate, "sentinel": sentinel, "variant": variant,
               "point": point.key(), "deck_sha256": deck_sha256,
-              "measurements": measurements, **pairs.stress(measurements)}
+              "measurements": measurements, **stress(pairs, measurements)}
     record["derived"] = derive(record, timeline)
     return record
 
@@ -691,32 +585,18 @@ def baseline_figures():
 # ------------------------------------------------------------------- commands
 
 
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
 def render(destination, only=None, timeline=None):
     destination = Path(destination)
-    decks = destination / "decks"
-    decks.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(DESIGN_NETLIST, decks / DESIGN_NETLIST.name)
-    manifest = []
+    (destination / "decks").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(DESIGN_NETLIST, destination / "decks" / DESIGN_NETLIST.name)
+    decks = []
     for unit, candidate, sentinel, variant in unit_ids():
         if only and unit not in only:
             continue
         deck, *_ = build_deck(candidate, Point(*SENTINELS[sentinel]), variant, timeline)
-        (decks / f"{unit}.cir").write_text(deck)
-        manifest.append({"id": unit, "deck": f"decks/{unit}.cir", "inputs": ["decks/charge_pump.spice"],
-                         "outputs": [], "timeout_s": 3000})
-    request = {
-        "backend": "batch", "engine": "ngspice", "models": {"pdk": PDK_VARIANT},
-        "decks": manifest,
-        "options": {"max_workers": 4, "timeout_s": 3000},
-        "batch": {"job_timeout_s": 3400, "capacity_wait_s": 600, "max_units_per_job": 4,
-                  "max_concurrent_jobs": 3},
-    }
-    (destination / "request.json").write_text(json.dumps(request, indent=2) + "\n")
-    return request
+        decks.append({"id": unit, "text": deck, "inputs": [f"decks/{DESIGN_NETLIST.name}"],
+                      "outputs": [], "timeout_s": 3000})
+    return write_deck_request(destination, decks, timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
 
 
 def record_from_log(unit_id, log, timeline=None):
@@ -724,7 +604,10 @@ def record_from_log(unit_id, log, timeline=None):
     point = Point(*SENTINELS[sentinel])
     timeline = timeline or (PGOOD_TIMELINE if candidate == "pgood_dc" else FULL_TIMELINE)
     deck, pairs, required, optional = build_deck(candidate, point, variant, timeline)
-    measurements = read_measurements(log, required, optional)
+    measurements = read_measurements(log, set(required), set(optional))
+    for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
+        if key in measurements:
+            measurements[key] = -measurements[key]
     if not math.isclose(measurements["end_time"], timeline["tstop_s"], abs_tol=1e-15):
         raise ValueError(f"{unit_id}: incomplete transient, end_time {measurements['end_time']}")
     return make_record(unit_id, point, measurements, pairs, timeline,
@@ -738,21 +621,11 @@ def run_unit(unit_id, timeline=None):
     candidate, sentinel, variant = parse_unit(unit_id)
     point = Point(*SENTINELS[sentinel])
     deck, *_ = build_deck(candidate, point, variant, timeline)
-    install = pdk.find_pdk(SIM)
-    if (install.variant, install.version) != (PDK_VARIANT, "open_pdks " + PDK_REV):
-        raise RuntimeError(f"expected {PDK_VARIANT} at open_pdks {PDK_REV}, found {install.provenance()}")
-    models = install.path / NGSPICE_LIB
-    if {n: sha256(models / n) for n in MODEL_SHA} != MODEL_SHA:
-        raise RuntimeError("GF180D model hashes differ from the pinned models")
+    install = verify_pdk(MODEL_SHA)
     env = dict(os.environ, PDK_ROOT=str(install.path.parent))
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copyfile(DESIGN_NETLIST, Path(tmp) / "charge_pump.spice")
-        (Path(tmp) / "bench.cir").write_text(deck)
-        result = subprocess.run(["ngspice", "-b", "bench.cir"], cwd=tmp, capture_output=True,
-                                text=True, env=env, check=False)
-    log = result.stdout + "\n" + result.stderr
-    if result.returncode or "timestep too small" in log.lower() or "fatal error" in log.lower():
-        raise RuntimeError(log[-1800:])
+        log = run_spice(deck, Path(tmp), "ngspice", label=f"probe {unit_id}", env=env)
     return record_from_log(unit_id, log, timeline), log
 
 
@@ -761,20 +634,12 @@ def collect(run_dir=None):
     prior_rows = {row["id"]: row for row in prior["records"]} if prior else {}
     fresh = {}
     LOGS.mkdir(parents=True, exist_ok=True)
+    report = {}
     if run_dir is not None:
-        report = json.loads((Path(run_dir) / "report.json").read_text(), object_pairs_hook=no_duplicate_keys)
-        if report.get("mode") != "decks":
-            raise SystemExit("not a klt sim deck-list report")
         base = Path(run_dir)
+        report = load_deck_report(base)
         for unit in report["units"]:
-            if unit["status"] != "pass":
-                raise SystemExit(f"{unit['id']}: {unit['status']} {unit.get('diagnostics')}")
-            log = (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
-            # mtime=0 keeps the archive bytes reproducible across collections
-            with open(LOGS / f"{unit['id']}.log.gz", "wb") as raw, \
-                    gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
-                handle.write(log)
-            fresh[unit["id"]] = (log, unit.get("engine_version"))
+            fresh[unit["id"]] = (archive_unit_log(base, unit, LOGS), unit.get("engine_version"))
     expected = [uid for uid, *_ in unit_ids()]
     records = []
     for uid in expected:
@@ -788,59 +653,25 @@ def collect(run_dir=None):
         row["log_sha256"] = hashlib.sha256(log).hexdigest()
         row["fleet_engine_version"] = engine_version
         records.append(row)
-    if run_dir is not None:
-        environment = report.get("environment", {})
-        remote = environment.get("remote") or {}
-        shards = remote.get("shards") or remote.get("fleet") or ([remote] if remote.get("job_id") else [])
-        new_jobs = [shard.get("job_id") for shard in shards if shard.get("job_id")]
-        new_types = {shard.get("instance_type") for shard in shards if shard.get("instance_type")}
-        if set(fresh) == set(expected) or prior is None:
-            fleet = {
-                "provider": remote.get("provider"), "image_profile": remote.get("image_profile"),
-                "job_ids": new_jobs,
-                "instance_types": sorted(new_types),
-                "runner_klt_version": remote.get("runner_klt_version") or environment.get("klt_version"),
-                "models_lib_comparison": remote.get("models_lib_comparison"),
-            }
-            engine_name = f"ngspice-{environment.get('engine_version')}"
-        else:
-            prior_fleet = prior["environment"]["fleet"]
-            job_ids = list(prior_fleet.get("job_ids", []))
-            for job_id in new_jobs:
-                if job_id not in job_ids:
-                    job_ids.append(job_id)
-            fleet = {
-                **prior_fleet,
-                "job_ids": job_ids,
-                "instance_types": sorted(set(prior_fleet.get("instance_types", [])) | new_types),
-            }
-            engine_name = prior["environment"]["engine"]
-    else:
-        if prior is None:
-            raise SystemExit("collect without a run directory requires an existing comparison record")
-        fleet = prior["environment"]["fleet"]
-        engine_name = prior["environment"]["engine"]
+    if run_dir is None and prior is None:
+        raise SystemExit("collect without a run directory requires an existing comparison record")
+    partial = prior is not None and set(fresh) != set(expected)
+    environment = fleet_environment(report, MODEL_SHA, pdk_revision=PDK_REV,
+                                    prior=prior["environment"] if partial else None)
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
         "spec": {"source": "PR #6 spec/0001-target-spec.md @ 06ee017 (proposed rows)",
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
                  "s6_bounds_v": S6},
-        "environment": {
-            "engine": engine_name,
-            "pdk": {"variant": PDK_VARIANT, "revision": PDK_REV, "model_sha256": MODEL_SHA,
-                    "note": "model hashes verified on the submitting host; the fleet image is selected by "
-                            "models.pdk and the runner did not report its model hashes"},
-            "backend": "klt sim deck list on the batch fleet (--wait-for-capacity 600, 4 decks per job)",
-            "fleet": fleet,
-        },
+        "environment": environment,
         "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in FULL_TIMELINE.items()},
         "pgood_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PGOOD_TIMELINE.items()},
         "load_ma": LOAD_A * 1e3, "step_ns": 0.2,
         "sentinels": {name: Point(*values).key() for name, values in SENTINELS.items()},
         "candidates": CANDIDATE_NOTES,
-        "inputs": {"design_netlist_sha256": sha256(DESIGN_NETLIST),
-                   "compare_sha256": sha256(Path(__file__).resolve()), "model_sha256": MODEL_SHA},
+        "inputs": {"design_netlist_sha256": digest(DESIGN_NETLIST),
+                   "compare_sha256": digest(Path(__file__).resolve()), "model_sha256": MODEL_SHA},
         "baseline": baseline_figures(),
         "records": records,
         "summary": summarize(records),

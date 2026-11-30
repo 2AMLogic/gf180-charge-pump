@@ -1,6 +1,7 @@
 """Measure simultaneous MOS terminal differences over the complete 24 µs trace."""
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import itertools
 import json
@@ -9,50 +10,30 @@ from pathlib import Path
 import tempfile
 
 import screen
+from harness.terminal_stress import TERMINALS, inventory  # noqa: E402
 
-# Drain, gate, source, body order follows the pinned candidate. Only the
-# common inv3 and inv6 stage types expand, exactly as instantiated there.
 PAIRS = ("ds", "gs", "db", "gb", "gd", "sb")
+ORDER = tuple(sorted(TERMINALS, key=lambda terminal: PAIRS.index(terminal[0])))
 
 
-def terminals():
-    devices = {}
-    blocks = {}
-    sub = None
-    for line in (screen.HERE / "candidate.spice").read_text().lower().splitlines():
-        fields = line.split()
-        if not fields or fields[0].startswith("*"):
-            continue
-        if fields[0] == ".subckt":
-            sub = fields[1]
-            blocks[sub] = []
-        elif fields[0] == ".ends":
-            sub = None
-        elif sub:
-            blocks[sub].append(fields)
-        elif fields[0].startswith("x"):
-            if fields[4] in ("inv3", "inv6"):
-                pins = dict(zip(("a", "z", "vp", "0"), [*fields[1:4], "0"]))
-                for transistor in blocks[fields[4]]:
-                    rating = 3.3 if fields[4] == "inv3" else 6.0
-                    devices[fields[0] + "." + transistor[0]] = (
-                        rating,
-                        [pins[n] for n in transistor[1:5]],
-                    )
-            elif len(fields) > 5 and fields[5] in ("n6", "p6"):
-                devices[fields[0]] = (6.0, fields[1:5])
-    if len(devices) != 24:
-        raise ValueError(f"Unexpected transistor count: {len(devices)}")
-    return devices
+def differences(text):
+    """The six terminal differences of every FET in netlist ``text``, keyed and ordered as the record.
 
-
-def differences(devices):
+    The shared inventory resolves each FET to its primitive. The record names
+    a FET at its stage: an ``inv3`` or ``inv6`` instance expands to the two
+    FETs it holds, while a one-FET ``n6`` or ``p6`` wrapper stands for its
+    FET. The rating follows from the model the inventory classified the FET
+    as, 3.3 V or 6 V, and the pairs follow the record's columns
+    (:data:`PAIRS`) over the shared :data:`TERMINALS`.
+    """
+    mos, caps, bipolar = inventory(text)
+    held = Counter(name.rsplit(".", 1)[0] for name in (*mos, *caps, *bipolar) if "." in name)
     result = {}
-    for name, (rating, pins) in devices.items():
-        nodes = dict(zip("dgsb", pins))
-        result[name] = {
-            "rating_v": rating,
-            "pairs": {pair: [nodes[pair[0]], nodes[pair[1]]] for pair in PAIRS},
+    for name, (model, nets) in mos.items():
+        stage, dot, _ = name.rpartition(".")
+        result[stage if dot and held[stage] == 1 else name] = {
+            "rating_v": 3.3 if model.endswith("_03v3") else 6.0,
+            "pairs": {pair: [nets[a], nets[b]] for pair, a, b in ORDER},
         }
     return result
 
@@ -157,7 +138,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
     models, sim = screen.preflight(parser, args.jobs, screen.MODEL_SHA)
-    devices = differences(terminals())
+    devices = differences((screen.HERE / "candidate.spice").read_text())
     with ThreadPoolExecutor(args.jobs) as workers:
         rows = list(
             workers.map(lambda job: observe(job, models, sim, devices), cases())
