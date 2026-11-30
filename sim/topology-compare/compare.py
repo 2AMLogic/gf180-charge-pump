@@ -35,9 +35,7 @@ import hashlib
 import json
 import math
 import os
-import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -48,6 +46,7 @@ SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
 from harness import pdk
+from harness.ngspice_screen import digest, read_measurements, run_spice
 from harness.strict_json import no_duplicate_keys
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump.spice"
@@ -511,24 +510,6 @@ class TerminalPairs:
 # -------------------------------------------------------------------- results
 
 
-def read_measurements(output, required, optional=()):
-    values = {}
-    for key, value in re.findall(r"(?m)^([a-z][a-z0-9_]*)[ \t]*=[ \t]*([-+.Ee0-9]+)", output):
-        if key in required or key in optional:
-            if key in values:
-                raise ValueError(f"Duplicate ngspice measurement {key}")
-            values[key] = float(value)
-    missing = set(required) - values.keys()
-    if missing or not all(math.isfinite(v) for v in values.values()):
-        raise ValueError(f"Missing or non-finite ngspice measurements: {sorted(missing)}\n{output[-700:]}")
-    for key in sorted(set(optional) - values.keys()):
-        values[key] = None
-    for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
-        if key in values:
-            values[key] = -values[key]
-    return values
-
-
 def last_entry_before_load(m, load_on):
     """Time VOUT last rose through 4.5 V before the load, None if it did not
     enter the band (or left it and had not returned) by then.
@@ -691,10 +672,6 @@ def baseline_figures():
 # ------------------------------------------------------------------- commands
 
 
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
 def render(destination, only=None, timeline=None):
     destination = Path(destination)
     decks = destination / "decks"
@@ -724,7 +701,10 @@ def record_from_log(unit_id, log, timeline=None):
     point = Point(*SENTINELS[sentinel])
     timeline = timeline or (PGOOD_TIMELINE if candidate == "pgood_dc" else FULL_TIMELINE)
     deck, pairs, required, optional = build_deck(candidate, point, variant, timeline)
-    measurements = read_measurements(log, required, optional)
+    measurements = read_measurements(log, set(required), set(optional))
+    for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
+        if key in measurements:
+            measurements[key] = -measurements[key]
     if not math.isclose(measurements["end_time"], timeline["tstop_s"], abs_tol=1e-15):
         raise ValueError(f"{unit_id}: incomplete transient, end_time {measurements['end_time']}")
     return make_record(unit_id, point, measurements, pairs, timeline,
@@ -742,17 +722,12 @@ def run_unit(unit_id, timeline=None):
     if (install.variant, install.version) != (PDK_VARIANT, "open_pdks " + PDK_REV):
         raise RuntimeError(f"expected {PDK_VARIANT} at open_pdks {PDK_REV}, found {install.provenance()}")
     models = install.path / NGSPICE_LIB
-    if {n: sha256(models / n) for n in MODEL_SHA} != MODEL_SHA:
+    if {n: digest(models / n) for n in MODEL_SHA} != MODEL_SHA:
         raise RuntimeError("GF180D model hashes differ from the pinned models")
     env = dict(os.environ, PDK_ROOT=str(install.path.parent))
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copyfile(DESIGN_NETLIST, Path(tmp) / "charge_pump.spice")
-        (Path(tmp) / "bench.cir").write_text(deck)
-        result = subprocess.run(["ngspice", "-b", "bench.cir"], cwd=tmp, capture_output=True,
-                                text=True, env=env, check=False)
-    log = result.stdout + "\n" + result.stderr
-    if result.returncode or "timestep too small" in log.lower() or "fatal error" in log.lower():
-        raise RuntimeError(log[-1800:])
+        log = run_spice(deck, Path(tmp), "ngspice", label=f"probe {unit_id}", env=env)
     return record_from_log(unit_id, log, timeline), log
 
 
@@ -839,8 +814,8 @@ def collect(run_dir=None):
         "load_ma": LOAD_A * 1e3, "step_ns": 0.2,
         "sentinels": {name: Point(*values).key() for name, values in SENTINELS.items()},
         "candidates": CANDIDATE_NOTES,
-        "inputs": {"design_netlist_sha256": sha256(DESIGN_NETLIST),
-                   "compare_sha256": sha256(Path(__file__).resolve()), "model_sha256": MODEL_SHA},
+        "inputs": {"design_netlist_sha256": digest(DESIGN_NETLIST),
+                   "compare_sha256": digest(Path(__file__).resolve()), "model_sha256": MODEL_SHA},
         "baseline": baseline_figures(),
         "records": records,
         "summary": summarize(records),

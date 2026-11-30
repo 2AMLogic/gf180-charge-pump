@@ -6,7 +6,6 @@ first-order scaling or analytic estimate. Nothing here ran a simulator.
 
 import argparse
 from collections import Counter
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -16,6 +15,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
+sys.path.insert(0, str(SIM))
+from harness.ngspice_screen import digest  # noqa: E402
+
 RECORDS = HERE / "records"
 ORIGINAL = SIM / "clock-cap-screen" / "candidate.spice"
 REGULATORS = HERE / "regulators.spice"
@@ -206,10 +208,6 @@ NOT_PUBLIC = [
 
 def r(value, digits):
     return round(value + 0.0, digits)
-
-
-def sha256(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def subckts(text):
@@ -791,13 +789,13 @@ def build_report():
         "schema": "gf180-charge-pump/demo-variant/1",
         "issue": 86,
         "basis": {
-            "netlists": {p.name: sha256(p) for p in (ORIGINAL, REGULATORS)},
-            "coupon_gds": {"file": "sim/active-regulation/records/capacitors.gds", "sha256": sha256(COUPON),
+            "netlists": {p.name: digest(p) for p in (ORIGINAL, REGULATORS)},
+            "coupon_gds": {"file": "sim/active-regulation/records/capacitors.gds", "sha256": digest(COUPON),
                            "dbu_um": dbu, "top_cell": top, "bbox_um": [r(x, 1) for x in coupon_um],
                            "cells": cells},
-            "record_sha256": {n: sha256(RECORDS / f"{n}.json") for n in
+            "record_sha256": {n: digest(RECORDS / f"{n}.json") for n in
                               ("pvt", "mim-cross", "cold-start", "host-pulses")},
-            "clock_cap_screen_sha256": {n: sha256(SIM / "clock-cap-screen" / "records" / f"{n}.json")
+            "clock_cap_screen_sha256": {n: digest(SIM / "clock-cap-screen" / "records" / f"{n}.json")
                                         for n in ("capacitance", "terminal-stress")},
         },
         "sources": {
