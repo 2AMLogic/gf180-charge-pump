@@ -1,0 +1,794 @@
+{
+  "ngspice": 47,
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+  },
+  "core_sha256": "3509f086865b6faf7dfd0ef95e112c9c3315ace89a5bc688ede5bee40ebcf126",
+  "regulator_sha256": "de236a629091538d9f63d1a9d5c5ba707879c2512b10c1745bac72bb4f427a46",
+  "order": "MOS/MIM/resistor/bipolar/temperature/input",
+  "supersedes": "records/controls.json",
+  "supersedes_because": "Adds the reverse PNP emitter-base polarity to the terminal screen (#105): the three bandgap junctions with grounded bases now carry a base-emitter pair, scored against the proposed S6 pnp_reverse bound. Every row gains max_pnp_be_v and exceedances, and every pair{i} key in the raw log is renumbered. Circuit, stimulus and measurements are unchanged; the engine is not (see agreement). The committed record and its raw logs stand as they were.",
+  "screen": {
+    "reverse_pnp": true,
+    "pairs": 111,
+    "committed_pairs": 108,
+    "added_pairs": [
+      [
+        "0",
+        "xref.big"
+      ],
+      [
+        "0",
+        "xref.small"
+      ],
+      [
+        "0",
+        "xref.vf"
+      ]
+    ],
+    "pnp_reverse_bound_v": 3.63
+  },
+  "agreement": {
+    "committed_ngspice": 46,
+    "max_delta": {
+      "scalars": 0.00048000000000003595,
+      "terminal_extrema": 0.0022967867999996727
+    }
+  },
+  "environment": {
+    "engine": "ngspice-47",
+    "pdk": {
+      "variant": "gf180mcuD",
+      "revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "model_sha256": {
+        "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+        "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+        "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+        "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+      },
+      "note": "model hashes verified on the submitting host; the fleet image is selected by models.pdk and the runner did not report its model hashes"
+    },
+    "backend": "klt sim deck list on the batch fleet (--wait-for-capacity 600, 4 decks per job)",
+    "fleet": {
+      "provider": "aws-batch-fleet",
+      "image_profile": "sim",
+      "job_ids": [
+        "klt-sim-6831b51d4087",
+        "klt-sim-46ead4d36ea6",
+        "klt-sim-23cf1e65ab3f",
+        "klt-sim-46aa5bb48a47",
+        "klt-sim-b5874629cbe7",
+        "klt-sim-5ca9465e65ad",
+        "klt-sim-f7904cca7342",
+        "klt-sim-0cd3d7db1eb5",
+        "klt-sim-097979ef4e4a",
+        "klt-sim-3842d3ba8151",
+        "klt-sim-926a1771cc12",
+        "klt-sim-5e2d880b36f2",
+        "klt-sim-006dd9890886",
+        "klt-sim-70ae55b23e0e",
+        "klt-sim-e1ba2e4cdced",
+        "klt-sim-2841295caaab",
+        "klt-sim-45a33223c817",
+        "klt-sim-7424b12cec85",
+        "klt-sim-b006618e43be",
+        "klt-sim-0f02ce0eb7db",
+        "klt-sim-e19ba8a9e10e",
+        "klt-sim-fa1a5ccbf437",
+        "klt-sim-a858da534999",
+        "klt-sim-5c7664e82b15",
+        "klt-sim-41e2dcae2fb6",
+        "klt-sim-0956d953c6b8",
+        "klt-sim-90c995546e58",
+        "klt-sim-46e50fa3040d",
+        "klt-sim-538783bda342",
+        "klt-sim-91b0e47e1f9d",
+        "klt-sim-b84ea0e668d5",
+        "klt-sim-3e4b5ab30c09",
+        "klt-sim-26c41fdf2555",
+        "klt-sim-36f5ddbcab6f",
+        "klt-sim-5286f287d9a0",
+        "klt-sim-9d8fd0a7f6eb",
+        "klt-sim-b573bd595853",
+        "klt-sim-146250c1d051",
+        "klt-sim-d1165396c96d"
+      ],
+      "instance_types": [],
+      "runner_klt_version": "0.9.0",
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "runner_hash_unavailable"
+      }
+    }
+  },
+  "records": [
+    {
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "step_ns": 0.1,
+      "supply_ramp": false,
+      "measurements": {
+        "end_time": 2.4e-05,
+        "before_out_min": 4.84588,
+        "before_out_max": 4.87946,
+        "before_vr_min": 2.68674,
+        "before_vr_max": 2.9324,
+        "before_ref_min": 1.18492,
+        "before_ref_max": 1.18616,
+        "ramp_out_min": 4.84362,
+        "ramp_out_max": 4.87927,
+        "ramp_vr_min": 2.68619,
+        "ramp_vr_max": 2.93297,
+        "ramp_ref_min": 1.18492,
+        "ramp_ref_max": 1.18616,
+        "load_out_min": 4.84388,
+        "load_out_max": 4.87761,
+        "load_vr_min": 2.6863,
+        "load_vr_max": 2.9327,
+        "load_ref_min": 1.18492,
+        "load_ref_max": 1.18616,
+        "settled_out_min": 4.84391,
+        "settled_out_max": 4.87756,
+        "settled_vr_min": 2.68641,
+        "settled_vr_max": 2.93261,
+        "settled_ref_min": 1.18492,
+        "settled_ref_max": 1.18616,
+        "release_out_min": 4.84474,
+        "release_out_max": 4.90313,
+        "release_vr_min": 2.68584,
+        "release_vr_max": 2.93318,
+        "release_ref_min": 1.18492,
+        "release_ref_max": 1.18642,
+        "all_out_max": 4.9140640818,
+        "all_ref_max": 1.2134232058,
+        "all_vr_max": 3.0344039041,
+        "loaded_shunt_a": 0.0159917,
+        "unloaded_shunt_a": 0.025977,
+        "loaded_input_a": 0.0688398,
+        "unloaded_input_a": 0.0688102,
+        "loaded_driver_a": 0.041641,
+        "unloaded_driver_a": 0.0416324,
+        "loaded_shunt_w": 0.0778143,
+        "unloaded_shunt_w": 0.12645,
+        "twenty_clk": 5.81549e-08,
+        "twenty_clkb": 5.81545e-08
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.042696334,
+            "xcompout.xn"
+          ],
+          "gd": [
+            3.3156501606,
+            "xsh.xerr.xp2.xt"
+          ],
+          "gb": [
+            3.042696334,
+            "xcompout.xn"
+          ],
+          "ds": [
+            3.630108602,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.630108602,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.16427292043,
+            "xcompout.xp"
+          ],
+          "sb": [
+            1.292273667,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            8.648939448e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.604152449,
+            "xn1.xm"
+          ],
+          "gd": [
+            3.97307688,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.4717831595,
+            "xn1.xm"
+          ],
+          "ds": [
+            4.9140640818,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.4717831595,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.9741524495,
+            "xn2.xm"
+          ],
+          "sb": [
+            3.63,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01480476559,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.9140640818,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.82820511167,
+        "xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.7848514446,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "deck_sha256": "05517edfc0bb697917537607000bfaea58b856295858b889a9aa1a3398866866",
+      "log_sha256": "ef8159b6fa9527fc37297ade9f49b17bcd927c0b8df8b1bf7cc58bc0bf8c2315",
+      "fleet_engine_version": 47
+    },
+    {
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "step_ns": 0.1,
+      "supply_ramp": false,
+      "measurements": {
+        "end_time": 2.4e-05,
+        "before_out_min": 5.11867,
+        "before_out_max": 5.14781,
+        "before_vr_min": 2.76134,
+        "before_vr_max": 2.9356,
+        "before_ref_min": 1.2319,
+        "before_ref_max": 1.23444,
+        "ramp_out_min": 4.63152,
+        "ramp_out_max": 5.14776,
+        "ramp_vr_min": 2.76134,
+        "ramp_vr_max": 2.93559,
+        "ramp_ref_min": 1.23128,
+        "ramp_ref_max": 1.23454,
+        "load_out_min": 4.62188,
+        "load_out_max": 4.6618,
+        "load_vr_min": 2.7688,
+        "load_vr_max": 2.92029,
+        "load_ref_min": 1.23129,
+        "load_ref_max": 1.23474,
+        "settled_out_min": 4.62233,
+        "settled_out_max": 4.65342,
+        "settled_vr_min": 2.76899,
+        "settled_vr_max": 2.92013,
+        "settled_ref_min": 1.23148,
+        "settled_ref_max": 1.23474,
+        "release_out_min": 4.62293,
+        "release_out_max": 5.41696,
+        "release_vr_min": 2.75764,
+        "release_vr_max": 2.94836,
+        "release_ref_min": 1.2315,
+        "release_ref_max": 1.24077,
+        "all_out_max": 5.4169644273,
+        "all_ref_max": 1.2526217844,
+        "all_vr_max": 2.9611570829,
+        "loaded_shunt_a": 9.59389e-05,
+        "unloaded_shunt_a": 0.00610556,
+        "loaded_input_a": 0.0278251,
+        "unloaded_input_a": 0.0206389,
+        "loaded_driver_a": 0.0171502,
+        "unloaded_driver_a": 0.0139005,
+        "loaded_shunt_w": 0.000445634,
+        "unloaded_shunt_w": 0.0313781,
+        "twenty_clk": 1.41441e-07,
+        "twenty_clkb": 1.41441e-07
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9883240481,
+            "xsense.xn"
+          ],
+          "gd": [
+            2.9882370518,
+            "xsense.xn"
+          ],
+          "gb": [
+            2.9883240481,
+            "xsense.xn"
+          ],
+          "ds": [
+            2.9740494865,
+            "xcomp.xn"
+          ],
+          "db": [
+            2.9740494865,
+            "xcomp.xn"
+          ],
+          "db_forward": [
+            0.1233841969,
+            "xcompout.xp"
+          ],
+          "sb": [
+            0.884531144,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            7.683107835e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.721449017,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.645207359,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.6033922186,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.4169644273,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.6033922186,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.7514490171,
+            "xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01956329062,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.4169644273,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.57115263904,
+        "xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.4985086288,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "deck_sha256": "099b96939ccd2b5b5fff6f69d4be3f8268fef2e875ac22eac0241284a2b32569",
+      "log_sha256": "3d6bc796ec44e11436f8e0d132781fdf57fa652a1b141eb027f44d21b8f8a8d8",
+      "fleet_engine_version": 47
+    },
+    {
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "step_ns": 0.1,
+      "supply_ramp": true,
+      "measurements": {
+        "end_time": 2.4e-05,
+        "before_out_min": 4.99028,
+        "before_out_max": 5.03261,
+        "before_vr_min": 2.72908,
+        "before_vr_max": 2.99168,
+        "before_ref_min": 1.20761,
+        "before_ref_max": 1.211,
+        "ramp_out_min": 4.98575,
+        "ramp_out_max": 5.01981,
+        "ramp_vr_min": 2.7288,
+        "ramp_vr_max": 2.98605,
+        "ramp_ref_min": 1.2075,
+        "ramp_ref_max": 1.20885,
+        "load_out_min": 4.98577,
+        "load_out_max": 5.01576,
+        "load_vr_min": 2.72911,
+        "load_vr_max": 2.98589,
+        "load_ref_min": 1.2075,
+        "load_ref_max": 1.20876,
+        "settled_out_min": 4.98646,
+        "settled_out_max": 5.01576,
+        "settled_vr_min": 2.72911,
+        "settled_vr_max": 2.98589,
+        "settled_ref_min": 1.20751,
+        "settled_ref_max": 1.20876,
+        "release_out_min": 4.98673,
+        "release_out_max": 5.07207,
+        "release_vr_min": 2.72527,
+        "release_vr_max": 2.98865,
+        "release_ref_min": 1.20751,
+        "release_ref_max": 1.20929,
+        "all_out_max": 5.0720737072,
+        "all_ref_max": 1.7994438205,
+        "all_vr_max": 3.2995640382,
+        "loaded_shunt_a": 0.00579292,
+        "unloaded_shunt_a": 0.0157571,
+        "loaded_input_a": 0.0432218,
+        "unloaded_input_a": 0.0431446,
+        "loaded_driver_a": 0.0265474,
+        "unloaded_driver_a": 0.0265034,
+        "loaded_shunt_w": 0.0289962,
+        "unloaded_shunt_w": 0.0789226,
+        "twenty_clk": 9.32119e-08,
+        "twenty_clkb": 9.32119e-08
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.299564037,
+            "xtrue.xp"
+          ],
+          "gd": [
+            3.299564035,
+            "xcomp.xn"
+          ],
+          "gb": [
+            3.299564037,
+            "xtrue.xp"
+          ],
+          "ds": [
+            3.300782842,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.300782842,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.14689149646,
+            "xcompout.xp"
+          ],
+          "sb": [
+            1.056999649,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.0005731624577,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.142620012,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.139199599,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5250038483,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.0720737072,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5250038483,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.8623145662,
+            "xp1.xm"
+          ],
+          "sb": [
+            3.3,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01533693787,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.0720737072,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.7484326904,
+        "xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        5.5172262659e-30,
+        "xref.xout"
+      ],
+      "exceedances": [],
+      "deck_sha256": "a130b0f3831fb9a5df386c14882efcf56b46477c87d49d1da6cd4f45c4fcc028",
+      "log_sha256": "bef0fe9d7682e33e419fe0c1711796760d8fdafc9cfb50bf210a4d3d705cc4f3",
+      "fleet_engine_version": 47
+    },
+    {
+      "point": "ss/ff/ff/ff/125C/2.97V",
+      "step_ns": 0.2,
+      "supply_ramp": false,
+      "measurements": {
+        "end_time": 2.4e-05,
+        "before_out_min": 5.0637,
+        "before_out_max": 5.09334,
+        "before_vr_min": 2.75955,
+        "before_vr_max": 2.93268,
+        "before_ref_min": 1.22247,
+        "before_ref_max": 1.22424,
+        "ramp_out_min": 4.62242,
+        "ramp_out_max": 5.09326,
+        "ramp_vr_min": 2.75945,
+        "ramp_vr_max": 2.93266,
+        "ramp_ref_min": 1.22169,
+        "ramp_ref_max": 1.22439,
+        "load_out_min": 4.61304,
+        "load_out_max": 4.65303,
+        "load_vr_min": 2.76728,
+        "load_vr_max": 2.91922,
+        "load_ref_min": 1.22169,
+        "load_ref_max": 1.22453,
+        "settled_out_min": 4.61307,
+        "settled_out_max": 4.64466,
+        "settled_vr_min": 2.76729,
+        "settled_vr_max": 2.91913,
+        "settled_ref_min": 1.2218,
+        "settled_ref_max": 1.22453,
+        "release_out_min": 4.6141,
+        "release_out_max": 5.37046,
+        "release_vr_min": 2.75623,
+        "release_vr_max": 2.94597,
+        "release_ref_min": 1.22186,
+        "release_ref_max": 1.22914,
+        "all_out_max": 5.3704588599,
+        "all_ref_max": 1.2390635417,
+        "all_vr_max": 2.9459683453,
+        "loaded_shunt_a": 0.000143117,
+        "unloaded_shunt_a": 0.00659338,
+        "loaded_input_a": 0.028082,
+        "unloaded_input_a": 0.0216665,
+        "loaded_driver_a": 0.0171733,
+        "unloaded_driver_a": 0.0142469,
+        "loaded_shunt_w": 0.000663476,
+        "unloaded_shunt_w": 0.0335254,
+        "twenty_clk": 1.41883e-07,
+        "twenty_clkb": 1.41883e-07
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9629280125,
+            "xsense.xn"
+          ],
+          "gd": [
+            2.9628359908,
+            "xsense.xn"
+          ],
+          "gb": [
+            2.9629280125,
+            "xsense.xn"
+          ],
+          "ds": [
+            2.970119545,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            2.970119545,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.1254483361,
+            "xcompout.xp"
+          ],
+          "sb": [
+            0.836756822,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            7.202805263e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.720158324,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.596719857,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5761555763,
+            "xn1.xm"
+          ],
+          "ds": [
+            5.3704588599,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5761555763,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.7501583243,
+            "xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.02093145813,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        5.3704588599,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.56403941102,
+        "xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.4914252482,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "deck_sha256": "3a367e349de45b7e8c34555bb2ec46c83c8233f2ab3569a6156f32428a984049",
+      "log_sha256": "bf32741d53ee898d024fec751f023ca128bc44399c8514f739bea1da723de23d",
+      "fleet_engine_version": 47
+    },
+    {
+      "point": "ff/ss/ss/ss/-40C/3.63V",
+      "step_ns": 0.2,
+      "supply_ramp": false,
+      "measurements": {
+        "end_time": 2.4e-05,
+        "before_out_min": 4.92124,
+        "before_out_max": 4.95042,
+        "before_vr_min": 2.72963,
+        "before_vr_max": 2.95059,
+        "before_ref_min": 1.1959,
+        "before_ref_max": 1.19667,
+        "ramp_out_min": 4.91899,
+        "ramp_out_max": 4.95038,
+        "ramp_vr_min": 2.72829,
+        "ramp_vr_max": 2.951,
+        "ramp_ref_min": 1.19589,
+        "ramp_ref_max": 1.19667,
+        "load_out_min": 4.91913,
+        "load_out_max": 4.94859,
+        "load_vr_min": 2.72937,
+        "load_vr_max": 2.95085,
+        "load_ref_min": 1.19589,
+        "load_ref_max": 1.19667,
+        "settled_out_min": 4.91947,
+        "settled_out_max": 4.94858,
+        "settled_vr_min": 2.72971,
+        "settled_vr_max": 2.9506,
+        "settled_ref_min": 1.1959,
+        "settled_ref_max": 1.19667,
+        "release_out_min": 4.91974,
+        "release_out_max": 4.98112,
+        "release_vr_min": 2.72746,
+        "release_vr_max": 2.95205,
+        "release_ref_min": 1.1959,
+        "release_ref_max": 1.19699,
+        "all_out_max": 4.9811166954,
+        "all_ref_max": 1.2223730926,
+        "all_vr_max": 3.0376902804,
+        "loaded_shunt_a": 0.017296,
+        "unloaded_shunt_a": 0.0272811,
+        "loaded_input_a": 0.0697852,
+        "unloaded_input_a": 0.0697619,
+        "loaded_driver_a": 0.0414887,
+        "unloaded_driver_a": 0.041459,
+        "loaded_shunt_w": 0.0854213,
+        "unloaded_shunt_w": 0.134785,
+        "twenty_clk": 6.63052e-08,
+        "twenty_clkb": 6.63052e-08
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0468151418,
+            "xcompout.xn"
+          ],
+          "gd": [
+            3.3155987041,
+            "xsh.xerr.xp2.xt"
+          ],
+          "gb": [
+            3.0468151418,
+            "xcompout.xn"
+          ],
+          "ds": [
+            3.630084724,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db": [
+            3.630084724,
+            "xsh.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.15155587369,
+            "xcompout.xp"
+          ],
+          "sb": [
+            1.335771021,
+            "xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            6.882585778e-05,
+            "xsh.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.60809008,
+            "xn1.xm"
+          ],
+          "gd": [
+            4.032338315,
+            "xsh.xclamp.xt"
+          ],
+          "gb": [
+            5.5420968296,
+            "xn1.xm"
+          ],
+          "ds": [
+            4.9811166954,
+            "xsh.xclamp.xt"
+          ],
+          "db": [
+            5.5420968296,
+            "xn2.xm"
+          ],
+          "db_forward": [
+            0.9780900797,
+            "xn2.xm"
+          ],
+          "sb": [
+            3.63,
+            "xn1.xm"
+          ],
+          "sb_forward": [
+            0.01256958251,
+            "xnand1.xm"
+          ]
+        }
+      },
+      "max_mim_v": [
+        4.9811166954,
+        "xco"
+      ],
+      "max_pnp_eb_v": [
+        0.83122039505,
+        "xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.7879681939,
+        "xref.xlarge7"
+      ],
+      "exceedances": [],
+      "deck_sha256": "730bfac4e95f7f9d61103af5211ac860b9c3fe857b5c048de62c036be13021c8",
+      "log_sha256": "54cf8e20b861050b76c5ca673039279dc0e276fc3f6e6a741f8d1f349f01f3b2",
+      "fleet_engine_version": 47
+    }
+  ]
+}

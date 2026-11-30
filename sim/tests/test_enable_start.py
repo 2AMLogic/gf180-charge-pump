@@ -10,12 +10,18 @@ import unittest
 from unittest.mock import patch
 
 ACTIVE = Path(__file__).resolve().parents[1] / "active-regulation"
+LATER = ACTIVE / "records/reverse-pnp"
 TRACE = ["v(en)", "v(vin)", "v(out)", "v(ref)", "v(clk)", "v(clkb)"]
+PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version"}
 
 
 def cold_start():
     with patch.object(sys, "path", [str(ACTIVE), *sys.path]):
         return runpy.run_path(str(ACTIVE / "cold_start.py"))
+
+
+def load(path):
+    return json.loads(path.read_text())
 
 
 def write_trace(folder, fixture, release_peak, rows=120001):
@@ -41,13 +47,13 @@ def write_trace(folder, fixture, release_peak, rows=120001):
 
 class EnableStartTests(unittest.TestCase):
     def test_discharged_and_free_sentinels_share_each_declared_corner(self):
-        report = json.loads((ACTIVE / "records/cold-start.json").read_text())
-        self.assertEqual(report["ngspice"], 46)
+        report = load(LATER / "cold-start.json")
         self.assertFalse(report["pgood_implemented"])
+        self.assertEqual(report["ngspice"], load(LATER / "host-pulses.json")["ngspice"])
         core = ACTIVE.parent / "clock-cap-screen/candidate.spice"
         self.assertEqual(report["core_sha256"], sha256(core.read_bytes()).hexdigest())
         self.assertEqual(report["regulator_sha256"], sha256((ACTIVE / "regulators.spice").read_bytes()).hexdigest())
-        parent = json.loads((ACTIVE / "records/pvt.json").read_text())
+        parent = load(LATER / "pvt.json")
         self.assertEqual(report["model_sha256"], parent["model_sha256"])
         points = {"typical/typical/typical/typical/25C/3.3V", "ss/ff/ss/ss/125C/2.97V", "ss/ss/ss/ss/25C/2.97V"}
         rows = report["records"]
@@ -64,13 +70,33 @@ class EnableStartTests(unittest.TestCase):
             self.assertEqual(row["preedge_clamp_a"] is None, not row["discharge_fixture"])
             self.assertGreater(row["release_peak_v"], row["load_10ma_max_v"])
             self.assertEqual({model: list(group) for model, group in row["mos_v"].items()}, screen)
-            pairs = [row["max_mim_v"][0], row["max_pnp_eb_v"][0]]
+            pairs = [row[key][0] for key in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v")]
             pairs += [value for group in row["mos_v"].values() for value, _ in group.values()]
             self.assertTrue(all(math.isfinite(value) for value in pairs))
+            self.assertEqual(bool(row["exceedances"]), row["max_pnp_be_v"][0] > 3.63)
+
+    def test_later_record_supersedes_the_committed_cold_start_with_the_same_circuit(self):
+        committed, later = load(ACTIVE / "records/cold-start.json"), load(LATER / "cold-start.json")
+        self.assertEqual(later["supersedes"], "records/cold-start.json")
+        self.assertEqual(later["screen"]["pairs"], 111)
+        self.assertEqual({k: v for k, v in later.items()
+                          if k not in {"records", "ngspice", "supersedes", "supersedes_because", "screen", "agreement", "environment"}},
+                         {k: v for k, v in committed.items() if k not in ("records", "ngspice")})
+        self.assertEqual(committed["ngspice"], 46)
+        with patch.object(sys, "path", [str(ACTIVE), *sys.path]):
+            module = runpy.run_path(str(ACTIVE / "batch.py"))
+        self.assertEqual(later["agreement"], module["agreement"]("cold-start", later["records"]))
+        self.assertLessEqual(later["agreement"]["max_delta"]["scalars"], 0.002)
+        self.assertLessEqual(later["agreement"]["max_delta"]["terminal_extrema"], 0.01)
+        for old, new in zip(committed["records"], later["records"]):
+            with self.subTest(point=new["point"], fixture=new["discharge_fixture"]):
+                self.assertEqual({f: list(g) for f, g in new["mos_v"].items()},
+                                 {f: list(g) for f, g in old["mos_v"].items()})
+                self.assertEqual(set(new) - set(old), {"max_pnp_be_v", "exceedances"} | PROVENANCE)
 
     def test_release_peak_agrees_with_the_host_pulse_release(self):
-        cold = json.loads((ACTIVE / "records/cold-start.json").read_text())["records"]
-        host = json.loads((ACTIVE / "records/host-pulses.json").read_text())["records"]
+        cold = load(LATER / "cold-start.json")["records"]
+        host = load(LATER / "host-pulses.json")["records"]
         pulses = {row["point"]: row["measurements"] for row in host}
         for row in cold:
             if row["point"] not in pulses:
@@ -103,13 +129,14 @@ class EnableStartTests(unittest.TestCase):
         bench = cold_start()
         point = bench["PILOT"][0]
         pairs = bench["TerminalPairs"].of(
-            bench["REGULATORS"].read_text(), bench["integrated"](), reverse_pnp=False
+            bench["REGULATORS"].read_text(), bench["integrated"](), reverse_pnp=True
         ).pairs
+        self.assertEqual(len(pairs), 111)
         for fixture in (True, False):
             with self.subTest(fixture=fixture):
                 source, screened = bench["deck"](point, fixture, "/pdk")
                 circuit, control = source.split("\n.control\n")
-                self.assertEqual(screened, bench["TerminalPairs"].of(circuit, reverse_pnp=False))
+                self.assertEqual(screened, bench["TerminalPairs"].of(circuit, reverse_pnp=True))
                 self.assertEqual(screened.pairs, pairs)
                 lines = control.splitlines()
                 saved = {token[2:-1] for token in lines[2].split()[1:] if token.startswith("v(")}
