@@ -102,7 +102,7 @@ The stretch column lists goals outside that decision.
 | Load current at that output | ≥ 10 mA, continuous for ≥ 10 µs | ≥ 20 mA |
 | Enable to output within spec | ≤ 10 µs (discharged reservoir, stable input, zero load) | ≤ 2 µs |
 | Output ripple at full load | ≤ 100 mV p-p | ≤ 25 mV p-p |
-| Device stress | instantaneous MOS `|Vgs|`, `|Vgd|`, `|Vgb|`, `|Vds|`, and reverse `Vdb`/`Vsb` ≤ 3.63 V (`*_03v3`) and ≤ 6.0 V (`*_06v0`); forward `Vdb`/`Vsb` ≤ 0.30 V; MIM differential ≤ 6.0 V; PNP reverse `Veb` ≤ 3.63 V across all corners and transients | — |
+| Device stress | instantaneous MOS `\|Vgs\|`, `\|Vgd\|`, `\|Vgb\|`, `\|Vds\|`, and reverse `Vdb`/`Vsb` ≤ 3.63 V (`*_03v3`) and ≤ 6.0 V (`*_06v0`); forward `Vdb`/`Vsb` ≤ 0.30 V; MIM differential ≤ 6.0 V; PNP reverse `Veb` ≤ 3.63 V across all corners and transients | — |
 | Core area (footprint including all capacitors) | open (draft 0.25 mm²; number set by the #86 minimum variant; unwired 246-PCell M4/M5 MIM coupon measures 0.442420 mm²; see record §§2, 3, 5) | ≤ 0.10 mm² |
 | PVT corners | tt/ff/ss/fs/sf MOS × typical/slow/fast MIM × −40/25/125 °C × supply ±10% (135 combinations) | — |
 | Conversion efficiency (10 mA settled pulse, all 135 S9 corners) | reported, not gated (short OTP program-pulse supply, not rated as a continuous converter) | — |
