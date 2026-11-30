@@ -9,14 +9,14 @@
     "library": "CHARGE_PUMP",
     "dbu_um": 0.001,
     "write_timestamps": false,
-    "bytes": 1066712,
-    "sha256": "fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed"
+    "bytes": 1066748,
+    "sha256": "51040d3a7a9b75befa1d30e65c42caab5c5190ebaa4be1ff59d7cab8fc47240f"
   },
   "outline_um": {
     "left": 0.0,
     "bottom": 0.0,
     "width": 700.6,
-    "height": 1066.956
+    "height": 1220.24
   },
   "interface": {
     "subckt": "charge_pump",
@@ -43,7 +43,7 @@
       ],
       "bbox_um": [
         0.0,
-        1046.956,
+        1200.24,
         20.0,
         20.0
       ],
@@ -64,7 +64,7 @@
       ],
       "bbox_um": [
         40.0,
-        1046.956,
+        1200.24,
         20.0,
         20.0
       ],
@@ -85,7 +85,7 @@
       ],
       "bbox_um": [
         80.0,
-        1046.956,
+        1200.24,
         20.0,
         20.0
       ],
@@ -106,7 +106,7 @@
       ],
       "bbox_um": [
         120.0,
-        1046.956,
+        1200.24,
         20.0,
         20.0
       ],
@@ -127,7 +127,7 @@
       ],
       "bbox_um": [
         160.0,
-        1046.956,
+        1200.24,
         20.0,
         20.0
       ],
@@ -142,7 +142,7 @@
       "cell": "XCA",
       "bbox_um": [
         0.0,
-        731.356,
+        884.64,
         338.0,
         295.6
       ]
@@ -150,8 +150,8 @@
     {
       "cell": "XCB",
       "bbox_um": [
-        338.02,
-        731.356,
+        358.0,
+        884.64,
         338.0,
         295.6
       ]
@@ -169,9 +169,9 @@
       "cell": "XCORE",
       "bbox_um": [
         0.0,
-        422.82,
+        442.8,
         700.6,
-        308.516
+        421.84
       ]
     }
   ],
@@ -1099,15 +1099,15 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "f01db24aed37023be2e23e02c50c4c7478d4e282ae09458e747825ad6a6bd354"
+      "sha256": "06463bdd5f27eeaa9188c4692128a1445142c64de35959f9d1e73b6ff404d4c9"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
-      "sha256": "4dc8e96d312bb7bd1bb6df77d128bfff4d802738d05e476c1dcf2bc8cb9bc786"
+      "sha256": "26fcc5df9f333a07fb22728dcec029a5ef53272fbbf930c1da304ba656d1b15d"
     },
     "layout_toolchain": {
       "path": "layout/toolchain.json",
-      "sha256": "45fa07cd2eedb5f402a9ba8128981d35def1890552042201c764480fbced467e"
+      "sha256": "ed777d59b9507025cfb4d5d539f904b4c838275a27c2bcb986a1dba4812fb376"
     }
   },
   "environment": {
@@ -1127,7 +1127,7 @@
   "claims": {
     "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
     "connectivity": "none: devices are placed, not routed; no interconnect, guard ring, fill or well tie beyond each PCell's own is drawn",
-    "drc": "not run on this stream (#55)",
+    "drc": "see layout/reports/drc.json (#55): the T1 item 3 evidence, bound to this stream by sha256 and to the pinned deck by content hash; the claim is that report's status and coverage, never this text",
     "lvs": "not run on this stream (#56)",
     "refused_pcells": {
       "nfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)",

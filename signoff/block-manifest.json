@@ -8,7 +8,11 @@
     },
     "2": {
       "file": "signoff/item2.generic.json",
-      "content_hash": "sha256:fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed"
+      "content_hash": "sha256:51040d3a7a9b75befa1d30e65c42caab5c5190ebaa4be1ff59d7cab8fc47240f"
+    },
+    "3": {
+      "file": "layout/reports/drc.json",
+      "content_hash": "sha256:51040d3a7a9b75befa1d30e65c42caab5c5190ebaa4be1ff59d7cab8fc47240f"
     },
     "9": {
       "file": "signoff/item9.generic.json",

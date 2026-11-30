@@ -27,10 +27,14 @@ What the stream is, and is not (layout/record.json records the same):
   unsalicided p+ poly resistors and the 5x5 um PNP. Assumed parasitics (the
   ``cpa``/``cpb`` plate loads and the ``cr0``-``cr2`` wire loads) are not
   devices and are not drawn; the record lists them.
+- every placement origin sits on the 0.005 um manufacturing grid and the
+  cells are spaced by ``UNIT_GAP``/``CELL_GAP``/``BLOCK_GAP``; the generator
+  refuses a stream with an off-grid vertex (#55).
 - nothing is routed. There is no interconnect between devices, no guard ring,
-  no fill and no well tie beyond each PCell's own. DRC (#55), LVS (#56),
-  extraction (#59) and the supply/well check (#61) consume this stream; none
-  has run on it, so no area, density or connectivity claim is made.
+  no fill and no well tie beyond each PCell's own. DRC (#55) runs on it
+  (layout/run_drc.py; the evidence is layout/reports/drc.json); LVS (#56),
+  extraction (#59) and the supply/well check (#61) consume this stream and
+  none of them has run, so no area, density or connectivity claim is made.
 - ``nfet_10v0_asym`` is not used (CLAUDE.md); the generator refuses it.
 
 Exit codes: 0 written or verified; 2 a committed file is missing; 3 drift
@@ -84,6 +88,10 @@ PAD = (20.0, 20.0)
 PAD_PITCH = 40.0
 PAD_LAYER = (81, 0)       # Metal5
 LABEL_LAYER = (81, 10)    # Metal5/LABEL: the gf180mcu LVS deck's label layer
+#: The gf180mcu manufacturing grid (dbu): every vertex the stream places must
+#: sit on it (the deck's *.ongrid.1 rules, #55). The PCells are drawn on it, so
+#: it holds as soon as every placement origin does.
+GRID = 5
 
 # model -> (kind, PCell function, PCell-specific arguments)
 MODELS = {
@@ -276,6 +284,11 @@ def to_dbu(value: float) -> int:
     return round(value / DBU)
 
 
+def on_grid(dbu: int) -> int:
+    """The nearest vertex of the manufacturing grid."""
+    return round(dbu / GRID) * GRID
+
+
 def box_um(box) -> list[float]:
     return [um(box.left), um(box.bottom), um(box.width()), um(box.height())]
 
@@ -287,13 +300,15 @@ def place_trans(db, box, x: int, y: int, rotate: bool):
     return db.Trans(x - box.left, y - box.bottom)
 
 
-def shelf(db, cell, children: dict[str, object], gap: tuple[int, int]) -> None:
+def shelf(db, cell, children: dict[str, object], gap: tuple[float, float]) -> None:
     """Place ``children`` (cell name -> Cell) in rows no wider than the widest placed child.
 
-    A child taller than wide is rotated 90 degrees, so every row is a
-    horizontal band and the long poly resistors and the wide devices lie flat.
-    Children are visited tallest first, so each row's height is fixed by its
-    first item; rows grow upward and the first row sits on y = 0.
+    ``gap`` is the (x, y) spacing in um between the children's outlines. A
+    child taller than wide is rotated 90 degrees, so every row is a horizontal
+    band and the long poly resistors and the wide devices lie flat. Children
+    are visited tallest first, so each row's height is fixed by its first
+    item; rows grow upward and the first row sits on y = 0. Every origin lands
+    on the manufacturing grid.
     """
     items = []
     for name, child in sorted(children.items()):
@@ -301,14 +316,15 @@ def shelf(db, cell, children: dict[str, object], gap: tuple[int, int]) -> None:
         wide = box.height() > box.width()
         items.append((name, child, box, wide, (box.height(), box.width()) if wide else (box.width(), box.height())))
     width = max(size[0] for *_, size in items)
+    gap = (on_grid(to_dbu(gap[0])), on_grid(to_dbu(gap[1])))
     x = y = row_h = 0
     for _, child, box, wide, (w, h) in sorted(items, key=lambda item: (-item[4][1], -item[4][0], item[0])):
         if x and x + w > width:
             x = 0
-            y += row_h + gap[1]
+            y = on_grid(y + row_h + gap[1])
             row_h = 0
         cell.insert(db.CellInstArray(child.cell_index(), place_trans(db, box, x, y, wide)))
-        x += w + gap[0]
+        x = on_grid(x + w + gap[0])
         row_h = max(row_h, h)
 
 
@@ -390,12 +406,12 @@ class Builder:
         if MODELS[device.model][0] == "mim":
             # The capacitor coupon's clean pitch (sim/clock-cap-screen): 1.2 um between outlines.
             cols = math.ceil(math.sqrt(device.m))
-            pitch = (box.width() + to_dbu(MIM_GAP), box.height() + to_dbu(MIM_GAP))
+            pitch = (on_grid(box.width() + to_dbu(MIM_GAP)), on_grid(box.height() + to_dbu(MIM_GAP)))
             place = [((i % cols) * pitch[0], (i // cols) * pitch[1]) for i in range(device.m)]
         else:
             rows = math.ceil(device.m / UNITS_PER_ROW)
             per_row = math.ceil(device.m / rows)
-            pitch = (box.width() + to_dbu(UNIT_GAP[0]), box.height() + to_dbu(UNIT_GAP[1]))
+            pitch = (on_grid(box.width() + to_dbu(UNIT_GAP[0])), on_grid(box.height() + to_dbu(UNIT_GAP[1])))
             place = [((i % per_row) * pitch[0], (i // per_row) * pitch[1]) for i in range(device.m)]
         for x, y in place:
             cell.insert(self.db.CellInstArray(unit.cell_index(), self.db.Trans(x - box.left, y - box.bottom)))
@@ -417,7 +433,7 @@ class Builder:
 
     def pin_pads(self, top, pins: tuple[str, ...]) -> None:
         """One MET5 pad per interface pin along the top edge, labelled on Metal5/LABEL."""
-        y0 = top.bbox().top + to_dbu(BLOCK_GAP[1]) if top.child_instances() else 0
+        y0 = on_grid(top.bbox().top) + to_dbu(BLOCK_GAP[1]) if top.child_instances() else 0
         size = (to_dbu(PAD[0]), to_dbu(PAD[1]))
         metal, label = self.layout.layer(*PAD_LAYER), self.layout.layer(*LABEL_LAYER)
         self.pin_boxes = []
@@ -427,6 +443,24 @@ class Builder:
             top.shapes(metal).insert(box)
             top.shapes(label).insert(self.db.Text(name, box.center().x, box.center().y))
             self.pin_boxes.append((name, box))
+
+
+def off_grid_vertices(layout) -> int:
+    """How many drawn vertices of ``layout`` miss the manufacturing grid."""
+    count = 0
+    for cell in layout.each_cell():
+        for index in layout.layer_indexes():
+            for shape in cell.shapes(index).each():
+                if shape.is_box():
+                    points = (shape.box.p1, shape.box.p2)
+                elif shape.is_polygon():
+                    points = tuple(shape.polygon.each_point_hull())
+                elif shape.is_path():
+                    points = tuple(shape.path.each_point())
+                else:
+                    continue
+                count += sum(1 for point in points if point.x % GRID or point.y % GRID)
+    return count
 
 
 def layer_map(layout, pdk: Path) -> list[dict]:
@@ -472,6 +506,9 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
     root, devices, interface, undrawn = flatten(NETLIST.read_text())
     builder = Builder(pdk)
     builder.build(root, interface)
+    off_grid = off_grid_vertices(builder.layout)
+    if off_grid:
+        raise DesignError(f"{off_grid} drawn vertices are off the {GRID * DBU:g} um manufacturing grid")
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "stream.gds"
         write_stream(builder.db, builder.layout, out)
@@ -563,7 +600,8 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
         "claims": {
             "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
             "connectivity": "none: devices are placed, not routed; no interconnect, guard ring, fill or well tie beyond each PCell's own is drawn",
-            "drc": "not run on this stream (#55)",
+            "drc": "see layout/reports/drc.json (#55): the T1 item 3 evidence, bound to this stream by sha256 and "
+                   "to the pinned deck by content hash; the claim is that report's status and coverage, never this text",
             "lvs": "not run on this stream (#56)",
             "refused_pcells": {name: "not used; needs a decision record (CLAUDE.md)" for name in REFUSED_MODELS},
         },

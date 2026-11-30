@@ -5,11 +5,15 @@ The device placement of the selected charge pump (#54), generated from the
 
 | File | What it is |
 |---|---|
-| `generate_layout.py` | generator: flattens `design/charge_pump.spice` to its drawn devices and places one pinned GF180D PCell per unit device; `--check` regenerates in memory and exits 3 on any byte drift |
+| `generate_layout.py` | generator: flattens `design/charge_pump.spice` to its drawn devices and places one pinned GF180D PCell per unit device, every origin on the 0.005 um manufacturing grid; `--check` regenerates in memory and exits 3 on any byte drift |
 | `charge_pump.gds` | the GDSII stream (top cell and library `CHARGE_PUMP`, dbu 1 nm, no timestamps); generated, never edited by hand |
 | `record.json` | the record derived with the stream: cell, outline, interface and pins, tiles, device inventory, unit PCells, layer map, input hashes, tool versions, stream sha256 and the explicit claims section |
-| `toolchain.json` | the layout toolchain pin (`klt` release and commit, required subcommands, exact `klayout` package, open_pdks revision) |
-| `toolchain_pin.py` | the one shared guard every `layout/` runner imports: `require_pinned()` refuses (exit 3) on any drift before anything is drawn |
+| `toolchain.json` | the layout toolchain pin (`klt` release and commit, required subcommands, exact `klayout` package, open_pdks revision, DRC deck content hash) |
+| `toolchain_pin.py` | the one shared guard every `layout/` runner imports: `require_pinned()` and `require_deck()` refuse (exit 3) on any drift before anything is drawn or graded |
+| `run_drc.py` | the T1 item 3 runner: runs the pinned `klt drc` deck with a negative control on the stream `record.json` names, writes the report and refuses a report that does not bind the stream and the deck |
+| `reports/drc.json` | the committed `klt drc` report (T1 item 3 evidence): status, findings per rule, the deck's content hash, the stream's sha256, the negative control's outcome and the deck's own `coverage` block |
+| `reports/negative_control.gds` | the known-bad stream `run_drc.py` draws and the deck must flag before the real one is judged |
+| `reports/drc-54-stream-before-fix.json` | verdict-bearing fields of the DRC run on the #54 stream as published, which this issue's generator fix supersedes |
 
 ## What the stream is, and is not
 
@@ -30,12 +34,101 @@ design's oscillator is on die, so there is no clock pin.
 - **No area or density claim is made.** The outline in `record.json` is the
   bounding box of this placement, not a block area: that is claimed only
   once DRC (#55) and LVS (#56) evidence exists on a routed stream.
-- **DRC, LVS and extraction have not run on this stream** (#55, #56, #59);
-  the supply-continuity check (#61) has not either.
+- **DRC has run on this stream** (#55, below) and its verdict is bounded by
+  the deck's coverage, which the next section discloses. LVS (#56) and
+  extraction (#59) have not; the supply-continuity check (#61) has not either.
 - Assumed parasitics (`cpa`, `cpb`, `cr0`-`cr2`) are not devices and are not
   drawn; `record.json` lists them under `undrawn`.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are refused by the generator; they need
   a decision record (CLAUDE.md).
+
+## DRC: T1 item 3 (#55)
+
+`reports/drc.json` is the committed `klt drc` report on this stream, and
+`run_drc.py` is the only thing that writes it. The deck is klt's curated
+`gf180mcu` deck, identified by content hash: `toolchain.json` pins it as
+`drc_deck_hash` (the hash `klt deck hash` resolves in the pinned klt 0.9.2
+release, 126 registered rules), `require_deck()` refuses a klt whose deck
+resolves differently before the run, and the runner refuses a report that
+names another deck after it. `klt drc` has no expectation flag of its own,
+so the runner makes that comparison itself.
+
+    python3 layout/run_drc.py                  run the deck; rewrite reports/drc.json
+    python3 layout/run_drc.py --check          exit 3 unless the committed report still binds
+                                              the committed stream and the pinned deck (hashes)
+    python3 layout/run_drc.py --check --rerun  also re-run the deck and require the report
+                                              byte-for-byte (about a minute; what CI runs)
+
+The top cell and the stream are the ones `record.json` names, and the
+geometry hash the report must carry (`provenance.input.content_hash`) is that
+record's `stream.sha256`: the runner reads both from the record and never
+re-derives them. Every run first checks a negative control,
+`reports/negative_control.gds` (a 0.10 um Metal1 line and a 0.10 um COMP
+stripe on the same top cell), which the deck must flag for
+`comp.width.1` and `metal1.width.1` before the real stream is judged, so a
+clean report proves the deck executed. `--check` re-hashes the stream and
+the deck through `klt drc --check`: a stream that changed after the report
+was written is refused on `provenance.input.content_hash`, never passed on
+the old verdict. `--rerun` is the runner's own full mode because `klt drc
+--check --rerun` does not replay a recorded negative control (klayout-tools
+#8217): it re-runs the deck with the recorded options and requires the
+committed report byte-for-byte, which the report's determinism makes exact.
+`signoff/check.sh` runs `--check --rerun`, and `signoff/block-manifest.json`
+cites the report for item 3.
+
+What the first run found on the #54 stream as published, and what changed:
+1,418,845 markers (`reports/drc-54-stream-before-fix.json`, the verdict
+fields of a 673 MB report that the curated engine, having no marker cap
+(klayout-tools #8215), serialized in full; too large to commit), all
+placement. `generate_layout.py`'s shelf packer took `CELL_GAP`/`BLOCK_GAP`
+in um and used them as database units, so every subcircuit cell and top-level tile sat
+0.005-0.02 um from its neighbours (the `*.space.1`, `mim.space.1` and
+`pplus.enclosing.comp.1` markers), and those origins put every vertex inside
+them off the manufacturing grid (the `*.ongrid.1` markers). The packer now
+converts the gaps and snaps every origin to the grid, the generator refuses
+an off-grid vertex, and the regenerated stream is clean under the deck: no
+finding was waived, and `--waivers` is not used.
+
+### What the deck did not check
+
+The verdict is `clean` **inside** this coverage, quoted from the report's
+`coverage` block rather than written from memory; `klt signoff --manifest`
+quotes the same three fields beside the item 3 verdict.
+
+- `coverage.rules_checked`: 68 of the deck's 126 rules ran on this stream.
+  The other 58 are `coverage.rules_skipped`, every one for
+  `no_applicable_geometry`: they govern layers this stream does not draw.
+  That includes the routing layers (Metal2, Metal3, Via1-Via3, MetalTop),
+  so the clean verdict says nothing about interconnect that does not exist
+  yet; those rules become applicable with routing.
+- `coverage.layers_in_stream_without_rules`: `34/10`, `81/10`, `118/5` are
+  the Metal1, Metal5 and MetalTop label layers, which carry the PCells' and
+  the pins' LVS labels; the deck has no rule for a label.
+- `coverage.rules_skipped` also holds `pad.ongrid.1` and
+  `pad.enclosing.metal5.1`: the pins are labelled MET5 squares, not PAD
+  layer shapes, so no pad rule applied to them.
+- `coverage.unmodeled_rules`: 210 PDK rule ids the deck names but does not
+  model, by family: MDN 33, MDP 37, EF 24, PAD 19, DF 17, MT30 9, ESD 8,
+  MSLOT 8, PL 8, NW 7, DV 6, GR 5, V1-V4 16, LPW 3, MT 3, CO 2, M1-M5 5.
+  35 of them are the `_MV` columns of the DF, PL, NW and LPW rules.
+- `coverage.voltage_domain_warnings`: the Dualgate (55/0) 5 V/6 V domain is
+  drawn (the `nfet_06v0`/`pfet_06v0` units), but outside the COMP and
+  Dualgate width/space rules the deck applies the 3.3 V thresholds to those
+  devices too (for example DF.6 COMP extend beyond gate 0.24 um rather than
+  0.40, PL.5a/PL.5b field poly to COMP 0.10 um rather than 0.30). The 6 V
+  devices are therefore **not** checked against their 6 V rule columns.
+- The deck's 126 rules carry no density or antenna rule, and
+  `unmodeled_rules` names none either: rules the deck never transcribed are
+  absent from that list, not counted in it.
+- The PDK's own native deck (`gf180mcu.drc`, 768 rule categories) has not
+  run on this stream. It needs a standalone KLayout binary that this repo
+  does not pin and CI does not install, so a record from it would not
+  reproduce; until that is pinned, item 3 rests on the curated deck alone.
+- `provenance.klayout_version_mismatch` is `true`: the pinned `klayout`
+  0.30.14 is not the 0.30.12 klt 0.9.2 was tested against, and klt warns
+  that marker counts may differ from a 0.30.12 engine.
+- Area and density claims stay held until LVS (#56) exists on a routed
+  stream, as before.
 
 ## Regenerate and check
 
@@ -60,6 +153,7 @@ pinned `klayout` release, which is why `signoff/requirements.txt` pins it
 rather than letting `klayout-tools`' `klayout>=0.30` floor float.
 
 After a design change, regenerate the netlist first
-(`python3 design/generate_netlist.py`), then the layout, then re-attest item
-2 as described in [signoff/README.md](../signoff/README.md), and commit the
-stream, the record and the envelope together.
+(`python3 design/generate_netlist.py`), then the layout, then re-run
+`python3 layout/run_drc.py`, re-attest item 2 and update the manifest as
+described in [signoff/README.md](../signoff/README.md), and commit the
+stream, the record, the DRC report and the envelope together.
