@@ -5,10 +5,10 @@ import io
 import json
 from pathlib import Path
 import runpy
-import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM))
@@ -23,63 +23,6 @@ build_report = PRODUCER["build_report"]
 verify_pdk = PRODUCER["verify_pdk"]
 ROWS = ("S2", "S4", "S5", "S8")
 OPTION_ORDER = ["on_die", "ext_reservoir", "ext_flying", "ext_both"]
-
-
-# GDSII record kind -> data type code (0 none, 1 bit array, 2 int16, 3 int32, 5 real8, 6 ascii)
-GDS_DATATYPE = {0x00: 2, 0x01: 2, 0x02: 6, 0x03: 5, 0x05: 2, 0x06: 6, 0x0D: 2, 0x0E: 2,
-                0x0F: 3, 0x10: 3, 0x12: 6, 0x13: 2, 0x1A: 1, 0x21: 2, 0x30: 3, 0x31: 3}
-
-
-def gds_record(kind, body=b""):
-    return struct.pack(">HBB", len(body) + 4, kind, GDS_DATATYPE.get(kind, 0)) + body
-
-
-def gds_real8(value):
-    exponent, mantissa = 64, value
-    while mantissa < 1 / 16:
-        mantissa *= 16
-        exponent -= 1
-    while mantissa >= 1:
-        mantissa /= 16
-        exponent += 1
-    return bytes([exponent]) + round(mantissa * (1 << 56)).to_bytes(7, "big")
-
-
-def synthetic_gds(path, pathtype=2):
-    """A child square at the origin, placed three ways under a top cell."""
-    def xy(*pts):
-        return gds_record(0x10, struct.pack(f">{len(pts)}i", *pts))
-
-    header = gds_record(0x00, struct.pack(">H", 600)) + gds_record(0x01, b"\0" * 24)
-    header += gds_record(0x02, b"LIB\0") + gds_record(0x03, gds_real8(0.001) + gds_real8(1e-9))
-    child = gds_record(0x05, b"\0" * 24) + gds_record(0x06, b"CHILD\0")
-    child += gds_record(0x08) + gds_record(0x0D, struct.pack(">i", 1)) + gds_record(0x0E, struct.pack(">i", 0))
-    child += xy(0, 0, 1000, 0, 1000, 1000, 0, 1000, 0, 0) + gds_record(0x11) + gds_record(0x07)
-    top = gds_record(0x05, b"\0" * 24) + gds_record(0x06, b"TOP\0")
-    top += gds_record(0x0A) + gds_record(0x12, b"CHILD\0") + xy(0, 0) + gds_record(0x11)
-    top += gds_record(0x0A) + gds_record(0x12, b"CHILD\0") + gds_record(0x1A, struct.pack(">H", 0x8000))
-    top += gds_record(0x10, struct.pack(">2i", 5000, 0)) + gds_record(0x11)
-    top += gds_record(0x0B) + gds_record(0x12, b"CHILD\0") + gds_record(0x13, struct.pack(">hh", 2, 2))
-    top += gds_record(0x10, struct.pack(">6i", 0, 5000, 4000, 5000, 0, 11000)) + gds_record(0x11)
-    top += gds_record(0x09) + gds_record(0x0D, struct.pack(">h", 1)) + gds_record(0x0E, struct.pack(">h", 0))
-    top += gds_record(0x21, struct.pack(">h", pathtype)) + gds_record(0x0F, struct.pack(">i", 200))
-    top += xy(-5000, -5000, -5000, -3000) + gds_record(0x11) + gds_record(0x07)
-    path.write_bytes(header + child + top + gds_record(0x04))
-
-
-def path_gds(path, pts, pathtype=None, ext=None, width=200):
-    """A library whose top cell holds one PATH `width` dbu wide, for checking the reader's path box against KLayout."""
-    lib = gds_record(0x00, struct.pack(">H", 600)) + gds_record(0x01, b"\0" * 24)
-    lib += gds_record(0x02, b"LIB\0") + gds_record(0x03, gds_real8(0.001) + gds_real8(1e-9))
-    lib += gds_record(0x05, b"\0" * 12) + gds_record(0x06, b"TOP\0")
-    element = gds_record(0x09) + gds_record(0x0D, struct.pack(">h", 1)) + gds_record(0x0E, struct.pack(">h", 0))
-    if pathtype is not None:
-        element += gds_record(0x21, struct.pack(">h", pathtype))
-    element += gds_record(0x0F, struct.pack(">i", width))
-    if ext is not None:
-        element += gds_record(0x30, struct.pack(">i", ext[0])) + gds_record(0x31, struct.pack(">i", ext[1]))
-    element += gds_record(0x10, struct.pack(f">{2 * len(pts)}i", *(c for pt in pts for c in pt))) + gds_record(0x11)
-    path.write_bytes(lib + element + gds_record(0x07) + gds_record(0x04))
 
 
 class DemoVariant(unittest.TestCase):
@@ -135,207 +78,19 @@ class DemoVariant(unittest.TestCase):
     def test_coupon_bbox_is_read_from_the_committed_gds(self):
         dbu, top, bbox, cells = PRODUCER["gds_bbox"](ACTIVE / "records" / "capacitors.gds")
         self.assertEqual((dbu, top), (0.001, "ACTIVE_REG_CAP_ARRAY"))
+        self.assertEqual(bbox, (0, 0, 804400, 550000))
         self.assertEqual([round((bbox[2] - bbox[0]) * dbu, 1), round((bbox[3] - bbox[1]) * dbu, 1)],
                          [804.4, 550.0])
         self.assertEqual(cells["ACTIVE_REG_CAP_ARRAY"], 246)
         self.assertEqual(self.report["basis"]["coupon_gds"]["bbox_um"], [804.4, 550.0])
         self.assertEqual(self.options["on_die"]["baseline_10ma"]["mim_coupon_mm2"], 0.44242)
 
-    def test_gds_reader_handles_rotated_mirrored_and_array_references(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "synthetic.gds"
-            synthetic_gds(path)
-            dbu, top, bbox, cells = PRODUCER["gds_bbox"](path)
-        self.assertEqual((top, cells), ("TOP", {"CHILD": 1, "TOP": 4}))
-        # Same bbox KLayout (RBA Layout#read, top.bbox) reports for this file; the fixture is valid GDSII.
-        self.assertEqual(bbox, (-5100, -5100, 6000, 9000))
-        self.assertEqual(dbu, 0.001)
-
-    def test_gds_reader_trims_flush_path_ends(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "synthetic.gds"
-            synthetic_gds(path, pathtype=0)
-            dbu, top, bbox, cells = PRODUCER["gds_bbox"](path)
-        # Same bbox KLayout (RBA Layout#read, top.bbox) reports for this file: flush ends add no axial half-width.
-        self.assertEqual(bbox, (-5100, -5000, 6000, 9000))
-        self.assertEqual((dbu, top, cells), (0.001, "TOP", {"CHILD": 1, "TOP": 4}))
-
-    def test_gds_reader_path_box_follows_pathtype(self):
-        single = [(-5000, -5000), (-5000, -3000)]
-        elbow = [(0, 0), (0, 2000), (3000, 2000)]
-        back = [(3000, 2000), (0, 2000), (0, 0)]
-        zigzag = [(0, 0), (1000, 0), (1000, 1000), (2000, 1000)]
-        doubling = [(0, 0), (0, 2000), (0, 500)]
-        diagonal = [(0, 0), (1000, 1000)]
-        stair = [(0, 0), (1000, 1000), (3000, 1000)]
-        peak = [(0, 0), (1000, 1000), (2000, 0)]
-        hairpin = [(0, 0), (1000, 10), (0, 20)]
-        peaks = [(0, 0), (1000, 1000), (2000, 0), (3000, 1000)]
-        shallow = [(0, 0), (1000, 300)]
-        horizontal = [(0, 0), (1000, 0)]
-        dot = [(0, 0)]
-        # The bbox KLayout 0.30.12 (RBA Layout#read, top.bbox) reports for each file, in database units.
-        cases = [
-            ("no PATHTYPE record reads as flush", {"pts": single}, (-5100, -5000, -4900, -3000)),
-            ("flush", {"pts": single, "pathtype": 0}, (-5100, -5000, -4900, -3000)),
-            ("round ends box like square ends", {"pts": single, "pathtype": 1}, (-5100, -5100, -4900, -2900)),
-            ("square", {"pts": single, "pathtype": 2}, (-5100, -5100, -4900, -2900)),
-            ("unsupported type reads as flush", {"pts": single, "pathtype": 3}, (-5100, -5000, -4900, -3000)),
-            ("custom ends", {"pts": single, "pathtype": 4, "ext": (50, 100)}, (-5100, -5050, -4900, -2900)),
-            ("custom ends, negative", {"pts": single, "pathtype": 4, "ext": (-50, -50)}, (-5100, -4950, -4900, -3050)),
-            ("custom cut-back longer than the segment", {"pts": [(0, 0), (0, -19)], "pathtype": 4, "ext": (-100, 104)},
-             (-100, -123, 100, -100)),
-            ("custom cut-back inverting the segment", {"pts": [(5, 0), (-5, 0)], "pathtype": 4, "ext": (-19, 244)},
-             (-249, -100, -14, 100)),
-            ("flush elbow", {"pts": elbow, "pathtype": 0}, (-100, 0, 3000, 2100)),
-            ("square elbow", {"pts": elbow, "pathtype": 2}, (-100, -100, 3100, 2100)),
-            ("custom elbow", {"pts": elbow, "pathtype": 4, "ext": (50, 150)}, (-100, -50, 3150, 2100)),
-            ("flush elbow, reversed", {"pts": back, "pathtype": 0}, (-100, 0, 3000, 2100)),
-            ("square elbow, reversed", {"pts": back, "pathtype": 2}, (-100, -100, 3100, 2100)),
-            ("flush zigzag", {"pts": zigzag, "pathtype": 0}, (0, -100, 2000, 1100)),
-            ("square zigzag", {"pts": zigzag, "pathtype": 2}, (-100, -100, 2100, 1100)),
-            ("flush path doubling back", {"pts": doubling, "pathtype": 0}, (-100, 0, 100, 2100)),
-            ("square path doubling back", {"pts": doubling, "pathtype": 2}, (-100, -100, 100, 2100)),
-            ("custom path doubling back", {"pts": doubling, "pathtype": 4, "ext": (50, 150)}, (-100, -50, 100, 2100)),
-            ("flush path doubling back sideways", {"pts": [(0, 0), (2000, 0), (500, 0)], "pathtype": 0}, (0, -100, 2100, 100)),
-            ("reversal join beside a flush end", {"pts": [(488, -2396), (541, -2396), (362, -2396)], "pathtype": 0},
-             (362, -2496, 641, -2296)),
-            ("zero-length end segment", {"pts": [(0, 0), (0, 1000), (0, 1000)], "pathtype": 2}, (-100, -100, 100, 1100)),
-            ("zero-length start segment", {"pts": [(0, 0), (0, 0), (1000, 0)], "pathtype": 2}, (-100, -100, 1100, 100)),
-            ("single point", {"pts": [(0, 0)], "pathtype": 2}, (-100, -100, 100, 100)),
-            ("flush diagonal", {"pts": diagonal, "pathtype": 0}, (-71, -71, 1071, 1071)),
-            ("round diagonal", {"pts": diagonal, "pathtype": 1}, (-142, -142, 1142, 1142)),
-            ("square diagonal", {"pts": diagonal, "pathtype": 2}, (-142, -142, 1142, 1142)),
-            ("custom diagonal, 35", {"pts": diagonal, "pathtype": 4, "ext": (35, 35)}, (-96, -96, 1096, 1096)),
-            ("custom diagonal, 50", {"pts": diagonal, "pathtype": 4, "ext": (50, 50)}, (-106, -106, 1106, 1106)),
-            ("custom diagonal, 150", {"pts": diagonal, "pathtype": 4, "ext": (150, 150)}, (-177, -177, 1177, 1177)),
-            ("custom diagonal, 200", {"pts": diagonal, "pathtype": 4, "ext": (200, 200)}, (-212, -212, 1212, 1212)),
-            ("custom diagonal, asymmetric", {"pts": diagonal, "pathtype": 4, "ext": (-100, 150)}, (0, 0, 1177, 1177)),
-            ("custom diagonal, cut back", {"pts": diagonal, "pathtype": 4, "ext": (-150, -150)}, (35, 35, 965, 965)),
-            ("flush diagonal then horizontal", {"pts": stair, "pathtype": 0}, (-71, -71, 3000, 1100)),
-            ("square diagonal then horizontal", {"pts": stair, "pathtype": 2}, (-142, -142, 3100, 1100)),
-            ("flush diagonal peak", {"pts": peak, "pathtype": 0}, (-71, -71, 2071, 1142)),
-            ("square diagonal peak", {"pts": peak, "pathtype": 2}, (-142, -142, 2142, 1142)),
-            ("flush diagonal cut-off corner", {"pts": [(0, 0), (1000, 1000), (1000, 0)], "pathtype": 0}, (-71, -71, 1100, 1142)),
-            ("flush diagonal doubling back", {"pts": [(0, 0), (1000, 1000), (0, 0)], "pathtype": 0}, (-71, -71, 1142, 1142)),
-            ("flush diagonal hairpin", {"pts": hairpin, "pathtype": 0}, (-1, -100, 1101, 120)),
-            ("square diagonal hairpin", {"pts": hairpin, "pathtype": 2}, (-101, -101, 1101, 121)),
-            ("flush acute join", {"pts": [(0, 0), (1000, 0), (500, 200)], "pathtype": 0}, (0, -100, 1130, 293)),
-            ("flush short hairpin", {"pts": [(0, 0), (100, 0), (0, 10)], "pathtype": 0}, (-10, -100, 209, 110)),
-            ("flush shallow diagonal", {"pts": shallow, "pathtype": 0}, (-29, -96, 1029, 396)),
-            ("square shallow diagonal", {"pts": shallow, "pathtype": 2}, (-125, -125, 1125, 425)),
-            ("flush steep diagonal", {"pts": [(y, x) for x, y in shallow], "pathtype": 0}, (-96, -29, 396, 1029)),
-            ("flush zigzag of diagonals", {"pts": peaks, "pathtype": 0}, (-71, -142, 3071, 1142)),
-            ("square zigzag of diagonals", {"pts": peaks, "pathtype": 2}, (-142, -142, 3142, 1142)),
-            ("custom zigzag of diagonals", {"pts": peaks, "pathtype": 4, "ext": (-50, 150)}, (-36, -142, 3177, 1177)),
-            ("flush diagonal with a collinear point", {"pts": [(0, 0), (500, 500), (1000, 1000)], "pathtype": 0}, (-71, -71, 1071, 1071)),
-            ("odd width flush horizontal", {"pts": horizontal, "pathtype": 0, "width": 201}, (0, -101, 1000, 101)),
-            ("odd width square horizontal", {"pts": horizontal, "pathtype": 2, "width": 201}, (-100, -101, 1100, 101)),
-            ("odd width square elbow", {"pts": elbow, "pathtype": 2, "width": 201}, (-101, -100, 3100, 2101)),
-            ("odd width flush diagonal", {"pts": diagonal, "pathtype": 0, "width": 201}, (-71, -71, 1071, 1071)),
-            ("odd width round diagonal", {"pts": diagonal, "pathtype": 1, "width": 201}, (-142, -142, 1142, 1142)),
-            ("odd width custom diagonal", {"pts": diagonal, "pathtype": 4, "ext": (49, 151), "width": 201},
-             (-106, -106, 1178, 1178)),
-            ("narrow odd width square", {"pts": [(0, 0), (10, 0)], "pathtype": 2, "width": 3}, (-1, -2, 11, 2)),
-            ("unit width square", {"pts": [(0, 0), (10, 0)], "pathtype": 2, "width": 1}, (0, -1, 10, 1)),
-            ("zero width diagonal", {"pts": diagonal, "pathtype": 2, "width": 0}, (0, 0, 1000, 1000)),
-            ("single point, flush", {"pts": dot, "pathtype": 0}, (0, -100, 0, 100)),
-            ("single point, no PATHTYPE record", {"pts": dot}, (0, -100, 0, 100)),
-            ("single point, custom", {"pts": [(5, 7)], "pathtype": 4, "ext": (50, 150)}, (-45, -93, 155, 107)),
-            ("single point, odd width", {"pts": dot, "pathtype": 0, "width": 201}, (0, -101, 0, 101)),
-            ("repeated single point", {"pts": [(3, 4), (3, 4), (3, 4)], "pathtype": 0}, (3, -96, 3, 104)),
-            ("repeated points along a diagonal", {"pts": [(0, 0), (0, 0), (1000, 1000), (1000, 1000)], "pathtype": 1},
-             (-142, -142, 1142, 1142)),
-        ]
-        with tempfile.TemporaryDirectory() as folder:
-            for name, fixture, expected in cases:
-                with self.subTest(case=name):
-                    path = Path(folder) / "path.gds"
-                    path_gds(path, **fixture)
-                    self.assertEqual(PRODUCER["gds_bbox"](path)[2], expected)
-
-    def test_gds_reader_path_box_rounds_odd_widths_like_klayout(self):
-        vertical = [(0, 0), (0, 2000)]
-        # The bbox KLayout 0.30.12 (RBA Layout#read, top.bbox) reports for each file, in database units.
-        # KLayout keeps a PATH in whole database units and rounds its half-width differently either
-        # way: an odd width w reaches ceil(w/2) across each segment, on both sides at every centreline
-        # coordinate, but its round and square ends extend by w / 2 truncated, so width 3 spans 4 dbu
-        # across and reaches 1 dbu along, and a vertex where the path doubles back keeps the across
-        # value (RBA::Path#polygon). A negative width keeps its sign on the end extension only. A
-        # one-point PATH is a zero-length horizontal segment there: the end extensions run along x and
-        # the width across y.
-        cases = [
-            ("width 1, flush", {"pts": vertical, "width": 1}, (-1, 0, 1, 2000)),
-            ("width 1, flush explicit", {"pts": vertical, "pathtype": 0, "width": 1}, (-1, 0, 1, 2000)),
-            ("width 1, round", {"pts": vertical, "pathtype": 1, "width": 1}, (-1, 0, 1, 2000)),
-            ("width 1, square", {"pts": vertical, "pathtype": 2, "width": 1}, (-1, 0, 1, 2000)),
-            ("width 1, custom", {"pts": vertical, "pathtype": 4, "ext": (50, 100), "width": 1}, (-1, -50, 1, 2100)),
-            ("width 2, square", {"pts": vertical, "pathtype": 2, "width": 2}, (-1, -1, 1, 2001)),
-            ("width 3, flush", {"pts": vertical, "width": 3}, (-2, 0, 2, 2000)),
-            ("width 3, round", {"pts": vertical, "pathtype": 1, "width": 3}, (-2, -1, 2, 2001)),
-            ("width 3, square", {"pts": vertical, "pathtype": 2, "width": 3}, (-2, -1, 2, 2001)),
-            ("width 3, custom", {"pts": vertical, "pathtype": 4, "ext": (50, 100), "width": 3}, (-2, -50, 2, 2100)),
-            ("width 200, square", {"pts": vertical, "pathtype": 2, "width": 200}, (-100, -100, 100, 2100)),
-            ("width 201, flush", {"pts": vertical, "pathtype": 0, "width": 201}, (-101, 0, 101, 2000)),
-            ("width 201, square", {"pts": vertical, "pathtype": 2, "width": 201}, (-101, -100, 101, 2100)),
-            ("width 201, custom", {"pts": vertical, "pathtype": 4, "ext": (50, 100), "width": 201}, (-101, -50, 101, 2100)),
-            ("width 999, square", {"pts": vertical, "pathtype": 2, "width": 999}, (-500, -499, 500, 2499)),
-            ("width 2000, square", {"pts": vertical, "pathtype": 2, "width": 2000}, (-1000, -1000, 1000, 3000)),
-            ("width 2001, flush", {"pts": vertical, "pathtype": 0, "width": 2001}, (-1001, 0, 1001, 2000)),
-            ("width 2001, square", {"pts": vertical, "pathtype": 2, "width": 2001}, (-1001, -1000, 1001, 3000)),
-            ("width 0, square", {"pts": vertical, "pathtype": 2, "width": 0}, (0, 0, 0, 2000)),
-            ("width -3, square", {"pts": vertical, "pathtype": 2, "width": -3}, (-2, 1, 2, 1999)),
-            ("width -200, square", {"pts": vertical, "pathtype": 2, "width": -200}, (-100, 100, 100, 1900)),
-            ("horizontal, width 3, square", {"pts": [(0, 0), (2000, 0)], "pathtype": 2, "width": 3}, (-1, -2, 2001, 2)),
-            ("horizontal, width 2001, square", {"pts": [(0, 0), (2000, 0)], "pathtype": 2, "width": 2001},
-             (-1000, -1001, 3000, 1001)),
-            ("width 3 on x = -1", {"pts": [(-1, 0), (-1, 2000)], "pathtype": 2, "width": 3}, (-3, -1, 1, 2001)),
-            ("width 3 on x = 2001, flush", {"pts": [(2001, 0), (2001, 2000)], "pathtype": 0, "width": 3},
-             (1999, 0, 2003, 2000)),
-            ("width 3 on y = -5, round", {"pts": [(0, -5), (2000, -5)], "pathtype": 1, "width": 3}, (-1, -7, 2001, -3)),
-            ("width 3 from y = -2001 to -1", {"pts": [(0, -2001), (0, -1)], "pathtype": 2, "width": 3},
-             (-2, -2002, 2, 0)),
-            ("width 7 from x = -5 to 5", {"pts": [(-5, 0), (5, 0)], "pathtype": 2, "width": 7}, (-8, -4, 8, 4)),
-            ("width 3 elbow, flush", {"pts": [(0, 0), (0, 2000), (3000, 2000)], "pathtype": 0, "width": 3},
-             (-2, 0, 3000, 2002)),
-            ("width 3 elbow, square", {"pts": [(0, 0), (0, 2000), (3000, 2000)], "pathtype": 2, "width": 3},
-             (-2, -1, 3001, 2002)),
-            ("width 3 zigzag, square", {"pts": [(0, 0), (1000, 0), (1000, 1000), (2000, 1000)], "pathtype": 2, "width": 3},
-             (-1, -2, 2001, 1002)),
-            ("width 3 doubling back, flush", {"pts": [(0, 0), (0, 2000), (0, 500)], "pathtype": 0, "width": 3},
-             (-2, 0, 2, 2002)),
-            ("width 3 doubling back, square", {"pts": [(0, 0), (0, 2000), (0, 500)], "pathtype": 2, "width": 3},
-             (-2, -1, 2, 2002)),
-            ("width 201 doubling back sideways, square", {"pts": [(0, 0), (2000, 0), (500, 0)], "pathtype": 2, "width": 201},
-             (-100, -101, 2101, 101)),
-            ("width 3 reversal join beside a flush end",
-             {"pts": [(488, -2396), (541, -2396), (362, -2396)], "pathtype": 2, "width": 3}, (361, -2398, 543, -2394)),
-            ("width 3 zero-length end segment", {"pts": [(0, 0), (0, 1000), (0, 1000)], "pathtype": 2, "width": 3},
-             (-2, -1, 2, 1001)),
-            ("width 3 zero-length start segment", {"pts": [(0, 0), (0, 0), (1000, 0)], "pathtype": 2, "width": 3},
-             (-1, -2, 1001, 2)),
-            ("width 3 cut-back longer than the segment",
-             {"pts": [(0, 0), (0, -19)], "pathtype": 4, "ext": (-100, 104), "width": 3}, (-2, -123, 2, -100)),
-            ("width 201 cut-back inverting the segment",
-             {"pts": [(5, 0), (-5, 0)], "pathtype": 4, "ext": (-19, 244), "width": 201}, (-249, -101, -14, 101)),
-            ("single point, width 3, flush", {"pts": [(0, 0)], "pathtype": 0, "width": 3}, (0, -2, 0, 2)),
-            ("single point, width 3, square", {"pts": [(0, 0)], "pathtype": 2, "width": 3}, (-1, -2, 1, 2)),
-            ("single point, width 3, custom", {"pts": [(0, 0)], "pathtype": 4, "ext": (50, 100), "width": 3},
-             (-50, -2, 100, 2)),
-            ("single point, width 201, square", {"pts": [(0, 0)], "pathtype": 2, "width": 201}, (-100, -101, 100, 101)),
-            ("single point, width 200, flush", {"pts": [(0, 0)], "pathtype": 0, "width": 200}, (0, -100, 0, 100)),
-            ("single point, width 200, custom", {"pts": [(0, 0)], "pathtype": 4, "ext": (50, 100), "width": 200},
-             (-50, -100, 100, 100)),
-            ("single point at (5, -7), width 3, square", {"pts": [(5, -7)], "pathtype": 2, "width": 3}, (4, -9, 6, -5)),
-            ("single point at (5, -7), width 3, cut back", {"pts": [(5, -7)], "pathtype": 4, "ext": (-50, -50), "width": 3},
-             (-45, -9, 55, -5)),
-        ]
-        with tempfile.TemporaryDirectory() as folder:
-            for name, fixture, expected in cases:
-                with self.subTest(case=name):
-                    path = Path(folder) / "path.gds"
-                    path_gds(path, **fixture)
-                    self.assertEqual(PRODUCER["gds_bbox"](path)[2], expected)
+    def test_klayout_is_imported_only_when_the_coupon_is_read(self):
+        with patch.dict(sys.modules, {"klayout": None, "klayout.db": None}):
+            module = runpy.run_path(str(ACTIVE / "demo_variant.py"))
+            self.assertEqual(sum(module["mim_units"]()["flying"].values()), 112)
+            with self.assertRaises(ImportError):
+                module["gds_bbox"](ACTIVE / "records" / "capacitors.gds")
 
     def test_shuttle_floor_matches_the_pinned_slot_file(self):
         floor = self.report["shuttle_floor"]
