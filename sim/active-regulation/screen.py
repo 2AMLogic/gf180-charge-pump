@@ -28,6 +28,10 @@ TEMPS = (-40, 25, 125)
 VINS = (2.97, 3.30, 3.63)
 SHUNT_BIASES_MA = (5, 15, 30)
 FREQ_HZ = (1e3, 1e5, 1e6, 1e7, 1e8, 3e8)
+#: The proposed S6 bound the reverse PNP emitter-base junction is scored against,
+#: the value topology-compare/compare.py scores it with (PR #6,
+#: spec/0001-target-spec.md @ 06ee017). Not a spec row of this record.
+PNP_REVERSE_MAX_V = 3.63
 
 
 @dataclass(frozen=True)
@@ -101,7 +105,15 @@ def header(point, models):
 
 
 def grouped_stress(pairs, result):
-    """Remove the printed extrema from parsed measurements and group them by device family."""
+    """Remove the printed extrema from parsed measurements and group them by device family.
+
+    ``pairs`` must have been derived with ``reverse_pnp=True``: the PNP
+    base-emitter junction is scored against the proposed S6 reverse bound and
+    an exceedance names the most reverse-biased instance. That is the one
+    family this screen scores, so ``exceedances`` holds ``eb_reverse`` entries
+    alone and is not the whole-S6 verdict ``compare.stress`` returns; the MOS
+    and MIM groups are retained unscored, as the committed records have them.
+    """
     extrema = pairs.extrema(result)
 
     def values(a, b):
@@ -124,10 +136,24 @@ def grouped_stress(pairs, result):
     max_be = max(
         (values(nets[2], nets[1])[1], name) for name, nets in pairs.bipolar.items()
     )
-    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_be}
+    max_reverse = max(
+        (values(nets[1], nets[2])[1], name) for name, nets in pairs.bipolar.items()
+    )
+    exceedances = []
+    if max_reverse[0] > PNP_REVERSE_MAX_V:
+        exceedances.append({"instance": max_reverse[1], "model": "pnp_05p00x05p00",
+                            "metric": "eb_reverse", "value_v": max_reverse[0],
+                            "bound_v": PNP_REVERSE_MAX_V})
+    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_be,
+            "max_pnp_be_v": max_reverse, "exceedances": exceedances}
 
 
-def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
+def deck(point, models, step_ns=0.2, ramp=False, variant=None):
+    """One self-contained 24 µs deck: (deck text, terminal pairs, required keys, optional keys).
+
+    ``models`` is the ngspice model directory the header includes, a local
+    path for a probe or ``$PDK_ROOT/<variant>/libs.tech/ngspice`` for the fleet.
+    """
     circuit = integrated()
     if variant == "open_shunt":
         circuit = replace_once(circuit, "xsh vin ref sh regshunt", "rprobe sh 0 1t")
@@ -155,7 +181,7 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
             "ven en 0 pwl(0 0 100n 0 102n {driver_v})",
             "ven en 0 pwl(0 0 1.5u 0 1.502u {driver_v})",
         )
-    pairs = TerminalPairs.of(REGULATORS.read_text(), circuit, reverse_pnp=False)
+    pairs = TerminalPairs.of(REGULATORS.read_text(), circuit, reverse_pnp=True)
     nodes = sorted(set(pairs.nodes) | {"clk", "out", "vr", "ref", "vin"})
     commands = [
         ".control",
@@ -200,12 +226,11 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
         )
         optional.add(name)
     commands += [*pairs.lines, "quit", ".endc", ".end"]
-    with tempfile.TemporaryDirectory() as tmp:
-        output = run_spice(
-            header(point, models) + "\n" + circuit + "\n" + "\n".join(commands) + "\n",
-            Path(tmp),
-            ngspice,
-        )
+    return "\n".join([header(point, models), circuit, "\n".join(commands)]) + "\n", pairs, required, optional
+
+
+def parse(point, step_ns, ramp, variant, pairs, required, optional, output):
+    """Parse one run's log into its record row; an incomplete transient raises ``ValueError``."""
     try:
         result = read_measurements(output, required, optional)
     except ValueError as exc:
@@ -225,38 +250,48 @@ def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
     }
 
 
+def transient(point, models, ngspice, step_ns=0.2, ramp=False, variant=None):
+    """Run one deck locally (a probe, never the grid) and parse its log."""
+    text, pairs, required, optional = deck(point, models, step_ns, ramp, variant)
+    with tempfile.TemporaryDirectory() as tmp:
+        output = run_spice(text, Path(tmp), ngspice)
+    return parse(point, step_ns, ramp, variant, pairs, required, optional, output)
+
+
+def cases(suite):
+    """The ``(point, step_ns, supply_ramp, variant)`` transients of one suite, in record order."""
+    if suite == "smoke":
+        return [(Point("typical", "typical", "typical", "typical", 25, 3.3), 0.2, False, None)]
+    if suite == "controls":
+        return [
+            (Point("ff", "ff", "ff", "ff", -40, 3.63), 0.1, False, None),
+            (Point("ss", "ff", "ss", "ss", 125, 2.97), 0.1, False, None),
+            (Point("typical", "typical", "typical", "typical", 25, 3.3), 0.1, True, None),
+            (Point("ss", "ff", "ff", "ff", 125, 2.97), 0.2, False, None),
+            (Point("ff", "ss", "ss", "ss", -40, 3.63), 0.2, False, None),
+        ]
+    if suite == "isolation":
+        cold, hot = Point("ff", "ff", "ff", "ff", -40, 3.63), Point("ss", "ss", "ss", "ss", 125, 2.97)
+        return [
+            (cold, 0.2, False, "open_shunt"),
+            (hot, 0.2, False, "prescribed_driver"),
+            (cold, 0.2, False, "one_ns_load"),
+            (hot, 0.2, False, "one_ns_load"),
+        ]
+    if suite not in ("pvt", "mim-cross"):
+        raise ValueError(f"Unknown suite {suite}")
+    return [(p, 0.2, False, None) for p in points(missing_mims=suite == "mim-cross")]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suite", choices=("pvt", "mim-cross", "controls", "smoke", "isolation"))
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
     models, device = preflight(parser, args.jobs, MODEL_SHA)
-    cases = [(p, 0.2, False) for p in points(missing_mims=args.suite == "mim-cross")]
-    if args.suite == "smoke":
-        cases = [
-            (Point("typical", "typical", "typical", "typical", 25, 3.3), 0.2, False)
-        ]
-    if args.suite == "controls":
-        cases = [
-            (Point("ff", "ff", "ff", "ff", -40, 3.63), 0.1, False),
-            (Point("ss", "ff", "ss", "ss", 125, 2.97), 0.1, False),
-            (Point("typical", "typical", "typical", "typical", 25, 3.3), 0.1, True),
-            (Point("ss", "ff", "ff", "ff", 125, 2.97), 0.2, False),
-            (Point("ff", "ss", "ss", "ss", -40, 3.63), 0.2, False),
-        ]
-    cases = [(*case, None) for case in cases]
-    if args.suite == "isolation":
-        cold = Point("ff", "ff", "ff", "ff", -40, 3.63)
-        hot = Point("ss", "ss", "ss", "ss", 125, 2.97)
-        cases = [
-            (cold, 0.2, False, "open_shunt"),
-            (hot, 0.2, False, "prescribed_driver"),
-            (cold, 0.2, False, "one_ns_load"),
-            (hot, 0.2, False, "one_ns_load"),
-        ]
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         rows = list(
-            pool.map(lambda t: transient(t[0], models, device, t[1], t[2], t[3]), cases)
+            pool.map(lambda t: transient(t[0], models, device, t[1], t[2], t[3]), cases(args.suite))
         )
     print(
         json.dumps(

@@ -65,13 +65,23 @@ The [transient runner](host_pulses.py) drives the transistor pump with three con
 
 Across those conditions, 9/9 pulses stay within the proposed loaded voltage range and below or at the release ceiling. The largest final-idle input and shunt power were 250.27 mW and 131.54 mW. The applied load is an ideal current sink representing the host demand. Routing parasitics, electrothermal effects, the actual eFuse program path and the remaining PVT combinations need their own checks.
 
-Each run also retains the greatest excursion of each of the 108 terminal pairs over its complete 119 µs, the same screen as the PVT deck, so the sharpest load edges in the suite carry a terminal-excursion record. The largest thin-oxide terminal pair is 3.63008 V, the largest thick-oxide pair 5.59605 V at slow MOS, 125 °C and 2.97 V, the most forward-biased junction 0.97831 V and the largest PNP base-emitter 0.82798 V at fast MOS, −40 °C and 3.63 V, and the reservoir MIM follows the output to 5.39416 V. All stay inside the PVT envelope. The record and raw logs were regenerated on 2026-11-29 by the screen-enabled runner with ngspice 46; every earlier measurement reproduces the superseded record at `f24d315` exactly.
+Each run also retains the greatest excursion of each of the 108 terminal pairs over its complete 119 µs, the same screen as the PVT deck, so the sharpest load edges in the suite carry a terminal-excursion record. The largest thin-oxide terminal pair is 3.63008 V, the largest thick-oxide pair 5.59605 V at slow MOS, 125 °C and 2.97 V, the most forward-biased junction 0.97831 V and the largest PNP base-emitter 0.82798 V at fast MOS, −40 °C and 3.63 V, and the reservoir MIM follows the output to 5.39416 V. All stay inside the PVT envelope. The record and raw logs were regenerated on 2026-11-29 by the screen-enabled runner with ngspice 46; every earlier measurement reproduces the superseded record at `f24d315` exactly. The [later records](records/reverse-pnp/host-pulses.json) screen 111 pairs, both emitter-base polarities included (see [Reverse emitter-base screening](#reverse-emitter-base-screening)).
 
 ## Capacitor floorplan
 
 The GF180D PCell coupon contains 241 squares of 40 µm, one of 26 µm, one of 20 µm and three of 8 µm. All physical MIMs from both schematics are included. The active plate area is 0.386868 mm². Their 19-column placement measures **804.4 × 550.0 µm, or 0.442420 mm²**. The remaining 0.057580 mm² of the 0.50 mm² proposal would have to accommodate the MOS devices, PNPs, resistors, routing, guards and fill. The array is unwired. It has no full-core LVS or current-handling result.
 
 The native MIM-B run checked all 12 rule categories and returned zero violations. Full native GF180D DRC checked 768 categories and reported five individual markers, DCF.1b, M1.4, M2.4, M3.4 and PL.8. The full coverage assertion accounts for the 763 empty-layout declarations and these five geometry-conditional density declarations. KLT 0.9.2 records KLayout 0.30.14 as a version mismatch to its tested 0.30.12; the exact engine and deck hashes are preserved. [Coupon GDS](records/capacitors.gds) · [DRC receipts](records/coupon-drc.json)
+
+## Reverse emitter-base screening
+
+The records above screen only the forward PNP emitter-base pair. The [topology comparison](../topology-compare/compare.py) screens both polarities and scores the reverse one against the proposed S6 `pnp_reverse` bound of 3.63 V, so a reverse-biased emitter-base junction in the bandgap (`xref.small`, `xref.big` and `xref.vf` have grounded bases) went unchecked by every active-regulation record. The three runners now derive their pairs with `reverse_pnp=True`, and `screen.grouped_stress` returns the reverse maximum `max_pnp_be_v` and an `exceedances` list against that bound. That is the one family the active-regulation screen scores; the MOS and MIM groups stay unscored, as before.
+
+The committed records are append-only evidence and could not be reproduced bit-for-bit with the extra pairs, so they stand unchanged. The [batch runner](batch.py) landed later records beside them under [records/reverse-pnp/](records/reverse-pnp/), one per suite: [pvt](records/reverse-pnp/pvt.json), [mim-cross](records/reverse-pnp/mim-cross.json), [controls](records/reverse-pnp/controls.json), [isolation](records/reverse-pnp/isolation.json), [smoke](records/reverse-pnp/smoke.json), [host-pulses](records/reverse-pnp/host-pulses.json) and [cold-start](records/reverse-pnp/cold-start.json). Each keeps its committed record's header, states in `supersedes_because` why it replaces it, and replays from the raw log committed next to it under `logs/`. Every deck differs from its committed counterpart only in the three added pairs and the renumbered `pair{i}` keys: the integrated circuit has 111 pairs instead of 108, and the two isolation controls that drop the driver or the shunt have 95 and 96.
+
+The 154 decks ran as one `klt sim` deck list on the batch fleet, 39 jobs of at most four decks with `--wait-for-capacity 600`, on the fleet's ngspice 47; the committed records were local ngspice 46 runs. At the nominal smoke point and at the corner with the largest disagreement, a local ngspice 47 run of the same deck is bit-identical to the fleet's, so the difference is the engine, not the fleet or the added pairs. Each later record's `agreement` states the result: the output, reference and driver-rail measurements agree with the committed records to within 1.44 mV, and the retained forward-pair extrema to within 8.0 mV; the nominal smoke row agrees exactly.
+
+Across all 154 runs the largest base-emitter excursion is 0.000 V, which `xref.vf` reaches only at the start of the supply-ramp control, before the bandgap turns on. Everywhere else the junctions stay forward-biased by 0.49 V (fast MOS, MIM, resistor and bipolar, 125 °C, 3.63 V) to 0.79 V (the same corners slow, −40 °C, 2.97 V). At typical process, 25 °C, 3.30 V and the 10 mA load the base-emitter extrema are −0.672 V on `xref.big`, −0.725 V on `xref.small` and −0.726 V on `xref.vf`, against the 3.63 V bound. No run has a reverse emitter-base exceedance. This closes the one stress path the active-regulation records left unchecked; it changes no S6 bound or spec row.
 
 ## Reproduce
 
@@ -89,6 +99,17 @@ uv run --no-project --python 3.12 --with 'klayout-tools==0.9.2' --with 'klayout=
 ```
 
 Place native KLayout 0.30.14 on PATH for the DRC command. The coupon generator requires a fresh output path and disables GDS timestamps.
+
+The commands above run a suite as a local grid and are for a replay on a dedicated machine. For the shared-worker re-run, the batch runner renders every deck of the seven suites as one `klt sim` deck list and collects the fleet's logs into the superseding records:
+
+```sh
+python3 sim/active-regulation/batch.py render /tmp/pump-active
+klt sim /tmp/pump-active/request.json --backend batch --wait-for-capacity 600 --max-units-per-job 4 \
+    -o /tmp/pump-active/run --report-out /tmp/pump-active/run/report.json
+python3 sim/active-regulation/batch.py collect /tmp/pump-active/run
+```
+
+`render` verifies the local GF180D models against the pinned hashes and writes the decks with `$PDK_ROOT` includes for the fleet image; `collect` refuses any unit that did not pass and writes `records/reverse-pnp/`.
 
 ## Enabling the pump with a discharged output
 
