@@ -360,7 +360,7 @@ class Record(unittest.TestCase):
         nets = {net for row in cells.values() for net in row["nets"]}
         for row in cells.values():
             self.assertEqual(sorted(set(row["nets"])), row["nets"], row["cell"])
-            self.assertTrue(set(pin[1] for pin in row["pins"]) <= set(row["nets"]), row["cell"])
+            self.assertTrue({pin[1] for pin in row["pins"]} <= set(row["nets"]), row["cell"])
             self.assertTrue(all(pin[2] == generate_layout.label_of(pin[1]) for pin in row["pins"]), row["cell"])
         self.assertEqual(len({generate_layout.label_of(net) for net in nets}), len(nets))  # one label per net
         for device in devices:
@@ -630,7 +630,7 @@ class Regeneration(unittest.TestCase):
 
     @requires_layout(_can_generate)
     def test_every_recorded_pin_is_a_labelled_metal1_pad_on_its_cell_edge(self):
-        import klayout.db as db  # noqa: PLC0415
+        from klayout import db
 
         layout = db.Layout()
         layout.read(str(STREAM))

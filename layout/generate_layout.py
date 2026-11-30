@@ -741,7 +741,7 @@ class Builder:
             self._put(cell, METAL1, db.Box(x - pin // 2, y - pin // 2, x + pin // 2, y + pin // 2))
             self._via(cell, VIA1, x, y)
             cell.shapes(self.layer(PIN_LABEL_LAYER)).insert(db.Text(label_of(net), x, y))
-            return Pin(name, net, x, y)  # noqa: PLR0917
+            return Pin(name, net, x, y)
 
         spans: dict[str, tuple[int, int]] = {}
         for row in rows:

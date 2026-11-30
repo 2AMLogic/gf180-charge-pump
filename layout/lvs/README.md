@@ -245,13 +245,16 @@ Disclosed, not implied clean:
 - `klt lvs -o report.json.gz` writes gzip that `klt lvs --check` cannot read
   back (the klayout-tools #5717/#7415 family, fixed after 0.9.2), so the
   committed reports are plain JSON.
-- A `device_map` bipolar cannot state its emitter area (the curated table can,
-  for the bipolar cells it lists): the cell-level reference writes those cards
-  as plain elements instead.
-- KLayout joins differently-named labels on one net (`A|B`) and keeps every
-  net a top-cell label names as a pin, so pin labels are one name per net at
-  every level and the whole-stream pin count is 12 until the tiles are
-  connected (above).
+- A `device_map` bipolar cannot state its emitter area (klayout-tools #8242;
+  the curated table can, for the bipolar cells it lists): the cell-level
+  reference writes those cards as plain elements instead.
+- KLayout joins differently-named labels on one net (`A|B`), so pin labels are
+  one name per net at every level. And `layout.top_cell_pins` keeps a
+  below-top-named net internal by label *string*: a net named only by a label
+  inside an instanced cell is still promoted to a duplicate pin when a
+  top-cell label spells the same name on another net (klayout-tools #8236),
+  which is why the whole-stream pin count is 12 until the tiles are connected
+  (above).
 
 After a design or layout change, regenerate the netlist, the layout and these
 reports (`python3 layout/lvs/run_lvs.py`, then `python3 layout/lvs/run_lvs.py

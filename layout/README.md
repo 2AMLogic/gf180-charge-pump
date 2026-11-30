@@ -77,8 +77,8 @@ Every cell below the top is wired inside itself, bottom-up:
 `klt route` was not used: it routes two-pin nets between labels on direct
 child instances of a top cell and treats every child as an obstacle, while
 the nets here have up to five pins inside a cell and the pins sit inside the
-children; the generator draws the wires itself and the gap is filed with
-klayout-tools.
+children; the generator draws the wires itself and the gap is filed as
+klayout-tools #8241.
 
 - **Nothing is routed between the tiles.** The four cells of `CHARGE_PUMP`
   (`XCORE`, `XCA`, `XCB`, `XCO`) are placed and nothing connects them to each

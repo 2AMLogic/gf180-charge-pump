@@ -254,8 +254,8 @@ class CellReference(unittest.TestCase):
         self.assertEqual(len(self.headers), 66)
         self.assertTrue(set(self.summaries) <= stream_cell_names() - {generate_layout.TOP_CELL})
         self.assertNotIn(generate_layout.TOP_CELL, self.summaries)
-        self.assertTrue(all(line.startswith("*") or line.startswith(".subckt") or line.startswith(".ends")
-                            or line[0] in "xMQR" for line in self.text.splitlines()), self.text[:200])
+        self.assertTrue(all(line.startswith(("*", ".subckt", ".ends")) or line[0] in "xMQR" for line in self.text.splitlines()),
+                        self.text[:200])
         self.assertNotIn(".", "".join(token for line in self.text.splitlines() if line[0] in "xMQR" and not line.startswith(".")
                                       for token in line.split()[:1]))
 
@@ -293,7 +293,7 @@ class CellReference(unittest.TestCase):
 
 
 def stream_cell_names():
-    import klayout.db as db  # noqa: PLC0415
+    from klayout import db
 
     layout = db.Layout()
     layout.read(str(STREAM))
