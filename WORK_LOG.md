@@ -10,6 +10,10 @@ _None yet._
 
 ### 2026-11-30
 
+- **Issue #146** (closed): Lint markdown tables for unescaped pipes (bounds silently dropped at render)
+- **PR #148**: test(sim): lint markdown tables for rows GitHub truncates or pads
+- **Issue #55** (closed): Run the GF180 DRC deck on the pump stream and record rule coverage
+- **PR #124**: feat(layout): add pinned-deck DRC evidence for T1 item 3 and fix the packer's um/dbu gaps and off-grid origins
 - **PR #141**: refactor(sim): share the klt sim deck-list plumbing between batch.py and compare.py
 - **Issue #139** (closed): Consolidate duplicated klt sim batch deck-list plumbing across active-regulation and topology-compare
 - **Issue #116** (closed): Route intra-cell signal nets in the charge-pump layout generator
