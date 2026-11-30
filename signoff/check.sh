@@ -18,4 +18,11 @@ stream_hash=$(python3 -c "import json; print(json.load(open('layout/record.json'
 klt signoff --attest 2 --input layout/charge_pump.gds --inventory signoff/item2.json \
     --generator "python3 layout/generate_layout.py" --regenerated-hash "sha256:$stream_hash" \
     --check signoff/item2.generic.json
+# Item 4 cites the committed LVS report. It is current when klt lvs --check
+# re-hashes its stream, reference and deck, when the runner reproduces it from
+# a fresh compare, and when its negative controls still detect a cut or renamed
+# supply pin and a rewired device. Whether it is clean is the grader's call below.
+klt lvs --check layout/lvs/report.json
+python3 layout/lvs/run_lvs.py --check --rerun
+python3 layout/lvs/run_lvs.py --controls
 klt signoff --manifest signoff/block-manifest.json --check signoff/block-manifest.signoff.json
