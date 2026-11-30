@@ -1,4 +1,4 @@
-"""Unit-test the shared terminal-stress inventory and prove both screens bind it instead of a copy."""
+"""Unit-test the shared terminal-stress inventory and prove every screen binds it instead of a copy."""
 
 from pathlib import Path
 import runpy
@@ -12,8 +12,10 @@ from harness import terminal_stress  # noqa: E402
 
 ACTIVE = SIM / "active-regulation"
 TOPOLOGY = SIM / "topology-compare"
+CLOCK = SIM / "clock-cap-screen"
 SCREENS = ((ACTIVE, "screen.py"), (TOPOLOGY, "compare.py"))
 RUNNERS = ((ACTIVE, "host_pulses.py"), (ACTIVE, "cold_start.py"))
+PRODUCERS = ((CLOCK, "terminal_stress.py"),)
 COPIES = r"(?m)^(def (inventory|voltage|extrema_pairs)\(|class TerminalPairs\b|TERMINALS = |MOS_MODELS = )"
 BODY = ".subckt n6 d g s b\nxm d g s b nfet_06v0\n.ends\n"
 DECK = """* one hierarchy level and every classified device family
@@ -127,7 +129,7 @@ class TerminalPairs(unittest.TestCase):
 
 
 class Binding(unittest.TestCase):
-    def test_both_screens_and_their_runners_bind_the_shared_module_and_keep_no_copy(self):
+    def test_screens_runners_and_producers_bind_the_shared_module_and_keep_no_copy(self):
         for directory, name in SCREENS:
             with self.subTest(screen=name):
                 self.assertNotRegex((directory / name).read_text(), COPIES)
@@ -140,6 +142,14 @@ class Binding(unittest.TestCase):
                     sys.modules.pop("screen", None)
                     namespace = runpy.run_path(str(directory / runner))
                 for helper in ("TerminalPairs", "voltage"):
+                    self.assertIs(namespace[helper], getattr(terminal_stress, helper))
+        for directory, producer in PRODUCERS:
+            with self.subTest(producer=producer):
+                self.assertNotRegex((directory / producer).read_text(), COPIES)
+                with patch.object(sys, "path", [str(directory), *sys.path]), patch.dict(sys.modules):
+                    sys.modules.pop("screen", None)
+                    namespace = runpy.run_path(str(directory / producer))
+                for helper in ("TERMINALS", "inventory"):
                     self.assertIs(namespace[helper], getattr(terminal_stress, helper))
         self.assertFalse(hasattr(terminal_stress.TerminalPairs, "stress"))
 
