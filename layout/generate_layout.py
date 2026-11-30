@@ -344,7 +344,18 @@ class Builder:
         return self.layout.cell(name)
 
     def unit(self, device: Device) -> str:
-        """The shared unit cell for ``device``'s model and size, drawn once."""
+        """The shared unit cell for ``device``'s model and size, drawn once.
+
+        The unit cell is named after the design's ``W``/``L`` (``Device.width``
+        / ``Device.length``: for a resistor ``r_width`` / ``r_length``), and
+        ``record.json`` ``params`` is the PCell parameter dictionary as the PDK
+        declares it. The two axes agree for the MOS and MIM PCells (``l`` is the
+        length, ``w`` the width) but not for the resistor PCell:
+        ``klayout_api_cells/res.py`` declares ``l`` as "Width" and ``w`` as
+        "Length" for every resistor class, so a resistor is drawn with
+        ``(l, w) = (r_width, r_length)`` and its current path, ``r_length``,
+        lies along x (#130).
+        """
         key = (device.model, device.width, device.length)
         if key in self.units:
             return self.units[key]
@@ -359,8 +370,8 @@ class Builder:
             cell = self.draw[function](self.layout, device.length, device.width, *extra)
             name = f"MIM_{extra[0].replace('-', '_')}_W{fmt(device.width)}_L{fmt(device.length)}"
         elif kind == "res":
-            params = {"l": device.length, "w": device.width, "deepnwell": False, "pcmpgr": False, "volt": extra[0]}
-            cell = self.draw[function](self.layout, device.length, device.width, *extra, False, False)
+            params = {"l": device.width, "w": device.length, "deepnwell": False, "pcmpgr": False, "volt": extra[0]}
+            cell = self.draw[function](self.layout, device.width, device.length, *extra, False, False)
             name = f"{device.model.upper()}_W{fmt(device.width)}_L{fmt(device.length)}"
         else:
             params = {"device_name": device.model}

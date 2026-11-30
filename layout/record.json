@@ -9,14 +9,14 @@
     "library": "CHARGE_PUMP",
     "dbu_um": 0.001,
     "write_timestamps": false,
-    "bytes": 1067608,
-    "sha256": "5ff74e8deef7fd25cc19e513cc01c683632e48d300bc03f717bbed9417b79a14"
+    "bytes": 556114,
+    "sha256": "72f93d18123bcb86eacaa65c9a6214abc87ca1654a68efc1bef5f142b7908acd"
   },
   "outline_um": {
     "left": 0.0,
     "bottom": 0.0,
-    "width": 700.8,
-    "height": 1067.196
+    "width": 702.82,
+    "height": 1063.156
   },
   "interface": {
     "subckt": "charge_pump",
@@ -43,7 +43,7 @@
       ],
       "bbox_um": [
         0.0,
-        1047.196,
+        1043.156,
         20.0,
         20.0
       ],
@@ -64,7 +64,7 @@
       ],
       "bbox_um": [
         40.0,
-        1047.196,
+        1043.156,
         20.0,
         20.0
       ],
@@ -85,7 +85,7 @@
       ],
       "bbox_um": [
         80.0,
-        1047.196,
+        1043.156,
         20.0,
         20.0
       ],
@@ -106,7 +106,7 @@
       ],
       "bbox_um": [
         120.0,
-        1047.196,
+        1043.156,
         20.0,
         20.0
       ],
@@ -127,7 +127,7 @@
       ],
       "bbox_um": [
         160.0,
-        1047.196,
+        1043.156,
         20.0,
         20.0
       ],
@@ -142,7 +142,7 @@
       "cell": "XCA",
       "bbox_um": [
         0.0,
-        731.596,
+        727.556,
         338.0,
         295.6
       ]
@@ -151,7 +151,7 @@
       "cell": "XCB",
       "bbox_um": [
         338.02,
-        731.596,
+        727.556,
         338.0,
         295.6
       ]
@@ -170,15 +170,15 @@
       "bbox_um": [
         0.0,
         422.82,
-        700.8,
-        308.756
+        702.82,
+        304.716
       ]
     }
   ],
   "hierarchy": {
     "cells": 185,
     "instances": 713,
-    "drawn_shapes": 16034
+    "drawn_shapes": 8045
   },
   "devices": {
     "cap_mim_2f0_m4m5_noshield": {
@@ -220,8 +220,8 @@
       "model": "ppolyf_u_1k",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 10.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 10.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "3.3V"
@@ -230,8 +230,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        10.8
+        12.82,
+        1.8
       ]
     },
     {
@@ -331,8 +331,8 @@
       "model": "ppolyf_u_1k",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 700.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 700.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "3.3V"
@@ -341,8 +341,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        700.8
+        702.82,
+        1.8
       ]
     },
     {
@@ -373,8 +373,8 @@
       "model": "ppolyf_u_1k",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 5.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 5.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "3.3V"
@@ -383,8 +383,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        5.8
+        7.82,
+        1.8
       ]
     },
     {
@@ -392,8 +392,8 @@
       "model": "ppolyf_u_1k",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 48.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 48.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "3.3V"
@@ -402,8 +402,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        48.8
+        50.82,
+        1.8
       ]
     },
     {
@@ -462,8 +462,8 @@
       "model": "ppolyf_u_1k_6p0",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 14.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 14.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "5/6V"
@@ -472,8 +472,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        14.8
+        16.82,
+        1.8
       ]
     },
     {
@@ -481,8 +481,8 @@
       "model": "ppolyf_u_1k_6p0",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 10.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 10.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "5/6V"
@@ -491,8 +491,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        10.8
+        12.82,
+        1.8
       ]
     },
     {
@@ -500,8 +500,8 @@
       "model": "ppolyf_u_1k",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 1.25,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 1.25,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "3.3V"
@@ -510,8 +510,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        2.05
+        4.07,
+        1.8
       ]
     },
     {
@@ -606,8 +606,8 @@
       "model": "ppolyf_u_1k_6p0",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 31.5,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 31.5,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "5/6V"
@@ -616,8 +616,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        32.3
+        34.32,
+        1.8
       ]
     },
     {
@@ -625,8 +625,8 @@
       "model": "ppolyf_u_1k",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 0.8,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 0.8,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "3.3V"
@@ -635,8 +635,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        1.6
+        3.62,
+        1.8
       ]
     },
     {
@@ -667,8 +667,8 @@
       "model": "ppolyf_u_1k_6p0",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 284.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 284.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "5/6V"
@@ -677,8 +677,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        284.8
+        286.82,
+        1.8
       ]
     },
     {
@@ -686,8 +686,8 @@
       "model": "ppolyf_u_1k_6p0",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 100.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 100.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "5/6V"
@@ -696,8 +696,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        100.8
+        102.82,
+        1.8
       ]
     },
     {
@@ -751,8 +751,8 @@
       "model": "ppolyf_u_1k",
       "pcell": "draw_ppolyf_u_high_Rs_res",
       "params": {
-        "l": 60.0,
-        "w": 1.0,
+        "l": 1.0,
+        "w": 60.0,
         "deepnwell": false,
         "pcmpgr": false,
         "volt": "3.3V"
@@ -761,8 +761,8 @@
       "outline_um": [
         -1.78,
         -0.4,
-        3.82,
-        60.8
+        62.82,
+        1.8
       ]
     },
     {
@@ -974,7 +974,7 @@
       "layer": 33,
       "datatype": 0,
       "name": "Contact",
-      "shapes": 11151
+      "shapes": 3162
     },
     {
       "layer": 34,
@@ -1106,7 +1106,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "715bf65f16a626fe730737bac94c3a5c266fe18f12a094e750a348f3580f2363"
+      "sha256": "7bbe4e3c2af46512d56b93255b8680a55d072c605d4e48cf6543459875327387"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",

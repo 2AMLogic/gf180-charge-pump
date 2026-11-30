@@ -86,7 +86,7 @@ Hashes (exit 3 from `klt lvs --check` names the one that moved):
 
 | What | Value |
 |---|---|
-| stream `layout/charge_pump.gds` | `5ff74e8deef7fd25cc19e513cc01c683632e48d300bc03f717bbed9417b79a14` |
+| stream `layout/charge_pump.gds` | `72f93d18123bcb86eacaa65c9a6214abc87ca1654a68efc1bef5f142b7908acd` |
 | reference `reference.spice` | `62c4fcaf520f09d33f427c129626d853cebe09664c978adfb817504aa1b2877d` |
 | deck | gf180mcu, `sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1`, default options (`metal_top=9K`, `mim_cap=cap_mim_2f0_m4m5_noshield`, `poly_res=1k`), options hash `sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05` |
 | engine | `klayout` 0.30.14 (`NetlistComparer`, in-process) |
@@ -143,7 +143,12 @@ Disclosed, not implied clean:
   `device.geometry_not_compared` (warnings): the converted reference's
   resistance and capacitance are placeholders, and the deck's `A`/`P` and
   `L`/`W` are secondary parameters KLayout does not compare. Resistors and
-  capacitors pair on topology and class only.
+  capacitors pair on topology and class only. The drawn resistor geometry is
+  therefore asserted outside this compare: `sim/tests/test_layout.py`
+  extracts the stream with `klt extract --deck gf180mcu` and requires every
+  poly resistor's `L`, `W` and `r` to be the design's (#130: the first stream
+  drew each resistor with `r_length` in the width field, which this report
+  could not see).
 - **`power_connectivity: unchecked`.** With a `subckt-call` reference the
   supplies take part in the ordinary compare, which is why they are asserted
   by name above; this is not a rail or well-tie continuity check (#61, #113).
