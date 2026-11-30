@@ -134,3 +134,42 @@ The original 65 cases and 70 additional 24 µs transients cover five MOS corners
 At 10 mA the combined loaded range is 4.62248–5.10574 V. The lowest value occurs at SS MOS, fast MIM, 125 °C and 2.97 V. The highest release is 5.44194 V at **25 °C and 2.97 V** with SS MOS/MIM. The no-load qualification therefore needs the lower input and the intermediate temperature as well. The separate adverse resistor and BJT control still gives 4.61299 V.
 
 Across these 135 baseline traces thin-device |GD| reaches 3.61669 V, |DS| reaches 3.63013 V and |DB| reaches 3.64875 V. Against the same 3.3 V thin-device nameplate comparison used above, 90 of 135 traces have at least one terminal pair above 3.3 V. Of those, 45 also exceed 3.63 V. Thick-device |GB| and |DB| reach 5.75772 V against the 6.0 V nameplate. Voltage, gate stress, junction current, EN cold-start and statistical variation remain distinct requirements. These are deterministic schematic transients.
+
+## EN-low standby and recovery (#144)
+
+`standby.py` measures the candidate with a proposed EN-low bias cut applied on top of the
+committed parents by exact-line replacement, so `regulators.spice`, `candidate.spice` and every
+earlier record keep their hashes. The cut switches the bandgap and both error-amplifier
+sources behind a 3.3 V PMOS header whose bodies stay on VIN, pulls the pass gate to VIN
+behind a series switch, and sequences both EN edges through an RC on the inverted EN; the
+edit list is the record's `en_gate` block and [`spec/0002`](../../spec/0002-en-low-standby.md)
+§2 states what each part is for. [135 results and 5 halved-step sentinels](records/standby.json)
+
+One deck is one corner at zero load: EN low at power-up, high at 1 µs, low at 11 µs, high at
+41 µs, to 51 µs, 0.2 ns maximum step, every terminal pair screened over the whole transient
+against the S6 bounds, the disable and both recoveries included. With EN low the settled
+input current is **0.35–324 nA** over the 135 corners (nominal **0.556 nA**; the largest
+values are the 125 °C corners), after a disable **7.1–314 nA**, and every corner sits under
+1 µA in both states. The cut removes the **726 µA** of bias the parent drew at enabled idle
+(bandgap 303 µA, driver error amplifier 182 µA, shunt error amplifier 241 µA at nominal) and
+leaves the rest: nominal enabled idle is **43.159 mA** against the committed 43.150 mA, with
+a 3.6 mV header drop. Recovery into the 4.5–5.5 V band takes **3.96 µs** at nominal and at
+most **9.40 µs** (SS/slow, −40 °C, 2.97 V) against the 10 µs of S4, for both the discharged
+restart and the restart from the EN-low reservoir; VOUT peaks at **5.396 V** at most over the
+whole transient. The output is discharged, not retained, with EN low: the shunt divider and
+the flying banks take it from 5.01 V to 0.61–1.27 V in 30 µs.
+
+The candidate still fails S6 (forward body-junction bias on the pump, NAND and ring 6 V
+PMOS up to 0.950 V, and 3.3 V devices up to 3.76 V at the 3.63 V input, the classes 0001
+already records); the cut's own devices reach 3.651 V at that input, 21 mV over. The 2.97 V
+enabled idle readings are taken before the driver rail has settled at dropout and are lower
+bounds. Reproduce on the batch fleet:
+
+    python3 sim/active-regulation/standby.py render /tmp/pump-standby
+    klt sim /tmp/pump-standby/request.json --backend batch --wait-for-capacity 600 \
+        --max-units-per-job 4 -o /tmp/pump-standby/run --report-out /tmp/pump-standby/run/report.json
+    python3 sim/active-regulation/standby.py collect /tmp/pump-standby/run
+
+A `batch_no_capacity` refusal is retried for the units that did not place: `render DIR
+--skip-run RUN`, then `collect` with every run directory. `area` prints the area the cut adds
+by the demo-size model; `probe --vin 3.3` runs one corner locally.

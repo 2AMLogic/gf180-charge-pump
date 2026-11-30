@@ -1,0 +1,173 @@
+"""Check that the EN-low standby record cites the simulated circuit, its cut and its logs (#144)."""
+
+import gzip
+import json
+import math
+import runpy
+import sys
+import unittest
+from hashlib import sha256
+from pathlib import Path
+from unittest.mock import patch
+
+ACTIVE = Path(__file__).resolve().parents[1] / "active-regulation"
+RECORD = ACTIVE / "records" / "standby.json"
+LOGS = ACTIVE / "records" / "standby-logs"
+PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version"}
+GATED_RAILS = {"vbg", "bgref", "bgdrv", "bgsh"}
+
+
+def bench():
+    with patch.object(sys, "path", [str(ACTIVE), *sys.path]):
+        return runpy.run_path(str(ACTIVE / "standby.py"))
+
+
+def record():
+    return json.loads(RECORD.read_text())
+
+
+def unit_log(point, step_ns, slug):
+    with gzip.open(LOGS / f"standby-{slug(point, step_ns)}.log.gz", "rt") as log:
+        return log.read()
+
+
+class Standby(unittest.TestCase):
+    def test_spec_and_readme_quote_the_record(self):
+        """The headline figures of spec/0002 and the README section are the record's, at three significant digits."""
+        report = record()
+        rows = record()["records"]
+        nominal = next(r for r in rows if r["point"] == "typical/typical/typical/typical/25C/3.3V")["measurements"]
+        summary = report["summary"]
+        split = summary["enabled_idle_split_nominal_a"]
+        quoted = (
+            f"{nominal['cold_standby_a'] * 1e9:.3g} nA", f"{summary['cold_standby_input_a']['max']['value'] * 1e9:.3g} nA",
+            f"{summary['warm_standby_input_a']['max']['value'] * 1e9:.3g} nA",
+            f"{nominal['enabled_idle_a'] * 1e3:.5g} mA",
+            f"{split['bandgap'] * 1e6:.3g} µA", f"{split['driver_error_amplifier'] * 1e6:.3g} µA",
+            f"{split['shunt_error_amplifier'] * 1e6:.3g} µA",
+            f"{(split['bandgap'] + split['driver_error_amplifier'] + split['shunt_error_amplifier']) * 1e6:.3g} µA",
+            f"{summary['all_out_max_v']['value']:.3f} V",
+            summary["cold_standby_input_a"]["max"]["point"], summary["recovery_a_enter_s"]["max"]["point"],
+            f"{report['area_delta']['demo_core_with_cut_mm2']:.6f} mm²",
+        )
+        spec = (ACTIVE.parents[1] / "spec/0002-en-low-standby.md").read_text()
+        readme = (ACTIVE / "README.md").read_text()
+        for figure in (*quoted, f"{summary['recovery_a_enter_s']['max']['value'] * 1e6:.3g} µs"):
+            self.assertIn(figure, spec, figure)
+        for figure in (quoted[0], quoted[1], quoted[3], quoted[8],
+                       f"{summary['recovery_a_enter_s']['max']['value'] * 1e6:.2f} µs"):
+            self.assertIn(figure, readme, figure)
+        self.assertIn("| [0002 — EN-low standby current](0002-en-low-standby.md) | proposed |",
+                      (ACTIVE.parents[1] / "spec/README.md").read_text())
+        self.assertNotIn("{{", spec)
+
+    def test_cut_derives_from_the_pinned_parents_and_leaves_bodies_on_vin(self):
+        b = bench()
+        report = record()
+        parent = json.loads((ACTIVE / "records/reverse-pnp/smoke.json").read_text())
+        self.assertEqual(report["core_sha256"], parent["core_sha256"])
+        self.assertEqual(report["regulator_sha256"], parent["regulator_sha256"])
+        self.assertEqual(report["model_sha256"], parent["model_sha256"])
+        regulators, circuit = b["gated"]()
+        self.assertEqual(report["en_gate"]["regulator_edits"], [list(e) for e in b["REGULATOR_EDITS"]])
+        self.assertEqual(report["en_gate"]["circuit_edits"], [list(e) for e in b["CIRCUIT_EDITS"]])
+        self.assertEqual(report["en_gate"]["added"], list(b["ADDED"]))
+        self.assertEqual(report["en_gate"]["sha256"], sha256((regulators + "\n" + circuit).encode()).hexdigest())
+        self.assertNotIn("vbg", b["REGULATORS"].read_text())
+        devices, _, _ = b["inventory"](regulators, circuit)
+        switched = {name: (model, nets) for name, (model, nets) in devices.items() if nets[2] in GATED_RAILS}
+        self.assertEqual(len(switched), 8)
+        for name, (model, nets) in switched.items():
+            self.assertEqual(model, "pfet_03v3", name)
+            self.assertEqual(nets[3], "vin", f"{name} body must stay on VIN")
+        for name in ("xinvn.xn", "xosc.xp", "xhdr.xt", "xdrv.xsw.xt", "xdrv.xpup.xt", "xbyp.xt"):
+            self.assertIn(name, devices)
+
+    def test_deck_prints_every_measurement_and_screen_pair_it_requires(self):
+        b = bench()
+        point = b["Point"]("ss", "ff", "ss", "ss", 125, 2.97)
+        text, pairs, required, optional = b["deck"](point, "/models")
+        lines = text.split("\n.control\n")[1].splitlines()
+        printed = {line.split()[1 if line.startswith("print") else 2] for line in lines
+                   if line.startswith(("meas", "print")) and not line.startswith("print pair")}
+        self.assertTrue(required - {"end_time"} <= printed | pairs.keys)
+        self.assertFalse(required & {"recovery_a_enter_s", "recovery_b_enter_s"})
+        self.assertEqual({"recovery_a_enter_s", "recovery_b_enter_s"}, optional)
+        self.assertIn(f"trig v(en) val={point.vin / 2:.6g} rise=1 td=0.9u", text)
+        self.assertIn("targ v(out) val=4.5 rise=1 td=0.9u", text)
+        self.assertIn("iload out 0 0", text)
+        self.assertIn("meas tran recovery_a_5us_min_v min v(out) from=6u to=11u", text)
+        self.assertIn("meas tran recovery_b_5us_min_v min v(out) from=46u to=51u", text)
+        plan = b["plan"]()
+        self.assertEqual(len(plan), 140)
+        self.assertEqual([u["step_ns"] for u in plan[:135]], [0.2] * 135)
+        self.assertEqual(sorted(u["point"] for u in plan[135:]), sorted(p.key() for p in b["SENTINEL_POINTS"].values()))
+        self.assertEqual(len({u["id"] for u in plan}), 140)
+
+    def test_record_covers_the_grid_and_replays_its_logs(self):
+        b = bench()
+        report = record()
+        self.assertEqual(report["ngspice"], json.loads((ACTIVE / "records/reverse-pnp/smoke.json").read_text())["ngspice"])
+        self.assertEqual(report["step_ns"], 0.2)
+        rows = report["records"]
+        self.assertEqual([row["point"] for row in rows], [p.key() for p in b["points"]()])
+        self.assertEqual(report["summary"]["corners"], 135)
+        self.assertEqual(report["area_delta"], b["area_delta"]())
+        self.assertEqual(report["s6_bounds_v"], b["S6"])
+        nominal = next(row for row in rows if row["point"] == b["NOMINAL"].key())
+        point = b["NOMINAL"]
+        _, pairs, required, optional = b["deck"](point, b["MODELS"])
+        replay = b["parse"](point, 0.2, pairs, required, optional, unit_log(point, 0.2, b["slug"]))
+        for key in PROVENANCE:
+            self.assertIn(key, nominal)
+            del nominal[key]
+        self.assertEqual(nominal, replay)
+        text, *_ = b["deck"](point, b["MODELS"])
+        order = ["end_time", *[line.split()[2] for line in text.splitlines() if line.startswith("meas tran")]]
+        self.assertEqual(list(nominal["measurements"]), order)
+        for row in rows:
+            self.assertEqual(list(row["measurements"]), list(nominal["measurements"]))
+            self.assertIsNotNone(row["recovery_a"]["enter_s"], row["point"])
+            self.assertIsNotNone(row["recovery_b"]["enter_s"], row["point"])
+            for key in ("cold_standby_a", "warm_standby_a", "enabled_idle_a", "all_out_max_v"):
+                self.assertTrue(math.isfinite(row["measurements"][key]), (row["point"], key))
+        summary = report["summary"]
+        self.assertEqual(summary["cold_standby_input_a"]["max"]["value"], max(r["measurements"]["cold_standby_a"] for r in rows))
+        self.assertEqual(summary["recovery_a_s4_pass"], sum(1 for r in rows if r["recovery_a"]["s4"]))
+        self.assertEqual(summary["s6_exceedances"]["nfet_06v0:db_forward:xn1.xm"]["corners"],
+                         sum(1 for r in rows if any(e["instance"] == "xn1.xm" and e["model"] == "nfet_06v0"
+                                                     and e["metric"] == "db_forward" for e in r["exceedances"])))
+        self.assertEqual([r["point"] for r in report["refined_records"]],
+                         [p.key() for p in b["SENTINEL_POINTS"].values() if p.key() in {r["point"] for r in report["refined_records"]}])
+        self.assertTrue(all(r["step_ns"] == 0.1 for r in report["refined_records"]))
+        for entry in report["convergence"]:
+            self.assertEqual([m["name"] for m in entry["metrics"]],
+                             ["max_s6_ratio", "all_out_max_v", "cold_standby_a", "warm_standby_a",
+                              "recovery_a_peak_v", "recovery_b_peak_v"])
+            for metric in entry["metrics"]:
+                self.assertTrue(math.isfinite(metric["delta"]), (entry["point"], metric["name"]))
+
+    def test_verdict_reads_s4_from_the_probes_and_splits_the_s6_exceedances(self):
+        b = bench()
+        row = {"measurements": {"recovery_a_enter_s": 2e-6, "recovery_b_enter_s": None,
+                                "recovery_a_1us_min_v": 0.0, "recovery_a_1us_max_v": 5.0,
+                                "recovery_a_5us_min_v": 4.9, "recovery_a_5us_max_v": 5.1,
+                                "recovery_a_10us_min_v": 4.9, "recovery_a_10us_max_v": 5.1,
+                                "recovery_b_1us_min_v": 0.0, "recovery_b_1us_max_v": 0.0,
+                                "recovery_b_5us_min_v": 0.0, "recovery_b_5us_max_v": 0.0,
+                                "recovery_b_10us_min_v": 0.0, "recovery_b_10us_max_v": 0.0,
+                                "recovery_a_peak_v": 5.2, "recovery_b_peak_v": 0.0, "all_out_max_v": 5.2},
+               "exceedances": [{"instance": "xn1.xm", "model": "nfet_06v0", "metric": "db_forward", "value_v": 0.8, "bound_v": 0.3},
+                               {"instance": "xsh.xerr.xp2.xt", "model": "pfet_03v3", "metric": "db", "value_v": 3.65, "bound_v": 3.63},
+                               {"instance": "xpand1.xm", "model": "pfet_06v0", "metric": "db_forward", "value_v": 0.4, "bound_v": 0.3}]}
+        verdict = b["verdict"](row)
+        self.assertEqual(verdict["recovery_a"]["in_band_from_probe_us"], [5.0, 10.0])
+        self.assertTrue(verdict["recovery_a"]["s4"])
+        self.assertFalse(verdict["recovery_b"]["s4"])
+        self.assertTrue(verdict["s8"])
+        self.assertEqual([e["instance"] for e in verdict["s6_listed_exceedances"]], ["xn1.xm", "xsh.xerr.xp2.xt"])
+        self.assertEqual([e["instance"] for e in verdict["s6_unlisted_exceedances"]], ["xpand1.xm"])
+
+
+if __name__ == "__main__":
+    unittest.main()
