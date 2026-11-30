@@ -141,6 +141,25 @@ def flattened():
     return root, devices, list(interface), undrawn, units
 
 
+def resistor_geometry(text: str) -> list[tuple[float, float, float]]:
+    """``(L, W, r)`` in um and ohms of every poly resistor card of an extracted netlist."""
+    rows = []
+    for line in text.splitlines():
+        tokens = line.split()
+        if not tokens or not tokens[0].startswith("X") or "ppolyf_u_1k" not in tokens:
+            continue
+        params = dict(token.split("=", 1) for token in tokens if "=" in token)
+        rows.append((round(generate_layout.evaluate(params["L"].lower(), {}) * 1e6, 6),
+                     round(generate_layout.evaluate(params["W"].lower(), {}) * 1e6, 6), float(params["r"])))
+    return rows
+
+
+def design_resistors() -> list[tuple[float, float, float]]:
+    """``(r_length, r_width, r)`` the design means for every poly resistor, at 1000 ohms per square."""
+    return sorted((device.length, device.width, 1000 * device.length / device.width)
+                  for device in flattened()[1] if device.model.startswith("ppolyf_u_1k"))
+
+
 class PinSet(unittest.TestCase):
     def test_record_pins_are_the_design_interface(self):
         data = record()
@@ -258,7 +277,7 @@ class Record(unittest.TestCase):
                 continue
             name = f"{device.model.upper()}_W{generate_layout.fmt(device.width)}_L{generate_layout.fmt(device.length)}"
             self.assertEqual(rows[name]["pcell"], "draw_ppolyf_u_high_Rs_res", name)
-            self.assertEqual(rows[name]["params"], {"l": device.length, "w": device.width, "deepnwell": False,
+            self.assertEqual(rows[name]["params"], {"l": device.width, "w": device.length, "deepnwell": False,
                                                    "pcmpgr": False, "volt": volt[device.model]}, name)
             seen.setdefault(device.model, set()).add(name)
         self.assertEqual(seen["ppolyf_u_1k"], {"PPOLYF_U_1K_W1_L10", "PPOLYF_U_1K_W1_L700", "PPOLYF_U_1K_W1_L5",
@@ -269,6 +288,21 @@ class Record(unittest.TestCase):
         self.assertEqual(sum(rows[name]["instances"] for name in seen["ppolyf_u_1k_6p0"]), 6)
         resistor = next(row for row in record()["layer_map"] if (row["layer"], row["datatype"]) == (62, 0))
         self.assertEqual((resistor["name"], resistor["shapes"]), ("Resistor", len(seen["ppolyf_u_1k"]) + len(seen["ppolyf_u_1k_6p0"])))
+
+    def test_every_poly_resistor_is_drawn_with_its_design_length_along_the_current_path(self):
+        """#130: the PDK resistor PCell's ``l`` is the width and its ``w`` the length, so ``r_length`` is the current path."""
+        rows = {row["cell"]: row for row in record()["unit_pcells"]}
+        resistors = [device for device in flattened()[1] if device.model.startswith("ppolyf_u_1k")]
+        self.assertEqual(len(resistors), 13)
+        margins = set()
+        for device in resistors:
+            name = f"{device.model.upper()}_W{generate_layout.fmt(device.width)}_L{generate_layout.fmt(device.length)}"
+            self.assertEqual((rows[name]["params"]["l"], rows[name]["params"]["w"]), (device.width, device.length), name)
+            _, _, width, height = rows[name]["outline_um"]
+            if device.length > device.width:
+                self.assertGreater(width, height, name)
+            margins.add((round(width - device.length, 4), round(height - device.width, 4)))
+        self.assertEqual(len(margins), 1, margins)  # outline = r_length + fixed end caps along x, r_width + a fixed margin along y
 
     def test_record_makes_no_area_density_or_connectivity_claim(self):
         claims = record()["claims"]
@@ -514,6 +548,28 @@ class Regeneration(unittest.TestCase):
             self.assertEqual(cell.shapes(dualgate).size() > 0, row["params"]["volt"] == "5/6V", row["cell"])
             checked += 1
         self.assertEqual(checked, 12)
+
+    @requires_layout(_can_generate)
+    def test_extract_reports_every_poly_resistor_at_its_design_length_width_and_resistance(self):
+        """#130: LVS does not compare resistor L/W, so the extracted geometry is asserted against the design here."""
+        with tempfile.TemporaryDirectory() as temp:
+            netlist = Path(temp) / "extracted.spice"
+            argv = [*toolchain_pin.KLT, "extract", "--deck", "gf180mcu", "--top", generate_layout.TOP_CELL,
+                    "--no-progress", "-o", str(netlist), str(STREAM)]
+            result = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            extracted = sorted(resistor_geometry(netlist.read_text()))
+        design = design_resistors()
+        self.assertEqual(len(design), 13)
+        self.assertEqual([geometry[:2] for geometry in extracted], [geometry[:2] for geometry in design])
+        for (_, _, found), (_, _, meant) in zip(extracted, design):
+            self.assertAlmostEqual(found, meant, delta=abs(meant) * 1e-9)
+        by_path = {device.path: device for device in flattened()[1]}
+        for path, meant in (("xcore.xref.xstart.xr", (700.0, 1.0, 700000.0)), ("xcore.xsh.xerr.xtail.xr", (0.8, 1.0, 800.0)),
+                            ("xcore.xsh.xhi.xr", (31.5, 1.0, 31500.0)), ("xcore.xpg.xhi.xr", (284.0, 1.0, 284000.0))):
+            device = by_path[path]
+            self.assertEqual((device.length, device.width, 1000 * device.length / device.width), meant, path)
+            self.assertIn(meant, extracted, path)
 
     @requires_layout(_can_generate)
     def test_check_fails_on_a_mutated_copy(self):

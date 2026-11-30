@@ -25,6 +25,19 @@ one multi-finger device. The interface pins (`vdd vss en vout pgood`, the
 labelled on Metal5/LABEL (81/10), the gf180mcu LVS deck's label layer. The
 design's oscillator is on die, so there is no clock pin.
 
+Poly resistors are the one device whose unit cell name and PCell parameters
+disagree on axes. The gf180mcu resistor PCell (`klayout_api_cells/res.py`)
+declares its first parameter `l` as "Width" and its second `w` as "Length"
+for every resistor class, the opposite of the MOS and MIM PCells, so the
+generator draws a resistor as `(l, w) = (r_width, r_length)` and
+`record.json` `unit_pcells` `params` records that dictionary, the one the
+PDK's `draw_res.py` receives. The unit cell is still named after the design,
+`<MODEL>_W<r_width>_L<r_length>` (`PPOLYF_U_1K_W1_L700`), and the resistor
+lies along x: `r_length` is the current path. `sim/tests/test_layout.py`
+asserts the convention on `record.json` and on what `klt extract --deck
+gf180mcu` reads back from the stream (all 13 poly resistors at the design's
+`L`, `W` and `r`), because LVS does not compare resistor `L`/`W` (#130).
+
 - **Nothing is routed.** There is no interconnect between devices, no guard
   ring, no fill and no well tie beyond each PCell's own. The record's
   `claims.connectivity` says so.
