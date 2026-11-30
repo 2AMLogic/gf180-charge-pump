@@ -10,6 +10,11 @@ _None yet._
 
 ### 2026-11-30
 
+- **PR #132**: fix(layout): draw the ppolyf_u_1k resistors with the high-Rs PCell
+- **PR #127**: fix: make check:ci fail on skipped tests like the CI workflow
+- **Issue #131** (closed): Guide docs PR receipt: WORK_PLAN render-hash does not match the spliced plan-body region
+- **Issue #121** (closed): check:ci omits CI's skip-gating (REQUIRE_SIM=1 + fail-on-skip), so a box without ngspice/PDK can report success
+- **Issue #114** (closed): Layout generator draws the 1 kΩ/□ poly resistors with the plain ppolyf_u PCell, so they extract as 350 Ω/□ devices
 - **PR #128**: docs(lvs): disclose that the LVS reference shares the layout generator's netlist parser
 - **PR #126**: refactor(sim): read the demo-variant coupon bbox through klayout.db
 - **PR #119**: chore: wire package.json test/check scripts to the real commands
