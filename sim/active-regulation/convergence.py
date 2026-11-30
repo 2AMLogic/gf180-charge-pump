@@ -1,0 +1,197 @@
+"""Halved-timestep convergence record for the S6/S8 peaks that sit within 50 mV of a limit.
+
+Spec §4 requires any peak within ``50 mV`` of its S6 limit to be re-simulated
+at a halved maximum timestep, and S6 fails if the refined peak exceeds the
+limit or if ``|V(dt/2) - V(dt)|`` exceeds half the remaining margin. The same
+refinement is what shows the S8 ``5.5 V`` exceedance on the 1 ns load release
+is the circuit and not the integrator. This module renders those decks for the
+batch fleet (never a local loop), and ``collect`` writes one append-only
+record, ``records/convergence.json``; nothing already committed is touched:
+
+    python3 sim/active-regulation/convergence.py render /tmp/pump-conv
+    klt sim /tmp/pump-conv/request.json --backend batch \\
+        --wait-for-capacity 600 --max-units-per-job 4 \\
+        -o /tmp/pump-conv/run --report-out /tmp/pump-conv/run/report.json
+    python3 sim/active-regulation/convergence.py collect /tmp/pump-conv/run
+
+Peaks and the corner that sets each come from the committed records
+(``records/pvt.json`` for S6, ``records/cold-start.json`` for S8). Every case
+is re-run at the committed ``0.2 ns`` step on the same engine as its refinements
+so the comparison is like for like.
+"""
+
+from __future__ import annotations
+
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+
+HERE = Path(__file__).resolve().parent
+SIM = HERE.parent
+sys.path.insert(0, str(HERE))
+import cold_start  # noqa: E402
+import screen  # noqa: E402
+from screen import Point  # noqa: E402
+sys.path.insert(0, str(SIM))
+from harness.ngspice_screen import (  # noqa: E402
+    NGSPICE_LIB, PDK_VARIANT, archive_unit_log, fleet_environment, load_deck_report, pdk_pin,
+    verify_pdk, write_deck_request,
+)
+
+RECORDS = HERE / "records"
+OUTPUT = RECORDS / "convergence.json"
+LOGS = RECORDS / "convergence-logs"
+MODELS = f"$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}"
+TRACE = "trace.txt"
+UNIT_TIMEOUT_S = 3000
+JOB_TIMEOUT_S = 9400
+MAX_CONCURRENT_JOBS = 10
+#: Committed step first, then each halving (the spec's dt and dt/2), then one further.
+STEPS_NS = (0.2, 0.1, 0.05, 0.025)
+
+#: S6 thin-oxide peaks near the 3.63 V bound: (name, S6 limit V, corner of the peak in records/pvt.json).
+S6_CASES = (
+    ("thin_gd", 3.63, Point("sf", "ff", "typical", "typical", 125, 3.63)),
+    ("thin_ds", 3.63, Point("ss", "ff", "ss", "ss", 125, 3.63)),
+    ("thin_db_rev", 3.63, Point("sf", "ss", "typical", "typical", 125, 3.63)),
+)
+#: S8: VOUT after the 1 ns 10 mA -> 0 release, limit 5.5 V, at the worst pilot corner of records/cold-start.json.
+S8_POINT = Point("ss", "ss", "ss", "ss", 25, 2.97)
+S8_LIMIT_V = 5.5
+
+
+def cold_deck(point, fixture, step_ns):
+    text, pairs = cold_start.deck(point, fixture, MODELS)
+    old = "tran 0.2n 24u 0 0.2n"
+    if text.count(old) != 1:
+        raise ValueError("cold-start tran line not found exactly once")
+    return text.replace(old, f"tran {step_ns}n 24u 0 {step_ns}n"), pairs
+
+
+def plan():
+    """Every unit: id, case, step, deck text, parser, outputs."""
+    units = []
+    for name, _limit, point in S6_CASES:
+        for step in STEPS_NS:
+            text, pairs, required, optional = screen.deck(point, MODELS, step, False, None)
+            units.append({
+                "id": f"s6-{name}-{step}ns", "case": name, "step_ns": step, "text": text, "outputs": [],
+                "parse": (lambda point, step, pairs, required, optional: lambda folder, log: screen.parse(
+                    point, step, False, None, pairs, required, optional, log))(
+                        point, step, pairs, required, optional),
+            })
+    for fixture in (True, False):
+        for step in STEPS_NS:
+            text, pairs = cold_deck(S8_POINT, fixture, step)
+            name = "s8_release_" + ("discharged" if fixture else "free")
+            units.append({
+                "id": f"{name}-{step}ns", "case": name, "step_ns": step, "text": text, "outputs": [TRACE],
+                "parse": (lambda pt, fx, pairs: lambda folder, log: cold_start.parse(
+                    pt, fx, pairs, folder / TRACE, log))(S8_POINT, fixture, pairs),
+            })
+    return units
+
+
+def render(destination):
+    try:
+        verify_pdk(screen.MODEL_SHA)
+    except RuntimeError as exc:
+        raise SystemExit(str(exc))
+    wire = [{k: u[k] for k in ("id", "text", "outputs")} | {"suite": "convergence", "position": i,
+                                                           "inputs": [], "parse": None,
+                                                           "timeout_s": UNIT_TIMEOUT_S}
+            for i, u in enumerate(plan())]
+    return write_deck_request(destination, wire, timeout_s=UNIT_TIMEOUT_S, job_timeout_s=JOB_TIMEOUT_S,
+                              max_concurrent_jobs=MAX_CONCURRENT_JOBS)
+
+
+def peak(case, row):
+    """The graded voltage of one case and the device or node it belongs to."""
+    if case.startswith("s8_release"):
+        return row["release_peak_v"], "out"
+    key = {"thin_gd": "gd", "thin_ds": "ds", "thin_db_rev": "db"}[case]
+    value, where = row["mos_v"]["03v3"][key]
+    return value, where
+
+
+def verdicts(rows):
+    """Per case: peak at each step, and the spec's two S6 convergence tests."""
+    limits = {name: limit for name, limit, _ in S6_CASES}
+    cases = {}
+    for r in rows:
+        value, where = peak(r["case"], r["row"])
+        cases.setdefault(r["case"], {"limit_v": limits.get(r["case"], S8_LIMIT_V), "peaks": {}})
+        cases[r["case"]]["peaks"][str(r["step_ns"])] = {"peak_v": value, "at": where}
+    for case in cases.values():
+        steps = [str(s) for s in STEPS_NS]
+        values = [case["peaks"][s]["peak_v"] for s in steps]
+        limit = case["limit_v"]
+        refined = values[1:]
+        # Spec §4 pair: dt = committed 0.2 ns and dt/2 = 0.1 ns, then each further halving.
+        tests = []
+        for coarse, fine in zip(values, values[1:]):
+            tests.append({"delta_v": abs(fine - coarse),
+                          "half_remaining_margin_v": abs(limit - fine) / 2})
+        case["pairs"] = tests
+        case["refined_peak_exceeds_limit"] = max(refined) > limit
+        case["delta_within_half_margin"] = all(t["delta_v"] <= t["half_remaining_margin_v"] for t in tests)
+        case["exceedance_v"] = max(max(values) - limit, 0.0)
+        case["exceedance_is_solver_artifact"] = (case["refined_peak_exceeds_limit"] and
+                                                 max(values) - min(values) > max(values) - limit)
+    return cases
+
+
+def collect(run_dir):
+    base = Path(run_dir)
+    report = load_deck_report(base)
+    planned = {u["id"]: u for u in plan()}
+    if [ran["id"] for ran in report["units"]] != list(planned):
+        raise SystemExit("the report's units differ from the rendered plan")
+    LOGS.mkdir(parents=True, exist_ok=True)
+    rows, engines = [], set()
+    for ran in report["units"]:
+        u = planned[ran["id"]]
+        if ran["status"] != "pass":
+            raise SystemExit(f"{ran['id']}: {ran['status']} {ran.get('diagnostics')}")
+        if any(name not in ran.get("outputs", []) for name in u["outputs"]):
+            raise SystemExit(f"{ran['id']}: declared outputs missing {ran.get('missing_outputs')}")
+        log = archive_unit_log(base, ran, LOGS)
+        row = u["parse"](base / ran["id"], log.decode())
+        engines.add(int(ran["engine_version"]))
+        rows.append({"id": u["id"], "case": u["case"], "step_ns": u["step_ns"],
+                     "deck_sha256": sha256(u["text"].encode()).hexdigest(),
+                     "log_sha256": sha256(log).hexdigest(), "row": row})
+    if len(engines) != 1:
+        raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")
+    document = {
+        "purpose": "Halved-timestep convergence for the S6 peaks within 50 mV of a limit and the S8 "
+                   "1 ns release peak (spec §4 'Timestep convergence'). Append-only; supersedes nothing.",
+        "model_sha256": screen.MODEL_SHA,
+        "core_sha256": sha256(screen.ORIGINAL.read_bytes()).hexdigest(),
+        "regulator_sha256": sha256(screen.REGULATORS.read_bytes()).hexdigest(),
+        "fleet_engine_version": engines.pop(),
+        "environment": fleet_environment(report, screen.MODEL_SHA, pdk_revision=pdk_pin()),
+        "steps_ns": list(STEPS_NS),
+        "summary": verdicts(rows),
+        "records": rows,
+    }
+    OUTPUT.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
+    return OUTPUT
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("command", choices=("render", "collect"))
+    parser.add_argument("path", type=Path, help="render: output directory; collect: the klt sim run directory")
+    args = parser.parse_args(argv)
+    if args.command == "render":
+        request = render(args.path)
+        print(f"{len(request['decks'])} decks in {Path(args.path) / 'decks'}")
+    else:
+        print(collect(args.path))
+
+
+if __name__ == "__main__":
+    main()

@@ -33,9 +33,10 @@ Design stage: schematic-sim
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Topology selected, schematic simulated.** The target spec is still in
-ratification; the [topology decision record](design/topology-selection.md)
-selects the cross-coupled doubler against its proposed rows with simulated
+**Topology selected, schematic simulated.** The [target spec](spec/0001-target-spec.md) is partially ratified (rows S1–S6
+and S8–S11, effective on merge of the ratifying PR; S7 area is open, S10–S11 are
+reported rather than gated); the [topology decision record](design/topology-selection.md)
+selects the cross-coupled doubler against those rows with simulated
 evidence, and [the design netlist](design/charge_pump.spice) is generated
 from its Python generator. Nothing has been drawn, taped out or measured on
 silicon.
@@ -54,7 +55,7 @@ Deliberately **not** being built yet:
   interface pins as MET5 pads. It is not routed, so the LVS against the design
   netlist (`layout/lvs/report.json`, #56) matches none of its 564 devices and
   T1 item 4 is unmet until it is routed (#113); DRC has not run on it, and the
-  target spec below is still proposed, so it carries no area, density or
+  target spec's area row (S7) is still open, so it carries no area, density or
   connectivity claim and is regenerated whenever the design changes. The
   topology (cross-coupled doubler, two phases, on-chip oscillator) is chosen
   in `design/topology-selection.md` with simulated evidence; its open gaps
@@ -112,7 +113,7 @@ The output and load rows are the program-supply assumptions of the sibling
 assumptions A1–A3, which have no PDK source). They are inherited as targets
 here, not measured facts. The core-area row (S7) is open: the operator withdrew the 0.50 mm² acceptance and its number comes from the #86 minimum variant. The unwired 246-PCell M4/M5 capacitor coupon occupies 0.442420 mm² (0.386868 mm² active plates at 42.4 µm DRC pitch). Across all 135 corners the transistor schematic candidate sustains 4.62248–5.10574 V during the 10 µs, 10 mA hold (40.19 mV worst ripple), while failing S6 (0.75006–0.97838 V 6 V forward drain-body bias in 135/135 cases and 3.63013/3.64875 V 3.3 V DS/DB in 45/135 cases) and S8 (5.50468 V discharged / 5.50471 V unforced peak on a 1 ns load release). Mismatch, EN-low standby shutoff, PGOOD and a compliant routed core remain open. The host supports 1–100 µs pulses. [Measurements and acceptance tests](spec/0001-target-spec.md#candidate-measurements-and-remaining-acceptance-tests)
 
-Issue #1 takes this target spec through review. A separate EE reviewer and a
+Issue #1 took this target spec through review (partial ratification: S7 stays open pending #86, EN-low standby follow-up in #144). A separate EE reviewer and a
 separate market reviewer, neither the author of the PR or of the design, read centrally pinned
 instructions and record their reviews against the PR's current head; the
 operator then ratifies, and the `2am/ratification` status turns green. The
