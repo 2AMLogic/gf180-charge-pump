@@ -105,36 +105,9 @@
       ]
     },
     {
-      "class": "ppolyf_u",
-      "device_kind": "resistor",
-      "layout_devices": 7,
-      "reference_devices": 0,
-      "compared": [
-        "R"
-      ],
-      "not_compared": [
-        {
-          "parameter": "L",
-          "reason": "secondary"
-        },
-        {
-          "parameter": "W",
-          "reason": "secondary"
-        },
-        {
-          "parameter": "A",
-          "reason": "secondary"
-        },
-        {
-          "parameter": "P",
-          "reason": "secondary"
-        }
-      ]
-    },
-    {
       "class": "ppolyf_u_1k",
       "device_kind": "resistor",
-      "layout_devices": 6,
+      "layout_devices": 13,
       "reference_devices": 13,
       "compared": [],
       "not_compared": [
@@ -161,25 +134,23 @@
       ]
     }
   ],
-  "mismatch_count": 2748,
-  "error_count": 2741,
+  "mismatch_count": 2746,
+  "error_count": 2740,
   "category_counts": {
     "device.body_unverified": 1,
-    "device.geometry_not_compared": 3,
+    "device.geometry_not_compared": 2,
     "device.placeholder_value": 2,
     "device.unmatched": 1128,
     "hints.rejected": 5,
     "net.merged": 34,
     "net.unmatched": 1573,
-    "topology": 1,
     "topology.top_level_pins_anchored": 1
   },
   "category_error_counts": {
     "device.unmatched": 1128,
     "hints.rejected": 5,
     "net.merged": 34,
-    "net.unmatched": 1573,
-    "topology": 1
+    "net.unmatched": 1573
   },
   "counts": {
     "nets": {
@@ -223,7 +194,7 @@
     "engine": "klayout",
     "engine_version": "0.30.14",
     "netgen_binary": null,
-    "layout_sha256": "fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed",
+    "layout_sha256": "5ff74e8deef7fd25cc19e513cc01c683632e48d300bc03f717bbed9417b79a14",
     "reference_sha256": "62c4fcaf520f09d33f427c129626d853cebe09664c978adfb817504aa1b2877d",
     "extracted_netlist": null
   },
@@ -250,7 +221,7 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed",
+      "content_hash": "sha256:5ff74e8deef7fd25cc19e513cc01c683632e48d300bc03f717bbed9417b79a14",
       "role": "layout"
     },
     "klayout_version_mismatch": true
@@ -302,36 +273,6 @@
     {
       "category": "device.geometry_not_compared",
       "severity": "warning",
-      "description": "device class 'ppolyf_u' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. The compared parameter(s) were ['R']. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
-      "side": "both",
-      "net": null,
-      "device": {
-        "layout": null,
-        "reference": null,
-        "class": "ppolyf_u"
-      },
-      "property": null,
-      "details": {
-        "device_kind": "resistor",
-        "compared_parameters": [
-          "R"
-        ],
-        "not_compared_parameters": [
-          "A",
-          "L",
-          "P",
-          "W"
-        ],
-        "layout_devices": 7,
-        "reference_devices": 0
-      },
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "device.geometry_not_compared",
-      "severity": "warning",
       "description": "device class 'ppolyf_u_1k' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. No parameter of this class was compared at all: the remaining parameter(s) were separately excluded from this run (see the device.placeholder_value/device.parameter_excluded entries), so the two sides were paired on topology alone. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
       "side": "both",
       "net": null,
@@ -350,7 +291,7 @@
           "P",
           "W"
         ],
-        "layout_devices": 6,
+        "layout_devices": 13,
         "reference_devices": 13
       },
       "circuit": null,
@@ -388,7 +329,7 @@
     {
       "category": "device.placeholder_value",
       "severity": "warning",
-      "description": "reference device class 'PPOLYF_U_1K' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'R' value is the literal 0 placeholder on all 13 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'R' was therefore excluded from this compare on both sides (layout: 6 instance(s), R 3.5211267605633805..100) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'R' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
+      "description": "reference device class 'PPOLYF_U_1K' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'R' value is the literal 0 placeholder on all 13 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'R' was therefore excluded from this compare on both sides (layout: 13 instance(s), R 1.4285714285714286..1250) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'R' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
       "side": "reference",
       "net": null,
       "device": {
@@ -401,13 +342,19 @@
         "parameter": "R",
         "device_kind": "resistor",
         "reference_devices": 13,
-        "layout_devices": 6,
+        "layout_devices": 13,
         "layout_values": [
+          1.4285714285714286,
           3.5211267605633805,
           10.0,
+          16.666666666666668,
+          20.833333333333332,
           31.746031746031747,
           71.42857142857143,
-          100.0
+          100.0,
+          200.0,
+          800.0,
+          1250.0
         ]
       },
       "circuit": null,
@@ -8974,7 +8921,7 @@
       "device": {
         "layout": "\\$552",
         "reference": null,
-        "class": "ppolyf_u"
+        "class": "ppolyf_u_1k"
       },
       "property": null,
       "details": null,
@@ -8991,7 +8938,7 @@
       "device": {
         "layout": "\\$553",
         "reference": null,
-        "class": "ppolyf_u"
+        "class": "ppolyf_u_1k"
       },
       "property": null,
       "details": null,
@@ -9008,7 +8955,7 @@
       "device": {
         "layout": "\\$554",
         "reference": null,
-        "class": "ppolyf_u"
+        "class": "ppolyf_u_1k"
       },
       "property": null,
       "details": null,
@@ -9025,7 +8972,7 @@
       "device": {
         "layout": "\\$555",
         "reference": null,
-        "class": "ppolyf_u"
+        "class": "ppolyf_u_1k"
       },
       "property": null,
       "details": null,
@@ -9042,7 +8989,7 @@
       "device": {
         "layout": "\\$556",
         "reference": null,
-        "class": "ppolyf_u"
+        "class": "ppolyf_u_1k"
       },
       "property": null,
       "details": null,
@@ -9059,7 +9006,7 @@
       "device": {
         "layout": "\\$557",
         "reference": null,
-        "class": "ppolyf_u"
+        "class": "ppolyf_u_1k"
       },
       "property": null,
       "details": null,
@@ -9076,7 +9023,7 @@
       "device": {
         "layout": "\\$558",
         "reference": null,
-        "class": "ppolyf_u"
+        "class": "ppolyf_u_1k"
       },
       "property": null,
       "details": null,
@@ -24374,6 +24321,38 @@
       "description": "layout net has no reference counterpart",
       "side": "layout",
       "net": {
+        "layout": "\\$1228",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "layout net has no reference counterpart",
+      "side": "layout",
+      "net": {
+        "layout": "\\$1229",
+        "reference": null
+      },
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "net.unmatched",
+      "severity": "error",
+      "description": "layout net has no reference counterpart",
+      "side": "layout",
+      "net": {
         "layout": "\\$123",
         "reference": null
       },
@@ -24390,39 +24369,7 @@
       "description": "layout net has no reference counterpart",
       "side": "layout",
       "net": {
-        "layout": "\\$1231",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "layout net has no reference counterpart",
-      "side": "layout",
-      "net": {
-        "layout": "\\$1232",
-        "reference": null
-      },
-      "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "net.unmatched",
-      "severity": "error",
-      "description": "layout net has no reference counterpart",
-      "side": "layout",
-      "net": {
-        "layout": "\\$1233",
+        "layout": "\\$1230",
         "reference": null
       },
       "device": null,
@@ -45386,23 +45333,6 @@
         "reference": null
       },
       "device": null,
-      "property": null,
-      "details": null,
-      "circuit": null,
-      "instance": null,
-      "subcircuit": null
-    },
-    {
-      "category": "topology",
-      "severity": "error",
-      "description": "device class could not be mapped to a counterpart: 'ppolyf_u'",
-      "side": "layout",
-      "net": null,
-      "device": {
-        "layout": null,
-        "reference": null,
-        "class": "ppolyf_u"
-      },
       "property": null,
       "details": null,
       "circuit": null,

@@ -8,7 +8,7 @@
     },
     "2": {
       "file": "signoff/item2.generic.json",
-      "content_hash": "sha256:fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed"
+      "content_hash": "sha256:5ff74e8deef7fd25cc19e513cc01c683632e48d300bc03f717bbed9417b79a14"
     },
     "9": {
       "file": "signoff/item9.generic.json",
@@ -20,7 +20,7 @@
     },
     "4": {
       "file": "layout/lvs/report.json",
-      "content_hash": "sha256:fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed"
+      "content_hash": "sha256:5ff74e8deef7fd25cc19e513cc01c683632e48d300bc03f717bbed9417b79a14"
     }
   }
 }

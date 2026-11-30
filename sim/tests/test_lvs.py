@@ -45,7 +45,9 @@ MANIFEST = ROOT / "signoff/block-manifest.json"
 GRADE = ROOT / "signoff/block-manifest.signoff.json"
 INTERFACE = ["vdd", "vss", "en", "vout", "pgood"]
 COMMIT = "046ba74652fc096bd97071fc3237f7159dd40183"
-UNMAPPED_RESISTOR_CLASS = "ppolyf_u"
+#: the deck's 350 Ω/□ class, which the plain ppolyf_u PCell extracts as (#114), and its 1 kΩ/□ counterpart
+PLAIN_RESISTOR_CLASS = "ppolyf_u"
+HIGH_RS_RESISTOR_CLASS = "ppolyf_u_1k"
 
 
 def digest(data):
@@ -273,19 +275,19 @@ class Report(unittest.TestCase):
         self.assertEqual(self.report["status"], "mismatch")
         self.assertEqual(self.report["counts"]["devices"], {"layout": 564, "reference": 564, "matched": 0})
         self.assertEqual(self.report["counts"]["nets"], {"layout": 1578, "reference": 39, "matched": 0})
-        self.assertEqual(self.report["mismatch_count"], 2748)
-        self.assertEqual(self.report["error_count"], 2741)
+        self.assertEqual(self.report["mismatch_count"], 2746)
+        self.assertEqual(self.report["error_count"], 2740)
         self.assertEqual(self.report["category_counts"], {
-            "device.body_unverified": 1, "device.geometry_not_compared": 3, "device.placeholder_value": 2,
+            "device.body_unverified": 1, "device.geometry_not_compared": 2, "device.placeholder_value": 2,
             "device.unmatched": 1128, "hints.rejected": 5, "net.merged": 34, "net.unmatched": 1573,
-            "topology": 1, "topology.top_level_pins_anchored": 1})
+            "topology.top_level_pins_anchored": 1})
         self.assertTrue(all(row["severity"] != "error" for row in self.report["mismatches"] if row["category"] in
                             ("device.body_unverified", "device.geometry_not_compared", "device.placeholder_value")))
 
     def test_report_shows_the_unrouted_stream(self):
         errors = {(row["category"], row["side"]) for row in self.report["mismatches"] if row["severity"] == "error"}
         self.assertEqual(errors, {("net.unmatched", "layout"), ("net.merged", "reference"), ("device.unmatched", "layout"),
-                                  ("device.unmatched", "reference"), ("hints.rejected", "both"), ("topology", "layout")})
+                                  ("device.unmatched", "reference"), ("hints.rejected", "both")})
         self.assertEqual(sum(1 for row in self.report["mismatches"] if row["category"] == "net.unmatched" and row["side"] == "layout"), 1573)
         rejected = sorted(row["details"]["anchored_top_level_pin"] for row in self.report["mismatches"] if row["category"] == "hints.rejected")
         self.assertEqual(rejected, ["EN", "PGOOD", "VDD", "VOUT", "VSS"])
@@ -293,14 +295,15 @@ class Report(unittest.TestCase):
         self.assertEqual(self.report["body_verification"]["device_count"], 149)
         self.assertEqual(self.report["power_connectivity"]["status"], "unchecked")
 
-    def test_report_surfaces_the_resistor_class_mismatch(self):
+    def test_report_places_every_resistor_in_the_designs_class(self):
+        """#114: no drawn resistor may extract as the 350 Ω/□ class the plain PCell produces."""
         coverage = {row["class"]: row for row in self.report["device_parameter_coverage"]}
-        self.assertEqual((coverage[UNMAPPED_RESISTOR_CLASS]["layout_devices"], coverage[UNMAPPED_RESISTOR_CLASS]["reference_devices"]), (7, 0))
-        self.assertEqual((coverage["ppolyf_u_1k"]["layout_devices"], coverage["ppolyf_u_1k"]["reference_devices"]), (6, 13))
+        self.assertNotIn(PLAIN_RESISTOR_CLASS, coverage)
+        self.assertNotIn(PLAIN_RESISTOR_CLASS, self.report["device_classes"])
+        self.assertEqual((coverage[HIGH_RS_RESISTOR_CLASS]["layout_devices"], coverage[HIGH_RS_RESISTOR_CLASS]["reference_devices"]), (13, 13))
         self.assertEqual((coverage["cap_mim_2f0_m4m5_noshield"]["layout_devices"], coverage["cap_mim_2f0_m4m5_noshield"]["reference_devices"]), (246, 246))
-        topology = [row for row in self.report["mismatches"] if row["category"] == "topology"]
-        self.assertEqual(len(topology), 1)
-        self.assertEqual(topology[0]["device"]["class"], UNMAPPED_RESISTOR_CLASS)
+        self.assertEqual([row for row in self.report["mismatches"] if row["category"] == "topology"], [])
+        self.assertNotIn(PLAIN_RESISTOR_CLASS, {row["device"]["class"] for row in self.report["mismatches"] if row["device"]})
 
     def test_binding_problems_notices_a_report_that_stopped_pinning_its_inputs(self):
         self.assertEqual(run_lvs.binding_problems(self.report, self.record["stream"]["sha256"], digest(REFERENCE.read_bytes())), [])
@@ -383,9 +386,10 @@ class Check(unittest.TestCase):
             result = run_runner("--check", root=root)
             self.assertEqual(result.returncode, 3)
             self.assertIn("klt lvs --check reports drifted", result.stderr)
-            self.assertIn("environment.layout_sha256: expected fd759bc8", result.stderr)
+            prefix = load(RECORD)["stream"]["sha256"][:8]
+            self.assertIn(f"environment.layout_sha256: expected {prefix}", result.stderr)
             self.assertNotIn("found None", result.stderr)
-            self.assertRegex(result.stderr, r"environment\.layout_sha256: expected fd759bc8[0-9a-f]+, found (?!fd759bc8)[0-9a-f]{64}")
+            self.assertRegex(result.stderr, rf"environment\.layout_sha256: expected {prefix}[0-9a-f]+, found (?!{prefix})[0-9a-f]{{64}}")
 
     @requires_layout(_can_run)
     def test_check_fails_on_a_stale_reference(self):

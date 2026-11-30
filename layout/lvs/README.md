@@ -11,15 +11,16 @@ and all five interface pins, asserted by name, are refused. Item 4 grades
 `unmet` (`check_failed`). This is the recorded evidence, not a harness defect:
 the harness reproduces byte-for-byte and its negative controls detect every
 corruption they were built for. A clean compare needs the routing tracked in
-#113; a second, independent finding (#114) is a device-class error in the #54
-generator.
+#113. The device-class error the first report disclosed (#114: the
+`ppolyf_u_1k` resistors drawn with the plain `ppolyf_u` PCell) is fixed; every
+poly resistor now extracts in the design's class.
 
 | File | What it is |
 |---|---|
 | `run_lvs.py` | the runner: flattens the design to the LVS reference, writes the request, runs and checks the compare, runs the negative controls |
 | `request.json` | the `klt lvs` request (generated): inline extraction of `../charge_pump.gds` with the gf180mcu deck against `reference.spice` |
 | `reference.spice` | the reference (generated, never edited): `.subckt charge_pump` expanded to 83 literal-geometry device cards, 564 unit devices |
-| `report.json` | the committed `klt lvs --format json` report (1.1 MB: 2748 mismatch entries) |
+| `report.json` | the committed `klt lvs --format json` report (1.1 MB: 2746 mismatch entries) |
 
 ## The two inputs are independent
 
@@ -85,7 +86,7 @@ Hashes (exit 3 from `klt lvs --check` names the one that moved):
 
 | What | Value |
 |---|---|
-| stream `layout/charge_pump.gds` | `fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed` |
+| stream `layout/charge_pump.gds` | `5ff74e8deef7fd25cc19e513cc01c683632e48d300bc03f717bbed9417b79a14` |
 | reference `reference.spice` | `62c4fcaf520f09d33f427c129626d853cebe09664c978adfb817504aa1b2877d` |
 | deck | gf180mcu, `sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1`, default options (`metal_top=9K`, `mim_cap=cap_mim_2f0_m4m5_noshield`, `poly_res=1k`), options hash `sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05` |
 | engine | `klayout` 0.30.14 (`NetlistComparer`, in-process) |
@@ -119,18 +120,21 @@ is not a net at all today (1578 → 1577); once routed, the net would remain.
 
 ## What the report says, and what it does not check
 
-`status: mismatch`, 2748 mismatches (2741 errors): 1128 `device.unmatched`
+`status: mismatch`, 2746 mismatches (2740 errors): 1128 `device.unmatched`
 (564 per side), 1573 `net.unmatched` on the layout side, 34 `net.merged` on the
-reference side, 5 `hints.rejected` (the interface pins) and 1 `topology`.
+reference side and 5 `hints.rejected` (the interface pins).
 Counts: nets 1578 layout / 39 reference / 0 matched; devices 564 / 564 / 0;
 pins 5 / 5.
 
 Disclosed, not implied clean:
 
-- **Device class, #114.** The seven `ppolyf_u_1k` resistors are drawn with the
-  plain `ppolyf_u` PCell and extract as 350 Ω/□ devices: class `ppolyf_u` has
-  7 layout and 0 reference devices, `ppolyf_u_1k` 6 layout and 13 reference,
-  and the `topology` error names `ppolyf_u`.
+- **Resistor class (#114, fixed).** The first report on this stream found the
+  seven `ppolyf_u_1k` resistors drawn with the plain `ppolyf_u` PCell, so they
+  extracted as 350 Ω/□ devices (class `ppolyf_u` 7 layout / 0 reference, and a
+  `topology` error naming it). `layout/generate_layout.py` now draws them with
+  the high-Rs PCell (`draw_ppolyf_u_high_Rs_res`, `3.3V`), and the report
+  shows what the design means: no `ppolyf_u` device, `ppolyf_u_1k` 13 layout /
+  13 reference, no `topology` error.
 - **Bodies.** `body_verification.status: unverified`: the 149 PMOS bodies sit
   on anonymous n-well nets (`device.body_unverified`, warning). The NMOS
   bodies and the PNP collectors resolve to the one substrate net, named
