@@ -10,7 +10,6 @@ import json
 import math
 from pathlib import Path
 import re
-import struct
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -257,207 +256,20 @@ def scaled_instances():
     return found
 
 
-def gds_records(data):
-    i = 0
-    while i < len(data):
-        length, kind, _ = struct.unpack(">HBB", data[i:i + 4])
-        yield kind, data[i + 4:i + length]
-        i += length
-
-
-def gds_real8(body):
-    """One GDSII 8-byte excess-64 real."""
-    exponent = (body[0] & 0x7F) - 64
-    mantissa = int.from_bytes(body[1:8], "big")
-    return (-1 if body[0] & 0x80 else 1) * mantissa * 16.0 ** exponent / (1 << 56)
-
-
-def gds_path_outline(points, width, begin, end):
-    """Outline of a GDSII PATH in database units, mirrored from KLayout 0.30.12 (db::Path::update_bbox).
-
-    KLayout drops repeated and collinear points, then offsets the polyline once per side: the
-    end extensions push the first and last points, interior vertices are mitred (cut off where
-    the miter would exceed the offset, looped where the path doubles back) and every offset is
-    rounded to whole database units. A lone point becomes a horizontal zero-length segment.
-    """
-    epsilon = 1e-10
-
-    def rounded(value):
-        return int(value + 0.5) if value > 0 else int(value - 0.5)
-
-    def scaled(x, y, factor):
-        if abs(x) < epsilon or abs(y) < epsilon:
-            factor = float(rounded(factor))
-        elif abs(abs(x) - abs(y)) < epsilon:
-            factor = math.sqrt(2) * rounded(factor * math.sqrt(0.5))
-        return x * factor, y * factor
-
-    def on_edge(a, b, p):
-        if a == b:
-            return a == p
-        dx, dy = float(b[0] - a[0]), float(b[1] - a[1])
-        if abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / math.sqrt(dx * dx + dy * dy) >= 0.5:
-            return False
-        return ((b[0] - a[0]) * (p[0] - a[0]) + (b[1] - a[1]) * (p[1] - a[1]) >= 0
-                and (b[0] - a[0]) * (p[0] - b[0]) + (b[1] - a[1]) * (p[1] - b[1]) <= 0)
-
-    real = []
-    i = 0
-    while i < len(points):
-        real.append(points[i])
-        j = i + 1
-        while j < len(points) and points[j] == real[-1]:
-            j += 1
-        if j < len(points):
-            k = j + 1
-            while k < len(points) and points[k] == points[j]:
-                k += 1
-            while k < len(points) and on_edge(real[-1], points[k], points[j]):
-                j = k
-                k += 1
-                while k < len(points) and points[k] == points[j]:
-                    k += 1
-        i = j
-
-    def side(start, finish, forward):
-        vertices = real if forward else real[::-1]
-        half = width * 0.5
-        if len(vertices) == 1:
-            (x, y), = vertices
-            dx, dy = (1.0 if forward else -1.0), 0.0
-            yield (x + rounded(dx * -start - dy * half), y + rounded(dy * -start + dx * half))
-            yield (x + rounded(dx * finish - dy * half), y + rounded(dy * finish + dx * half))
-            return
-        p, pp, first = 0, 1, True
-        while pp < len(vertices):
-            ppp = pp + 1
-            ux, uy = float(vertices[pp][0] - vertices[p][0]), float(vertices[pp][1] - vertices[p][1])
-            length = math.sqrt(ux * ux + uy * uy)
-            ex, ey = ux * (1.0 / length), uy * (1.0 / length)
-            nx, ny = scaled(-ey, ex, half)
-            if first:
-                first = False
-                ax, ay = scaled(ex, ey, -start)
-                yield (vertices[p][0] + rounded(ax + nx), vertices[p][1] + rounded(ay + ny))
-            if ppp == len(vertices):
-                ax, ay = scaled(ex, ey, finish)
-                yield (vertices[pp][0] + rounded(ax + nx), vertices[pp][1] + rounded(ay + ny))
-            else:
-                vx, vy = float(vertices[ppp][0] - vertices[pp][0]), float(vertices[ppp][1] - vertices[pp][1])
-                length2 = math.sqrt(vx * vx + vy * vy)
-                fx, fy = vx * (1.0 / length2), vy * (1.0 / length2)
-                mx, my = scaled(-fy, fx, half)
-                l1max, l2max = math.sqrt(nx * nx + ny * ny), math.sqrt(mx * mx + my * my)
-                turn = ex * fy - ey * fx
-                if abs(turn) > epsilon:
-                    l1 = ((mx - nx) * fy - (my - ny) * fx) / turn
-                    l2 = ((nx - mx) * ey - (ny - my) * ex) / turn
-                    if l1 < -length - l1max - epsilon or l2 < -length2 - l2max - epsilon:
-                        yield (vertices[pp][0] + rounded(nx), vertices[pp][1] + rounded(ny))
-                        yield vertices[pp]
-                        yield (vertices[pp][0] + rounded(mx), vertices[pp][1] + rounded(my))
-                    elif l1 < l1max + epsilon and l2 < l2max + epsilon:
-                        yield (vertices[pp][0] + rounded(nx + ex * l1), vertices[pp][1] + rounded(ny + ey * l1))
-                    else:
-                        yield (vertices[pp][0] + rounded(nx + ex * min(l1max, l1)),
-                               vertices[pp][1] + rounded(ny + ey * min(l1max, l1)))
-                        yield (vertices[pp][0] + rounded(mx - fx * min(l2max, l2)),
-                               vertices[pp][1] + rounded(my - fy * min(l2max, l2)))
-                    p = pp
-                elif ex * fx + ey * fy < -epsilon:
-                    ax, ay = scaled(ex, ey, half)
-                    bx, by = scaled(fx, fy, half)
-                    yield (vertices[pp][0] + rounded(nx + ax), vertices[pp][1] + rounded(ny + ay))
-                    yield (vertices[pp][0] + rounded(mx - bx), vertices[pp][1] + rounded(my - by))
-                    p = pp
-            pp = ppp
-
-    yield from side(begin, end, True)
-    yield from side(end, begin, False)
-
-
 def gds_bbox(path):
-    """Top-cell bounding box of a GDSII file in database units, its dbu in µm and element counts."""
-    boundary, path_rec, box, sref, aref = 0x08, 0x09, 0x2D, 0x0A, 0x0B
-    cells, order, referenced, element, cell, dbu_um = {}, [], set(), None, None, None
-    for kind, body in gds_records(path.read_bytes()):
-        if kind == 0x03:
-            dbu_um = gds_real8(body[8:16]) * 1e6
-        elif kind == 0x06:
-            cell = body.rstrip(b"\0").decode()
-            order.append(cell)
-            cells[cell] = []
-        elif kind in (boundary, path_rec, box, sref, aref):
-            element = {"kind": kind, "xy": None, "width": 0, "sname": None, "pathtype": 0,
-                       "bgnextn": 0, "endextn": 0, "mag": 1.0, "angle": 0.0, "reflect": False, "colrow": (1, 1)}
-        elif kind == 0x10:
-            element["xy"] = struct.unpack(f">{len(body) // 4}i", body)
-            cells[cell].append(element)
-        elif kind == 0x0F:
-            element["width"] = struct.unpack(">i", body)[0]
-        elif kind == 0x21:
-            element["pathtype"] = struct.unpack(">h", body)[0]
-        elif kind == 0x30:
-            element["bgnextn"] = struct.unpack(">i", body)[0]
-        elif kind == 0x31:
-            element["endextn"] = struct.unpack(">i", body)[0]
-        elif kind == 0x12:
-            element["sname"] = body.rstrip(b"\0").decode()
-            referenced.add(element["sname"])
-        elif kind == 0x13:
-            element["colrow"] = struct.unpack(">hh", body)
-        elif kind == 0x1A:
-            element["reflect"] = bool(struct.unpack(">H", body)[0] & 0x8000)
-        elif kind == 0x1B:
-            element["mag"] = struct.unpack(">d", body)[0]
-        elif kind == 0x1C:
-            element["angle"] = struct.unpack(">d", body)[0]
-    (top,) = [c for c in order if c not in referenced]
-    memo = {}
+    """Top-cell bounding box of a GDSII file in database units, its dbu in µm and element counts.
 
-    def place(x, y, e):
-        if e["reflect"]:
-            y = -y
-        a = math.radians(e["angle"])
-        return (e["mag"] * (x * math.cos(a) - y * math.sin(a)),
-                e["mag"] * (x * math.sin(a) + y * math.cos(a)))
-
-    def bbox(name):
-        if name not in memo:
-            xs, ys = [], []
-            for e in cells[name]:
-                pts = list(zip(e["xy"][0::2], e["xy"][1::2], strict=True))
-                if e["kind"] in (sref, aref):
-                    x0, y0, x1, y1 = bbox(e["sname"])
-                    origins = [pts[0]]
-                    if e["kind"] == aref:
-                        cols, rows = e["colrow"]
-                        # GDSII: points 2 and 3 are the displaced reference points
-                        # origin + cols*col_step and origin + rows*row_step.
-                        cx, cy = ((pts[1][0] - pts[0][0]) / cols, (pts[1][1] - pts[0][1]) / cols)
-                        rx, ry = ((pts[2][0] - pts[0][0]) / rows, (pts[2][1] - pts[0][1]) / rows)
-                        origins = [(pts[0][0] + c * cx + q * rx, pts[0][1] + c * cy + q * ry)
-                                   for c in range(cols) for q in range(rows)]
-                    for ox, oy in origins:
-                        for px, py in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
-                            dx, dy = place(px, py, e)
-                            xs.append(ox + dx)
-                            ys.append(oy + dy)
-                elif e["kind"] == path_rec:
-                    cap = int(e["width"] / 2)
-                    begin, end = ((e["bgnextn"], e["endextn"]) if e["pathtype"] == 4
-                                  else (cap, cap) if e["pathtype"] in (1, 2) else (0, 0))
-                    for x, y in gds_path_outline(pts, abs(e["width"]), begin, end):
-                        xs.append(x)
-                        ys.append(y)
-                else:
-                    for px, py in pts:
-                        xs.append(px)
-                        ys.append(py)
-            memo[name] = (min(xs), min(ys), max(xs), max(ys))
-        return memo[name]
-
-    return dbu_um, top, bbox(top), {c: len(cells[c]) for c in order}
+    klayout is imported here and only here, so the rest of this module runs on plain python3.
+    """
+    import klayout.db as db  # noqa: PLC0415
+    layout = db.Layout()
+    layout.read(str(path))
+    top = layout.top_cell()
+    box = top.bbox()
+    layers = list(layout.layer_indexes())
+    cells = {cell.name: cell.child_instances() + sum(cell.shapes(layer).size() for layer in layers)
+             for cell in layout.each_cell()}
+    return layout.dbu, top.name, (box.left, box.bottom, box.right, box.top), cells
 
 
 def load(name):
@@ -948,8 +760,8 @@ def main(argv=None):
     text = json.dumps(build_report(), indent=2, ensure_ascii=False) + "\n"
     if args.check:
         if args.output.read_text() != text:
-            print(f"{args.output} is stale; run python3 sim/active-regulation/demo_variant.py",
-                  file=sys.stderr)
+            print(f"{args.output} is stale; run uv run --no-project --with 'klayout==0.30.14' "
+                  "python sim/active-regulation/demo_variant.py", file=sys.stderr)
             return 1
         print(f"{args.output} matches")
         return 0
