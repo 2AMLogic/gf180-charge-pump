@@ -45,8 +45,10 @@ HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
-from harness import pdk
-from harness.ngspice_screen import digest, read_measurements, run_spice
+from harness.ngspice_screen import (
+    NGSPICE_LIB, PDK_VARIANT, archive_unit_log, digest, fleet_environment, load_deck_report, pdk_pin,
+    read_measurements, run_spice, verify_pdk, write_deck_request,
+)
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import TERMINALS, TerminalPairs
 
@@ -55,9 +57,7 @@ RECORD = HERE / "records" / "comparison.json"
 LOGS = HERE / "records" / "logs"
 MODEL_SHA = json.loads((SIM / "clock-cap-screen/records/capacitance.json").read_text(),
                        object_pairs_hook=no_duplicate_keys)["model_sha256"]
-PDK_REV = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
-PDK_VARIANT = "gf180mcuD"
-NGSPICE_LIB = "libs.tech/ngspice"
+PDK_REV = pdk_pin().removeprefix("open_pdks ")
 MIM = "cap_mim_2f0_m4m5_noshield"
 
 #: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
@@ -587,26 +587,16 @@ def baseline_figures():
 
 def render(destination, only=None, timeline=None):
     destination = Path(destination)
-    decks = destination / "decks"
-    decks.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(DESIGN_NETLIST, decks / DESIGN_NETLIST.name)
-    manifest = []
+    (destination / "decks").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(DESIGN_NETLIST, destination / "decks" / DESIGN_NETLIST.name)
+    decks = []
     for unit, candidate, sentinel, variant in unit_ids():
         if only and unit not in only:
             continue
         deck, *_ = build_deck(candidate, Point(*SENTINELS[sentinel]), variant, timeline)
-        (decks / f"{unit}.cir").write_text(deck)
-        manifest.append({"id": unit, "deck": f"decks/{unit}.cir", "inputs": ["decks/charge_pump.spice"],
-                         "outputs": [], "timeout_s": 3000})
-    request = {
-        "backend": "batch", "engine": "ngspice", "models": {"pdk": PDK_VARIANT},
-        "decks": manifest,
-        "options": {"max_workers": 4, "timeout_s": 3000},
-        "batch": {"job_timeout_s": 3400, "capacity_wait_s": 600, "max_units_per_job": 4,
-                  "max_concurrent_jobs": 3},
-    }
-    (destination / "request.json").write_text(json.dumps(request, indent=2) + "\n")
-    return request
+        decks.append({"id": unit, "text": deck, "inputs": [f"decks/{DESIGN_NETLIST.name}"],
+                      "outputs": [], "timeout_s": 3000})
+    return write_deck_request(destination, decks, timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
 
 
 def record_from_log(unit_id, log, timeline=None):
@@ -631,12 +621,7 @@ def run_unit(unit_id, timeline=None):
     candidate, sentinel, variant = parse_unit(unit_id)
     point = Point(*SENTINELS[sentinel])
     deck, *_ = build_deck(candidate, point, variant, timeline)
-    install = pdk.find_pdk(SIM)
-    if (install.variant, install.version) != (PDK_VARIANT, "open_pdks " + PDK_REV):
-        raise RuntimeError(f"expected {PDK_VARIANT} at open_pdks {PDK_REV}, found {install.provenance()}")
-    models = install.path / NGSPICE_LIB
-    if {n: digest(models / n) for n in MODEL_SHA} != MODEL_SHA:
-        raise RuntimeError("GF180D model hashes differ from the pinned models")
+    install = verify_pdk(MODEL_SHA)
     env = dict(os.environ, PDK_ROOT=str(install.path.parent))
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copyfile(DESIGN_NETLIST, Path(tmp) / "charge_pump.spice")
@@ -649,20 +634,12 @@ def collect(run_dir=None):
     prior_rows = {row["id"]: row for row in prior["records"]} if prior else {}
     fresh = {}
     LOGS.mkdir(parents=True, exist_ok=True)
+    report = {}
     if run_dir is not None:
-        report = json.loads((Path(run_dir) / "report.json").read_text(), object_pairs_hook=no_duplicate_keys)
-        if report.get("mode") != "decks":
-            raise SystemExit("not a klt sim deck-list report")
         base = Path(run_dir)
+        report = load_deck_report(base)
         for unit in report["units"]:
-            if unit["status"] != "pass":
-                raise SystemExit(f"{unit['id']}: {unit['status']} {unit.get('diagnostics')}")
-            log = (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
-            # mtime=0 keeps the archive bytes reproducible across collections
-            with open(LOGS / f"{unit['id']}.log.gz", "wb") as raw, \
-                    gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
-                handle.write(log)
-            fresh[unit["id"]] = (log, unit.get("engine_version"))
+            fresh[unit["id"]] = (archive_unit_log(base, unit, LOGS), unit.get("engine_version"))
     expected = [uid for uid, *_ in unit_ids()]
     records = []
     for uid in expected:
@@ -676,52 +653,18 @@ def collect(run_dir=None):
         row["log_sha256"] = hashlib.sha256(log).hexdigest()
         row["fleet_engine_version"] = engine_version
         records.append(row)
-    if run_dir is not None:
-        environment = report.get("environment", {})
-        remote = environment.get("remote") or {}
-        shards = remote.get("shards") or remote.get("fleet") or ([remote] if remote.get("job_id") else [])
-        new_jobs = [shard.get("job_id") for shard in shards if shard.get("job_id")]
-        new_types = {shard.get("instance_type") for shard in shards if shard.get("instance_type")}
-        if set(fresh) == set(expected) or prior is None:
-            fleet = {
-                "provider": remote.get("provider"), "image_profile": remote.get("image_profile"),
-                "job_ids": new_jobs,
-                "instance_types": sorted(new_types),
-                "runner_klt_version": remote.get("runner_klt_version") or environment.get("klt_version"),
-                "models_lib_comparison": remote.get("models_lib_comparison"),
-            }
-            engine_name = f"ngspice-{environment.get('engine_version')}"
-        else:
-            prior_fleet = prior["environment"]["fleet"]
-            job_ids = list(prior_fleet.get("job_ids", []))
-            for job_id in new_jobs:
-                if job_id not in job_ids:
-                    job_ids.append(job_id)
-            fleet = {
-                **prior_fleet,
-                "job_ids": job_ids,
-                "instance_types": sorted(set(prior_fleet.get("instance_types", [])) | new_types),
-            }
-            engine_name = prior["environment"]["engine"]
-    else:
-        if prior is None:
-            raise SystemExit("collect without a run directory requires an existing comparison record")
-        fleet = prior["environment"]["fleet"]
-        engine_name = prior["environment"]["engine"]
+    if run_dir is None and prior is None:
+        raise SystemExit("collect without a run directory requires an existing comparison record")
+    partial = prior is not None and set(fresh) != set(expected)
+    environment = fleet_environment(report, MODEL_SHA, pdk_revision=PDK_REV,
+                                    prior=prior["environment"] if partial else None)
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
         "spec": {"source": "PR #6 spec/0001-target-spec.md @ 06ee017 (proposed rows)",
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
                  "s6_bounds_v": S6},
-        "environment": {
-            "engine": engine_name,
-            "pdk": {"variant": PDK_VARIANT, "revision": PDK_REV, "model_sha256": MODEL_SHA,
-                    "note": "model hashes verified on the submitting host; the fleet image is selected by "
-                            "models.pdk and the runner did not report its model hashes"},
-            "backend": "klt sim deck list on the batch fleet (--wait-for-capacity 600, 4 decks per job)",
-            "fleet": fleet,
-        },
+        "environment": environment,
         "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in FULL_TIMELINE.items()},
         "pgood_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PGOOD_TIMELINE.items()},
         "load_ma": LOAD_A * 1e3, "step_ns": 0.2,
