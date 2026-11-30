@@ -236,10 +236,10 @@ def bjt_card(card: str) -> str:
     reader scales to the layout side's.
     """
     tokens = card.split()
-    model = next(token for token in tokens if token in generate_layout.MODELS)
-    match = _BJT_CELL.fullmatch(model)
+    model = next((token for token in tokens if token in generate_layout.MODELS), None)
+    match = _BJT_CELL.fullmatch(model) if model is not None and generate_layout.MODELS[model][0] == "pnp" else None
     if match is None:
-        raise generate_layout.DesignError(f"no emitter geometry in the bipolar cell name {model!r}")
+        raise generate_layout.DesignError(f"not a bipolar device card with its emitter geometry in the cell name: {card!r}")
     width, length = ((int(match.group(i)) + int(match.group(i + 1)) / 100) for i in (1, 3))
     terminals = [generate_layout.label_of(net) for net in tokens[1:1 + len(generate_layout.TERMINALS["pnp"])]]
     return f"Q{generate_layout.label_of(tokens[0][1:])} {' '.join(terminals)} bjt AE={width * length:g}p PE={2 * (width + length):g}u"
@@ -393,7 +393,7 @@ def cell_summary(cell: str, info: dict, report: dict) -> dict:
         "devices": info["devices"], "units": info["units"],
         "ports": info["ports"], "pins": info["pins"], "nets": [generate_layout.label_of(net) for net in info["nets"]],
         "status": seen["status"], "counts": report["counts"], "anchored": seen["anchored"], "rejected": seen["rejected"],
-        "pin_count_error": seen["pin_count_error"], "mismatch_count": report["mismatch_count"],
+        "pin_count_error": seen["pin_count_error"], "mismatch_count": report["mismatch_count"], "error_count": report["error_count"],
         "category_counts": report["category_counts"],
         "body_verification": report["body_verification"]["status"],
         "power_connectivity": report["power_connectivity"]["status"],

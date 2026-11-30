@@ -38,7 +38,7 @@
         "role": "hygiene",
         "path": "signoff/README.md",
         "passed": true,
-        "content_hash": "sha256:3ce0a79553ed3d4b65ed6bafeceeb6c10d373270e7d97bfb9093944c6ffff549"
+        "content_hash": "sha256:8ccf6686575225a73da5fa04d54485edf973f409c1c3c26a370b2806be3acea2"
       },
       {
         "check": "present",

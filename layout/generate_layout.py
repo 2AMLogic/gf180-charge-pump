@@ -658,7 +658,7 @@ class Builder:
         for i in range(device.m):
             x, y = (i % per_row) * pitch[0], (i // per_row) * pitch[1]
             shelves.setdefault(y, []).append(
-                Placed(unit.name, unit, self.db.Trans(x - box.left, y - box.bottom), [(net, *terms[t]) for t, net in zip(names, device.nets, strict=True)]))
+                Placed(unit.name, unit, self.db.Trans(x - box.left, y - box.bottom), [(t, *terms[t]) for t in names]))
 
         def build(edge: str) -> None:
             cell = self.layout.create_cell(device.cell_name)
@@ -666,7 +666,10 @@ class Builder:
                 for item in row:
                     cell.insert(self.db.CellInstArray(unit.cell_index(), item.trans))
             rows = [Row(y, y + box.height(), shelves[y]) for y in sorted(shelves)]
-            self.cell_pins[cell.name] = self.route(cell, rows, list(zip(names, device.nets, strict=True)), edge)
+            # One net per terminal: the terminals stay apart inside the device cell whatever nets the call
+            # site binds them to, and the pins are labelled with those nets.
+            self.cell_pins[cell.name] = self.route(cell, rows, list(zip(names, names, device.nets, strict=True)), edge)
+            self.cell_nets[cell.name] = sorted(set(device.nets))
 
         return self.oriented(device.cell_name, build)
 
@@ -685,7 +688,7 @@ class Builder:
         top = not node.path
         nets = {pin.net for name in children for pin in self.cell_pins[name]} | set(node.nets)
         rows = pack(self.db, children, self.cell_pins, BLOCK_GAP if top else (CELL_GAP[0], channel(len(nets))), self.rotated, top)
-        ports = list(zip(self.ports[node.model], node.nets, strict=True))
+        ports = list(zip(self.ports[node.model], node.nets, node.nets, strict=True))
 
         def build(edge: str) -> str:
             cell = self.layout.create_cell(node.cell_name)
@@ -694,11 +697,12 @@ class Builder:
                     cell.insert(self.db.CellInstArray(item.cell.cell_index(), item.trans))
             if not top:
                 self.cell_pins[cell.name] = self.route(cell, rows, ports, edge)
+                self.cell_nets[cell.name] = sorted(nets)
             return cell.name
 
         return build("top") if top else self.oriented(node.cell_name, build)
 
-    def route(self, cell, rows: list[Row], ports: list[tuple[str, str]], edge: str = "top") -> list[Pin]:
+    def route(self, cell, rows: list[Row], ports: list[tuple[str, str, str]], edge: str = "top") -> list[Pin]:
         """Draw every net between the pins of the placed children and expose ``ports`` as boundary pins.
 
         Each child's pins sit on its top edge. Above every row of children lies a
@@ -709,18 +713,20 @@ class Builder:
         rows. Two wires of different nets therefore cross only as Metal2 over
         Metal3, and no wire of this cell enters a child.
 
-        ``ports`` are ``(port, net)`` in port order and the pins come back in the
-        same order, as labelled Metal1 pads: on the cell's top edge, one above
-        each port's spine (``edge`` "top"), or on its right edge, one at the right
-        end of each port's trunk in the top channel ("right", for a cell that
-        will be placed turned).
+        ``ports`` are ``(port, net, label)`` in port order and the pins come back
+        in the same order, as labelled Metal1 pads: on the cell's top edge, one
+        above each port's spine (``edge`` "top"), or on its right edge, one at
+        the right end of each port's trunk in the top channel ("right", for a
+        cell that will be placed turned). A device cell routes one net per
+        terminal and labels the pins with the flattened nets its terminals
+        bind to, which may coincide.
         """
         db = self.db
-        nets = sorted({net for row in rows for item in row.items for net, _, _ in item.pins} | {net for _, net in ports})
+        nets = sorted({net for row in rows for item in row.items for net, _, _ in item.pins} | {net for _, net, _ in ports})
         order = {net: k for k, net in enumerate(nets)}
         wire, pin = to_dbu(WIRE), to_dbu(PIN)
         half = wire // 2
-        port_nets = {net for _, net in ports}
+        port_nets = {net for _, net, _ in ports}
         top = rows[-1].top
         pad_y = top + channel(len(nets)) + to_dbu(MARGIN) + pin // 2
         right = max((item.trans * item.cell.bbox()).right for row in rows for item in row.items) + to_dbu(CLEAR) + pin // 2
@@ -735,7 +741,7 @@ class Builder:
             self._put(cell, METAL1, db.Box(x - pin // 2, y - pin // 2, x + pin // 2, y + pin // 2))
             self._via(cell, VIA1, x, y)
             cell.shapes(self.layer(PIN_LABEL_LAYER)).insert(db.Text(label_of(net), x, y))
-            return Pin(name, net, x, y)
+            return Pin(name, net, x, y)  # noqa: PLR0917
 
         spans: dict[str, tuple[int, int]] = {}
         for row in rows:
@@ -759,7 +765,7 @@ class Builder:
                 lo, hi = spans.get(net, (ty, ty))
                 spans[net] = (min(lo, ty), max(hi, ty))
         pins = []
-        for name, net in ports:
+        for name, net, label in ports:
             k = order[net]
             sx, lo = spine(k), spans.get(net, (pad_y, pad_y))[0]
             if edge == "right":
@@ -767,15 +773,14 @@ class Builder:
                 self._put(cell, METAL2, db.Box(sx, lo - half, sx + wire, ty + half))
                 self._put(cell, METAL2, db.Box(right - pin // 2, ty - pin // 2, right + pin // 2, ty + pin // 2))
                 self._via(cell, VIA2, right, ty)
-                pins.append(pad(right, ty, name, net))
+                pins.append(pad(right, ty, name, label))
             else:
                 self._put(cell, METAL2, db.Box(sx, lo - half, sx + wire, pad_y + half))
-                pins.append(pad(sx + half, pad_y, name, net))
+                pins.append(pad(sx + half, pad_y, name, label))
         for net in nets:
             if net not in port_nets:
                 lo, hi = spans[net]
                 self._put(cell, METAL2, db.Box(spine(order[net]), lo - half, spine(order[net]) + wire, hi + half))
-        self.cell_nets[cell.name] = nets
         return pins
 
     def pin_pads(self, top, pins: tuple[str, ...]) -> None:
@@ -899,7 +904,7 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
             "pins_on": "each cell's pins lie on its top edge; a cell with pins_on 'right' is placed turned 90 degrees",
             "cells": [
                 {"cell": name, "pins_on": "right" if name in builder.rotated else "top", "nets": builder.cell_nets[name],
-                 "pins": [[pin.name, pin.net, um(pin.x), um(pin.y)] for pin in cell_pins]}
+                 "pins": [[pin.name, pin.net, pin.label, um(pin.x), um(pin.y)] for pin in cell_pins]}
                 for name, cell_pins in builder.cell_pins.items()
             ],
         },
