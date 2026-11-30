@@ -92,7 +92,7 @@ MODELS = {
     "pfet_03v3": ("mos", "draw_pfet", "3.3V"),
     "pfet_06v0": ("mos", "draw_pfet", "6V"),
     "cap_mim_2f0_m4m5_noshield": ("mim", "draw_cap_mim", MIM_OPTION, MIM_LEVEL),
-    "ppolyf_u_1k": ("res", "draw_ppolyf_u_res"),
+    "ppolyf_u_1k": ("res", "draw_ppolyf_u_high_Rs_res", "3.3V"),
     "ppolyf_u_1k_6p0": ("res", "draw_ppolyf_u_high_Rs_res", "5/6V"),
     "pnp_05p00x05p00": ("pnp", "draw_bjt"),
 }
@@ -324,16 +324,12 @@ class Builder:
         from draw_bjt import draw_bjt  # noqa: PLC0415
         from draw_cap_mim import draw_cap_mim  # noqa: PLC0415
         from draw_mos import draw_nfet, draw_pfet  # noqa: PLC0415
-        from draw_res import (  # noqa: PLC0415
-            draw_ppolyf_u_high_Rs_res,
-            draw_ppolyf_u_res,
-        )
+        from draw_res import draw_ppolyf_u_high_Rs_res  # noqa: PLC0415
 
         self.draw = {
             "draw_nfet": draw_nfet,
             "draw_pfet": draw_pfet,
             "draw_cap_mim": draw_cap_mim,
-            "draw_ppolyf_u_res": draw_ppolyf_u_res,
             "draw_ppolyf_u_high_Rs_res": draw_ppolyf_u_high_Rs_res,
             "draw_bjt": draw_bjt,
         }
@@ -363,9 +359,7 @@ class Builder:
             cell = self.draw[function](self.layout, device.length, device.width, *extra)
             name = f"MIM_{extra[0].replace('-', '_')}_W{fmt(device.width)}_L{fmt(device.length)}"
         elif kind == "res":
-            params = {"l": device.length, "w": device.width, "deepnwell": False, "pcmpgr": False}
-            if extra:
-                params["volt"] = extra[0]
+            params = {"l": device.length, "w": device.width, "deepnwell": False, "pcmpgr": False, "volt": extra[0]}
             cell = self.draw[function](self.layout, device.length, device.width, *extra, False, False)
             name = f"{device.model.upper()}_W{fmt(device.width)}_L{fmt(device.length)}"
         else:

@@ -241,8 +241,34 @@ class Record(unittest.TestCase):
             self.assertEqual(row["instances"], sum(1 for device in devices if device.model == model), model)
 
         drawn = {(row["layer"], row["datatype"]) for row in data["layer_map"]}
-        self.assertTrue({(81, 0), (81, 10), (46, 0), (41, 0), (34, 0), (22, 0)} <= drawn, drawn)
+        self.assertTrue({(81, 0), (81, 10), (46, 0), (41, 0), (34, 0), (22, 0), (62, 0)} <= drawn, drawn)
         self.assertTrue(all(row["name"] and row["shapes"] > 0 for row in data["layer_map"]), data["layer_map"])
+
+    def test_every_poly_resistor_is_drawn_with_the_high_rs_pcell_at_its_design_voltage(self):
+        """#114: the deck keys the 1 kΩ/□ class on the Resistor (62/0) marker only the high-Rs PCell draws."""
+        self.assertEqual(generate_layout.MODELS["ppolyf_u_1k"], ("res", "draw_ppolyf_u_high_Rs_res", "3.3V"))
+        self.assertEqual(generate_layout.MODELS["ppolyf_u_1k_6p0"], ("res", "draw_ppolyf_u_high_Rs_res", "5/6V"))
+        self.assertNotIn("draw_ppolyf_u_res", {entry[1] for entry in generate_layout.MODELS.values()})
+        rows = {row["cell"]: row for row in record()["unit_pcells"]}
+        self.assertNotIn("draw_ppolyf_u_res", {row["pcell"] for row in rows.values()})
+        volt = {"ppolyf_u_1k": "3.3V", "ppolyf_u_1k_6p0": "5/6V"}
+        seen = {}
+        for device in flattened()[1]:
+            if device.model not in volt:
+                continue
+            name = f"{device.model.upper()}_W{generate_layout.fmt(device.width)}_L{generate_layout.fmt(device.length)}"
+            self.assertEqual(rows[name]["pcell"], "draw_ppolyf_u_high_Rs_res", name)
+            self.assertEqual(rows[name]["params"], {"l": device.length, "w": device.width, "deepnwell": False,
+                                                   "pcmpgr": False, "volt": volt[device.model]}, name)
+            seen.setdefault(device.model, set()).add(name)
+        self.assertEqual(seen["ppolyf_u_1k"], {"PPOLYF_U_1K_W1_L10", "PPOLYF_U_1K_W1_L700", "PPOLYF_U_1K_W1_L5",
+                                               "PPOLYF_U_1K_W1_L48", "PPOLYF_U_1K_W1_L1P25", "PPOLYF_U_1K_W1_L0P8",
+                                               "PPOLYF_U_1K_W1_L60"})
+        self.assertEqual(len(seen["ppolyf_u_1k_6p0"]), 5)
+        self.assertEqual(sum(rows[name]["instances"] for name in seen["ppolyf_u_1k"]), 7)
+        self.assertEqual(sum(rows[name]["instances"] for name in seen["ppolyf_u_1k_6p0"]), 6)
+        resistor = next(row for row in record()["layer_map"] if (row["layer"], row["datatype"]) == (62, 0))
+        self.assertEqual((resistor["name"], resistor["shapes"]), ("Resistor", len(seen["ppolyf_u_1k"]) + len(seen["ppolyf_u_1k_6p0"])))
 
     def test_record_makes_no_area_density_or_connectivity_claim(self):
         claims = record()["claims"]
@@ -470,6 +496,24 @@ class Regeneration(unittest.TestCase):
         self.assertEqual(fresh["interface"]["pins"], netlist_pins())
         self.assertEqual([pin["name"] for pin in fresh["pins"]], INTERFACE)
         self.assertEqual(generate_layout.render_record(fresh), RECORD.read_bytes())
+
+    @requires_layout(_can_generate)
+    def test_resistor_unit_cells_carry_the_marker_layers_of_their_voltage_class(self):
+        """#114: every poly resistor carries Resistor (62/0); only the 6 V one carries Dualgate (55/0)."""
+        import klayout.db as db  # noqa: PLC0415
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        resistor, dualgate = layout.layer(62, 0), layout.layer(55, 0)
+        checked = 0
+        for row in record()["unit_pcells"]:
+            if not row["model"].startswith("ppolyf_u_1k"):
+                continue
+            cell = layout.cell(row["cell"])
+            self.assertEqual(cell.shapes(resistor).size(), 1, row["cell"])
+            self.assertEqual(cell.shapes(dualgate).size() > 0, row["params"]["volt"] == "5/6V", row["cell"])
+            checked += 1
+        self.assertEqual(checked, 12)
 
     @requires_layout(_can_generate)
     def test_check_fails_on_a_mutated_copy(self):
