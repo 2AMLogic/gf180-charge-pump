@@ -10,6 +10,7 @@ The device placement of the selected charge pump (#54), generated from the
 | `record.json` | the record derived with the stream: cell, outline, interface and pins, tiles, device inventory, unit PCells, layer map, input hashes, tool versions, stream sha256 and the explicit claims section |
 | `toolchain.json` | the layout toolchain pin (`klt` release and commit, required subcommands, exact `klayout` package, open_pdks revision) |
 | `toolchain_pin.py` | the one shared guard every `layout/` runner imports: `require_pinned()` refuses (exit 3) on any drift before anything is drawn |
+| `lvs/` | the LVS of this stream against the design (#56): request, generated reference, the committed `klt lvs` report and its runner — see [lvs/README.md](lvs/README.md) |
 
 ## What the stream is, and is not
 
@@ -30,8 +31,10 @@ design's oscillator is on die, so there is no clock pin.
 - **No area or density claim is made.** The outline in `record.json` is the
   bounding box of this placement, not a block area: that is claimed only
   once DRC (#55) and LVS (#56) evidence exists on a routed stream.
-- **DRC, LVS and extraction have not run on this stream** (#55, #56, #59);
-  the supply-continuity check (#61) has not either.
+- **LVS has run and does not match** ([lvs/README.md](lvs/README.md)): nothing
+  is routed, so `layout/lvs/report.json` matches 0 of 564 devices and refuses
+  all five interface pins. DRC (#55) and extraction (#59) have not run; the
+  supply-continuity check (#61) has not either. Routing is tracked in #113.
 - Assumed parasitics (`cpa`, `cpb`, `cr0`-`cr2`) are not devices and are not
   drawn; `record.json` lists them under `undrawn`.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are refused by the generator; they need
@@ -60,6 +63,7 @@ pinned `klayout` release, which is why `signoff/requirements.txt` pins it
 rather than letting `klayout-tools`' `klayout>=0.30` floor float.
 
 After a design change, regenerate the netlist first
-(`python3 design/generate_netlist.py`), then the layout, then re-attest item
-2 as described in [signoff/README.md](../signoff/README.md), and commit the
-stream, the record and the envelope together.
+(`python3 design/generate_netlist.py`), then the layout, then its LVS report
+(`python3 layout/lvs/run_lvs.py`), then re-attest items 2 and 4 as described in
+[signoff/README.md](../signoff/README.md), and commit the stream, the record,
+the report and the envelope together.

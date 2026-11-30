@@ -1099,7 +1099,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "f01db24aed37023be2e23e02c50c4c7478d4e282ae09458e747825ad6a6bd354"
+      "sha256": "3febccf952520cc608241a5c57c843ddca91c9e590062bf821e1bfb7bac0ee39"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
@@ -1107,7 +1107,7 @@
     },
     "layout_toolchain": {
       "path": "layout/toolchain.json",
-      "sha256": "45fa07cd2eedb5f402a9ba8128981d35def1890552042201c764480fbced467e"
+      "sha256": "29720ecd83de6186463b533980e21602e0d6ee5eb0f04b96d55a9b9e5153e384"
     }
   },
   "environment": {
@@ -1128,7 +1128,7 @@
     "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
     "connectivity": "none: devices are placed, not routed; no interconnect, guard ring, fill or well tie beyond each PCell's own is drawn",
     "drc": "not run on this stream (#55)",
-    "lvs": "not run on this stream (#56)",
+    "lvs": "mismatch on this stream (#56): nothing is routed, so the compare against the design netlist (layout/lvs/report.json) matches no device; no connectivity is claimed",
     "refused_pcells": {
       "nfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)",
       "pfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)"

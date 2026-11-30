@@ -83,7 +83,7 @@ def copy_tree(temp):
     return Path(temp)
 
 
-def fake_klt(folder, version="0.9.2", commands=("drc", "pdk", "signoff"), identity=None, pdk=PDK_STAMP, pdk_exit=0):
+def fake_klt(folder, version="0.9.2", commands=("drc", "pdk", "signoff", "extract", "lvs"), identity=None, pdk=PDK_STAMP, pdk_exit=0):
     """A stand-in ``klt`` (a Python script, plus a ``bin/klt`` wrapper) answering the guard's four calls."""
     identity = IDENTITY if identity is None else identity
     script = Path(folder) / "fake_klt.py"
@@ -252,7 +252,9 @@ class Record(unittest.TestCase):
         self.assertTrue(claims["connectivity"].startswith("none:"), claims["connectivity"])
         self.assertIn("not routed", claims["connectivity"])
         self.assertEqual(claims["drc"], "not run on this stream (#55)")
-        self.assertEqual(claims["lvs"], "not run on this stream (#56)")
+        self.assertTrue(claims["lvs"].startswith("mismatch on this stream (#56)"), claims["lvs"])
+        self.assertIn("layout/lvs/report.json", claims["lvs"])
+        self.assertIn("no connectivity is claimed", claims["lvs"])
         self.assertIn("nfet_10v0_asym", claims["refused_pcells"])
 
     def test_record_is_host_independent_and_pinned(self):
@@ -272,7 +274,8 @@ class Record(unittest.TestCase):
 
 
 IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
-HELP = "usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n"
+HELP = ("usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n"
+        "  extract  extract a netlist\n  lvs      compare netlists\n")
 
 
 class ToolchainPin(unittest.TestCase):
@@ -294,9 +297,9 @@ class ToolchainPin(unittest.TestCase):
         self.assertEqual(pins["klt_install"], f"git+https://github.com/2AMLogic/klayout-tools@{COMMIT}")
         self.assertEqual(pins["klt_last_verified_commit"], COMMIT)
         self.assertEqual(pins["pdk_version"], json.loads((SIM / "toolchain.json").read_text())["pdk_version"])
-        self.assertTrue({"drc", "pdk", "signoff"} <= set(pins["klt_required_commands"]))
+        self.assertTrue({"drc", "pdk", "signoff", "extract", "lvs"} <= set(pins["klt_required_commands"]))
         self.assertEqual(self.drifts(), [])
-        self.assertEqual(toolchain_pin.commands_in_help(HELP), ["drc", "pdk", "signoff"])
+        self.assertEqual(toolchain_pin.commands_in_help(HELP), ["drc", "pdk", "signoff", "extract", "lvs"])
 
     def test_version_drift(self):
         for version in ("klt 0.9.3.dev6074+g439a0a2c79de", "klt 0.9.1", "klt 0.9.2.post1", ""):
@@ -307,9 +310,11 @@ class ToolchainPin(unittest.TestCase):
         self.assertEqual(self.drifts(version_text="  klt 0.9.2\n"), [])
 
     def test_missing_subcommand_is_drift(self):
-        (drift,) = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
-        self.assertEqual((drift.tool, drift.pinned, drift.found), ("klt", "signoff", "absent"))
-        self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")], ["drc", "pdk", "signoff"])
+        drifts = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
+        self.assertEqual([(d.tool, d.pinned, d.found) for d in drifts],
+                         [("klt", "signoff", "absent"), ("klt", "extract", "absent"), ("klt", "lvs", "absent")])
+        self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")],
+                         ["drc", "pdk", "signoff", "extract", "lvs"])
 
     def test_unpinned_build_identity_is_drift(self):
         for identity in (None, {}, {**IDENTITY, "git_commit": OTHER_COMMIT}, {**IDENTITY, "is_release": False},
@@ -338,7 +343,7 @@ class ToolchainPin(unittest.TestCase):
 
     def test_every_drift_at_once_lists_each_tool(self):
         drifts = self.drifts(version_text="klt 0.9.3.dev6074", help_text="", identity={}, klayout_version="", pdk_version="")
-        self.assertEqual(len(drifts), 8)
+        self.assertEqual(len(drifts), len(toolchain_pin.load_pins()["klt_required_commands"]) + 5)
         self.assertEqual({d.tool for d in drifts}, {"klt", "klayout", "pdk"})
         text = toolchain_pin.format_drifts(drifts, toolchain_pin.load_pins())
         for needle in ("layout toolchain drift", "found klt 0.9.3.dev6074", "Nothing was generated",
