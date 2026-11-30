@@ -69,7 +69,10 @@ The `sim-tests` workflow runs the whole `sim/tests` suite with ngspice and the
 gf180mcu PDK installed and `REQUIRE_SIM=1`, so a missing simulator fails the
 check instead of skipping. CodeQL green alone says nothing about the suite;
 look for a green `sim-tests` check. Locally, without `REQUIRE_SIM`, the
-simulator-dependent tests skip.
+simulator-dependent tests skip. `npm run check:ci` reproduces the CI gate
+(`REQUIRE_SIM=1`, failing on any skipped test), so it fails by design on a
+host without ngspice and the PDK; use `npm run check:all` locally, which
+skips the simulator-dependent tests instead.
 
 The [T1 reproduction instructions](signoff/README.md) cover tool installation,
 the pinned PDK and the committed checklist report.

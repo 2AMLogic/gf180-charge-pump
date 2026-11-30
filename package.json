@@ -3,7 +3,7 @@
   "description": "Loom-managed workspace with AI development orchestration",
   "private": true,
   "scripts": {
-    "check:ci": "python3 -m unittest discover -s sim/tests -t . && bash signoff/check.sh",
+    "check:ci": "bash -c 'set -o pipefail; REQUIRE_SIM=1 python3 -m unittest discover -s sim/tests -t . -v 2>&1 | tee test.log || exit $?; if grep -Eq \"^(OK|FAILED) .*skipped=\" test.log; then echo \"tests were skipped\" >&2; exit 1; fi' && bash signoff/check.sh",
     "check:all": "python3 -m unittest discover -s sim/tests -t . && bash signoff/check.sh",
     "test": "python3 -m unittest discover -s sim/tests -t ."
   }
