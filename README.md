@@ -48,10 +48,15 @@ Deliberately **not** being built yet:
   KLayout PCell for that device currently fails the native DRC deck
   (`CO.4`, `DF.6_MV`, `PL.4_MV`) at default settings. A high-voltage stretch
   variant waits on a DRC-clean 10 V device.
-- **Layout.** Nothing is drawn until the target spec below is ratified. The
-  topology (cross-coupled doubler, two phases, on-chip oscillator) is chosen
-  in `design/topology-selection.md` with simulated evidence; its open gaps
-  against the device-stress row are listed there.
+- **Layout.** A device placement of the selected design exists:
+  `layout/charge_pump.gds` is generated and hash-bound by
+  `layout/generate_layout.py` from `design/charge_pump.spice`, with the five
+  interface pins as MET5 pads. It is not routed, DRC and LVS have not run on
+  it, and the target spec below is still proposed, so it carries no area,
+  density or connectivity claim and is regenerated whenever the design
+  changes. The topology (cross-coupled doubler, two phases, on-chip
+  oscillator) is chosen in `design/topology-selection.md` with simulated
+  evidence; its open gaps against the device-stress row are listed there.
 - **A full regulator.** The first deliverable is the pump with enable,
   clocking and output-voltage limiting. Tight regulation and a programmable
   output are stretch rows.

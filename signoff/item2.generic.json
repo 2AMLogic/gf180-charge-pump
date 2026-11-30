@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 2,
+  "summary": "T1 item 2 (Layout): 4/4 attestation checks passed (klt signoff --attest)",
+  "source": "layout/charge_pump.gds",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 4,
+    "passed_count": 4,
+    "checks": [
+      {
+        "check": "stream_readable",
+        "role": "layout",
+        "passed": true,
+        "content_hash": "sha256:fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed"
+      },
+      {
+        "check": "top_cell_non_empty",
+        "role": "layout",
+        "passed": true,
+        "top_cells": [
+          "CHARGE_PUMP"
+        ]
+      },
+      {
+        "check": "dbu_on_grid",
+        "role": "layout",
+        "passed": true,
+        "dbu": 0.001
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "layout stream and record regenerate byte-identically under the pinned toolchain",
+        "argv": [
+          "python3",
+          "layout/generate_layout.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ],
+    "inventory": {
+      "path": {
+        "path": "signoff/item2.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:e0a794c2d027926bffa72e5329e5143f28d29ccd3e714f206d46fc641dd56884",
+      "schema_version": 1
+    }
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "layout/charge_pump.gds",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed"
+    },
+    "regeneration": {
+      "generator": "python3 layout/generate_layout.py",
+      "regenerated_hash": "sha256:fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed"
+    }
+  }
+}
