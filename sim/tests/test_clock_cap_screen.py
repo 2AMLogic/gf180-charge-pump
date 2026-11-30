@@ -129,6 +129,29 @@ class ClockCapScreenTest(unittest.TestCase):
         for r in open_controls:
             self.assertGreater(max(r["terminal_extrema_v"][p][1] for p in ("a-0", "b-0")), 6.0)
 
+    def test_device_map_comes_from_the_shared_inventory(self):
+        with (
+            patch.object(sys, "path", [str(SCREEN), *sys.path]),
+            patch.dict(sys.modules),
+        ):
+            sys.modules.pop("screen", None)
+            stress = runpy.run_path(str(SCREEN / "terminal_stress.py"))
+        differences = stress["differences"]
+        text = (SCREEN / "candidate.spice").read_text()
+        self.assertEqual(
+            json.dumps(differences(text), indent=2),
+            json.dumps(record("terminal-stress")["device_terminals"], indent=2),
+        )
+
+        def refuse(*texts):
+            raise RuntimeError("shared walk")
+
+        with (
+            patch.dict(differences.__globals__, {"inventory": refuse}),
+            self.assertRaisesRegex(RuntimeError, "shared walk"),
+        ):
+            differences(text)
+
     def test_readme_mos_stress_table_matches_grid_extrema(self):
         result = record("terminal-stress")
         devices = result["device_terminals"]
@@ -215,7 +238,7 @@ class ClockCapScreenTest(unittest.TestCase):
             sys.modules.pop("screen", None)
             stress = runpy.run_path(str(SCREEN / "terminal_stress.py"))
         observe = stress["observe"]
-        devices = stress["differences"](stress["terminals"]())
+        devices = stress["differences"]((SCREEN / "candidate.spice").read_text())
         job = ("grid", case, False, 1)
         expected = next(r for r in record("terminal-stress")["records"] if r["suite"] == "grid")
         with patch.object(stress["screen"], "run_spice", shuffled):
