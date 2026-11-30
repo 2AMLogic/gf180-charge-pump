@@ -342,10 +342,15 @@ def gds_bbox(path):
                             xs.append(ox + dx)
                             ys.append(oy + dy)
                 elif e["kind"] == path_rec:
-                    half = e["width"] / 2
+                    half, cap = (abs(e["width"]) + 1) // 2, int(e["width"] / 2)
                     ext_begin, ext_end = ((e["bgnextn"], e["endextn"]) if e["pathtype"] == 4
-                                          else (half, half) if e["pathtype"] in (1, 2) else (0, 0))
+                                          else (cap, cap) if e["pathtype"] in (1, 2) else (0, 0))
                     segments = [[p, q] for p, q in zip(pts, pts[1:]) if p != q] or [[pts[0], pts[0]]]
+                    if segments[0][0] == segments[0][1]:
+                        px, py = segments[0][0]
+                        xs += [px - ext_begin, px + ext_end]
+                        ys += [py - half, py + half]
+                        continue
                     for ((ax, ay), (bx, by)), (_, (dx, dy)) in zip(segments, segments[1:]):
                         if ax == bx == dx and (ay - by) * (dy - by) > 0:
                             ys.append(by + (half if by > ay else -half))
