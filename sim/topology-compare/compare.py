@@ -38,7 +38,6 @@ import os
 import shutil
 import sys
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -46,8 +45,8 @@ SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
 from harness.ngspice_screen import (
-    NGSPICE_LIB, PDK_VARIANT, archive_unit_log, digest, fleet_environment, load_deck_report, pdk_pin,
-    read_measurements, run_spice, verify_pdk, write_deck_request,
+    MODEL_SHA, SENTINELS, Point, archive_unit_log, corner_header, digest, fleet_environment, load_deck_report,
+    pdk_pin, read_measurements, run_spice, verify_pdk, write_deck_request,
 )
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import TERMINALS, TerminalPairs
@@ -55,8 +54,6 @@ from harness.terminal_stress import TERMINALS, TerminalPairs
 DESIGN_NETLIST = ROOT / "design" / "charge_pump.spice"
 RECORD = HERE / "records" / "comparison.json"
 LOGS = HERE / "records" / "logs"
-MODEL_SHA = json.loads((SIM / "clock-cap-screen/records/capacitance.json").read_text(),
-                       object_pairs_hook=no_duplicate_keys)["model_sha256"]
 PDK_REV = pdk_pin().removeprefix("open_pdks ")
 MIM = "cap_mim_2f0_m4m5_noshield"
 
@@ -67,15 +64,6 @@ STARTUP_MAX_S = 10e-6
 S6 = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
 LOAD_A = 0.010
 
-#: Sentinel corners, named by what they bound. ``Point.key`` matches the
-#: committed sim/active-regulation records so the baseline is read, not rerun.
-SENTINELS = {
-    "nominal": ("typical", "typical", "typical", "typical", 25, 3.30),
-    "low_line": ("ss", "ff", "ss", "ss", 125, 2.97),
-    "release": ("ss", "ss", "ss", "ss", 25, 2.97),
-    "high_cold": ("ff", "ff", "ff", "ff", -40, 3.63),
-    "high_hot": ("sf", "ss", "typical", "typical", 125, 3.63),
-}
 CANDIDATES = ("dickson1", "dickson2", "cross_coupled")
 OPEN_SHUNT_SENTINELS = ("release", "high_cold")
 
@@ -106,24 +94,6 @@ PGOOD_TIMELINE = {"tstop_s": 4.6e-3, "ramp_s": (0.5e-3, 2.5e-3, 2.6e-3, 4.6e-3),
                   "step_s": 0.5e-6}
 FORWARD_METRICS = ("db_forward", "sb_forward")
 CURRENT_KEYS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a")
-
-
-@dataclass(frozen=True)
-class Point:
-    mos: str
-    mim: str
-    res: str
-    bjt: str
-    temp: int
-    vin: float
-
-    def key(self):
-        return f"{self.mos}/{self.mim}/{self.res}/{self.bjt}/{self.temp}C/{self.vin:g}V"
-
-    @classmethod
-    def parse(cls, key):
-        mos, mim, res, bjt, temp, vin = key.split("/")
-        return cls(mos, mim, res, bjt, int(temp[:-1]), float(vin[:-1]))
 
 
 def unit_ids():
@@ -246,15 +216,8 @@ def internal_nodes(candidate):
 
 
 def header(candidate, point, variant):
-    return [
-        f"* topology comparison: {candidate} {variant} {point.key()}",
-        f'.include "$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}/design.ngspice"',
-        *[f'.lib "$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}/sm141064.ngspice" {section}'
-          for section in (point.mos, "mimcap_" + point.mim, "res_" + point.res, "bjt_" + point.bjt)],
-        f".temp {point.temp}",
-        ".options method=gear maxord=2",
-        '.include "charge_pump.spice"',
-    ]
+    return [*corner_header(f"* topology comparison: {candidate} {variant} {point.key()}", point),
+            '.include "charge_pump.spice"']
 
 
 def build_pgood_deck(point):

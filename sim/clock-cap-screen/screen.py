@@ -13,18 +13,13 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from harness import corners  # noqa: E402
 from harness.ngspice_screen import (  # noqa: E402
+    MODEL_SHA,
     digest,
     preflight,
     read_measurements,
     run_spice,
 )
 
-MODEL_SHA = {
-    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
-    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
-    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
-    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
-}
 DRIVER_V = {2.97: 2.97, 3.30: 2.85, 3.63: 2.80}
 SENSITIVITY = [
     # (MOS, MIM, temperature, input, timing side, shunt, maximum step in ns)

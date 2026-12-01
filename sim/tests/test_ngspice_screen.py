@@ -7,6 +7,7 @@ two copies refused and write what they wrote.
 
 import gzip
 import hashlib
+from itertools import product
 import json
 import math
 import os
@@ -63,8 +64,15 @@ NGSPICE_OUTPUT = {
 MODEL_FILES = ("design.ngspice", "sm141064.ngspice", "sm141064.spice", "sm141064_mim.spice")
 PIN = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
 MODEL_SHA = {name: hashlib.sha256(name.encode()).hexdigest() for name in MODEL_FILES}
-DECK_LIST_HELPERS = ("PDK_VARIANT", "NGSPICE_LIB", "pdk_pin", "verify_pdk", "write_deck_request",
-                     "load_deck_report", "archive_unit_log", "fleet_environment")
+#: The deck-list helpers each batch script binds: ``batch.py`` renders and collects through the
+#: paired wrappers, ``compare.py`` keeps its own collect and still calls the pieces directly.
+DECK_LIST_HELPERS = {
+    "batch.py": ("pdk_pin", "load_deck_report", "fleet_environment", "FLEET_MODELS", "render_deck_request",
+                 "collect_unit_provenance", "single_fleet_engine"),
+    "compare.py": ("pdk_pin", "verify_pdk", "write_deck_request", "load_deck_report", "archive_unit_log",
+                   "fleet_environment"),
+}
+LOCAL_COPIES = r'(?m)^(class Point|MODEL_SHA = |MODELS = f"|SENTINELS = |SENTINEL_POINTS = |@dataclass)|replace\("/", "_"\)'
 
 
 def fake_pdk(folder, variant="gf180mcuD", version=PIN, files=MODEL_FILES):
@@ -517,6 +525,149 @@ class NgspiceScreen(unittest.TestCase):
                 parser.error.assert_called_once_with("The installed GF180 models differ from open_pdks f6eeac7d")
 
 
+class CornerVocabulary(unittest.TestCase):
+    """The 6-axis corner, model pin and deck header every screen shares, defined once."""
+
+    def test_model_sha_is_what_every_committed_record_carries(self):
+        self.assertEqual(set(ngspice_screen.MODEL_SHA), set(MODEL_FILES))
+        for path, where in ((CLOCKS / "records/capacitance.json", ()),
+                            (ACTIVE / "records/standby.json", ()),
+                            (LATER / "pvt.json", ()),
+                            (COMPARE / "records/comparison.json", ("inputs",))):
+            carried = json.loads(path.read_text())
+            for key in where:
+                carried = carried[key]
+            with self.subTest(record=str(path.relative_to(SIM))):
+                self.assertEqual(carried["model_sha256"], ngspice_screen.MODEL_SHA)
+
+    def test_fleet_models_is_the_pinned_library_under_the_runner_pdk_root(self):
+        self.assertEqual(ngspice_screen.FLEET_MODELS, f"$PDK_ROOT/{ngspice_screen.PDK_VARIANT}/{ngspice_screen.NGSPICE_LIB}")
+        self.assertEqual(ngspice_screen.FLEET_MODELS, "$PDK_ROOT/gf180mcuD/libs.tech/ngspice")
+
+    def test_point_key_spells_the_input_one_way_and_round_trips(self):
+        for vin, spelled in ((2.97, "2.97"), (3.30, "3.3"), (3.63, "3.63"), (8.0, "8"), (10.0, "10"), (8.5, "8.5")):
+            with self.subTest(vin=vin):
+                point = ngspice_screen.Point("ff", "ss", "ff", "ff", -40, vin)
+                self.assertEqual(point.key(), f"ff/ss/ff/ff/-40C/{spelled}V")
+                self.assertEqual(ngspice_screen.Point.parse(point.key()), point)
+        self.assertEqual(ngspice_screen.Point.parse("ss/ff/ss/ss/125C/2.97V"),
+                         ngspice_screen.Point("ss", "ff", "ss", "ss", 125, 2.97))
+
+    def test_point_sections_and_slug_name_the_corner_for_a_deck_and_a_path(self):
+        point = ngspice_screen.Point("fs", "ff", "typical", "typical", 125, 3.63)
+        self.assertEqual(point.sections(), ("fs", "mimcap_ff", "res_typical", "bjt_typical"))
+        self.assertEqual(point.slug(), "fs_ff_typical_typical_125C_3.63V")
+        self.assertEqual(point.slug("ramp", "0.1ns"), "fs_ff_typical_typical_125C_3.63V_ramp_0.1ns")
+        self.assertEqual(ngspice_screen.Point("t", "t", "t", "t", 25, 8.0).slug(), "t_t_t_t_25C_8V")
+
+    def test_s9_points_is_the_135_corner_grid_in_canonical_order(self):
+        points = list(ngspice_screen.s9_points())
+        self.assertEqual(len(points), 135)
+        self.assertEqual(len({p.key() for p in points}), 135)
+        self.assertEqual(points[0], ngspice_screen.Point("typical", "typical", "typical", "typical", -40, 2.97))
+        self.assertEqual(points[1], ngspice_screen.Point("typical", "typical", "typical", "typical", -40, 3.30))
+        self.assertEqual(points[-1], ngspice_screen.Point("sf", "ss", "typical", "typical", 125, 3.63))
+        for point in points:
+            passive = point.mos if point.mos in ("ff", "ss") else "typical"
+            self.assertEqual((point.res, point.bjt), (passive, passive), point.key())
+        self.assertEqual([(p.mos, p.mim, p.temp, p.vin) for p in points],
+                         [c for c in product(ngspice_screen.MOS, ngspice_screen.MIM, ngspice_screen.TEMPS, ngspice_screen.VINS)])
+
+    def test_sentinels_are_the_five_named_corners_the_records_key(self):
+        self.assertEqual(list(ngspice_screen.SENTINELS), ["nominal", "low_line", "release", "high_cold", "high_hot"])
+        self.assertEqual({name: point.key() for name, point in ngspice_screen.SENTINEL_POINTS.items()}, {
+            "nominal": "typical/typical/typical/typical/25C/3.3V", "low_line": "ss/ff/ss/ss/125C/2.97V",
+            "release": "ss/ss/ss/ss/25C/2.97V", "high_cold": "ff/ff/ff/ff/-40C/3.63V",
+            "high_hot": "sf/ss/typical/typical/125C/3.63V",
+        })
+        self.assertEqual(json.loads((COMPARE / "records/comparison.json").read_text())["sentinels"],
+                         {name: point.key() for name, point in ngspice_screen.SENTINEL_POINTS.items()})
+
+    def test_corner_header_selects_the_points_sections_with_and_without_params(self):
+        point = ngspice_screen.Point("ss", "ff", "ss", "ss", 125, 2.97)
+        fleet = "$PDK_ROOT/gf180mcuD/libs.tech/ngspice"
+        self.assertEqual(ngspice_screen.corner_header("* topology comparison: x", point), [
+            "* topology comparison: x",
+            f'.include "{fleet}/design.ngspice"',
+            f'.lib "{fleet}/sm141064.ngspice" ss',
+            f'.lib "{fleet}/sm141064.ngspice" mimcap_ff',
+            f'.lib "{fleet}/sm141064.ngspice" res_ss',
+            f'.lib "{fleet}/sm141064.ngspice" bjt_ss',
+            ".temp 125",
+            ".options method=gear maxord=2",
+        ])
+        self.assertEqual(ngspice_screen.corner_header("* t", point, "/models", params=("input_v=2.97", "wire_c=5f")), [
+            "* t",
+            '.include "/models/design.ngspice"',
+            '.lib "/models/sm141064.ngspice" ss',
+            '.lib "/models/sm141064.ngspice" mimcap_ff',
+            '.lib "/models/sm141064.ngspice" res_ss',
+            '.lib "/models/sm141064.ngspice" bjt_ss',
+            ".temp 125",
+            ".param input_v=2.97 wire_c=5f",
+            ".options method=gear maxord=2",
+        ])
+        self.assertEqual(ngspice_screen.corner_header("* t", point)[2:-2],
+                         [f'.lib "{fleet}/sm141064.ngspice" {section}' for section in point.sections()])
+
+    def test_screens_bind_the_shared_corner_vocabulary(self):
+        runners = {}
+        for runner in ("screen.py", "standby.py", "cold_start.py", "batch.py"):
+            with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
+                sys.modules.pop("screen", None)
+                runners[runner] = runpy.run_path(str(ACTIVE / runner))
+        compare = runpy.run_path(str(COMPARE / "compare.py"))
+        clock = runpy.run_path(str(CLOCKS / "screen.py"))
+        shared = ngspice_screen
+        for name in ("MODEL_SHA", "MOS", "MIM", "TEMPS", "VINS", "Point", "corner_header"):
+            self.assertIs(runners["screen.py"][name], getattr(shared, name), name)
+        for name in ("MODEL_SHA", "Point", "SENTINELS", "corner_header"):
+            self.assertIs(compare[name], getattr(shared, name), name)
+        self.assertIs(clock["MODEL_SHA"], shared.MODEL_SHA)
+        standby, cold, batch = runners["standby.py"], runners["cold_start.py"], runners["batch.py"]
+        for name in ("Point", "SENTINEL_POINTS", "corner_header", "render_deck_request",
+                     "collect_unit_provenance", "single_fleet_engine", "s9_points"):
+            self.assertIs(standby[name], getattr(shared, name), name)
+        self.assertIs(standby["MODELS"], shared.FLEET_MODELS)
+        self.assertIs(batch["MODELS"], shared.FLEET_MODELS)
+        self.assertIs(cold["SENTINEL_POINTS"], shared.SENTINEL_POINTS)
+        self.assertIs(cold["Point"], shared.Point)
+        self.assertIs(cold["s9_points"], shared.s9_points)
+
+    def test_the_two_former_point_classes_are_now_one_and_agree_on_the_committed_supplies(self):
+        with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
+            sys.modules.pop("screen", None)
+            regulation = runpy.run_path(str(ACTIVE / "screen.py"))
+        compare = runpy.run_path(str(COMPARE / "compare.py"))
+        self.assertIs(regulation["Point"], compare["Point"])
+        for vin in (2.97, 3.30, 3.63):
+            self.assertEqual(regulation["Point"]("t", "t", "t", "t", 25, vin).key(),
+                             compare["Point"]("t", "t", "t", "t", 25, vin).key())
+
+    def test_the_pilot_and_the_standby_grid_derive_from_the_shared_tables(self):
+        with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
+            sys.modules.pop("screen", None)
+            standby = runpy.run_path(str(ACTIVE / "standby.py"))
+            sys.modules.pop("screen", None)
+            cold = runpy.run_path(str(ACTIVE / "cold_start.py"))
+        self.assertEqual(cold["PILOT"], tuple(ngspice_screen.SENTINEL_POINTS[name]
+                                              for name in ("nominal", "low_line", "release")))
+        self.assertEqual([p.key() for p in standby["points"]()], [p.key() for p in ngspice_screen.s9_points()])
+        self.assertEqual(standby["NOMINAL"], ngspice_screen.SENTINEL_POINTS["nominal"])
+        for step_ns, tail in ((standby["STEP_NS"], ""), (standby["REFINED_NS"], "_0.1ns")):
+            point = ngspice_screen.SENTINEL_POINTS["low_line"]
+            self.assertEqual(standby["slug"](point, step_ns), f"ss_ff_ss_ss_125C_2.97V{tail}")
+
+    def test_each_screen_header_delegates_to_the_shared_corner_header(self):
+        for path in (ACTIVE / "screen.py", ACTIVE / "standby.py", COMPARE / "compare.py"):
+            with self.subTest(screen=str(path.relative_to(SIM))):
+                self.assertNotRegex(path.read_text(), r'\.lib "|\.options method=gear|\.include "[^"]*design\.ngspice"')
+        for path in (CLOCKS / "screen.py", ACTIVE / "screen.py", ACTIVE / "cold_start.py", ACTIVE / "host_pulses.py",
+                     ACTIVE / "batch.py", ACTIVE / "standby.py", COMPARE / "compare.py"):
+            with self.subTest(screen=str(path.relative_to(SIM))):
+                self.assertNotRegex(path.read_text(), LOCAL_COPIES)
+
+
 class DeckList(unittest.TestCase):
     """The ``klt sim`` deck-list helpers ``active-regulation/batch.py`` and ``topology-compare/compare.py`` share."""
 
@@ -715,21 +866,101 @@ class DeckList(unittest.TestCase):
                 self.assertEqual(json.dumps(built), json.dumps(environment))
 
     def test_batch_and_compare_bind_the_shared_deck_list_helpers(self):
-        for directory, runner in ((ACTIVE, "batch.py"), (COMPARE, "compare.py")):
+        for runner, helpers in DECK_LIST_HELPERS.items():
+            directory = ACTIVE if runner == "batch.py" else COMPARE
             with (patch.object(sys, "path", [str(directory), *sys.path]), patch.dict(sys.modules)):
                 namespace = runpy.run_path(str(directory / runner))
-            for name in DECK_LIST_HELPERS:
+            for name in helpers:
                 with self.subTest(runner=runner, helper=name):
                     self.assertIs(namespace.get(name), getattr(ngspice_screen, name))
             self.assertNotRegex(
                 (directory / runner).read_text(),
-                r'(?m)^def (fleet_environment|verify_pdk)\(|GzipFile\(|"shards"|open_pdks [0-9a-f]{40}'
-                r'|^(PDK_VARIANT|NGSPICE_LIB|PDK_REV) = "',
+                r'(?m)^def (fleet_environment|verify_pdk|render_deck_request|collect_unit_provenance'
+                r'|single_fleet_engine|archive_unit_log)\(|GzipFile\(|"shards"|open_pdks [0-9a-f]{40}'
+                r'|^(PDK_VARIANT|NGSPICE_LIB) = |^PDK_REV = "|int\(ran\.get\("engine_version"\)\)',
             )
             if runner == "compare.py":
                 self.assertEqual(namespace["PDK_REV"], PIN.removeprefix("open_pdks "))
                 compare = namespace
+            else:
+                self.assertNotRegex((directory / runner).read_text(), r"(?m)^def slug\(")
         self.assertEqual(compare["PDK_REV"], ngspice_screen.pdk_pin().removeprefix("open_pdks "))
+
+    def test_render_deck_request_verifies_the_pinned_models_then_writes_the_deck_list(self):
+        decks = [{"id": "a", "text": "* a\n", "inputs": [], "outputs": ["trace.txt"], "timeout_s": 3000}]
+        with (patch.object(ngspice_screen, "verify_pdk") as verify,
+              patch.object(ngspice_screen, "write_deck_request", return_value={"decks": []}) as write):
+            ngspice_screen.render_deck_request("/tmp/req", decks, timeout_s=3000, job_timeout_s=3400,
+                                               max_concurrent_jobs=3)
+            verify.assert_called_once_with(ngspice_screen.MODEL_SHA)
+            write.assert_called_once_with("/tmp/req", decks, timeout_s=3000, job_timeout_s=3400,
+                                          max_concurrent_jobs=3)
+            other = dict.fromkeys(MODEL_FILES, "0" * 64)
+            ngspice_screen.render_deck_request("/tmp/req", decks, model_sha=other, timeout_s=1, job_timeout_s=2,
+                                               max_concurrent_jobs=3, max_workers=5)
+            verify.assert_called_with(other)
+            write.assert_called_with("/tmp/req", decks, timeout_s=1, job_timeout_s=2, max_concurrent_jobs=3,
+                                     max_workers=5)
+        with tempfile.TemporaryDirectory() as temp:
+            pinned = fake_pdk(Path(temp) / "pinned")
+            other_variant = fake_pdk(Path(temp) / "other_variant", variant="gf180mcuC")
+            with (patch.object(ngspice_screen.pdk, "find_pdk", return_value=pinned),
+                  patch.object(ngspice_screen.toolchain, "load_pins", return_value={"pdk_version": PIN})):
+                request = ngspice_screen.render_deck_request(Path(temp) / "out", decks, model_sha=MODEL_SHA,
+                                                             timeout_s=3000, job_timeout_s=3400,
+                                                             max_concurrent_jobs=3)
+                self.assertEqual(request, ngspice_screen.write_deck_request(Path(temp) / "again", decks, timeout_s=3000,
+                                                                            job_timeout_s=3400, max_concurrent_jobs=3))
+                self.assertEqual((Path(temp) / "out/decks/a.cir").read_text(), "* a\n")
+                with patch.object(ngspice_screen.pdk, "find_pdk", return_value=other_variant):
+                    with self.assertRaises(SystemExit) as failure:
+                        ngspice_screen.render_deck_request(Path(temp) / "refused", decks, model_sha=MODEL_SHA,
+                                                           timeout_s=3000, job_timeout_s=3400,
+                                                           max_concurrent_jobs=3)
+                self.assertEqual(failure.exception.code, f"expected gf180mcuD at the pinned open_pdks revision, "
+                                                         f"found {other_variant.provenance()}")
+                self.assertFalse((Path(temp) / "refused").exists())
+
+    def test_collect_unit_provenance_archives_the_log_and_stamps_the_row(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base, logs = Path(temp) / "run", Path(temp) / "logs"
+            (base / "u").mkdir(parents=True)
+            (base / "u/stdout.txt").write_bytes(b"out\n")
+            (base / "u/stderr.txt").write_bytes(b"err\n")
+            logs.mkdir()
+            unit = {"id": "u", "status": "pass", "stdout": "u/stdout.txt", "stderr": "u/stderr.txt",
+                    "engine_version": "47"}
+            log, provenance = ngspice_screen.collect_unit_provenance(base, unit, "* deck\n", logs)
+            self.assertEqual(log, b"out\nerr\n")
+            self.assertEqual(provenance, {"deck_sha256": hashlib.sha256(b"* deck\n").hexdigest(),
+                                          "log_sha256": hashlib.sha256(b"out\nerr\n").hexdigest(),
+                                          "fleet_engine_version": 47})
+            with gzip.open(logs / "u.log.gz", "rb") as stream:
+                self.assertEqual(stream.read(), b"out\nerr\n")
+            self.assertEqual(ngspice_screen.collect_unit_provenance(
+                base, {**unit, "engine_version": 46}, "* deck\n", logs)[1]["fleet_engine_version"], 46)
+            for bad in (None, "", "ngspice-47", "4.7", "47.0"):
+                with self.subTest(engine_version=bad):
+                    with self.assertRaises(SystemExit) as failure:
+                        ngspice_screen.collect_unit_provenance(base, {**unit, "engine_version": bad}, "* deck\n", logs)
+                    self.assertEqual(failure.exception.code, f"u: unrecognised engine version {bad!r}")
+            for status, diagnostics in (("fail", "timestep too small"), ("error", None)):
+                with self.subTest(status=status):
+                    failed = {**unit, "id": "v", "status": status, "diagnostics": diagnostics}
+                    with self.assertRaises(SystemExit) as failure:
+                        ngspice_screen.collect_unit_provenance(base, failed, "* deck\n", logs)
+                    self.assertEqual(failure.exception.code, f"v: {status} {diagnostics}")
+            self.assertFalse((logs / "v.log.gz").exists())
+
+    def test_single_fleet_engine_returns_the_one_engine_or_names_them_all(self):
+        self.assertEqual(ngspice_screen.single_fleet_engine({47}), 47)
+        engines = {46, 47}
+        for given in (set(), engines):
+            with self.subTest(engines=given):
+                with self.assertRaises(SystemExit) as failure:
+                    ngspice_screen.single_fleet_engine(given)
+                self.assertEqual(failure.exception.code, f"the fleet ran more than one engine: {sorted(given)}")
+        self.assertEqual(engines, {46, 47})
 
     def test_topology_compare_collect_without_a_run_directory_reproduces_the_committed_record(self):
         with (patch.object(sys, "path", [str(COMPARE), *sys.path]), patch.dict(sys.modules)):
