@@ -142,16 +142,16 @@ them into the ones 0001's S6 row already lists for the candidate and the rest.
   `6 V` NMOS (`0.75006–0.97838 V` in all 135 corners) and on the shunt error amplifier's
   `3.3 V` devices at `3.63 V` input. Both classes persist here: `xn1.xm`/`xn2.xm` forward bias
   in `114` of 135 corners (peak `0.723 V`), the shunt amplifier above
-  `3.63 V` in `45` corners (peak `3.78 V` on `xsh.xerr.xp2.xt`, where 0001 recorded
-  `3.64875 V`). The gated rail's excursion above its 0001 value is a `131 mV` worsening
-  caused by this circuit. The record does not measure the mechanism (the deck records only
-  window averages of `v(vbg)`, no minimum or maximum), so this record does not state one;
-  it is tracked as follow-up work (§8).
+  `3.63 V` in `45` corners (peak `3.78 V` on `xsh.xerr.xp2.xt`). Compared class maximum to
+  class maximum, the `3.3 V` reverse drain-body peak rises from 0001's `3.64875 V` to
+  `3.779650 V` here, a `131 mV` worsening caused by this circuit. The record does not
+  measure the mechanism (the deck records only window averages of `v(vbg)`, no minimum or
+  maximum), so this record does not state one; it is tracked as follow-up work (§8).
 - The new transients also surface classes outside 0001's four pinned signatures. The
   record counts `59` exceedance classes, `55` of them outside those four, and **every one
   of the 135 corners carries at least one of the 55** (`s6_corners_without_unlisted_exceedance`
   is `0`). They include the pump, NAND and ring `6 V` PMOS forward drain-body bias up to
-  `0.95 V` (`xp1.xm` in 135 of 135 corners, `xp2.xm` `0.874 V`, `xring2.xp.xm` in 122), which
+  `0.95 V` (`xp1.xm` in 135 of 135 corners, `xp2.xm` `0.874 V` in 135, `xring2.xp.xm` in 122), which
   0001's row, as pinned here, does not list (it lists the `6 V` NMOS `xn1`/`xn2`), and the
   clock-driver `3.3 V` NMOS forward bias up to `0.63 V` (`xcompout.xn`, 118 corners).
 - The cut itself overstresses devices. At the `3.63 V` input its own devices reach

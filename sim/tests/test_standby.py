@@ -63,11 +63,14 @@ class Standby(unittest.TestCase):
                        key=lambda v: v["peak_v"])
         s6_figures = (
             f"{max(v['peak_v'] for v in cut):.3f} V", f"{(max(v['peak_v'] for v in cut) - 3.63) * 1e3:.0f} mV",
-            f"{worst_33['peak_v']:.2f} V", f"`{worst_33['corners']}` corners",
+            f"{worst_33['peak_v']:.2f} V", f"`{worst_33['corners']}` corners", f"{worst_33['peak_v']:.6f} V",
             f"`{len(exceed)}` exceedance classes, `{len(unlisted)}` of them",
             f"`{summary['s6_corners_without_unlisted_exceedance']}`",
             f"{unlisted['pfet_06v0:db_forward:xp1.xm']['peak_v']:.2f} V",
-            f"`{unlisted['pfet_06v0:db_forward:xp1.xm']['corners']}` of 135",
+            f"`xp1.xm` in {unlisted['pfet_06v0:db_forward:xp1.xm']['corners']} of {summary['corners']} corners",
+            (f"`xp2.xm` `{unlisted['pfet_06v0:db_forward:xp2.xm']['peak_v']:.3f} V` "
+             f"in {unlisted['pfet_06v0:db_forward:xp2.xm']['corners']}"),
+            f"`xring2.xp.xm` in {unlisted['pfet_06v0:db_forward:xring2.xp.xm']['corners']}",
             f"{unlisted['nfet_03v3:db_forward:xcompout.xn']['peak_v']:.2f} V",
             f"{unlisted['nfet_03v3:db_forward:xcompout.xn']['corners']} corners",
         )
@@ -75,7 +78,7 @@ class Standby(unittest.TestCase):
             self.assertIn(figure, spec, figure)
         for figure in s6_figures[:3]:
             self.assertIn(figure, readme, figure)
-        for stale in ("`121` of 135", "3.651 V", "3.76 V"):
+        for stale in ("`121` of 135", "3.651 V", "3.76 V", "xp2.xt`, 3.64875 V in 0001"):
             self.assertNotIn(stale, spec + readme, stale)
         self.assertIn("| [0002 — EN-low standby current](0002-en-low-standby.md) | proposed |",
                       (ACTIVE.parents[1] / "spec/README.md").read_text())
