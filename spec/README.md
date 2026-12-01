@@ -7,3 +7,4 @@ Ratified specification and decision records. Empty until issue #1 closes.
 | [0001 — Target specification](https://github.com/2AMLogic/gf180-charge-pump/issues/1) (PR #6, not on `main`) | proposed; S7 number withdrawn pending the variant below | S1–S11 for the 10 mA target |
 | [run3-demo-variant.md](run3-demo-variant.md) | proposed | minimum demo-size shuttle variant (#86): shuttle floor, on-die vs. off-die capacitors, proposed S7 restatement |
 | [0002 — EN-low standby current](0002-en-low-standby.md) | proposed | amends 0001 row S11: a gated EN-low standby bound for the bias-cut candidate (#144), with its VOUT, S4, S8 and area evidence |
+| [hv-variant.md](hv-variant.md) | proposed | the high-voltage variant's own rows HV1–HV9 (#147): 8.0–9.0 V at 0.25 mA on `pfet_10v0_asym`, a parametrised target, stress screen, clamp control, off state and area; no 5 V row changes |

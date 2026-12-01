@@ -29,6 +29,27 @@ Top-level interfaces:
         plates exposed (cfa/cfb boosted plates, cfa_clk/cfb_clk clock plates)
         so a host can fit the capacitors off die; the reservoir is then an
         external capacitor between the vout and vss pins
+
+The high-voltage variant (issue #147, design/topology-selection-hv.md) is
+the second design this file emits, beside and independent of the 5 V one:
+
+    python3 design/generate_netlist.py --hv           rewrite design/charge_pump_hv.spice
+    python3 design/generate_netlist.py --hv --check   exit 0 only when that file is
+                                                      byte-identical to a fresh
+                                                      generation
+
+    charge_pump_hv    vdd vss en vout pgood
+        a three-stage cascade of cross-coupled doublers on one clock: the 5 V
+        core (6 V devices) feeding two all-PMOS stages on pfet_10v0_asym with
+        their wells on the stage output, the stage-3 and reservoir MIM units
+        stacked two in series, a bandgap-referenced shunt on the intermediate
+        node and a second one on the output, so VOUT is a parameter (HV
+        'target_v') rather than a redesign
+
+The HV file shares the 5 V device wrappers, bandgap, driver-rail LDO,
+error amplifier and oscillator subcircuits verbatim from this module; only
+its pump stages, the two shunt dividers and the PGOOD divider differ. The 5 V
+netlist() output is unchanged by the HV mode.
 """
 
 from __future__ import annotations
@@ -39,6 +60,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 NETLIST = HERE / "charge_pump.spice"
+NETLIST_HV = HERE / "charge_pump_hv.spice"
 
 DESIGN = {
     # Pump switches: 6 V devices, 0.7 um channel. NMOS recharge the flying
@@ -259,6 +281,248 @@ def _top_level(d: dict) -> list[str]:
     ]
 
 
+# ---------------------------------------------------------------- HV variant
+
+#: The high-voltage variant (issue #147). The target is a parameter because the
+#: requirement it serves (gf180-antifuse#637) had not landed when this was
+#: sized: 8.5 V is the clamp set point at the nominal reference and covers the
+#: 8 V figure gf180-antifuse#599 assumes at its 1.0-1.1 x program ratio.
+#: Every other number here is the stage count, the capacitor budget and the
+#: divider squares; a changed target is a re-run, not a redesign.
+HV = {
+    "target_v": "8.5",
+    # Stage 1: the 5 V core's cross-coupled doubler, 6 V devices, smaller banks.
+    "switch_n_w": "40u",
+    "switch_p_w": "80u",
+    "switch_fingers": 2,
+    "flying_units": 6,
+    "stage1_reservoir_units": 6,
+    # Intermediate-node shunt (the VDDH_I tap): 33:10 squares regulates v1 at
+    # 4.3 x ref, 5.1-5.4 V over the reference spread, so v1 stays a 6 V-class
+    # node and the stage-2 input PMOS keeps |Vgs| drive at high line.
+    "shunt1_hi_squares": 33,
+    "shunt_lo_squares": 10,
+    # Stages 2 and 3: all-PMOS cross-coupled doublers on pfet_10v0_asym with
+    # their wells on the stage output. The model card is binned to w <= 50 um
+    # per instance, so width comes from m= (fingers) at w=40u. The 10 V
+    # devices are about four times the specific on-resistance of the 6 V
+    # ones, and the PMOS of each upper stage also recharges its bank against
+    # the clock every half cycle, so the switches are 320 um wide and the
+    # upper-stage banks 8 units: at 0.5 mA the loaded output moved 7.86 ->
+    # 7.97 -> 8.06 V (mean) over 6, 5 and 8 units with these switches, the
+    # load drop 1/(C x f) dominating the recharge drop.
+    "hv_switch_w": "40u",
+    "hv_fingers": 8,
+    "hv_flying_units": 8,
+    "stage2_reservoir_units": 4,
+    "stage3_flying_units": 8,
+    "output_reservoir_units": 10,
+    # Two MIM in series where the plate differential exceeds the 6 V class
+    # (the v2 reservoir, the stage-3 flying banks and the output reservoir); a
+    # matched pair of high-voltage poly resistors fixes the midpoint at half
+    # the differential.
+    "stack_bleed_squares": 2200,
+    # Output shunt: 70:10 squares clamps vout at 7.0 x ref = 8.5 V nominal.
+    "shunt2_hi_squares": 70,
+    # The clamp is two nfet_10v0_asym in cascode: the amplifier drives the
+    # low device, the high device's gate is the v1 tap (5.1 V) and a 1 MOhm
+    # bleed holds the cascode node, so neither gate ever sees more than the
+    # 6 V oxide class against its own drain (a single device would hold
+    # VOUT - gate on its gate-drain pair).
+    "clamp_w": "40u",
+    "clamp_fingers": 4,
+    "clamp_bleed_squares": 1000,
+    # PGOOD: high when VOUT x lo/(hi+lo) exceeds ref, trip 6.2 x ref = 7.5 V
+    # at nominal, below the 8 V program figure and above the stage-2 ceiling.
+    "pgood_hi_squares": 520,
+    "pgood_lo_squares": 100,
+    # Oscillator and clock drivers: the same ring as the 5 V design, with the
+    # driver taper ending at 12 copies: each clock drives about 57 pF of
+    # plates (stage 1 + stage 2 + half the stage-3 stack) against the 5 V
+    # design's 180 pF on 30 copies. At 8 copies the 344 MHz high_cold clock
+    # did not swing the plates fully and the 0.25 mA output sat at 7.92 V.
+    "delay_side": "8u",
+    "wire_c": "5f",
+    "driver_taper": 5,
+    "driver_copies": 12,
+    # Stage-1 plate parasitic, 1 % of a 6-unit bank (0.1929 pF per unit).
+    "plate_parasitic": "0.1932p",
+}
+
+HV_MIM_STACK_NOTE = (
+    "* Stage-3 flying banks and the output reservoir sit above the 6 V MIM class,\n"
+    "* so each is two MIM in series with a matched high-voltage poly bleed\n"
+    "* fixing the midpoint at half the plate differential."
+)
+
+
+def _block(lines: list[str], name: str) -> list[str]:
+    """The ``.subckt <name>`` block of ``lines``, from its header to its ``.ends``."""
+    start = next(i for i, line in enumerate(lines) if line.startswith(f".subckt {name} "))
+    end = lines.index(".ends", start)
+    return lines[start:end + 1]
+
+
+def _hv_device_wrappers() -> list[str]:
+    return [
+        "* ---- high-voltage device wrappers ------------------------------------",
+        "* 10 V asymmetric-drain devices, 0.6 um channel. The card is binned to",
+        "* 4-50 um per instance, so parallel width comes from m= at w=40u.",
+        ".subckt p10 d g s b params: w=40u fingers=1",
+        "xm d g s b pfet_10v0_asym w={w} l=0.6u m={fingers}",
+        ".ends",
+        ".subckt n10 d g s b params: w=40u fingers=1",
+        "xm d g s b nfet_10v0_asym w={w} l=0.6u m={fingers}",
+        ".ends",
+        "* Two 1 kOhm/square poly resistors in series; each sees at most half of",
+        "* the divider so no resistor holds more than the 6 V class.",
+        ".subckt hpoly2 a b vss params: units=10 wid=1u",
+        "xr1 a m vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}",
+        "xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}",
+        ".ends",
+    ]
+
+
+def _hv_regulators(d: dict) -> list[str]:
+    """The two shunts and the PGOOD comparator of the HV variant.
+
+    Both error amplifiers are powered from the regulated clock rail ``vr``
+    (3.3 V devices below 3.63 V, as in the 5 V design). The intermediate-node
+    shunt dissipates into a 6 V NMOS; the output shunt into an
+    ``nfet_10v0_asym`` whose gate never leaves the ``vr``-referred amplifier
+    output, so its gate-to-body stays inside the 6 V oxide class while its
+    drain holds the full VOUT. Its compensation capacitor returns to vss, not
+    to vout, so no MIM unit sees VOUT.
+    """
+    return [
+        "* ---- HV shunts and PGOOD --------------------------------------------",
+        "* Intermediate-node shunt: low-side 6 V NMOS, divider",
+        f"* {d['shunt1_hi_squares']}:{d['shunt_lo_squares']} squares (4.3 x ref) regulates v1, the 5 V tap.",
+        ".subckt regshunt1 ref vr vout vss",
+        f"xhi vout fb vss hpoly units={d['shunt1_hi_squares']}",
+        f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
+        "xerr fb ref gate vr vss otan tail=.8",
+        "xclamp vout gate vss vss n6reg width=30u len=.7u copies=40",
+        f"xcomp gate vout {_mim(d['cap_unit_side'], 2)}",
+        ".ends",
+        "* Output shunt: two nfet_10v0_asym in cascode, divider",
+        f"* {d['shunt2_hi_squares']}:{d['shunt_lo_squares']} squares (7.0 x ref, {d['target_v']} V nominal).",
+        "* The amplifier runs on vr, so the low gate is a 3 V-class node; the",
+        "* high gate is the v1 tap and a bleed holds the cascode node, so no",
+        "* gate-drain pair exceeds the 6 V oxide class. The compensation",
+        "* capacitor returns to vss so no MIM sees vout.",
+        ".subckt regshunt2 ref vr v1 vout vss",
+        f"xhi vout fb vss hpoly2 units={d['shunt2_hi_squares']}",
+        f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
+        "xerr fb ref gate vr vss otan tail=.8",
+        f"xclamp_lo cas gate vss vss n10 w={d['clamp_w']} fingers={d['clamp_fingers']}",
+        f"xclamp_hi vout v1 cas vss n10 w={d['clamp_w']} fingers={d['clamp_fingers']}",
+        f"xrbleed cas vss vss hpoly units={d['clamp_bleed_squares']}",
+        f"xcomp gate vss {_mim('20u')}",
+        ".ends",
+        "* PGOOD: high when VOUT x lo/(hi+lo) exceeds ref (6.2 x ref, 7.5 V",
+        "* nominal); powered from vr so its 3.3 V devices stay below 3.63 V.",
+        ".subckt pgood_hv ref vr vout out vss",
+        f"xhi vout fb vss hpoly2 units={d['pgood_hi_squares']}",
+        f"xlo fb vss vss hpoly units={d['pgood_lo_squares']}",
+        "xn1 pd fb s vss mn3 width=10u len=1u",
+        "xn2 m ref s vss mn3 width=10u len=1u",
+        "xp1 m m vr vr mp3 width=20u len=1u",
+        "xp2 pd m vr vr mp3 width=20u len=1u",
+        "xtail s vss vss poly units=60",
+        "xinv pd out vr vss inv3",
+        ".ends",
+    ]
+
+
+def _mim_stack(prefix: str, top: str, bottom: str, units: int, side: str, bleed: str) -> list[str]:
+    """Two MIM in series between ``top`` and ``bottom`` with a poly bleed divider on the midpoint."""
+    return [
+        f"x{prefix}a {top} {prefix}m {_mim(side, units)}",
+        f"x{prefix}b {prefix}m {bottom} {_mim(side, units)}",
+        f"xr{prefix}a {top} {prefix}m vss hpoly units={bleed}",
+        f"xr{prefix}b {prefix}m {bottom} vss hpoly units={bleed}",
+    ]
+
+
+def _hv_top_level(d: dict) -> list[str]:
+    fingers, units = d["switch_fingers"], d["flying_units"]
+    hw, hf = d["hv_switch_w"], d["hv_fingers"]
+    hu, su, bleed = d["hv_flying_units"], d["stage3_flying_units"], d["stack_bleed_squares"]
+    return [
+        "* ---- top level -------------------------------------------------------",
+        "* Stage 1: the 5 V core's cross-coupled doubler on the shared clocks, its",
+        "* output v1 regulated by the 6 V shunt (the 5 V tap).",
+        "* Stage 2: all-PMOS cross-coupled doubler on pfet_10v0_asym, wells on v2.",
+        "* The output-side gates cross-couple to the other flying plate as in",
+        "* stage 1; the input-side gates are the stage-1 flying plates of the",
+        "* same phase, which sit one clock swing below v1 when the plate charges",
+        "* and one above it when it boosts, a gate drive with no node above vdd.",
+        "* Stage 3: the same on v2 -> vout.",
+        HV_MIM_STACK_NOTE,
+        ".subckt charge_pump_hv vdd vss en vout pgood",
+        "xref vdd ref vss bandgap",
+        "xdrv vdd ref vr vss regdriver",
+        "xosc en vr clka clkb vss oscillator",
+        "xsh1 ref vr v1 vss regshunt1",
+        "xsh2 ref vr v1 vout vss regshunt2",
+        "xpg ref vr vout pgood vss pgood_hv",
+        f"xn1 c1a c1b vdd vss n6 w={d['switch_n_w']} fingers={fingers}",
+        f"xn2 c1b c1a vdd vss n6 w={d['switch_n_w']} fingers={fingers}",
+        f"xp1 c1a c1b v1 v1 p6 w={d['switch_p_w']} fingers={fingers}",
+        f"xp2 c1b c1a v1 v1 p6 w={d['switch_p_w']} fingers={fingers}",
+        f"xc1a c1a clka {_mim(d['cap_unit_side'], units)}",
+        f"xc1b c1b clkb {_mim(d['cap_unit_side'], units)}",
+        f"xv1 v1 vss {_mim(d['cap_unit_side'], d['stage1_reservoir_units'])}",
+        f"cpa c1a vss {d['plate_parasitic']}",
+        f"cpb c1b vss {d['plate_parasitic']}",
+        f"xp3 c2a c1a v1 v2 p10 w={hw} fingers={hf}",
+        f"xp4 c2b c1b v1 v2 p10 w={hw} fingers={hf}",
+        f"xp5 c2a c2b v2 v2 p10 w={hw} fingers={hf}",
+        f"xp6 c2b c2a v2 v2 p10 w={hw} fingers={hf}",
+        f"xc2a c2a clka {_mim(d['cap_unit_side'], hu)}",
+        f"xc2b c2b clkb {_mim(d['cap_unit_side'], hu)}",
+        *_mim_stack("v2", "v2", "vss", d["stage2_reservoir_units"], d["cap_unit_side"], bleed),
+        f"xp7 c3a c2a v2 vout p10 w={hw} fingers={hf}",
+        f"xp8 c3b c2b v2 vout p10 w={hw} fingers={hf}",
+        f"xp9 c3a c3b vout vout p10 w={hw} fingers={hf}",
+        f"xp10 c3b c3a vout vout p10 w={hw} fingers={hf}",
+        *_mim_stack("c3a", "c3a", "clka", su, d["cap_unit_side"], bleed),
+        *_mim_stack("c3b", "c3b", "clkb", su, d["cap_unit_side"], bleed),
+        *_mim_stack("co", "vout", "vss", d["output_reservoir_units"], d["cap_unit_side"], bleed),
+        ".ends",
+    ]
+
+
+HEADER_HV = """\
+* gf180 charge pump: high-voltage variant (three-stage cross-coupled doubler
+* cascade with the 5 V design's oscillator, regulated clock rail, bandgap,
+* an intermediate-node shunt and a 10 V-class output shunt).
+* GENERATED by design/generate_netlist.py --hv -- DO NOT EDIT.
+* Regenerate with: python3 design/generate_netlist.py --hv
+* Check with:       python3 design/generate_netlist.py --hv --check
+* Selection record: design/topology-selection-hv.md (issue #147)
+* Models: gf180mcuD (open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7), see
+* sim/pdk.json: sm141064 for the 3.3 V and 6 V devices and smbb000149 for the
+* 10 V asymmetric-drain devices. The simulator supplies the corner sections
+* and the stimulus.
+"""
+
+
+def hv_netlist() -> str:
+    """``design/charge_pump_hv.spice``: the shared subcircuits of the 5 V design plus the HV stages."""
+    shared = _device_wrappers() + _regulators(DESIGN)
+    blocks = ["n6", "p6", "inv6", "inv3", "mn3", "mp3", "n6reg", "poly", "hpoly",
+              "ota", "bandgap", "otan", "regdriver"]
+    lines = [HEADER_HV]
+    lines += [line for name in blocks for line in _block(shared, name)]
+    lines += _hv_device_wrappers()
+    lines += _hv_regulators({**DESIGN, **HV})
+    lines += _block(_oscillator(HV), "oscillator")
+    lines += _hv_top_level({**DESIGN, **HV})
+    return "\n".join(lines) + "\n"
+
+
 HEADER = """\
 * gf180 charge pump: selected design netlist (cross-coupled voltage doubler
 * with an on-chip oscillator, a regulated clock rail and an output shunt).
@@ -285,22 +549,27 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
                         help="compare the committed netlist with a fresh generation and exit 3 on drift")
-    parser.add_argument("--output", type=Path, default=NETLIST,
-                        help="netlist path (default: design/charge_pump.spice beside this script)")
+    parser.add_argument("--hv", action="store_true",
+                        help="generate or check the high-voltage variant (design/charge_pump_hv.spice)")
+    parser.add_argument("--output", type=Path, default=None,
+                        help="netlist path (default: the design's committed netlist beside this script)")
     args = parser.parse_args(argv)
-    fresh = netlist()
+    target, fresh = (NETLIST_HV, hv_netlist()) if args.hv else (NETLIST, netlist())
+    if args.output is not None:
+        target = args.output
     if args.check:
-        if not args.output.is_file():
-            print(f"{args.output}: missing (run python3 design/generate_netlist.py)", file=sys.stderr)
+        if not target.is_file():
+            print(f"{target}: missing (run python3 design/generate_netlist.py{' --hv' if args.hv else ''})",
+                  file=sys.stderr)
             return 2
-        committed = args.output.read_text()
+        committed = target.read_text()
         if committed != fresh:
-            print(f"{args.output}: differs from design/generate_netlist.py; regenerate it", file=sys.stderr)
+            print(f"{target}: differs from design/generate_netlist.py; regenerate it", file=sys.stderr)
             return 3
-        print(f"{args.output}: matches design/generate_netlist.py")
+        print(f"{target}: matches design/generate_netlist.py")
         return 0
-    args.output.write_text(fresh)
-    print(f"wrote {args.output}")
+    target.write_text(fresh)
+    print(f"wrote {target}")
     return 0
 
 

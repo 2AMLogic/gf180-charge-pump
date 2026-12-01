@@ -30,7 +30,7 @@ TERMINALS = (
     ("db", 0, 3),
     ("sb", 2, 3),
 )
-MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0")
+MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0", "nfet_10v0_asym", "pfet_10v0_asym")
 
 
 def inventory(*texts):
