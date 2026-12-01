@@ -40,6 +40,8 @@ GENERATOR = LAYOUT / "generate_layout.py"
 STREAM = LAYOUT / "charge_pump.gds"
 RECORD = LAYOUT / "record.json"
 PINS = LAYOUT / "toolchain.json"
+HARNESS_TOOLCHAIN = SIM / "harness/toolchain.py"
+HARNESS_STRICT_JSON = SIM / "harness/strict_json.py"
 REPORT = LAYOUT / "reports/drc.json"
 CONTROL = LAYOUT / "reports/negative_control.gds"
 BEFORE_FIX = LAYOUT / "reports/drc-54-stream-before-fix.json"
@@ -248,10 +250,12 @@ class Record(unittest.TestCase):
         self.assertEqual((data["cell"], data["stream"]["library"]), ("CHARGE_PUMP", "CHARGE_PUMP"))
         self.assertEqual(data["stream"]["write_timestamps"], False)
         self.assertEqual(set(data["inputs"]), {"design_netlist", "netlist_generator", "layout_generator",
-                                               "toolchain_pin", "layout_toolchain"})
+                                               "toolchain_pin", "layout_toolchain", "harness_toolchain",
+                                               "harness_strict_json"})
         for name, path in (("design_netlist", NETLIST), ("netlist_generator", DESIGN / "generate_netlist.py"),
                            ("layout_generator", GENERATOR), ("toolchain_pin", LAYOUT / "toolchain_pin.py"),
-                           ("layout_toolchain", PINS)):
+                           ("layout_toolchain", PINS), ("harness_toolchain", HARNESS_TOOLCHAIN),
+                           ("harness_strict_json", HARNESS_STRICT_JSON)):
             self.assertEqual(digest(path.read_bytes()), data["inputs"][name]["sha256"], name)
             self.assertEqual(data["inputs"][name]["path"], path.relative_to(ROOT).as_posix())
 
