@@ -10,6 +10,16 @@ _None yet._
 
 ### 2026-12-01
 
+- **PR #172**: fix(layout): hash the pin gate's harness modules in record inputs
+- **Issue #171** (closed): layout/record.json inputs do not hash sim/harness/toolchain.py, which now gates the layout lane
+- **PR #170**: refactor(toolchain): import the pin-file skeleton in layout/toolchain_pin from harness.toolchain
+- **Issue #168** (closed): Consolidate the generic pin-check skeleton re-derived in layout/toolchain_pin.py into harness/toolchain
+- **PR #169**: refactor(sim): move Point, MODEL_SHA, corner header and deck-list provenance into harness/ngspice_screen
+- **Issue #164** (closed): Consolidate duplicated 6-axis Point, deck header, MODEL_SHA, and batch unit-provenance helpers into harness/ngspice_screen
+- **PR #167**: test(sim): pin §7's xn1/xn2 union, cut-device and convergence figures from the standby record
+- **Issue #166** (closed): test_standby: pin §7's remaining eight unpinned prose figures (xn1/xn2 counts, cut-device pair, convergence bounds)
+- **PR #165**: test(sim): pin §7's 0001-side 3.64875 V and 131 mV delta from records
+- **Issue #161** (closed): test_standby: pin §7's 0001-side 3.64875 V figure and the 131 mV delta
 - **PR #160**: docs(spec): frame the 131 mV delta as class-max and pin §7 counts
 - **PR #159**: fix: model GFM lazy continuation in the markdown table lint
 - **PR #154**: fix: lint markdown tables nested inside list items
