@@ -2,7 +2,6 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from hashlib import sha256
 from itertools import product
 import json
@@ -14,37 +13,19 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from harness import pdk  # noqa: E402,F401
-from harness.ngspice_screen import preflight, read_measurements, run_spice  # noqa: E402
+from harness.ngspice_screen import (  # noqa: E402
+    MIM, MODEL_SHA, MOS, TEMPS, VINS, Point, corner_header, preflight, read_measurements, run_spice,
+)
 from harness.terminal_stress import TERMINALS, TerminalPairs, voltage  # noqa: E402
 
 ORIGINAL = HERE.parent / "clock-cap-screen" / "candidate.spice"
 REGULATORS = HERE / "regulators.spice"
-MODEL_SHA = json.loads((ORIGINAL.parent / "records/capacitance.json").read_text())[
-    "model_sha256"
-]
-MOS = ("typical", "ff", "ss", "fs", "sf")
-MIM = ("typical", "ff", "ss")
-TEMPS = (-40, 25, 125)
-VINS = (2.97, 3.30, 3.63)
 SHUNT_BIASES_MA = (5, 15, 30)
 FREQ_HZ = (1e3, 1e5, 1e6, 1e7, 1e8, 3e8)
 #: The proposed S6 bound the reverse PNP emitter-base junction is scored against,
 #: the value topology-compare/compare.py scores it with (PR #6,
 #: spec/0001-target-spec.md @ 06ee017). Not a spec row of this record.
 PNP_REVERSE_MAX_V = 3.63
-
-
-@dataclass(frozen=True)
-class Point:
-    mos: str
-    mim: str
-    res: str
-    bjt: str
-    temp: int
-    vin: float
-
-    def key(self):
-        return f"{self.mos}/{self.mim}/{self.res}/{self.bjt}/{self.temp}C/{self.vin}V"
 
 
 def points(missing_mims=False):
@@ -83,24 +64,10 @@ def integrated():
 
 
 def header(point, models):
+    params = (f"input_v={point.vin}", f"driver_v={point.vin}", "wire_c=5f", "delay_side=8u")
     return "\n".join(
-        [
-            "Feedback-controlled GF180D charge pump",
-            f'.include "{models}/design.ngspice"',
-            *(
-                f'.lib "{models}/sm141064.ngspice" {section}'
-                for section in (
-                    point.mos,
-                    "mimcap_" + point.mim,
-                    "res_" + point.res,
-                    "bjt_" + point.bjt,
-                )
-            ),
-            f".temp {point.temp}",
-            f".param input_v={point.vin} driver_v={point.vin} wire_c=5f delay_side=8u",
-            ".options method=gear maxord=2",
-            REGULATORS.read_text(),
-        ]
+        [*corner_header("Feedback-controlled GF180D charge pump", point, models, params=params),
+         REGULATORS.read_text()]
     )
 
 

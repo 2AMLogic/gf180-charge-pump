@@ -3,19 +3,18 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
-from itertools import product
 import json
 import math
 from pathlib import Path
 import tempfile
 
-from screen import (MIM, MODEL_SHA, MOS, ORIGINAL, REGULATORS, TEMPS, VINS, Point,
-                    TerminalPairs, grouped_stress, header, integrated, preflight, read_measurements,
-                    replace_once, run_spice, voltage)
+from screen import (  # noqa: F401
+    MODEL_SHA, ORIGINAL, Point, REGULATORS, TerminalPairs, grouped_stress, header, integrated, preflight,
+    read_measurements, replace_once, run_spice, voltage,
+)
+from harness.ngspice_screen import SENTINEL_POINTS, s9_points
 
-PILOT = (Point("typical", "typical", "typical", "typical", 25, 3.30),
-         Point("ss", "ff", "ss", "ss", 125, 2.97),
-         Point("ss", "ss", "ss", "ss", 25, 2.97))
+PILOT = tuple(SENTINEL_POINTS[name] for name in ("nominal", "low_line", "release"))
 
 
 def deck(point, fixture, models):
@@ -116,19 +115,14 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     models, engine = preflight(parser, args.jobs, MODEL_SHA)
-    points = PILOT
-    if args.full:
-        points = []
-        for mos, mim, temp, vin in product(MOS, MIM, TEMPS, VINS):
-            passive = mos if mos in ("ff", "ss") else "typical"
-            points.append(Point(mos, mim, passive, passive, temp, vin))
+    points = list(s9_points()) if args.full else PILOT
     cases = [(p, True) for p in points] + [(p, False) for p in PILOT]
     with tempfile.TemporaryDirectory() as tmp:
         work = args.work or Path(tmp)
 
         def measure(case):
             point, fixture = case
-            dest = work / (point.key().replace("/", "_") + ("-discharged" if fixture else "-free"))
+            dest = work / (point.slug() + ("-discharged" if fixture else "-free"))
             dest.mkdir(parents=True, exist_ok=True)
             source, pairs = deck(point, fixture, models)
             bench, trace = dest / "bench.cir", dest / "trace.txt"

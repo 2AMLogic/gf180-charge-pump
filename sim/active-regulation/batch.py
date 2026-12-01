@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -35,8 +34,8 @@ import host_pulses  # noqa: E402
 import screen  # noqa: E402
 sys.path.insert(0, str(SIM))
 from harness.ngspice_screen import (  # noqa: E402
-    NGSPICE_LIB, PDK_VARIANT, archive_unit_log, fleet_environment, load_deck_report, pdk_pin,
-    verify_pdk, write_deck_request,
+    FLEET_MODELS, collect_unit_provenance, fleet_environment, load_deck_report, pdk_pin,
+    render_deck_request, single_fleet_engine,
 )
 from harness.strict_json import no_duplicate_keys  # noqa: E402
 from harness.terminal_stress import TerminalPairs  # noqa: E402
@@ -44,7 +43,7 @@ from harness.terminal_stress import TerminalPairs  # noqa: E402
 RECORDS = HERE / "records"
 LATER = RECORDS / "reverse-pnp"
 LOGS = LATER / "logs"
-MODELS = f"$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}"
+MODELS = FLEET_MODELS
 TRACE = "trace.txt"
 SCREEN_SUITES = ("pvt", "mim-cross", "controls", "isolation", "smoke")
 SUITES = (*SCREEN_SUITES, "host-pulses", "cold-start")
@@ -53,10 +52,6 @@ UNIT_TIMEOUT_S = 3000
 LONG_TIMEOUT_S = 9000
 JOB_TIMEOUT_S = LONG_TIMEOUT_S + 400
 MAX_CONCURRENT_JOBS = 10
-
-
-def slug(point, *tags):
-    return "_".join([point.key().replace("/", "_"), *tags])
 
 
 def later(parse, *args):
@@ -82,7 +77,7 @@ def plan():
             tags = [t for t in (variant, f"{step_ns}ns" if step_ns != 0.2 else None,
                                 "ramp" if ramp else None) if t]
             units.append({
-                "id": f"{suite}-{position:03d}-{slug(point, *tags)}", "suite": suite, "position": position,
+                "id": f"{suite}-{position:03d}-{point.slug(*tags)}", "suite": suite, "position": position,
                 "text": text,
                 "parse": later(screen.parse, point, step_ns, ramp, variant, pairs, required, optional),
                 "inputs": [], "outputs": [], "timeout_s": UNIT_TIMEOUT_S,
@@ -90,7 +85,7 @@ def plan():
     for position, point in enumerate(host_pulses.POINTS):
         text, pairs, measurements = host_pulses.deck(point, MODELS)
         units.append({
-            "id": f"host-pulses-{position:03d}-{slug(point)}", "suite": "host-pulses", "position": position,
+            "id": f"host-pulses-{position:03d}-{point.slug()}", "suite": "host-pulses", "position": position,
             "text": text, "parse": later(host_pulses.parse, point, pairs, measurements),
             "inputs": [], "outputs": [], "timeout_s": LONG_TIMEOUT_S,
         })
@@ -98,7 +93,7 @@ def plan():
     for position, (point, fixture) in enumerate(pilots):
         text, pairs = cold_start.deck(point, fixture, MODELS)
         units.append({
-            "id": f"cold-start-{position:03d}-{slug(point, 'discharged' if fixture else 'free')}",
+            "id": f"cold-start-{position:03d}-{point.slug('discharged' if fixture else 'free')}",
             "suite": "cold-start", "position": position, "text": text,
             "parse": with_trace(cold_start.parse, point, fixture, pairs),
             "inputs": [], "outputs": [TRACE], "timeout_s": UNIT_TIMEOUT_S,
@@ -108,11 +103,7 @@ def plan():
 
 def render(destination):
     """Write every deck and the ``klt sim`` deck-list request into ``destination``."""
-    try:
-        verify_pdk(screen.MODEL_SHA)
-    except RuntimeError as exc:
-        raise SystemExit(str(exc))
-    return write_deck_request(destination, plan(), timeout_s=UNIT_TIMEOUT_S, job_timeout_s=JOB_TIMEOUT_S,
+    return render_deck_request(destination, plan(), timeout_s=UNIT_TIMEOUT_S, job_timeout_s=JOB_TIMEOUT_S,
                               max_concurrent_jobs=MAX_CONCURRENT_JOBS)
 
 
@@ -186,23 +177,14 @@ def collect(run_dir):
     rows, engines = defaultdict(dict), set()
     for ran in report["units"]:
         u = planned[ran["id"]]
-        if ran["status"] != "pass":
-            raise SystemExit(f"{ran['id']}: {ran['status']} {ran.get('diagnostics')}")
+        log, provenance = collect_unit_provenance(base, ran, u["text"], LOGS)
         if any(name not in ran.get("outputs", []) for name in u["outputs"]):
             raise SystemExit(f"{ran['id']}: declared outputs missing {ran.get('missing_outputs')}")
-        log = archive_unit_log(base, ran, LOGS)
         row = u["parse"](base / ran["id"], log.decode())
-        try:
-            engine = int(ran.get("engine_version"))
-        except (TypeError, ValueError):
-            raise SystemExit(f"{ran['id']}: unrecognised engine version {ran.get('engine_version')!r}")
-        row.update(deck_sha256=sha256(u["text"].encode()).hexdigest(),
-                   log_sha256=sha256(log).hexdigest(), fleet_engine_version=engine)
-        engines.add(engine)
+        row.update(provenance)
+        engines.add(provenance["fleet_engine_version"])
         rows[u["suite"]][u["position"]] = row
-    if len(engines) != 1:
-        raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")
-    engine = engines.pop()
+    engine = single_fleet_engine(engines)
     environment = fleet_environment(report, screen.MODEL_SHA, pdk_revision=pdk_pin())
     written = []
     for suite in SUITES:

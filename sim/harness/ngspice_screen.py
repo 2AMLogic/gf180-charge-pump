@@ -15,9 +15,18 @@ fleet, never as a local loop, and collect its logs into a record:
 :func:`verify_pdk` pins the submitting host's models before a render,
 :func:`write_deck_request` writes the decks and the request, and
 :func:`load_deck_report`, :func:`archive_unit_log` and :func:`fleet_environment`
-turn the collected run into a record's provenance. The collect helpers refuse
-with ``SystemExit``: both collect commands always did, and they end a
-collection rather than return to one.
+turn the collected run into a record's provenance.
+:func:`render_deck_request` and :func:`collect_unit_provenance` pair those for
+the batch scripts that render and collect the same way, and
+:func:`single_fleet_engine` refuses a run split over engine versions. The
+collect helpers refuse with ``SystemExit``: both collect commands always did,
+and they end a collection rather than return to one.
+
+The corner vocabulary is here too, once: :data:`MODEL_SHA` are the pinned
+model hashes, :data:`FLEET_MODELS` is where the fleet resolves them,
+:class:`Point` is the 6-axis corner every record key names, :data:`SENTINELS`
+and :func:`s9_points` are the two grids the screens share and
+:func:`corner_header` is the deck header that selects a point's model sections.
 
 Not ``runner.py``: that core composes ``tb.json`` benches and reads
 ``m_``-prefixed ``print`` lines.
@@ -25,8 +34,10 @@ Not ``runner.py``: that core composes ``tb.json`` benches and reads
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import gzip
 import hashlib
+from itertools import product
 import json
 import math
 from pathlib import Path
@@ -41,6 +52,95 @@ from .strict_json import no_duplicate_keys
 SIM = Path(__file__).resolve().parent.parent
 PDK_VARIANT = "gf180mcuD"
 NGSPICE_LIB = "libs.tech/ngspice"
+#: The four pinned GF180D model files, each by the SHA-256 of its contents. Every
+#: screen includes these, and the committed records under ``clock-cap-screen``
+#: and ``active-regulation`` carry this mapping as their ``model_sha256``.
+MODEL_SHA = {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+}
+#: The model directory as a deck on the batch fleet names it: the request's
+#: ``models.pdk`` selects the image, and the runner exports ``PDK_ROOT`` there.
+FLEET_MODELS = f"$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}"
+#: The S9 corner axes: MOS and MIM model sections, temperatures in degrees C and input volts.
+MOS = ("typical", "ff", "ss", "fs", "sf")
+MIM = ("typical", "ff", "ss")
+TEMPS = (-40, 25, 125)
+VINS = (2.97, 3.30, 3.63)
+
+#: Sentinel corners, named by what they bound. ``Point.key`` matches the
+#: committed ``sim/active-regulation`` records so a baseline is read, not rerun.
+SENTINELS = {
+    "nominal": ("typical", "typical", "typical", "typical", 25, 3.30),
+    "low_line": ("ss", "ff", "ss", "ss", 125, 2.97),
+    "release": ("ss", "ss", "ss", "ss", 25, 2.97),
+    "high_cold": ("ff", "ff", "ff", "ff", -40, 3.63),
+    "high_hot": ("sf", "ss", "typical", "typical", 125, 3.63),
+}
+
+
+@dataclass(frozen=True)
+class Point:
+    """One 6-axis corner: the MOS, MIM, resistor and bipolar model sections, temperature and input.
+
+    ``key`` is the ``mos/mim/res/bjt/<temp>C/<vin>V`` string the records name a
+    corner by, with ``vin`` in ``:g`` so ``3.30``, ``8.0`` and ``8`` each spell
+    one way; :meth:`parse` reads a key back. ``slug`` is the key as one
+    path-safe token, for unit ids, log names and work directories.
+    """
+
+    mos: str
+    mim: str
+    res: str
+    bjt: str
+    temp: int
+    vin: float
+
+    def key(self):
+        return f"{self.mos}/{self.mim}/{self.res}/{self.bjt}/{self.temp}C/{self.vin:g}V"
+
+    @classmethod
+    def parse(cls, key):
+        mos, mim, res, bjt, temp, vin = key.split("/")
+        return cls(mos, mim, res, bjt, int(temp[:-1]), float(vin[:-1]))
+
+    def sections(self):
+        """The four ``sm141064.ngspice`` sections a deck selects with ``.lib`` for this corner."""
+        return (self.mos, "mimcap_" + self.mim, "res_" + self.res, "bjt_" + self.bjt)
+
+    def slug(self, *tags):
+        return "_".join([self.key().replace("/", "_"), *tags])
+
+
+SENTINEL_POINTS = {name: Point(*values) for name, values in SENTINELS.items()}
+
+
+def s9_points():
+    """All 135 S9 corners, MOS then MIM then temperature then input; the resistor and bipolar sections follow MOS."""
+    for mos, mim, temp, vin in product(MOS, MIM, TEMPS, VINS):
+        passive = mos if mos in ("ff", "ss") else "typical"
+        yield Point(mos, mim, passive, passive, temp, vin)
+
+
+def corner_header(title, point, models=FLEET_MODELS, *, params=()):
+    """The GF180D deck header every screen writes, as lines: ``title``, the model
+    includes for ``point``'s sections, ``.temp``, a ``.param`` of ``params`` when
+    there are any, and the Gear-2 options.
+
+    ``models`` is the ngspice model directory the includes name: the fleet's
+    ``$PDK_ROOT`` path by default, or a local path for a probe. ``params`` are
+    ``name=value`` strings joined by one space.
+    """
+    return [
+        title,
+        f'.include "{models}/design.ngspice"',
+        *(f'.lib "{models}/sm141064.ngspice" {section}' for section in point.sections()),
+        f".temp {point.temp}",
+        *((f".param {' '.join(params)}",) if params else ()),
+        ".options method=gear maxord=2",
+    ]
 
 
 def digest(path):
@@ -162,6 +262,19 @@ def write_deck_request(destination, decks, *, timeout_s, job_timeout_s, max_conc
     return request
 
 
+def render_deck_request(destination, decks, *, model_sha=MODEL_SHA, **kwargs):
+    """Refuse an unpinned submitting host, then :func:`write_deck_request` the deck list.
+
+    ``verify_pdk`` raises ``RuntimeError``; a render is a command, so that ends
+    it as ``SystemExit`` naming the drift. ``kwargs`` are ``write_deck_request``'s.
+    """
+    try:
+        verify_pdk(model_sha)
+    except RuntimeError as exc:
+        raise SystemExit(str(exc))
+    return write_deck_request(destination, decks, **kwargs)
+
+
 def load_deck_report(run_dir):
     """Read a run directory's ``report.json``; anything but a deck-list report ends the collection."""
     report = json.loads((Path(run_dir) / "report.json").read_text(), object_pairs_hook=no_duplicate_keys)
@@ -183,6 +296,31 @@ def archive_unit_log(base, unit, logs_dir):
             gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
         handle.write(log)
     return log
+
+
+def collect_unit_provenance(base, unit, deck_text, logs_dir):
+    """Archive a passed unit's log and return ``(raw log, provenance)`` for its record row.
+
+    The provenance is the row stamp ``deck_sha256``, ``log_sha256`` and
+    ``fleet_engine_version``: the deck's hash, the archived log's, and the
+    engine the fleet reported for the unit, which must name an integer version.
+    A unit that did not pass ends the collection in :func:`archive_unit_log`
+    before anything is written; an unrecognised engine version ends it here.
+    """
+    log = archive_unit_log(base, unit, logs_dir)
+    try:
+        engine = int(unit.get("engine_version"))
+    except (TypeError, ValueError):
+        raise SystemExit(f"{unit['id']}: unrecognised engine version {unit.get('engine_version')!r}")
+    return log, {"deck_sha256": hashlib.sha256(deck_text.encode()).hexdigest(),
+                 "log_sha256": hashlib.sha256(log).hexdigest(), "fleet_engine_version": engine}
+
+
+def single_fleet_engine(engines):
+    """The one engine version every collected unit ran, or end the collection naming them all."""
+    if len(engines) != 1:
+        raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")
+    return next(iter(engines))
 
 
 def fleet_provenance(report):

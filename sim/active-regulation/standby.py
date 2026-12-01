@@ -52,46 +52,40 @@ import shutil
 import sys
 import tempfile
 from hashlib import sha256
-from itertools import product
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 sys.path.insert(0, str(HERE))
 import screen
-from screen import (
-    MIM,
-    MODEL_SHA,
-    MOS,
-    ORIGINAL,
-    REGULATORS,
-    TEMPS,
-    VINS,
-    Point,
-    replace_once,
-)
+from screen import MODEL_SHA, ORIGINAL, REGULATORS, replace_once
 
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "topology-compare"))
-from compare import BAND, S6, SENTINELS, STARTUP_MAX_S, stress
+from compare import BAND, S6, STARTUP_MAX_S, stress
 from harness.ngspice_screen import (
-    NGSPICE_LIB,
-    PDK_VARIANT,
-    archive_unit_log,
+    FLEET_MODELS,
+    SENTINEL_POINTS,
+    Point,
+    VINS,
+    collect_unit_provenance,
+    corner_header,
     fleet_environment,
     load_deck_report,
     pdk_pin,
     read_measurements,
+    render_deck_request,
     run_spice,
+    s9_points,
+    single_fleet_engine,
     verify_pdk,
-    write_deck_request,
 )
 from harness.terminal_stress import TerminalPairs, inventory, voltage
 
 RECORDS = HERE / "records"
 OUTPUT = RECORDS / "standby.json"
 LOGS = RECORDS / "standby-logs"
-MODELS = f"$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}"
+MODELS = FLEET_MODELS
 
 #: Stimulus (us): EN rises into a discharged reservoir, falls from enabled idle, rises again.
 ENABLE_A, DISABLE, ENABLE_B, END = 1.0, 11.0, 41.0, 51.0
@@ -103,7 +97,6 @@ WARM = (ENABLE_B - 10, ENABLE_B)
 RECOVERY_PROBES_US = (1.0, 5.0, STARTUP_MAX_S * 1e6)
 STEP_NS = 0.2
 REFINED_NS = 0.1
-SENTINEL_POINTS = {name: Point(*values) for name, values in SENTINELS.items()}
 NOMINAL = SENTINEL_POINTS["nominal"]
 UNIT_TIMEOUT_S = 3000
 JOB_TIMEOUT_S = 3400
@@ -190,32 +183,19 @@ def gated():
 
 
 def header(point, models, regulators):
+    params = (f"input_v={point.vin}", f"driver_v={point.vin}", "wire_c=5f", "delay_side=8u")
     return "\n".join(
-        [
-            "EN-gated GF180D charge pump: standby and recovery",
-            f'.include "{models}/design.ngspice"',
-            *(
-                f'.lib "{models}/sm141064.ngspice" {section}'
-                for section in (point.mos, "mimcap_" + point.mim, "res_" + point.res, "bjt_" + point.bjt)
-            ),
-            f".temp {point.temp}",
-            f".param input_v={point.vin} driver_v={point.vin} wire_c=5f delay_side=8u",
-            ".options method=gear maxord=2",
-            regulators,
-        ]
+        [*corner_header("EN-gated GF180D charge pump: standby and recovery", point, models, params=params), regulators]
     )
 
 
 def points():
-    """All 135 S9 corners in the order of ``cold_start.py --full``."""
-    for mos, mim, temp, vin in product(MOS, MIM, TEMPS, VINS):
-        passive = mos if mos in ("ff", "ss") else "typical"
-        yield Point(mos, mim, passive, passive, temp, vin)
+    """All 135 S9 corners, the order of ``cold_start.py --full``."""
+    return s9_points()
 
 
 def slug(point, step_ns=STEP_NS):
-    tail = point.key().replace("/", "_")
-    return tail if step_ns == STEP_NS else f"{tail}_{step_ns}ns"
+    return point.slug() if step_ns == STEP_NS else point.slug(f"{step_ns}ns")
 
 
 def measurements(point):
@@ -346,14 +326,9 @@ def plan():
 
 def render(destination, skip=None):
     """Write the deck list into ``destination``; ``skip`` names unit ids an earlier run already passed."""
-    try:
-        verify_pdk(MODEL_SHA)
-    except RuntimeError as exc:
-        raise SystemExit(str(exc))
     units = [u for u in plan() if u["id"] not in (skip or set())]
-    request = write_deck_request(destination, units, timeout_s=UNIT_TIMEOUT_S, job_timeout_s=JOB_TIMEOUT_S,
-                                 max_concurrent_jobs=MAX_CONCURRENT_JOBS)
-    return request
+    return render_deck_request(destination, units, timeout_s=UNIT_TIMEOUT_S, job_timeout_s=JOB_TIMEOUT_S,
+                               max_concurrent_jobs=MAX_CONCURRENT_JOBS)
 
 
 def passed(run_dir):
@@ -367,14 +342,8 @@ def passed(run_dir):
         u = planned[ran["id"]]
         if ran["status"] != "pass":
             continue
-        log = archive_unit_log(base, ran, LOGS)
-        row = u["parse"](base / ran["id"], log.decode())
-        try:
-            engine = int(ran.get("engine_version"))
-        except (TypeError, ValueError):
-            raise SystemExit(f"{ran['id']}: unrecognised engine version {ran.get('engine_version')!r}")
-        rows[ran["id"]] = (row, {"deck_sha256": sha256(u["text"].encode()).hexdigest(),
-                                 "log_sha256": sha256(log).hexdigest(), "fleet_engine_version": engine})
+        log, provenance = collect_unit_provenance(base, ran, u["text"], LOGS)
+        rows[ran["id"]] = (u["parse"](base / ran["id"], log.decode()), provenance)
     return rows, report
 
 
@@ -382,12 +351,13 @@ def collect(run_dirs, output=OUTPUT):
     """Turn one or more deck-list runs (later runs retry what earlier ones could not place) into the record."""
     run_dirs = [run_dirs] if isinstance(run_dirs, (str, Path)) else list(run_dirs)
     planned = {u["id"]: u for u in plan()}
-    collected, environment, engines = {}, None, set()
+    collected, environment, engines, runs = {}, None, set(), []
     for run_dir in run_dirs:
         rows, report = passed(run_dir)
         if environment is None:
             environment = fleet_environment(report, MODEL_SHA, pdk_revision=pdk_pin())
         collected.update(rows)
+        runs.append((str(Path(run_dir)), report))
     if sorted(collected) != sorted(planned):
         missing = sorted(set(planned) - set(collected))
         raise SystemExit(f"{len(missing)} units did not pass in any run, e.g. {missing[:4]}")
@@ -396,8 +366,7 @@ def collect(run_dirs, output=OUTPUT):
         row.update(provenance)
         engines.add(provenance["fleet_engine_version"])
         (rows if planned[uid]["step_ns"] == STEP_NS else refined).append(row)
-    if len(engines) != 1:
-        raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")
+    engine = single_fleet_engine(engines)
     by_point = {row["point"]: row for row in rows}
     if len(by_point) != 135 or len(rows) != 135:
         raise SystemExit(f"expected 135 grid rows, found {len(rows)}")
@@ -405,7 +374,7 @@ def collect(run_dirs, output=OUTPUT):
     refined = {row["point"]: row for row in refined}
     regulators, circuit = gated()
     document = {
-        "ngspice": engines.pop(),
+        "ngspice": engine,
         "model_sha256": MODEL_SHA,
         "core_sha256": sha256(ORIGINAL.read_bytes()).hexdigest(),
         "regulator_sha256": sha256(REGULATORS.read_bytes()).hexdigest(),
@@ -422,8 +391,8 @@ def collect(run_dirs, output=OUTPUT):
         "s6_bounds_v": S6,
         "s6_exceedances_listed_in_spec_0001": [list(e) for e in PREEXISTING],
         "order": "MOS/MIM/resistor/bipolar/temperature/input",
-        "runs": [{"report": str(Path(r)), "passed": sum(1 for u in load_deck_report(Path(r))["units"] if u["status"] == "pass"),
-                  "units": len(load_deck_report(Path(r))["units"])} for r in run_dirs],
+        "runs": [{"report": name, "passed": sum(1 for u in report["units"] if u["status"] == "pass"),
+                  "units": len(report["units"])} for name, report in runs],
         "environment": environment,
         "area_delta": area_delta(),
         "summary": summary(ordered),
