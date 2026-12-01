@@ -103,6 +103,38 @@ class Check(unittest.TestCase):
         )
 
 
+class StripPins(unittest.TestCase):
+    """strip_pins(): the key-shape half of validate_pins, shared with a sibling pin file (#168)."""
+
+    def test_returns_the_pins_without_commentary_keys(self):
+        pins = {"pdk_version": "open_pdks x", "_comment": ["why"], "_": 1}
+        self.assertEqual(toolchain.strip_pins(pins, "pins", toolchain.PIN_KEYS), {"pdk_version": "open_pdks x"})
+
+    def test_non_object_and_non_string_keys_are_refused(self):
+        for pins, needle in (([45], "pins must contain a JSON object"), ({1: "x"}, "pins: pin key 1 must be a string")):
+            with self.subTest(pins=pins), self.assertRaisesRegex(toolchain.PinsError, needle):
+                toolchain.strip_pins(pins, "pins", toolchain.PIN_KEYS)
+
+    def test_unknown_key_is_refused_naming_the_allowed_keys(self):
+        with self.assertRaisesRegex(toolchain.PinsError, "unknown pin key 'ngspice'.*expected one of pdk_version, "
+                                                         "ngspice_min_major, python_min"):
+            toolchain.strip_pins({"ngspice": 45}, "pins", toolchain.PIN_KEYS)
+
+    def test_the_keys_argument_decides_what_is_known(self):
+        """A sibling pin file reuses the skeleton with its own key set rather than a copy of it."""
+        layout_keys = ("klt_version", "drc_deck_hash")
+        self.assertEqual(toolchain.strip_pins({"klt_version": "0.9.2", "_comment": []}, "layout", layout_keys),
+                         {"klt_version": "0.9.2"})
+        with self.assertRaisesRegex(toolchain.PinsError, "layout: unknown pin key 'pdk_version'"):
+            toolchain.strip_pins({"pdk_version": "open_pdks x"}, "layout", layout_keys)
+
+    def test_validate_pins_is_strip_pins_plus_the_field_checks(self):
+        pins = {"pdk_version": "open_pdks x", "_comment": []}
+        self.assertEqual(toolchain.validate_pins(pins), toolchain.strip_pins(pins, "pins", toolchain.PIN_KEYS))
+        with self.assertRaisesRegex(toolchain.PinsError, "must contain a JSON object"):
+            toolchain.validate_pins([45])
+
+
 class PinFile(unittest.TestCase):
     """load_pins(): absent or comment-only is unpinned (reported, never a pass); malformed is fatal."""
 
@@ -133,6 +165,70 @@ class PinFile(unittest.TestCase):
                 with self.assertRaises(toolchain.PinsError) as caught:
                     self.load(tmp, text)
                 self.assertIn(toolchain.PINS_FILENAME, str(caught.exception))
+
+    def test_unreadable_pin_file_is_a_pins_error_naming_the_file(self):
+        """The OSError arm a sibling pin file (layout/toolchain.json) inherits through the shared loader (#168)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / toolchain.PINS_FILENAME
+            path.write_text('{"pdk_version": "open_pdks x"}')
+            path.chmod(0o000)
+            with self.assertRaisesRegex(toolchain.PinsError, f"{path} cannot be read"):
+                toolchain.load_pins(Path(tmp))
+
+    def test_validate_hook_lets_a_sibling_pin_file_reuse_the_loader(self):
+        """#168: another pin file loads through the same reader with its own key set and field checks."""
+        calls = []
+
+        def validate(pins, source="pins"):
+            calls.append((pins, source))
+            return toolchain.strip_pins(pins, source, ("klt_version",))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / toolchain.PINS_FILENAME
+            path.write_text('{"klt_version": "0.9.2", "_comment": ["why"]}')
+            self.assertEqual(toolchain.load_pins(Path(tmp), validate=validate), {"klt_version": "0.9.2"})
+            self.assertEqual(calls, [({"klt_version": "0.9.2", "_comment": ["why"]}, str(path))])
+            with self.assertRaisesRegex(toolchain.PinsError, "unknown pin key 'klt_version'"):
+                toolchain.load_pins(Path(tmp))
+
+    def test_validate_hook_sees_neither_an_absent_nor_a_malformed_file(self):
+        def validate(pins, source="pins"):
+            self.fail("an absent or malformed file is settled before any validator runs")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(toolchain.load_pins(Path(tmp), validate=validate), {})
+            (Path(tmp) / toolchain.PINS_FILENAME).write_text("{")
+            with self.assertRaisesRegex(toolchain.PinsError, "is not valid JSON"):
+                toolchain.load_pins(Path(tmp), validate=validate)
+
+    def test_validate_hook_errors_pass_through_as_the_default_ones_do(self):
+        def validate(pins, source="pins"):
+            raise toolchain.PinsError(f"{source}: refused by the hook")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / toolchain.PINS_FILENAME
+            path.write_text('{"pdk_version": "open_pdks x"}')
+            with self.assertRaisesRegex(toolchain.PinsError, f"{path}: refused by the hook"):
+                toolchain.load_pins(Path(tmp), validate=validate)
+
+
+class VersionTuple(unittest.TestCase):
+    """version_tuple(): the one dotted-version parser, shared with the layout pin instead of a second copy (#168)."""
+
+    def test_dotted_versions_parse_to_int_tuples(self):
+        for text, expected in (("3", (3,)), ("3.12", (3, 12)), ("0.30.14", (0, 30, 14)), (46, (46,))):
+            with self.subTest(text=text):
+                self.assertEqual(toolchain.version_tuple(text), expected)
+
+    def test_suffixes_do_not_raise_where_the_layout_copy_did(self):
+        """Layout only ever passes _DOTTED strings, so sharing this parser changes nothing there; the
+        pre-existing semantics (every digit of a chunk, not just its leading run) are pinned here regardless."""
+        for text, expected in (("3.12.0rc1", (3, 12, 1)), ("0.30.14.dev5", (0, 30, 14, 5))):
+            with self.subTest(text=text):
+                self.assertEqual(toolchain.version_tuple(text), expected)
+
+    def test_the_private_name_is_kept_as_an_alias(self):
+        self.assertIs(toolchain._version_tuple, toolchain.version_tuple)
 
 
 class RepoPins(unittest.TestCase):
