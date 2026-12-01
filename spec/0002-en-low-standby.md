@@ -118,6 +118,10 @@ enabled idle current, is the shutdown maximum that review cited for comparable r
 charge pumps, and is a reference, not the basis. The enabled half is `1.49e+04` larger. By the host: the program path needs no retained output, so nothing in the host
 requires standby current. S10 and the enabled half of S11 stay reported.
 
+The row rests on a circuit that fails S6, including exceedances the cut itself adds
+(`3.697 V` on `xhdr.xt`, `67 mV` over the bound) and deepens (§7). Proposing the row does
+not relax S6.
+
 ## 6. Area against the minimum demo-size plan (#86)
 
 By the first-order model of [`run3-demo-variant.md`](run3-demo-variant.md) (35 % active
@@ -138,17 +142,23 @@ them into the ones 0001's S6 row already lists for the candidate and the rest.
   `6 V` NMOS (`0.75006–0.97838 V` in all 135 corners) and on the shunt error amplifier's
   `3.3 V` devices at `3.63 V` input. Both classes persist here: `xn1.xm`/`xn2.xm` forward bias
   in `114` of 135 corners (peak `0.723 V`), the shunt amplifier above
-  `3.63 V` in `45` corners (peak `3.78 V`, where 0001 recorded `3.64875 V`: the gated rail
-  rings `0.15 V` above `VIN` when the header turns on, and the shunt amplifier's `|Vds|`
-  follows it).
-- The new transients add instances in the same two classes and add none outside them: the
-  pump, NAND and ring `6 V` PMOS see forward drain-body bias up to `0.95 V`
-  (`xp1.xm`), the clock-driver `3.3 V` NMOS up to `0.63 V`, and at the
-  `3.63 V` input the cut's own devices ring up to `3.7 V` (`xhdr.xt`),
-  `67 mV` over the bound, as the pre-existing `3.3 V` devices already do
-  (`3.64875 V` in 0001). `121` of 135 corners carry no exceedance beyond
-  those two classes. The candidate still fails S6; this record neither claims nor depends
-  on an S6 pass.
+  `3.63 V` in `45` corners (peak `3.78 V` on `xsh.xerr.xp2.xt`, where 0001 recorded
+  `3.64875 V`). The gated rail's excursion above its 0001 value is a `131 mV` worsening
+  caused by this circuit. The record does not measure the mechanism (the deck records only
+  window averages of `v(vbg)`, no minimum or maximum), so this record does not state one;
+  it is tracked as follow-up work (§8).
+- The new transients also surface classes outside 0001's four pinned signatures. The
+  record counts `59` exceedance classes, `55` of them outside those four, and **every one
+  of the 135 corners carries at least one of the 55** (`s6_corners_without_unlisted_exceedance`
+  is `0`). They include the pump, NAND and ring `6 V` PMOS forward drain-body bias up to
+  `0.95 V` (`xp1.xm` in 135 of 135 corners, `xp2.xm` `0.874 V`, `xring2.xp.xm` in 122), which
+  0001's row, as pinned here, does not list (it lists the `6 V` NMOS `xn1`/`xn2`), and the
+  clock-driver `3.3 V` NMOS forward bias up to `0.63 V` (`xcompout.xn`, 118 corners).
+- The cut itself overstresses devices. At the `3.63 V` input its own devices reach
+  `3.697 V` (`xhdr.xt`, 39 corners; `xdrv.xsw.xt` `|Vds|` `3.693 V`, 45 corners), `67 mV`
+  over the `3.63 V` bound. A topology that meets its target by exceeding a rating is a
+  failing result: the S11 standby row rests on a circuit that fails S6, and this record
+  neither claims nor depends on an S6 pass.
 - Halved step: the five sentinel corners re-run at `0.1 ns` on the same engine move the
   largest S6 ratio by at most `0.0039`, the VOUT peak by at most `0.23 mV` and
   the standby current by at most `0.0361 nA` (record `convergence` block).
@@ -156,7 +166,9 @@ them into the ones 0001's S6 row already lists for the candidate and the rest.
 ## 8. Not verified here
 
 Silicon leakage at `125 °C` is a model; the `2 µA` bound is proposed against the pinned
-models and should be re-read on the first diced slot. The cut is not yet in
+models and should be re-read on the first diced slot. Ring and undershoot containment on the gated rail, the `v(vbg)` minimum/maximum
+measurement that would settle the excursion mechanism, and the S6 exceedances above are
+unresolved and tracked as a separate follow-up issue (#155). The cut is not yet in
 `design/generate_netlist.py` or the layout (§2). Enabled idle is read before the driver-rail
 loop settles at corners near dropout (§4). The slowest recovery is `9.4 µs` against the
 `10 µs` S4 bound (§4); a thinner sequencing RC was not re-run. Recoveries entering between

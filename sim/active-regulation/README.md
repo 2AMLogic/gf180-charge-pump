@@ -159,9 +159,12 @@ restart and the restart from the EN-low reservoir; VOUT peaks at **5.396 V** at 
 whole transient. The output is discharged, not retained, with EN low: the shunt divider and
 the flying banks take it from 5.01 V to 0.61–1.27 V in 30 µs.
 
-The candidate still fails S6 (forward body-junction bias on the pump, NAND and ring 6 V
-PMOS up to 0.950 V, and 3.3 V devices up to 3.76 V at the 3.63 V input, the classes 0001
-already records); the cut's own devices reach 3.651 V at that input, 21 mV over. The 2.97 V
+The candidate still fails S6. Forward body-junction bias on the pump, NAND and ring 6 V
+PMOS reaches 0.950 V (`xp1.xm`, all 135 corners), a class this screen surfaces beyond the
+ones 0001's pinned S6 row lists; 3.3 V devices reach 3.78 V at the 3.63 V input
+(`xsh.xerr.xp2.xt`, 3.64875 V in 0001). The cut's own devices reach 3.697 V at that input
+(`xhdr.xt`), 67 mV over the bound. All 135 corners carry at least one exceedance outside
+0001's four signatures. The 2.97 V
 enabled idle readings are taken before the driver rail has settled at dropout and are lower
 bounds. Reproduce on the batch fleet:
 
