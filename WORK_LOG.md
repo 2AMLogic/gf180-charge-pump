@@ -8,6 +8,10 @@ _None yet._
 
 ## Entries
 
+### 2026-12-01
+
+- **Issue #72** (closed): Resync installed Loom scripts: config-resolver argv bug breaks create-pr.sh
+
 ### 2026-11-30
 
 - **Issue #146** (closed): Lint markdown tables for unescaped pipes (bounds silently dropped at render)
