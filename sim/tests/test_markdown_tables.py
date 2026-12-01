@@ -107,7 +107,7 @@ def scan(text):
     quote = False
 
     def place(raw):
-        """Advance the block context by one line; return (text, nesting, lazy), or None for a skipped line."""
+        """Advance the block context by one line; return (text, nesting, lazy, column), or None for a skipped line."""
         nonlocal fence, in_comment, empty_item, paragraph, next_id, quote
 
         def push(column):
@@ -145,19 +145,23 @@ def scan(text):
                 empty_item = False
             return None
         indent = len(raw) - len(raw.lstrip())
+        parent = max((column for column in items if column <= indent), default=0)
         if quote:
-            rel = raw[items[-1]:] if items and indent >= items[-1] else raw.lstrip()
+            rel = raw[parent:]
             if not (FENCE.match(rel) or BLOCK_START.match(rel) or THEMATIC_BREAK.match(rel)):
                 return None
         if items and indent < items[-1] and paragraph:
-            parent = max((column for column in items if column <= indent), default=0)
             rel = raw[parent:]
             if not (FENCE.match(rel) or BLOCK_START.match(rel) or THEMATIC_BREAK.match(rel)):
-                return raw.lstrip(), nesting(), True, indent
+                return raw.lstrip(), nesting(), True, indent - parent
         while items and indent < items[-1]:
             pop()
         empty_item = False
         line = raw[items[-1]:] if items else raw
+        if THEMATIC_BREAK.match(line):
+            quote = False
+            paragraph = False
+            return None
         marker = LIST_MARKER.match(line)
         if marker:
             end = (items[-1] if items else 0) + marker.end(1)
@@ -430,10 +434,44 @@ class Scan(unittest.TestCase):
         ):
             self.assertEqual(scan(text), [], text)
 
-    def test_under_indented_line_after_the_item_paragraph_closes_closes_the_item(self):
+    def test_under_indented_line_after_the_item_paragraph_closes_the_item(self):
         for text in (
             "- item\n\n | a | b |\n | --- | --- |\n | c | d | e |\n",
             "- item\n  # h\n | a | b |\n  | --- | --- |\n  | c | d | e |\n",
+        ):
+            self.assertEqual(scan(text), [(5, 3, 2)], text)
+
+    def test_lazy_header_flush_with_an_outer_item_content_column_heads_a_table(self):
+        for text, line in (
+            ("- outer\n  - inner\n  | a | b |\n    | --- | --- |\n    | c | d | e |\n", 5),
+            ("- a\n  - b\n    - c\n  | a | b |\n      | --- | --- |\n      | c | d | e |\n", 6),
+            ("- a\n  - b\n    - c\n    | a | b |\n      | --- | --- |\n      | c | d | e |\n", 6),
+        ):
+            self.assertEqual(scan(text), [(line, 3, 2)], text)
+
+    def test_lazy_header_indented_past_the_outer_item_never_heads_a_table(self):
+        for text in (
+            "- outer\n  - inner\n   | a | b |\n    | --- | --- |\n    | c | d | e |\n",
+            "  - item\n  | a | b |\n    | --- | --- |\n    | c | d | e |\n",
+        ):
+            self.assertEqual(scan(text), [], text)
+
+    def test_deeply_indented_block_starts_do_not_close_a_block_quote(self):
+        for line in ("    # not a heading", "    ---", "    ```", "    > r"):
+            text = f"> q\n{line}\n| a | b |\n| --- | --- |\n| c | d | e |\n"
+            self.assertEqual(scan(text), [], text)
+        text = "1000. item\n      > q\n    # not heading\n| a | b |\n| --- | --- |\n| c | d | e |\n"
+        self.assertEqual(scan(text), [], text)
+
+    def test_thematic_break_is_neither_a_list_marker_nor_paragraph_text(self):
+        for text in (
+            "> q\n- - -\n    | a | b |\n    | --- | --- |\n    | c | d | e |\n",
+            "- item\n- - -\n    | a | b |\n    | --- | --- |\n    | c | d | e |\n",
+        ):
+            self.assertEqual(scan(text), [], text)
+        for text in (
+            "- item\n  ---\n| a | b |\n| --- | --- |\n| c | d | e |\n",
+            "- item\n  ---\n | a | b |\n | --- | --- |\n | c | d | e |\n",
         ):
             self.assertEqual(scan(text), [(5, 3, 2)], text)
 
