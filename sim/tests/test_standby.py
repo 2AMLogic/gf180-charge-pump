@@ -63,6 +63,12 @@ class Standby(unittest.TestCase):
         worst_33 = max((v for k, v in exceed.items() if k.startswith("pfet_03v3:db:xsh.xerr.")),
                        key=lambda v: v["peak_v"])
         thin_oxide_0001 = json.loads(COMPARISON.read_text())["baseline"]["high_hot"]["thin_oxide_max_v"]
+        pump_nm = exceed["nfet_06v0:db_forward:xn1.xm"], exceed["nfet_06v0:db_forward:xn2.xm"]
+        pump_nm_corners = sum(1 for r in rows if any(e["instance"] in ("xn1.xm", "xn2.xm") and e["model"] == "nfet_06v0"
+                                                    and e["metric"] == "db_forward" for e in r["exceedances"]))
+        xhdr, xdrv = exceed["pfet_03v3:db:xhdr.xt"], exceed["pfet_03v3:ds:xdrv.xsw.xt"]
+        move = {name: max(abs(m["delta"]) for entry in report["convergence"] for m in entry["metrics"] if m["name"] == name)
+                for name in ("max_s6_ratio", "all_out_max_v", "cold_standby_a", "warm_standby_a")}
         s6_figures = (
             f"{max(v['peak_v'] for v in cut):.3f} V", f"{(max(v['peak_v'] for v in cut) - 3.63) * 1e3:.0f} mV",
             f"{worst_33['peak_v']:.2f} V", f"`{worst_33['corners']}` corners", f"{worst_33['peak_v']:.6f} V",
@@ -76,6 +82,11 @@ class Standby(unittest.TestCase):
             f"{unlisted['nfet_03v3:db_forward:xcompout.xn']['peak_v']:.2f} V",
             f"{unlisted['nfet_03v3:db_forward:xcompout.xn']['corners']} corners",
             f"0001's `{thin_oxide_0001:.5f} V`", f"`{(worst_33['peak_v'] - thin_oxide_0001) * 1e3:.0f} mV` worsening",
+            f"in `{pump_nm_corners}` of {summary['corners']} corners (peak `{max(v['peak_v'] for v in pump_nm):.3f} V`)",
+            f"`xhdr.xt`, {xhdr['corners']} corners", f"`xdrv.xsw.xt` `|Vds|` `{xdrv['peak_v']:.3f} V`, {xdrv['corners']} corners",
+            f"largest S6 ratio by at most `{move['max_s6_ratio']:.4f}`",
+            f"the VOUT peak by at most `{move['all_out_max_v'] * 1e3:.2f} mV`",
+            f"the standby current by at most `{max(move['cold_standby_a'], move['warm_standby_a']) * 1e9:.4f} nA`",
         )
         for figure in s6_figures:
             self.assertIn(figure, spec, figure)
