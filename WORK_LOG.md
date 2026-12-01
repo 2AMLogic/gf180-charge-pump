@@ -10,6 +10,13 @@ _None yet._
 
 ### 2026-12-01
 
+- **PR #160**: docs(spec): frame the 131 mV delta as class-max and pin §7 counts
+- **PR #159**: fix: model GFM lazy continuation in the markdown table lint
+- **PR #154**: fix: lint markdown tables nested inside list items
+- **PR #153**: sim(standby): measure EN-low standby and recovery of the bias-cut candidate and propose a gated S11 standby row
+- **Issue #158** (closed): Markdown table lint false-positives on GFM lazy continuation (block quotes, 1-3 space lazy headers)
+- **Issue #157** (closed): Spec 0002 §7: correct the 0001 attribution of the 3.64875 V figure, and close the one vacuous S6 prose assertion
+- **Issue #149** (closed): Markdown table lint skips tables indented inside list items (false negative)
 - **Issue #72** (closed): Resync installed Loom scripts: config-resolver argv bug breaks create-pr.sh
 
 ### 2026-11-30
