@@ -206,6 +206,13 @@ class Reference(unittest.TestCase):
         fractional = text.replace("xn1 cfa cfb vdd vss n6 w=40u fingers=10", "xn1 cfa cfb vdd vss n6 w=40u fingers=2.5")
         with self.assertRaisesRegex(generate_layout.DesignError, "m must be a positive integer"):
             run_lvs.reference_netlist(fractional)
+        # A primitive with the wrong terminal count is a DesignError, not a malformed card: the reference is rendered
+        # from generate_layout.flatten's Device tree, which counts the terminals (#176).
+        three_terminal = text.replace("xm d g s b nfet_06v0 w={w}", "xm d g s nfet_06v0 w={w}")
+        with self.assertRaisesRegex(generate_layout.DesignError, "xcore.xosc.xnand1.xm: 3 nets for the 4 terminals of nfet_06v0"):
+            run_lvs.reference_netlist(three_terminal)
+        with self.assertRaisesRegex(generate_layout.DesignError, "3 nets for the 4 terminals of nfet_06v0"):
+            run_lvs.cell_netlist(three_terminal)
 
 
 class Request(unittest.TestCase):
