@@ -49,7 +49,6 @@ read, by the shared guard layout/toolchain_pin.py.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import subprocess
@@ -102,121 +101,56 @@ class DeckDrift(RuntimeError):
     """The run did not use the pinned deck bytes."""
 
 
-def file_sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def _um(value: float) -> str:
+    """A geometry in micrometres as a plain literal: no trailing zero or point."""
+    return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
-def micro(value: float) -> str:
-    """A geometry in metres as a plain micrometre literal."""
-    return f"{round(value * 1e6, 6):.6f}".rstrip("0").rstrip(".")
-
-
-def unit_count(card: str) -> int:
-    return int(card.rsplit("m=", 1)[1]) if " m=" in card else 1
-
-
-def device_card(path: str, inst: generate_layout.Instance, given: dict, nets: list[str]) -> str:
-    kind = generate_layout.MODELS[inst.model][0]
-    joined = " ".join(nets)
+def device_card(device: generate_layout.Device, *, label=lambda net: net) -> str:
+    """``device`` as a literal-geometry card; ``label`` rewrites its path and its nets."""
+    kind = generate_layout.MODELS[device.model][0]
+    card = f"x{label(device.path)} {' '.join(label(net) for net in device.nets)} {device.model}"
     if kind == "mos":
-        return f"x{path} {joined} {inst.model} w={micro(given['w'])}u l={micro(given['l'])}u m={int(given['m'])}"
+        return f"{card} w={_um(device.width)}u l={_um(device.length)}u m={device.m}"
     if kind == "mim":
-        return (f"x{path} {joined} {inst.model} c_length={micro(given['c_length'])}u "
-                f"c_width={micro(given['c_width'])}u m={int(given['m'])}")
+        return f"{card} c_length={_um(device.length)}u c_width={_um(device.width)}u m={device.m}"
     if kind == "res":
-        return f"x{path} {joined} {inst.model} r_width={micro(given['r_width'])}u r_length={micro(given['r_length'])}u"
-    return f"x{path} {joined} {inst.model}"
+        return f"{card} r_width={_um(device.width)}u r_length={_um(device.length)}u"
+    return card
 
 
-def in_scope(lines: dict, top: str) -> set[str]:
-    """Every subcircuit reachable from ``top``."""
-    seen: set[str] = set()
-    stack = [top]
-    while stack:
-        model = stack.pop()
-        if model in seen:
-            continue
-        seen.add(model)
-        stack.extend(inst.model for inst in lines[model] if inst.model in lines)
-    return seen
-
-
-class Nets(dict):
-    """Formal net name -> actual net for one subcircuit instance; names local to it are qualified by ``prefix``."""
-
-    def __init__(self, prefix: str):
-        super().__init__()
-        self.prefix = prefix
-
-    def __missing__(self, name: str) -> str:
-        return f"{self.prefix}{name}" if self.prefix else name
-
-
-def walk_design(text: str, top: str = TOP_SUBCKT):
-    """Walk ``top`` to ``(cards, nodes, ports, undrawn)``.
-
-    ``cards`` are the literal-geometry device cards of ``top`` in netlist
-    order. ``nodes`` maps the path of every subcircuit instance below ``top``
-    to its model, the flattened nets of its ports (in port order) and the cards
-    in its subtree. ``ports`` is every subcircuit's port list.
-    """
-    lines, ports, params, undrawn = generate_layout.parse(text)
-    if top not in lines:
-        raise generate_layout.DesignError(f"no .subckt {top} in the netlist")
-    nodes: dict[str, dict] = {}
-
-    def walk(path: str, model: str, scope: dict, nets: Nets) -> list[str]:
-        scope = {**{k: generate_layout.evaluate(v, {}) for k, v in params[model].items()}, **scope}
-        cards: list[str] = []
-        for inst in lines[model]:
-            sub_path = f"{path}.{inst.name}" if path else inst.name
-            if inst.model in lines:
-                if len(inst.nets) != len(ports[inst.model]):
-                    raise generate_layout.DesignError(
-                        f"{sub_path}: {len(inst.nets)} nets for {len(ports[inst.model])} ports of {inst.model}")
-                bound = Nets(f"{sub_path}.")
-                bound.update({formal: nets[actual] for formal, actual in zip(ports[inst.model], inst.nets, strict=True)})
-                cards_below = walk(sub_path, inst.model, {k: generate_layout.evaluate(v, scope) for k, v in inst.params.items()}, bound)
-                nodes[sub_path] = {"model": inst.model, "nets": [nets[net] for net in inst.nets], "cards": cards_below}
-                cards += cards_below
-                continue
-            if inst.model in generate_layout.REFUSED_MODELS:
-                raise generate_layout.DesignError(f"{inst.model} on {sub_path} is refused: it needs a decision record (CLAUDE.md)")
-            if inst.model not in generate_layout.MODELS:
-                raise generate_layout.DesignError(f"unclassified device {inst.model} on {sub_path}")
-            given = {k: generate_layout.evaluate(v, scope) for k, v in inst.params.items()}
-            m = given.setdefault("m", 1)
-            if not float(m).is_integer() or m < 1:
-                raise generate_layout.DesignError(f"{sub_path}: m must be a positive integer, got {m}")
-            cards.append(device_card(sub_path, inst, given, [nets[net] for net in inst.nets]))
-        return cards
-
-    cards = walk("", top, {}, Nets(""))
-    return cards, nodes, ports, undrawn
+def _subnodes(node: generate_layout.Node) -> list[generate_layout.Node]:
+    """Every subcircuit below ``node``, each after the subcircuits of its own subtree."""
+    found: list[generate_layout.Node] = []
+    for sub in node.subs:
+        found.extend(_subnodes(sub))
+        found.append(sub)
+    return found
 
 
 def reference_netlist(text: str) -> tuple[str, list[str]]:
     """``.subckt charge_pump`` expanded to literal-geometry cards; also the undrawn lines it omits.
 
-    Every subcircuit of the design is walked with its parameters evaluated and
-    its formal ports bound to the nets at the call site, so a device wrapper
-    such as ``n6`` with a call-site ``w=`` becomes one card with the literal
-    width and the caller's nets; a node internal to an instance is qualified by
-    the instance's path. The assumed parasitic capacitors (``cr0``-``cr2``,
+    The design is read by ``generate_layout.flatten``, the generator's own
+    reader: every subcircuit is walked with its parameters evaluated and its
+    formal ports bound to the nets at the call site, so a device wrapper such
+    as ``n6`` with a call-site ``w=`` becomes one card with the literal width
+    and the caller's nets; a node internal to an instance is qualified by the
+    instance's path. The assumed parasitic capacitors (``cr0``-``cr2``,
     ``cpa``, ``cpb``) are not drawn devices (layout/record.json ``undrawn``) and
     are left out; the header of the written file names them.
     """
-    cards, _, ports, undrawn = walk_design(text)
-    scope = in_scope(generate_layout.parse(text)[0], TOP_SUBCKT)
+    root, devices, ports, undrawn = generate_layout.flatten(text)
+    scope = {root.model} | {node.model for node in _subnodes(root)}
     omitted = [line for sub, line in undrawn if sub in scope]
     header = [
         "* LVS reference: design/charge_pump.spice .subckt charge_pump, flattened to drawn devices.",
         "* GENERATED by layout/lvs/run_lvs.py -- DO NOT EDIT. Check with: python3 layout/lvs/run_lvs.py --check",
-        f"* {len(cards)} device cards, {sum(unit_count(card) for card in cards)} unit devices.",
+        f"* {len(devices)} device cards, {sum(device.m for device in devices)} unit devices.",
         f"* Omitted ({len(omitted)}): assumed parasitic capacitors, not drawn devices (layout/record.json undrawn):",
         *[f"*   {line}" for line in omitted],
     ]
-    body = [f".subckt {TOP_SUBCKT} {' '.join(ports[TOP_SUBCKT])}", *cards, f".ends {TOP_SUBCKT}"]
+    body = [f".subckt {TOP_SUBCKT} {' '.join(ports)}", *(device_card(device) for device in devices), f".ends {TOP_SUBCKT}"]
     return "\n".join([*header, *body]) + "\n", omitted
 
 
@@ -258,7 +192,8 @@ def cell_netlist(text: str) -> tuple[str, dict[str, dict]]:
     so the compare can assert each pin by name. The BJT cards are plain-element
     cards carrying the emitter geometry (``bjt_card``).
     """
-    _, nodes, ports, _ = walk_design(text)
+    root, devices, _, _ = generate_layout.flatten(text)
+    _, ports, _, _ = generate_layout.parse(text)
     summaries: dict[str, dict] = {}
     blocks = [
         "* LVS reference for the subcircuit cells: design/charge_pump.spice, one .subckt per subcircuit instance",
@@ -266,54 +201,42 @@ def cell_netlist(text: str) -> tuple[str, dict[str, dict]]:
         "* its devices expanded to drawn devices; bipolar cards state the emitter geometry of the PDK cell name.",
         "* GENERATED by layout/lvs/run_lvs.py -- DO NOT EDIT. Check with: python3 layout/lvs/run_lvs.py --check",
     ]
-    for path, node in nodes.items():
-        cell = generate_layout.Node(path, node["model"]).cell_name
-        cards = []
-        for card in node["cards"]:
-            tokens = card.split()
-            model = next(token for token in tokens if token in generate_layout.MODELS)
-            if generate_layout.MODELS[model][0] == "pnp":
-                cards.append(bjt_card(card))
-                continue
-            # The instance names lose their dots too: KLayout's reader would otherwise nest the device in a
-            # subcircuit per path component, away from the cell's own circuit.
-            cards.append(" ".join(generate_layout.label_of(token) if index == 0 else token if "=" in token or token in generate_layout.MODELS
-                                  else generate_layout.label_of(token) for index, token in enumerate(tokens)))
-        pins = list(dict.fromkeys(generate_layout.label_of(net) for net in node["nets"]))
-        blocks += [f".subckt {cell} {' '.join(pins)}", *cards, f".ends {cell}"]
-        summaries[cell] = {"subckt": node["model"], "path": path, "ports": list(ports[node["model"]]), "nets": node["nets"],
-                           "pins": pins, "devices": len(node["cards"]), "units": sum(unit_count(card) for card in node["cards"])}
+    for node in _subnodes(root):
+        subtree = [device for device in devices if device.path.startswith(f"{node.path}.")]
+        # The instance names lose their dots too: KLayout's reader would otherwise nest the device in a
+        # subcircuit per path component, away from the cell's own circuit.
+        cards = [bjt_card(device_card(device)) if generate_layout.MODELS[device.model][0] == "pnp"
+                 else device_card(device, label=generate_layout.label_of) for device in subtree]
+        pins = list(dict.fromkeys(generate_layout.label_of(net) for net in node.nets))
+        blocks += [f".subckt {node.cell_name} {' '.join(pins)}", *cards, f".ends {node.cell_name}"]
+        summaries[node.cell_name] = {"subckt": node.model, "path": node.path, "ports": list(ports[node.model]), "nets": list(node.nets),
+                                     "pins": pins, "devices": len(subtree), "units": sum(device.m for device in subtree)}
     return "\n".join(blocks) + "\n", summaries
+
+
+def _lvs_request(layout_top: str, reference_top: str, layout_file: str, reference_file: str) -> dict:
+    """One ``klt lvs`` compare: ``layout_top`` as the layout's top against ``reference_top`` of the reference."""
+    return {
+        "layout": {"file": layout_file, "deck": DECK, "top": layout_top, "top_cell_pins": True},
+        "reference": {
+            "netlist": reference_file,
+            "top": reference_top,
+            "form": "subckt-call",
+            "deck": DECK,
+            "device_map": DEVICE_MAP,
+        },
+        "options": {"flatten_layout": True, "anchor_top_level_pins": True, "strict_top_level_pin_count": True},
+    }
 
 
 def cell_request(cell: str, layout_file: str = "../charge_pump.gds", reference_file: str = "cells.spice") -> dict:
     """The ``klt lvs`` request of one subcircuit cell: the cell as layout top against its ``.subckt``."""
-    return {
-        "layout": {"file": layout_file, "deck": DECK, "top": cell, "top_cell_pins": True},
-        "reference": {
-            "netlist": reference_file,
-            "top": cell,
-            "form": "subckt-call",
-            "deck": DECK,
-            "device_map": DEVICE_MAP,
-        },
-        "options": {"flatten_layout": True, "anchor_top_level_pins": True, "strict_top_level_pin_count": True},
-    }
+    return _lvs_request(cell, cell, layout_file, reference_file)
 
 
 def canonical_request(layout_file: str = "../charge_pump.gds", reference_file: str = "reference.spice") -> dict:
     """The klt lvs request; paths are relative to the request file's own directory."""
-    return {
-        "layout": {"file": layout_file, "deck": DECK, "top": TOP_CELL, "top_cell_pins": True},
-        "reference": {
-            "netlist": reference_file,
-            "top": TOP_SUBCKT,
-            "form": "subckt-call",
-            "deck": DECK,
-            "device_map": DEVICE_MAP,
-        },
-        "options": {"flatten_layout": True, "anchor_top_level_pins": True, "strict_top_level_pin_count": True},
-    }
+    return _lvs_request(TOP_CELL, TOP_SUBCKT, layout_file, reference_file)
 
 
 def fresh_files() -> dict[Path, bytes]:
@@ -422,8 +345,8 @@ def render_cells(summaries: dict[str, dict], reports: dict[str, dict], smallest:
         "schema_version": 1,
         "kind": "gf180-charge-pump-cell-lvs",
         "issue": 116,
-        "layout": {"path": STREAM.relative_to(ROOT).as_posix(), "sha256": file_sha256(STREAM), "top": "one subcircuit cell per compare"},
-        "reference": {"path": CELL_REFERENCE.relative_to(ROOT).as_posix(), "sha256": file_sha256(CELL_REFERENCE),
+        "layout": {"path": STREAM.relative_to(ROOT).as_posix(), "sha256": generate_layout.file_sha256(STREAM), "top": "one subcircuit cell per compare"},
+        "reference": {"path": CELL_REFERENCE.relative_to(ROOT).as_posix(), "sha256": generate_layout.file_sha256(CELL_REFERENCE),
                       "form": "subckt-call", "top": "the cell's own .subckt, named like the cell"},
         "deck": {"name": DECK, "content_hash": DECK_HASH},
         "options": {"flatten_layout": True, "anchor_top_level_pins": True, "strict_top_level_pin_count": True},
@@ -467,7 +390,7 @@ def write_cells(klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
     except DeckDrift as exc:
         print(exc, file=sys.stderr)
         return EXIT_DRIFT
-    stream_sha, reference_sha = file_sha256(STREAM), file_sha256(CELL_REFERENCE)
+    stream_sha, reference_sha = generate_layout.file_sha256(STREAM), generate_layout.file_sha256(CELL_REFERENCE)
     problems = [f"{cell}: {problem}" for cell, report in reports.items() for problem in binding_problems(report, stream_sha, reference_sha)]
     if problems:
         print(f"{CELLS}: " + "; ".join(problems), file=sys.stderr)
@@ -495,7 +418,7 @@ def check_cells(rerun: bool, klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
         return EXIT_MISSING
     summaries = cell_netlist(NETLIST.read_text())[1]
     committed = load_report(CELLS)
-    stream_sha, reference_sha = file_sha256(STREAM), file_sha256(CELL_REFERENCE)
+    stream_sha, reference_sha = generate_layout.file_sha256(STREAM), generate_layout.file_sha256(CELL_REFERENCE)
     problems = cell_binding_problems(committed, summaries, stream_sha, reference_sha)
     if problems:
         print(f"{CELLS}: " + "; ".join(problems), file=sys.stderr)
@@ -716,7 +639,7 @@ def regenerate(fresh: dict[Path, bytes]) -> int:
     except DeckDrift as exc:
         print(exc, file=sys.stderr)
         return EXIT_DRIFT
-    problems = binding_problems(report, file_sha256(STREAM), file_sha256(REFERENCE))
+    problems = binding_problems(report, generate_layout.file_sha256(STREAM), generate_layout.file_sha256(REFERENCE))
     if problems:
         print(f"{REPORT}: " + "; ".join(problems), file=sys.stderr)
         return EXIT_DRIFT
@@ -748,7 +671,7 @@ def check(fresh: dict[Path, bytes], rerun: bool) -> int:
                 print(f"  {entry.get('field')}: expected {entry.get('expected')}, found {entry.get('actual')}", file=sys.stderr)
         return EXIT_DRIFT
     committed = load_report(REPORT)
-    problems = binding_problems(committed, file_sha256(STREAM), file_sha256(REFERENCE))
+    problems = binding_problems(committed, generate_layout.file_sha256(STREAM), generate_layout.file_sha256(REFERENCE))
     if problems:
         print(f"{REPORT}: " + "; ".join(problems), file=sys.stderr)
         return EXIT_DRIFT
