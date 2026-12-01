@@ -515,6 +515,26 @@ class ToolchainPin(unittest.TestCase):
             with self.assertRaisesRegex(toolchain_pin.PinsError, "is not valid JSON"):
                 toolchain_pin.load_pins(Path(temp))
 
+    def test_unreadable_pin_file_is_a_pins_error_not_a_traceback(self):
+        """#168: every layout/ runner catches PinsError (exit 3) and none catches OSError, so the load must wrap it."""
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "toolchain.json"
+            path.write_bytes(PINS.read_bytes())
+            path.chmod(0o000)
+            with self.assertRaisesRegex(toolchain_pin.PinsError, "cannot be read"):
+                toolchain_pin.load_pins(Path(temp))
+
+    def test_generator_cli_exits_3_on_an_unreadable_pin_file(self):
+        """#168: an unreadable layout/toolchain.json is the designed exit 3, not an uncaught traceback (exit 1)."""
+        with tempfile.TemporaryDirectory() as temp:
+            root = copy_tree(temp)
+            (root / "layout/toolchain.json").chmod(0o000)
+            result = run_generator("--check", generator=root / "layout/generate_layout.py", cwd=root)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("cannot be read", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
     def require(self, script, klayout_version="0.30.14", pins_dir=None):
         """require_pinned() against a stand-in klt; a fake klayout module stands in for the import."""
         fake = types.ModuleType("klayout")

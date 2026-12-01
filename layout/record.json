@@ -6685,7 +6685,7 @@
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
-      "sha256": "26fcc5df9f333a07fb22728dcec029a5ef53272fbbf930c1da304ba656d1b15d"
+      "sha256": "658090d2f17d3f37595feccac893c754b8bffdbb9ff4cc7cce7f1b40c2f5e00b"
     },
     "layout_toolchain": {
       "path": "layout/toolchain.json",
