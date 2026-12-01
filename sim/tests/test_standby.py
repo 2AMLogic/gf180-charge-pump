@@ -13,6 +13,7 @@ from unittest.mock import patch
 ACTIVE = Path(__file__).resolve().parents[1] / "active-regulation"
 RECORD = ACTIVE / "records" / "standby.json"
 LOGS = ACTIVE / "records" / "standby-logs"
+COMPARISON = ACTIVE.parent / "topology-compare/records/comparison.json"
 PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version"}
 GATED_RAILS = {"vbg", "bgref", "bgdrv", "bgsh"}
 
@@ -61,6 +62,7 @@ class Standby(unittest.TestCase):
         cut = [v for k, v in exceed.items() if k.split(":")[2].startswith(("xhdr.", "xdrv.xsw."))]
         worst_33 = max((v for k, v in exceed.items() if k.startswith("pfet_03v3:db:xsh.xerr.")),
                        key=lambda v: v["peak_v"])
+        thin_oxide_0001 = json.loads(COMPARISON.read_text())["baseline"]["high_hot"]["thin_oxide_max_v"]
         s6_figures = (
             f"{max(v['peak_v'] for v in cut):.3f} V", f"{(max(v['peak_v'] for v in cut) - 3.63) * 1e3:.0f} mV",
             f"{worst_33['peak_v']:.2f} V", f"`{worst_33['corners']}` corners", f"{worst_33['peak_v']:.6f} V",
@@ -73,10 +75,11 @@ class Standby(unittest.TestCase):
             f"`xring2.xp.xm` in {unlisted['pfet_06v0:db_forward:xring2.xp.xm']['corners']}",
             f"{unlisted['nfet_03v3:db_forward:xcompout.xn']['peak_v']:.2f} V",
             f"{unlisted['nfet_03v3:db_forward:xcompout.xn']['corners']} corners",
+            f"0001's `{thin_oxide_0001:.5f} V`", f"`{(worst_33['peak_v'] - thin_oxide_0001) * 1e3:.0f} mV` worsening",
         )
         for figure in s6_figures:
             self.assertIn(figure, spec, figure)
-        for figure in s6_figures[:3]:
+        for figure in (*s6_figures[:3], f"0001's {thin_oxide_0001:.5f} V class maximum"):
             self.assertIn(figure, readme, figure)
         for stale in ("`121` of 135", "3.651 V", "3.76 V", "xp2.xt`, 3.64875 V in 0001"):
             self.assertNotIn(stale, spec + readme, stale)
