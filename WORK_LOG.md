@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-01
 
+- **PR #177**: refactor(lvs): render the LVS references from generate_layout.flatten instead of a private walker
+- **Issue #176** (closed): Consolidate duplicated netlist flattener in layout/lvs/run_lvs.py onto generate_layout.flatten
 - **PR #172**: fix(layout): hash the pin gate's harness modules in record inputs
 - **Issue #171** (closed): layout/record.json inputs do not hash sim/harness/toolchain.py, which now gates the layout lane
 - **PR #170**: refactor(toolchain): import the pin-file skeleton in layout/toolchain_pin from harness.toolchain
