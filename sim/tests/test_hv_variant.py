@@ -2,6 +2,7 @@
 
 import gzip
 import hashlib
+import importlib.util
 import json
 import re
 import runpy
@@ -15,8 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(SIM))
-sys.path.insert(0, str(SIM / "hv-variant"))
-import compare
+_COMPARE_SPEC = importlib.util.spec_from_file_location("hv_compare", SIM / "hv-variant/compare.py")
+compare = importlib.util.module_from_spec(_COMPARE_SPEC)
+sys.modules[_COMPARE_SPEC.name] = compare
+_COMPARE_SPEC.loader.exec_module(compare)
 from harness import pdk
 from harness.simgate import requires_sim
 from harness.strict_json import no_duplicate_keys
