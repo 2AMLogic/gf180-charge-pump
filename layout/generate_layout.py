@@ -975,6 +975,9 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
         "layer_map": layers,
         "undrawn": [{"subckt": sub, "line": line} for sub, line in undrawn],
         "inputs": {
+            # The stream's inputs plus every file the pin gate executes: toolchain_pin.py imports
+            # harness.toolchain, which imports harness.strict_json, so the next import added to that
+            # gate is a visible omission here until it has an entry too (#171).
             name: {"path": path.relative_to(ROOT).as_posix(), "sha256": file_sha256(path)}
             for name, path in (
                 ("design_netlist", NETLIST),
@@ -982,6 +985,8 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
                 ("layout_generator", HERE / "generate_layout.py"),
                 ("toolchain_pin", HERE / "toolchain_pin.py"),
                 ("layout_toolchain", HERE / "toolchain.json"),
+                ("harness_toolchain", ROOT / "sim/harness/toolchain.py"),
+                ("harness_strict_json", ROOT / "sim/harness/strict_json.py"),
             )
         },
         "environment": {

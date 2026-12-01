@@ -6681,7 +6681,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "fbf1bdfe5a8e2a5b73920346b5cfcb228c03ffe75bfa2ad3cc12ce92b094bebd"
+      "sha256": "1867fd6cbf897cfb2b94f425d352625a244c2c887d7926aee837a0c6538b20c8"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
@@ -6690,6 +6690,14 @@
     "layout_toolchain": {
       "path": "layout/toolchain.json",
       "sha256": "3439722053bb9d655fc5eef2df69a4e0ec0c93a89b8ba65b0950b8c2a8fea95b"
+    },
+    "harness_toolchain": {
+      "path": "sim/harness/toolchain.py",
+      "sha256": "9761287a730c4622505bad3c1871a9e9d83e8446a8cc3f72090d3493390c9de7"
+    },
+    "harness_strict_json": {
+      "path": "sim/harness/strict_json.py",
+      "sha256": "ab79a0d94ab1f107be72384eb3e55add6dea996cc5a7c7b162985945af13c176"
     }
   },
   "environment": {
