@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T11:11:34Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T18:40:03Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -24,8 +24,8 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 `loom:important`; taken before unlabelled work.
 
+- **#115**: Draw well taps, guard rings and supply rails in the charge-pump layout generator
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
-- **#155**: Contain ring/undershoot on the gated rail of the EN-low bias cut (S6 exceedances)
 
 ## Ready
 
@@ -45,13 +45,13 @@ Issues currently being built (`loom:building`).
 
 - **#1**: Ratify the target spec
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
-- **#155**: Contain ring/undershoot on the gated rail of the EN-low bias cut (S6 exceedances)
+- **#163**: Simplify markdown table lint: drop unused GFM container modelling (~400 LOC)
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#189**: refactor(sim): drop GFM container modelling from the markdown table lint
 
 ## Approved (Awaiting Merge)
 
@@ -70,11 +70,12 @@ Issues carrying `loom:curated`.
 - **#115**: Draw well taps, guard rings and supply rails in the charge-pump layout generator *(curated)*
 - **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)* *(held)*
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
-- **#155**: Contain ring/undershoot on the gated rail of the EN-low bias cut (S6 exceedances) *(curated)*
+- **#163**: Simplify markdown table lint: drop unused GFM container modelling (~400 LOC) *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-- **#163**: Simplify markdown table lint: drop unused GFM container modelling (~400 LOC) *(hermit)* *(held)*
+- **#187**: Consolidate duplicated terminal-stress scoring into harness/terminal_stress and drop standby.py cross-experiment import *(hermit)* *(held)*
+- **#188**: Remove frozen pre-migration parser copies from sim/tests/test_ngspice_screen.py (~190 LOC) *(hermit)*
 
 ## Epics
 
@@ -90,9 +91,9 @@ _None._
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 11 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 8 |
-| Architect / Hermit proposals | 1 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
