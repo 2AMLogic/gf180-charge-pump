@@ -13,14 +13,6 @@ import single_point  # noqa: E402
 SLUGS = list(generate.BENCHES)
 
 
-def _can_simulate():
-    try:
-        pdk.find_pdk(SIM)
-    except Exception:
-        return False
-    return shutil.which("ngspice") is not None
-
-
 class Manifests(unittest.TestCase):
     def test_discovered_and_valid(self):
         for slug in SLUGS:
@@ -151,7 +143,7 @@ class StressNegativeControl(unittest.TestCase):
         text = (SIM / "load-step" / "testbench" / "netlist.spice").read_text()
         self.assertIn(f".param tstep={generate.us(generate.T_SETTLE_S)}", text)
 
-    @requires_sim(_can_simulate)
+    @requires_sim()
     def test_lowered_limit_fails_and_real_limit_passes(self):
         tb, res = single_point.run("device-stress")
         self.assertEqual(res.status, "ok", res.message)
@@ -165,7 +157,7 @@ class StressNegativeControl(unittest.TestCase):
         self.assertEqual(len(bad["failures"]), sum(x > 0.1 for x in res.measurements.values()))
         self.assertGreater(len(bad["failures"]), 0)
 
-    @requires_sim(_can_simulate)
+    @requires_sim()
     def test_overstressed_dut_fails(self):
         """A DUT run at 2x supply must violate the real 6.0 V rating."""
         tb, res = single_point.run("device-stress", vdd=7.0)
@@ -177,7 +169,7 @@ class StressNegativeControl(unittest.TestCase):
 
 
 class LoadStepVoltage(unittest.TestCase):
-    @requires_sim(_can_simulate)
+    @requires_sim()
     def test_ramp_excursions_and_endpoints_fail_their_bounds(self):
         cases = [
             ("interior", [(0.4, 5), (0.5, 4.1), (0.6, 5.9), (0.7, 5)], 4.1, 5.9),

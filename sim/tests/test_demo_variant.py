@@ -14,6 +14,7 @@ SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM))
 
 from harness import pdk  # noqa: E402
+from harness.simgate import requires_pdk  # noqa: E402
 
 ACTIVE = SIM / "active-regulation"
 REPORT = ACTIVE / "records" / "demo-variant.json"
@@ -240,11 +241,9 @@ class DemoVariant(unittest.TestCase):
             self.assertIn(ruling, self.spec)
         self.assertIn("run3-demo-variant.md", (SIM.parent / "spec" / "README.md").read_text())
 
+    @requires_pdk()
     def test_embedded_pdk_constants_agree_with_an_installed_pdk(self):
-        try:
-            install = pdk.find_pdk(SIM)
-        except (pdk.PdkNotFound, pdk.PdkConfigError):
-            return
+        install = pdk.find_pdk(SIM)
         self.assertEqual(install.variant, "gf180mcuD")
         self.assertEqual(verify_pdk(install.path), [])
 

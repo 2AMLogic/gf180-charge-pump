@@ -8,32 +8,71 @@ run that could not simulate never reports ``OK (skipped=N)``.
 from __future__ import annotations
 
 import functools
+import importlib.util
 import os
+import shutil
 import unittest
+from pathlib import Path
 
+from . import pdk
+
+SIM = Path(__file__).resolve().parent.parent
 REQUIRE_ENV = "REQUIRE_SIM"
 MESSAGE = "needs ngspice and the gf180mcu PDK"
+LAYOUT_MESSAGE = "needs klayout and klt"
+PDK_MESSAGE = "needs the gf180mcu PDK"
 
 
 def require_sim_enabled() -> bool:
     return os.environ.get(REQUIRE_ENV, "") not in ("", "0")
 
 
-def requires_sim(can_simulate):
-    """Decorator: skip when unable to simulate, or fail if REQUIRE_SIM is set.
+def can_find_pdk(sim_dir: Path = SIM) -> bool:
+    try:
+        pdk.find_pdk(sim_dir)
+    except (pdk.PdkNotFound, pdk.PdkConfigError):
+        return False
+    return True
 
-    ``can_simulate`` is a zero-argument callable evaluated at call time.
-    """
+
+def can_simulate(sim_dir: Path = SIM) -> bool:
+    return can_find_pdk(sim_dir) and shutil.which("ngspice") is not None
+
+
+def can_run_layout() -> bool:
+    return importlib.util.find_spec("klayout") is not None and shutil.which("klt") is not None
+
+
+def _requires(probe, what: str, message: str):
+    """Skip when ``probe()`` is false, or fail if REQUIRE_SIM is set."""
 
     def decorate(fn):
         @functools.wraps(fn)
         def wrapper(self, *args, **kwargs):
-            if not can_simulate():
+            if not probe():
                 if require_sim_enabled():
-                    self.fail(f"{REQUIRE_ENV} is set but the simulator is unavailable: {MESSAGE}")
-                raise unittest.SkipTest(MESSAGE)
+                    self.fail(f"{REQUIRE_ENV} is set but {what} is unavailable: {message}")
+                raise unittest.SkipTest(message)
             return fn(self, *args, **kwargs)
 
         return wrapper
 
     return decorate
+
+
+def requires_sim(can_simulate=can_simulate):
+    """Decorator: skip when unable to simulate, or fail if REQUIRE_SIM is set.
+
+    ``can_simulate`` is a zero-argument callable evaluated at call time.
+    """
+    return _requires(can_simulate, "the simulator", MESSAGE)
+
+
+def requires_layout(can_run=can_run_layout):
+    """Decorator: skip without the layout toolchain, or fail if REQUIRE_SIM is set."""
+    return _requires(can_run, "the layout toolchain", LAYOUT_MESSAGE)
+
+
+def requires_pdk(can_find=can_find_pdk):
+    """Decorator: skip without the PDK, or fail if REQUIRE_SIM is set."""
+    return _requires(can_find, "the PDK", PDK_MESSAGE)

@@ -17,7 +17,6 @@ SIM = ROOT / "sim"
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "topology-compare"))
 import compare
-from harness import pdk
 from harness.simgate import requires_sim
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import inventory
@@ -36,14 +35,6 @@ def digest(data):
 
 def record():
     return json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys)
-
-
-def _can_simulate():
-    try:
-        pdk.find_pdk(SIM)
-    except (pdk.PdkNotFound, pdk.PdkConfigError):
-        return False
-    return shutil.which("ngspice") is not None
 
 
 def run_generator(*argv, cwd=ROOT):
@@ -134,7 +125,7 @@ class NetlistInterface(unittest.TestCase):
 
 
 class SentinelSimulation(unittest.TestCase):
-    @requires_sim(_can_simulate)
+    @requires_sim()
     def test_selected_design_simulates_at_nominal(self):
         row, _ = compare.run_unit("cross_coupled-nominal", compare.SHORT_TIMELINE)
         m = row["measurements"]
@@ -157,7 +148,7 @@ class SentinelSimulation(unittest.TestCase):
         self.assertFalse(any("xsh.xerr" in e["instance"] for e in row["exceedances"]))
         self.assertLessEqual(max(v[0] for v in row["mos_v"]["03v3"].values()), compare.S6["03v3"])
 
-    @requires_sim(_can_simulate)
+    @requires_sim()
     def test_pgood_comparator_threshold_is_above_the_spec_floor(self):
         row, _ = compare.run_unit("pgood_dc-nominal")
         self.assertGreaterEqual(row["derived"]["pgood_fall_v"], compare.BAND[0])

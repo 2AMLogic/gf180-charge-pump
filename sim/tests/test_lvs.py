@@ -7,9 +7,7 @@ fail under ``REQUIRE_SIM=1`` (CI), like the simulator-gated tests.
 """
 
 import contextlib
-import functools
 import hashlib
-import importlib.util
 import io
 import json
 import re
@@ -100,27 +98,6 @@ def copy_tree(temp):
 def run_runner(*argv, root=ROOT):
     return subprocess.run([sys.executable, str(root / "layout/lvs/run_lvs.py"), *argv], cwd=root,
                           capture_output=True, text=True, check=False)
-
-
-def _can_run():
-    return importlib.util.find_spec("klayout") is not None and shutil.which("klt") is not None
-
-
-def requires_layout(can_run):
-    """Skip without the layout toolchain; fail when REQUIRE_SIM (CI) is set."""
-
-    def decorate(fn):
-        @functools.wraps(fn)
-        def wrapper(self, *args, **kwargs):
-            if not can_run():
-                if simgate.require_sim_enabled():
-                    self.fail("REQUIRE_SIM is set but the layout toolchain is unavailable: needs klayout and klt")
-                raise unittest.SkipTest("needs klayout and klt")
-            return fn(self, *args, **kwargs)
-
-        return wrapper
-
-    return decorate
 
 
 class Reference(unittest.TestCase):
@@ -434,19 +411,19 @@ class Signoff(unittest.TestCase):
         self.assertEqual(grade["build"]["git_commit"], COMMIT)
 
 class Check(unittest.TestCase):
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_passes_on_the_committed_report(self):
         result = run_runner("--check")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("current; status: mismatch", result.stdout)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_rerun_reproduces_the_committed_report(self):
         result = run_runner("--check", "--rerun")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("current and reproduced", result.stdout)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_controls_detect_each_corruption(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -483,7 +460,7 @@ class Check(unittest.TestCase):
         self.assertEqual(STREAM.read_bytes(), (ROOT / "layout/charge_pump.gds").read_bytes())
         self.assertEqual(run_lvs.fresh_files()[REFERENCE], REFERENCE.read_bytes())
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_on_a_stale_stream(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -497,7 +474,7 @@ class Check(unittest.TestCase):
             self.assertNotIn("found None", result.stderr)
             self.assertRegex(result.stderr, rf"environment\.layout_sha256: expected {prefix}[0-9a-f]+, found (?!{prefix})[0-9a-f]{{64}}")
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_on_a_stale_reference(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -507,7 +484,7 @@ class Check(unittest.TestCase):
             self.assertEqual(result.returncode, 3)
             self.assertIn("reference.spice: differs from a fresh generation", result.stderr)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_when_a_file_is_missing(self):
         for name, code in (("report.json", 2), ("reference.spice", 2), ("request.json", 2), ("cells.spice", 2), ("cells.json", 2)):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
@@ -517,7 +494,7 @@ class Check(unittest.TestCase):
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertIn(f"{name}: missing", result.stderr)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_rerun_fails_when_the_report_no_longer_matches_a_fresh_compare(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -529,7 +506,7 @@ class Check(unittest.TestCase):
             self.assertEqual(result.returncode, 3, result.stderr)
             self.assertIn("a fresh compare differs from the committed report in status", result.stderr)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_rerun_requires_check(self):
         result = run_runner("--rerun")
         self.assertEqual(result.returncode, 2)
@@ -614,19 +591,19 @@ class Cells(unittest.TestCase):
                          (["xcore_xref_xctl_m", "vss"], ["VSS", "XCORE_XREF_XCTL_M"],
                           ["xcore_xref_xctl_m", "xcore_xref_xctl_m", "vss", "vss"]))
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_passes_on_the_committed_cells(self):
         result = run_runner("--check")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"{CELLS}: current; 66 subcircuit cells, 66 match", result.stdout)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_rerun_reproduces_the_smallest_and_the_largest_cell(self):
         result = run_runner("--check", "--rerun")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("current and the smallest and largest cells reproduced; 66 subcircuit cells, 66 match", result.stdout)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_on_a_stale_cell_summary_or_report(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -657,7 +634,7 @@ class Cells(unittest.TestCase):
             self.assertEqual(result.returncode, 2, result.stderr)
             self.assertIn("cells.json: missing", result.stderr)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_when_the_stream_moved_and_the_cells_did_not(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)

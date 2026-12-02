@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import sys
 import tempfile
 import unittest
@@ -13,14 +12,6 @@ sys.path.insert(0, str(SIM))
 
 from harness import corners, pdk, pump_evidence, report, runner, testbench
 from harness.simgate import requires_sim
-
-
-def _can_simulate() -> bool:
-    try:
-        pdk.find_pdk(SIM)
-    except (pdk.PdkNotFound, pdk.PdkConfigError):
-        return False
-    return shutil.which("ngspice") is not None
 
 
 def _fake_pdk() -> pdk.Pdk:
@@ -99,7 +90,7 @@ class MimcapCornerGrid(unittest.TestCase):
 
 
 class MimcapPdkSimulation(unittest.TestCase):
-    @requires_sim(_can_simulate)
+    @requires_sim()
     def test_deck_selects_mimcap_section_and_scales_mim_corner_1p0ff(self):
         """Verify ngspice evaluates the PDK's mim_corner_1p0ff and MIM cap.
 
