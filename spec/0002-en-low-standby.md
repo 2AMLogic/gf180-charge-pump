@@ -229,8 +229,8 @@ What it contains, against the unchanged cut:
 | Device / net | Unchanged cut | With the clamps | Bound |
 |---|---|---|---|
 | `v(vbg)` minimum | -67.1 mV | -45.7 µV | 0 V |
-| `xhdr.xt` `|Vds|`/`|Vdb|` peak | `3.6971 V` in 39 corners | `3.630046 V` in 45 corners | 3.63 V |
-| `xdrv.xsw` `|Vds|` peak | `3.6925 V` in 45 corners | no exceedance (`6 V` device) | 3.63 V (6 V) |
+| `xhdr.xt` `\|Vds\|`/`\|Vdb\|` peak | `3.6971 V` in 39 corners | `3.630046 V` in 45 corners | 3.63 V |
+| `xdrv.xsw` `\|Vds\|` peak | `3.6925 V` in 45 corners | no exceedance (`6 V` device) | 3.63 V (6 V) |
 | `xsh.xerr.xp2.xt` drain-body peak | `3.7797 V` | `3.6864 V` | 3.63 V (0001: 3.64875 V) |
 
 **S6 is still failed, and the clamps move excursions rather than remove them.** The residual on `xhdr` is
