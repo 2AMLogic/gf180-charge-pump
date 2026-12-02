@@ -22,6 +22,9 @@ MANAGED = (".agents/", ".claude/", ".loom/", ".codex/")
 
 UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
 FENCE = re.compile(r"^ {0,3}(?:(`{3,})[^`]*$|(~{3,}).*$)")
+#: A fence opened on a list-item or block-quote line (``- ```text``): its closing fence
+#: is indented or quoted, so it must not be mistaken for a top-level opener.
+NESTED_FENCE = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)]|>)[ \t]+(?:(`{3,})[^`]*$|(~{3,}).*$)")
 HTML_COMMENT = re.compile(r"^ {0,3}<!--")
 ROW_ANCHOR = re.compile(r"^ {0,3}[^\s]")
 BLOCK_START = re.compile(r"^ {0,3}(?:#{1,6}\s|>|[-*+]\s|\d{1,9}[.)]\s|<(?:/?[A-Za-z]|!|\?))")
@@ -59,6 +62,11 @@ def closing_fence(marker):
     return re.compile(rf"^ {{0,3}}{re.escape(marker[0])}{{{len(marker)},}}\s*$")
 
 
+def nested_closing_fence(marker):
+    """Closing fence for a fence opened inside a list item or quote: any indent, optional ``>`` prefix."""
+    return re.compile(rf"^[ \t>]*{re.escape(marker[0])}{{{len(marker)},}}\s*$")
+
+
 def scan(text):
     """Yield (line, cells, expected) for each table row whose cell count differs from its delimiter row.
 
@@ -67,9 +75,14 @@ def scan(text):
     that differs from the delimiter row means GitHub renders no table at all.
 
     Only top-level tables are in scope: header, delimiter and body rows all start within
-    the first three columns. Tables nested in list items or block quotes are out of scope
-    and skipped, not modelled (#163): a line that begins with a list marker or ``>`` is
-    never a table row, and a line indented four spaces or more is a code block.
+    the first three columns. Nested tables are not modelled (#163). A line that begins
+    with a list marker or ``>`` is never a table row, and a line indented four spaces or
+    more is a code block, so a table whose rows all carry a list-item or quote prefix, or
+    four or more leading spaces, is skipped. An unmarked continuation line indented one
+    to three spaces is not distinguished from a top-level row and can still be linted,
+    even when GitHub renders it inside a list item. A fence opened on a list-item or
+    quote line is skipped through its closing fence, after which top-level rows are
+    checked again.
     """
     findings = []
     lines = text.replace("\r\n", "\n").split("\n")
@@ -85,6 +98,10 @@ def scan(text):
             header = None
         elif in_comment:
             in_comment = "-->" not in line
+            header = None
+        elif NESTED_FENCE.match(line):
+            nested = NESTED_FENCE.match(line)
+            fence = nested_closing_fence(nested.group(1) or nested.group(2))
             header = None
         elif FENCE.match(line):
             fence = closing_fence(FENCE.match(line).group(1) or FENCE.match(line).group(2))
@@ -236,6 +253,19 @@ class Scan(unittest.TestCase):
             "    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
         ):
             self.assertEqual(scan(text), [], text)
+
+    def test_a_fence_opened_in_a_list_item_does_not_hide_later_top_level_tables(self):
+        for opener, closer in (("- ```text", "  ```"), ("1. ~~~", "   ~~~"), ("> ```", "> ```")):
+            text = f"{opener}\n  sample\n{closer}\n\n| a | b |\n|--|--|\n|x|\n"
+            self.assertEqual(scan(text), [(7, 1, 2)], text)
+
+    def test_a_table_inside_a_list_item_fence_is_ignored(self):
+        text = "- ```md\n  | a | b |\n  | - | - |\n  | c |\n  ```\n"
+        self.assertEqual(scan(text), [])
+
+    def test_an_unmarked_indented_continuation_table_is_still_linted(self):
+        text = "- item\n\n  | a | b |\n  | - | - |\n  | c |\n"
+        self.assertEqual(scan(text), [(5, 1, 2)])
 
     def test_a_line_inside_a_fence_or_comment_is_never_a_header(self):
         for text in (
