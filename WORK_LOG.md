@@ -10,6 +10,10 @@ _None yet._
 
 ### 2026-12-02
 
+- **PR #184**: sim(standby): measure gated-rail excursions; record a clamp attempt that leaves S6 failed
+- **PR #186**: refactor(lvs): consolidate report verification and error plumbing in run_lvs.py
+- **Issue #155** (closed): Contain ring/undershoot on the gated rail of the EN-low bias cut (S6 exceedances)
+- **Issue #185** (closed): Consolidate duplicated report-verification and CLI error plumbing in layout/lvs/run_lvs.py
 - **PR #180**: refactor(sim): move the toolchain skip/fail test gates into harness/simgate
 - **Issue #179** (closed): Consolidate duplicated toolchain skip/fail test gates into sim/harness/simgate.py
 
