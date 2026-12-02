@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-02
+
+- **PR #180**: refactor(sim): move the toolchain skip/fail test gates into harness/simgate
+- **Issue #179** (closed): Consolidate duplicated toolchain skip/fail test gates into sim/harness/simgate.py
+
 ### 2026-12-01
 
 - **PR #177**: refactor(lvs): render the LVS references from generate_layout.flatten instead of a private walker
