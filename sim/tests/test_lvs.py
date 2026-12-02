@@ -1,9 +1,11 @@
 """LVS of the charge-pump stream against its design netlist: reference, request, report binding, check modes and controls (issue #56).
 
-Pure Python for the flattened reference, the request, the committed report and
-its signoff binding (nothing here skips). The check, rerun and control tests
-need the pinned ``klayout`` package and ``klt``: they skip without them and
-fail under ``REQUIRE_SIM=1`` (CI), like the simulator-gated tests.
+Pure Python for the flattened reference, the request, the committed report
+and its signoff binding, and for the runner's CLI boundary and committed-report
+pipeline against a stand-in ``klt`` (nothing here skips). The check, rerun and
+control tests against the real toolchain need the pinned ``klayout`` package
+and ``klt``: they skip without them and fail under ``REQUIRE_SIM=1`` (CI), like
+the simulator-gated tests.
 """
 
 import contextlib
@@ -17,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
@@ -645,6 +648,162 @@ class Cells(unittest.TestCase):
             result = run_runner("--check", root=root)
             self.assertEqual(result.returncode, 3, result.stderr)
             self.assertIn("klt lvs --check reports drifted", result.stderr)
+
+
+def fake_lvs_klt(folder, check_status="match", checks=(), check_exit=0, run_exit=0, deck_hash=run_lvs.DECK_HASH, mutate=None):
+    """A stand-in ``klt`` for the runner's compares: ``lvs --check`` prints a check report (``status`` and
+    ``checks`` as given) and exits ``check_exit``; ``lvs <request>`` writes to ``-o`` the committed report of
+    the request's ``layout.top`` (the whole-stream report for the top cell, else the cell's own) with
+    ``mutate[top]`` applied over it and its recorded deck hash set to ``deck_hash``, and exits ``run_exit``.
+    Every call is appended to ``calls.log`` as ``{"args": argv after klt, "top": the request's layout.top}``."""
+    script = Path(folder) / "fake_lvs_klt.py"
+    script.write_text(f'''
+import json, sys
+from pathlib import Path
+args = sys.argv[1:]
+top = None if args[1] == "--check" else json.loads(Path(args[1]).read_text())["layout"]["top"]
+with open({str(Path(folder) / "calls.log")!r}, "a") as log:
+    log.write(json.dumps({{"args": args, "top": top}}) + "\\n")
+if top is None:
+    print(json.dumps({{"status": {check_status!r}, "checks": {list(checks)!r}}}))
+    sys.exit({check_exit})
+committed = {str(LVS)!r} + ("/report.json" if top == {generate_layout.TOP_CELL!r} else "/cells/" + top + ".report.json")
+report = json.loads(Path(committed).read_text())
+report.update(json.loads({json.dumps(mutate or {})!r}).get(top, {{}}))
+report["provenance"]["deck"]["content_hash"] = {deck_hash!r}
+text = json.dumps(report, indent=2) + "\\n"
+Path(args[args.index("-o") + 1]).write_text(text)
+print(text, end="")
+sys.exit({run_exit})
+''')
+    return script
+
+
+class RunnerPlumbing(unittest.TestCase):
+    """The CLI boundary and the committed-report pipeline both checks share, against a stand-in ``klt``
+    (pure Python: nothing here skips). One handler in ``main`` turns each failure into an exit code:
+    a refused design and a compare without a verdict into 1, a drifted deck and a malformed report into 3."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.temp = Path(temp.name)
+        # The toolchain guard has its own tests (sim/tests/test_layout.py); the stand-in speaks `lvs` only.
+        guard = patch.object(run_lvs.toolchain_pin, "require_pinned", return_value=({}, {}))
+        guard.start()
+        self.addCleanup(guard.stop)
+
+    def klt(self, **knobs):
+        return (sys.executable, str(fake_lvs_klt(self.temp, **knobs)))
+
+    def calls(self):
+        """Every stand-in invocation so far, in order."""
+        log = self.temp / "calls.log"
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+    def run_main(self, *argv, klt=None):
+        """``main(argv, klt)`` with stdout and stderr captured."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = run_lvs.main(list(argv), klt=klt or self.klt())
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_refused_design_exits_1_in_every_mode(self):
+        """``--cells`` and ``--controls`` flatten the design outside the handler ``main`` used to keep around
+        ``fresh_files`` only, and surfaced the DesignError as a traceback."""
+        refused = self.temp / "charge_pump.spice"
+        refused.write_text(NETLIST.read_text().replace("xm d g s b nfet_06v0 w={w}", "xm d g s b nfet_10v0_asym w={w}"))
+        with patch.object(run_lvs, "NETLIST", refused):
+            for argv in ([], ["--check"], ["--cells"], ["--controls"]):
+                with self.subTest(argv=argv):
+                    code, out, err = self.run_main(*argv)
+                    self.assertEqual(code, 1, err)
+                    self.assertIn("nfet_10v0_asym on xcore.xosc.xnand1.xm is refused: it needs a decision record (CLAUDE.md)", err)
+                    self.assertEqual(out, "")
+        self.assertEqual(self.calls(), [])
+
+    def test_a_malformed_report_exits_3_instead_of_a_traceback(self):
+        """``load_report`` refuses a duplicate key and truncated JSON with a ValueError no handler used to catch."""
+        for name, attr, text, needle in (
+                ("report.json", "REPORT", '{"status": "match", "status": "mismatch"}', "duplicate JSON object key 'status'"),
+                ("report.json", "REPORT", '{"status": "match"', "Expecting"),
+                ("cells.json", "CELLS", '{"cells": [], "cells": []}', "duplicate JSON object key 'cells'")):
+            with self.subTest(attr=attr, text=text):
+                malformed = self.temp / name
+                malformed.write_text(text)
+                with patch.object(run_lvs, attr, malformed):
+                    code, _, err = self.run_main("--check")
+                self.assertEqual(code, 3, err)
+                self.assertIn(needle, err)
+
+    def test_a_compare_on_another_deck_exits_3(self):
+        code, _, err = self.run_main("--check", "--rerun", klt=self.klt(deck_hash="sha256:" + "0" * 64))
+        self.assertEqual(code, 3, err)
+        self.assertIn(f"the compare recorded deck {run_lvs.DECK} sha256:" + "0" * 64 + f", not the pinned {run_lvs.DECK_HASH}", err)
+
+    def test_a_compare_without_a_verdict_exits_1(self):
+        for argv, knobs, needle in ((("--check",), dict(check_exit=1), "lvs --check"),
+                                    (("--check", "--rerun"), dict(run_exit=1), "exited 1 without a report")):
+            with self.subTest(argv=argv):
+                code, _, err = self.run_main(*argv, klt=self.klt(**knobs))
+                self.assertEqual(code, 1, err)
+                self.assertIn(f"`{sys.executable}", err)
+                self.assertIn(needle, err)
+                self.assertIn("exited 1", err)
+
+    def test_check_runs_both_report_kinds_through_the_stand_in(self):
+        """``klt`` reaches every compare of the whole-stream and the cell checks: three cheap checks, and with
+        ``--rerun`` the three compares, each of its request's own top."""
+        fresh = run_lvs.fresh_files()
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(run_lvs.check(fresh, rerun=False, klt=self.klt()), 0, err.getvalue())
+        self.assertEqual(err.getvalue(), "")
+        self.assertIn(f"{REPORT}: current; status: mismatch", out.getvalue())
+        self.assertIn(f"{CELLS}: current; 66 subcircuit cells, 66 match", out.getvalue())
+        calls = self.calls()
+        self.assertEqual([call["args"][:2] for call in calls], [["lvs", "--check"]] * 3)
+        self.assertEqual([Path(call["args"][2]).name for call in calls], ["report.json", "XCORE_XDRV_XBOT.report.json", "XCORE.report.json"])
+        self.assertEqual([call["top"] for call in calls], [None] * 3)
+        (self.temp / "calls.log").unlink()
+        code, out, err = self.run_main("--check", "--rerun")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(err, "")
+        self.assertIn(f"{REPORT}: current and reproduced; status: mismatch", out)
+        self.assertIn(f"{CELLS}: current and the smallest and largest cells reproduced; 66 subcircuit cells, 66 match", out)
+        calls = self.calls()
+        self.assertEqual([call["args"][1] == "--check" for call in calls], [True, False] * 3)
+        self.assertEqual([Path(call["args"][2]).name for call in calls if call["args"][1] == "--check"],
+                         ["report.json", "XCORE_XDRV_XBOT.report.json", "XCORE.report.json"])
+        self.assertEqual([call["top"] for call in calls], [None, generate_layout.TOP_CELL, None, "XCORE_XDRV_XBOT", None, "XCORE"])
+
+    def test_check_names_each_shortfall_of_a_committed_report(self):
+        """The four steps every committed report goes through, each with its exit code and its reason on stderr."""
+        missing = self.temp / "missing.json"
+        drifted = [dict(field="environment.layout_sha256", expected="a" * 8, actual="b" * 8, match=False)]
+        cases = {
+            "missing": (dict(REPORT=missing), {}, 2, f"{missing}: missing (run python3 layout/lvs/run_lvs.py)"),
+            "cells.json missing": (dict(CELLS=missing), {}, 2, f"{missing}: missing (run python3 layout/lvs/run_lvs.py --cells)"),
+            "klt lvs --check no longer holds": ({}, dict(check_status="drifted", checks=drifted), 3,
+                                    f"{REPORT}: klt lvs --check reports drifted:\n  environment.layout_sha256: expected {'a' * 8}, found {'b' * 8}"),
+            "not bound to the stream": (dict(STREAM=NETLIST), {}, 3,
+                                    f"{REPORT}: provenance.input.content_hash does not pin the committed stream"),
+            "whole-stream compare not reproduced": ({}, dict(mutate={generate_layout.TOP_CELL: {"status": "match"}}), 3,
+                                    f"{REPORT}: a fresh compare differs from the committed report in status"),
+            "cell compare not reproduced": ({}, dict(mutate={"XCORE_XDRV_XBOT": {"status": "mismatch"}}), 3,
+                                    "XCORE_XDRV_XBOT.report.json: a fresh compare differs from the committed report in status"),
+        }
+        for name, (redirect, knobs, code, needle) in cases.items():
+            with self.subTest(name=name):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.ExitStack() as stack:
+                    stack.enter_context(contextlib.redirect_stdout(out))
+                    stack.enter_context(contextlib.redirect_stderr(err))
+                    for attr, value in redirect.items():
+                        stack.enter_context(patch.object(run_lvs, attr, value))
+                    found = run_lvs.check(run_lvs.fresh_files(), rerun=True, klt=self.klt(**knobs))
+                self.assertEqual(found, code, err.getvalue())
+                self.assertIn(needle, err.getvalue())
 
 
 if __name__ == "__main__":

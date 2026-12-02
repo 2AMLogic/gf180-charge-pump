@@ -34,12 +34,15 @@ committed request.json rather than ``klt lvs --check --rerun``, which cannot
 reconstruct ``layout.top_cell_pins`` and would report a pin-count drift that is
 not one.
 
-Exit codes: 0 written, verified, or every control behaved as predicted; 1 klt
-failed to run (no verdict) or a control did not behave as predicted; 2 a
-committed file is missing; 3 drift (a committed file differs from a fresh one,
-the recorded deck is not the pinned one, or a committed report no longer
-holds). The compare's own verdict lives in the report and never changes these
-codes: a ``mismatch`` report is current evidence, and `klt signoff` grades it.
+Exit codes: 0 written, verified, or every control behaved as predicted; 1 the
+design was refused, klt failed to run (no verdict) or a control did not behave
+as predicted; 2 a committed file is missing; 3 drift (a committed file differs
+from a fresh one, the recorded deck is not the pinned one, or a committed report
+no longer holds or is not a report). The compare's own verdict lives in the
+report and never changes these codes: a ``mismatch`` report is current
+evidence, and `klt signoff` grades it. Every mode runs under ``main``'s single
+handler: a raised ``LvsError`` or ``DesignError`` is 1, a drifted deck or pin
+and a malformed report (``ValueError``) are 3.
 
 Run under the pinned toolchain (signoff/requirements.txt and the PDK revision
 from signoff/README.md); anything else is refused with exit 3 before a file is
@@ -54,6 +57,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -249,15 +253,21 @@ def load_report(path: Path) -> dict:
     return json.loads(path.read_text(), object_pairs_hook=no_duplicate_keys)
 
 
-def klt_lvs(request: Path, output: Path, klt: tuple[str, ...] = toolchain_pin.KLT) -> dict:
-    """Run the compare and return its report. klt's exit 3 is the ``mismatch`` verdict, not a failure."""
-    argv = [*klt, "lvs", str(request), "--format", "json", "-o", str(output)]
+def _run_klt(argv: list[str], ok_codes: tuple[int, ...], *, what: str = "", output: Path | None = None) -> subprocess.CompletedProcess:
+    """``argv`` run and captured; ``LvsError`` when it cannot run, exits outside ``ok_codes``, or leaves no ``output``."""
     try:
         proc = subprocess.run(argv, text=True, capture_output=True, check=False)
     except OSError as exc:
         raise LvsError(f"`{' '.join(argv)}` could not run: {exc}") from exc
-    if proc.returncode not in (0, 3, 4) or not output.is_file():
-        raise LvsError(f"`{' '.join(argv)}` exited {proc.returncode} without a report:\n{proc.stdout}\n{proc.stderr}")
+    if proc.returncode not in ok_codes or (output is not None and not output.is_file()):
+        raise LvsError(f"`{' '.join(argv)}` exited {proc.returncode}{what}:\n{proc.stdout}\n{proc.stderr}")
+    return proc
+
+
+def klt_lvs(request: Path, output: Path, klt: tuple[str, ...] = toolchain_pin.KLT) -> dict:
+    """Run the compare and return its report. klt's exit 3 is the ``mismatch`` verdict, not a failure."""
+    argv = [*klt, "lvs", str(request), "--format", "json", "-o", str(output)]
+    _run_klt(argv, (0, 3, 4), what=" without a report", output=output)
     report = load_report(output)
     recorded = (report.get("provenance") or {}).get("deck") or {}
     if recorded.get("content_hash") != DECK_HASH:
@@ -271,12 +281,7 @@ def klt_lvs(request: Path, output: Path, klt: tuple[str, ...] = toolchain_pin.KL
 def klt_check(report: Path, klt: tuple[str, ...] = toolchain_pin.KLT) -> dict:
     """``klt lvs --check`` in cheap mode: does the committed report still hold against its inputs."""
     argv = [*klt, "lvs", "--check", str(report), "--format", "json"]
-    try:
-        proc = subprocess.run(argv, text=True, capture_output=True, check=False)
-    except OSError as exc:
-        raise LvsError(f"`{' '.join(argv)}` could not run: {exc}") from exc
-    if proc.returncode not in (0, 3):
-        raise LvsError(f"`{' '.join(argv)}` exited {proc.returncode}:\n{proc.stdout}\n{proc.stderr}")
+    proc = _run_klt(argv, (0, 3))
     try:
         return json.loads(proc.stdout)
     except ValueError as exc:
@@ -308,13 +313,17 @@ def extremes(summaries: dict[str, dict]) -> tuple[str, str]:
     return ordered[0], ordered[-1]
 
 
+def _cell_static(info: dict) -> dict:
+    """The design's own facts about a cell, keyed and ordered as cells.json states them."""
+    return {"subckt": info["subckt"], "path": info["path"], "devices": info["devices"], "units": info["units"],
+            "ports": info["ports"], "pins": info["pins"], "nets": [generate_layout.label_of(net) for net in info["nets"]]}
+
+
 def cell_summary(cell: str, info: dict, report: dict) -> dict:
     """One row of cells.json: what was compared, and the verdict-bearing fields of the cell's report."""
     seen = observed(report)
     return {
-        "cell": cell, "subckt": info["subckt"], "path": info["path"],
-        "devices": info["devices"], "units": info["units"],
-        "ports": info["ports"], "pins": info["pins"], "nets": [generate_layout.label_of(net) for net in info["nets"]],
+        "cell": cell, **_cell_static(info),
         "status": seen["status"], "counts": report["counts"], "anchored": seen["anchored"], "rejected": seen["rejected"],
         "pin_count_error": seen["pin_count_error"], "mismatch_count": report["mismatch_count"], "error_count": report["error_count"],
         "category_counts": report["category_counts"],
@@ -371,10 +380,7 @@ def cell_binding_problems(committed: dict, summaries: dict[str, dict], stream_sh
         return problems
     for row in rows:
         info = summaries[row["cell"]]
-        static = {"subckt": info["subckt"], "path": info["path"], "devices": info["devices"], "units": info["units"],
-                  "ports": info["ports"], "pins": info["pins"],
-                  "nets": [generate_layout.label_of(net) for net in info["nets"]]}
-        if any(row.get(key) != value for key, value in static.items()) or row.get("status") not in ("match", "mismatch"):
+        if any(row.get(key) != value for key, value in _cell_static(info).items()) or row.get("status") not in ("match", "mismatch"):
             problems.append(f"cells[{row['cell']}] does not describe the design's cell")
     return problems
 
@@ -382,14 +388,7 @@ def cell_binding_problems(committed: dict, summaries: dict[str, dict], stream_sh
 def write_cells(klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
     """Compare every subcircuit cell; write cells.json and the full reports of the smallest and the largest."""
     summaries = cell_netlist(NETLIST.read_text())[1]
-    try:
-        reports = compare_cells(summaries, klt=klt)
-    except LvsError as exc:
-        print(exc, file=sys.stderr)
-        return EXIT_FAILED
-    except DeckDrift as exc:
-        print(exc, file=sys.stderr)
-        return EXIT_DRIFT
+    reports = compare_cells(summaries, klt=klt)
     stream_sha, reference_sha = generate_layout.file_sha256(STREAM), generate_layout.file_sha256(CELL_REFERENCE)
     problems = [f"{cell}: {problem}" for cell, report in reports.items() for problem in binding_problems(report, stream_sha, reference_sha)]
     if problems:
@@ -411,6 +410,43 @@ def write_cells(klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
     return EXIT_OK
 
 
+def _verify_report(path: Path, stream_sha: str, reference_sha: str, *, missing_hint: str, klt: tuple[str, ...] = toolchain_pin.KLT,
+                   extra_problems: Callable[[dict], list[str]] | None = None, rerun_compare: Callable[[], dict] | None = None,
+                   fields: Iterable[str] | None = None) -> tuple[int, dict | None]:
+    """The four steps a committed report goes through, each stopping at the first shortfall.
+
+    It exists; ``klt lvs --check`` still holds on it; it is bound to the committed inputs and
+    ``extra_problems(report)`` is empty; and, given ``rerun_compare``, the compare it runs reproduces
+    it in ``fields`` (every key by default). Returns ``(EXIT_OK, report)`` or ``(code, None)`` after
+    naming the shortfall on stderr.
+    """
+    if not path.is_file():
+        print(f"{path}: missing ({missing_hint})", file=sys.stderr)
+        return EXIT_MISSING, None
+    held = klt_check(path, klt)
+    if held.get("status") != "match":
+        print(f"{path}: klt lvs --check reports {held.get('status')}:", file=sys.stderr)
+        for entry in held.get("checks") or []:
+            if not entry.get("match", True):
+                print(f"  {entry.get('field')}: expected {entry.get('expected')}, found {entry.get('actual')}", file=sys.stderr)
+        return EXIT_DRIFT, None
+    report = load_report(path)
+    problems = binding_problems(report, stream_sha, reference_sha)
+    if extra_problems is not None:
+        problems += extra_problems(report)
+    if problems:
+        print(f"{path}: " + "; ".join(problems), file=sys.stderr)
+        return EXIT_DRIFT, None
+    if rerun_compare is not None:
+        again = rerun_compare()
+        differing = sorted(key for key in (fields if fields is not None else set(again) | set(report))
+                           if again.get(key) != report.get(key))
+        if differing:
+            print(f"{path}: a fresh compare differs from the committed report in {', '.join(differing)}", file=sys.stderr)
+            return EXIT_DRIFT, None
+    return EXIT_OK, report
+
+
 def check_cells(rerun: bool, klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
     """cells.json and the two committed cell reports are bound to the committed inputs and still hold."""
     if not CELLS.is_file():
@@ -428,44 +464,22 @@ def check_cells(rerun: bool, klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
         print(f"{CELLS}: its smallest and largest cells are not the design's", file=sys.stderr)
         return EXIT_DRIFT
     for cell in (smallest, largest):
-        path = ROOT / committed["reports"][cell]
-        if not path.is_file():
-            print(f"{path}: missing (run python3 layout/lvs/run_lvs.py --cells)", file=sys.stderr)
-            return EXIT_MISSING
-        try:
-            held = klt_check(path, klt)
-        except LvsError as exc:
-            print(exc, file=sys.stderr)
-            return EXIT_FAILED
-        if held.get("status") != "match":
-            print(f"{path}: klt lvs --check reports {held.get('status')}:", file=sys.stderr)
-            for entry in held.get("checks") or []:
-                if not entry.get("match", True):
-                    print(f"  {entry.get('field')}: expected {entry.get('expected')}, found {entry.get('actual')}", file=sys.stderr)
-            return EXIT_DRIFT
-        report = load_report(path)
-        problems = binding_problems(report, stream_sha, reference_sha)
-        if report.get("top") != cell:
-            problems.append(f"top is {report.get('top')}, not {cell}")
-        row = next((row for row in committed["cells"] if row["cell"] == cell), None)
-        if row != cell_summary(cell, summaries[cell], report):
-            problems.append("the cells.json summary of this cell is not its report's")
-        if problems:
-            print(f"{path}: " + "; ".join(problems), file=sys.stderr)
-            return EXIT_DRIFT
-        if rerun:
-            try:
-                again = compare_cells(summaries, [cell], klt)[cell]
-            except LvsError as exc:
-                print(exc, file=sys.stderr)
-                return EXIT_FAILED
-            except DeckDrift as exc:
-                print(exc, file=sys.stderr)
-                return EXIT_DRIFT
-            differing = sorted(key for key in VERDICT_FIELDS if again.get(key) != report.get(key))
-            if differing:
-                print(f"{path}: a fresh compare differs from the committed report in {', '.join(differing)}", file=sys.stderr)
-                return EXIT_DRIFT
+        def summary_problems(report: dict, cell=cell) -> list[str]:
+            """What the committed summary must say about this cell's report, beyond the input binding."""
+            found = [] if report.get("top") == cell else [f"top is {report.get('top')}, not {cell}"]
+            row = next((row for row in committed["cells"] if row["cell"] == cell), None)
+            if row != cell_summary(cell, summaries[cell], report):
+                found.append("the cells.json summary of this cell is not its report's")
+            return found
+
+        def compare_again(cell=cell) -> dict:
+            return compare_cells(summaries, [cell], klt)[cell]
+
+        code, _ = _verify_report(ROOT / committed["reports"][cell], stream_sha, reference_sha,
+                                 missing_hint="run python3 layout/lvs/run_lvs.py --cells", klt=klt, extra_problems=summary_problems,
+                                 rerun_compare=compare_again if rerun else None, fields=VERDICT_FIELDS)
+        if code:
+            return code
     matched = sum(row["status"] == "match" for row in committed["cells"])
     print(f"{CELLS}: current{' and the smallest and largest cells reproduced' if rerun else ''}; "
           f"{len(committed['cells'])} subcircuit cells, {matched} match")
@@ -627,18 +641,11 @@ def summarize(report: dict) -> str:
             f"{report['mismatch_count']} mismatches")
 
 
-def regenerate(fresh: dict[Path, bytes]) -> int:
+def regenerate(fresh: dict[Path, bytes], klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
     for path, content in fresh.items():
         path.write_bytes(content)
         print(f"wrote {path}")
-    try:
-        report = klt_lvs(REQUEST, REPORT)
-    except LvsError as exc:
-        print(exc, file=sys.stderr)
-        return EXIT_FAILED
-    except DeckDrift as exc:
-        print(exc, file=sys.stderr)
-        return EXIT_DRIFT
+    report = klt_lvs(REQUEST, REPORT, klt)
     problems = binding_problems(report, generate_layout.file_sha256(STREAM), generate_layout.file_sha256(REFERENCE))
     if problems:
         print(f"{REPORT}: " + "; ".join(problems), file=sys.stderr)
@@ -648,7 +655,7 @@ def regenerate(fresh: dict[Path, bytes]) -> int:
     return EXIT_OK
 
 
-def check(fresh: dict[Path, bytes], rerun: bool) -> int:
+def check(fresh: dict[Path, bytes], rerun: bool, klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
     for path, content in fresh.items():
         if not path.is_file():
             print(f"{path}: missing (run python3 layout/lvs/run_lvs.py)", file=sys.stderr)
@@ -656,52 +663,21 @@ def check(fresh: dict[Path, bytes], rerun: bool) -> int:
         if path.read_bytes() != content:
             print(f"{path}: differs from a fresh generation by layout/lvs/run_lvs.py; regenerate it", file=sys.stderr)
             return EXIT_DRIFT
-    if not REPORT.is_file():
-        print(f"{REPORT}: missing (run python3 layout/lvs/run_lvs.py)", file=sys.stderr)
-        return EXIT_MISSING
-    try:
-        held = klt_check(REPORT)
-    except LvsError as exc:
-        print(exc, file=sys.stderr)
-        return EXIT_FAILED
-    if held.get("status") != "match":
-        print(f"{REPORT}: klt lvs --check reports {held.get('status')}:", file=sys.stderr)
-        for entry in held.get("checks") or []:
-            if not entry.get("match", True):
-                print(f"  {entry.get('field')}: expected {entry.get('expected')}, found {entry.get('actual')}", file=sys.stderr)
-        return EXIT_DRIFT
-    committed = load_report(REPORT)
-    problems = binding_problems(committed, generate_layout.file_sha256(STREAM), generate_layout.file_sha256(REFERENCE))
-    if problems:
-        print(f"{REPORT}: " + "; ".join(problems), file=sys.stderr)
-        return EXIT_DRIFT
-    if rerun:
+
+    def compare_again() -> dict:
         with tempfile.TemporaryDirectory() as temp:
-            try:
-                again = klt_lvs(REQUEST, Path(temp) / "report.json")
-            except LvsError as exc:
-                print(exc, file=sys.stderr)
-                return EXIT_FAILED
-            except DeckDrift as exc:
-                print(exc, file=sys.stderr)
-                return EXIT_DRIFT
-        differing = sorted(key for key in set(again) | set(committed) if again.get(key) != committed.get(key))
-        if differing:
-            print(f"{REPORT}: a fresh compare differs from the committed report in {', '.join(differing)}", file=sys.stderr)
-            return EXIT_DRIFT
+            return klt_lvs(REQUEST, Path(temp) / "report.json", klt)
+
+    code, committed = _verify_report(REPORT, generate_layout.file_sha256(STREAM), generate_layout.file_sha256(REFERENCE),
+                                     missing_hint="run python3 layout/lvs/run_lvs.py", klt=klt, rerun_compare=compare_again if rerun else None)
+    if code:
+        return code
     print(f"{REPORT}: current{' and reproduced' if rerun else ''}; {summarize(committed)}")
-    return check_cells(rerun)
+    return check_cells(rerun, klt)
 
 
-def controls() -> int:
-    try:
-        results = run_controls()
-    except LvsError as exc:
-        print(exc, file=sys.stderr)
-        return EXIT_FAILED
-    except DeckDrift as exc:
-        print(exc, file=sys.stderr)
-        return EXIT_DRIFT
+def controls(klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
+    results = run_controls(klt)
     for row in results:
         print(f"{row['control']} ({row['what']}): {'detected' if row['detected'] else 'NOT DETECTED'}; "
               f"predicted {json.dumps(row['predicted'], sort_keys=True)}; "
@@ -709,7 +685,8 @@ def controls() -> int:
     return EXIT_OK if all(row["detected"] for row in results) else EXIT_FAILED
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, klt: tuple[str, ...] = toolchain_pin.KLT) -> int:
+    """The CLI: every mode under one handler. ``DesignError`` is a ``ValueError``, so it is caught first."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
                         help="compare the committed request and references with fresh ones, run klt lvs --check on the "
@@ -728,20 +705,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.cells and (args.check or args.rerun or args.controls):
         parser.error("--cells cannot be combined with --check, --rerun or --controls")
     try:
-        toolchain_pin.require_pinned()
-    except (toolchain_pin.PinsError, toolchain_pin.ToolchainDrift) as exc:
-        print(exc, file=sys.stderr)
-        return EXIT_DRIFT
-    if args.controls:
-        return controls()
-    if args.cells:
-        return write_cells()
-    try:
+        toolchain_pin.require_pinned(klt)
+        if args.controls:
+            return controls(klt)
+        if args.cells:
+            return write_cells(klt)
         fresh = fresh_files()
-    except generate_layout.DesignError as exc:
+        return check(fresh, args.rerun, klt) if args.check else regenerate(fresh, klt)
+    except (LvsError, generate_layout.DesignError) as exc:
         print(exc, file=sys.stderr)
         return EXIT_FAILED
-    return check(fresh, args.rerun) if args.check else regenerate(fresh)
+    except (toolchain_pin.PinsError, toolchain_pin.ToolchainDrift, DeckDrift, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        return EXIT_DRIFT
 
 
 if __name__ == "__main__":
