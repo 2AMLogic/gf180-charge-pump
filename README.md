@@ -37,8 +37,8 @@ Design stage: schematic-sim
 ratification; the [topology decision record](design/topology-selection.md)
 selects the cross-coupled doubler against its proposed rows with simulated
 evidence, and [the design netlist](design/charge_pump.spice) is generated
-from its Python generator. Nothing has been drawn, taped out or measured on
-silicon.
+from its Python generator. The decision record lists the remaining device-stress
+gaps. The chip has yet to be taped out or measured on silicon.
 
 Deliberately **not** being built yet:
 
@@ -48,20 +48,20 @@ Deliberately **not** being built yet:
   KLayout PCell for that device currently fails the native DRC deck
   (`CO.4`, `DF.6_MV`, `PL.4_MV`) at default settings. A high-voltage stretch
   variant waits on a DRC-clean 10 V device.
-- **Layout.** A device placement of the selected design exists:
-  `layout/charge_pump.gds` is generated and hash-bound by
-  `layout/generate_layout.py` from `design/charge_pump.spice`, with the five
-  interface pins as MET5 pads. It is not routed, so the LVS against the design
-  netlist (`layout/lvs/report.json`, #56) matches none of its 564 devices and
-  T1 item 4 is unmet until it is routed (#113); DRC has not run on it, and the
-  target spec below is still proposed, so it carries no area, density or
-  connectivity claim and is regenerated whenever the design changes. The
-  topology (cross-coupled doubler, two phases, on-chip oscillator) is chosen
-  in `design/topology-selection.md` with simulated evidence; its open gaps
-  against the device-stress row are listed there.
 - **A full regulator.** The first deliverable is the pump with enable,
   clocking and output-voltage limiting. Tight regulation and a programmable
   output are stretch rows.
+
+## Layout
+
+![Charge pump layout, work in progress](https://github.com/2AMLogic/gf180-charge-pump/releases/download/layout-latest/overview.png)
+
+The layout is a **work in progress**. The preview updates when the
+[committed GDS](layout/charge_pump.gds) changes on `main`. The
+[release notes](https://github.com/2AMLogic/gf180-charge-pump/releases/tag/layout-latest)
+identify the pictured commit, the GDS SHA-256, and whether the preview job ran
+DRC. See the [layout verification records](layout/README.md) for this chip’s
+DRC and LVS results.
 
 ## CI
 
