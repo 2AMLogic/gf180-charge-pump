@@ -39,8 +39,10 @@ local loop; one corner may run locally as a probe (``probe --vin 3.3``):
         -o /tmp/pump-standby/run --report-out /tmp/pump-standby/run/report.json
     python3 sim/active-regulation/standby.py collect /tmp/pump-standby/run
 
-``collect`` writes the append-only ``records/standby.json`` and archives each
-unit's raw log under ``records/standby-logs/``.
+``collect`` writes the append-only record for the selected ``--variant`` (default ``measured``,
+``records/standby-measured.json`` and ``records/standby-measured-logs/``; ``--variant base``
+writes ``records/standby.json`` and ``records/standby-logs/``; ``--variant clamped`` writes
+``records/standby-clamped.json`` and ``records/standby-clamped-logs/``).
 """
 
 from __future__ import annotations
@@ -85,11 +87,9 @@ from harness.terminal_stress import TerminalPairs, inventory, voltage
 RECORDS = HERE / "records"
 OUTPUT = RECORDS / "standby.json"
 LOGS = RECORDS / "standby-logs"
-#: The #155 record supersedes ``standby.json`` for S6 (which stays, append-only): same grid, the
-#: contained circuit and the whole-transient min/max of the excursion nets.
-#: ``base``: the committed record's cut; ``measured``: that same circuit with the whole-transient
-#: min/max of the excursion nets added (the measurement the mechanism is read from); ``clamped``:
-#: the containment attempt.
+#: The #155 records supersede ``standby.json`` for the excursion mechanism (which stays, append-only):
+#: ``base`` is the committed record's cut; ``measured`` (the default) is that same unchanged cut with
+#: whole-transient min/max of the excursion nets added; ``clamped`` is the unadopted containment attempt.
 BASE, MEASURED, CLAMPED = "base", "measured", "clamped"
 VARIANT_OUTPUT = {BASE: OUTPUT, MEASURED: RECORDS / "standby-measured.json", CLAMPED: RECORDS / "standby-clamped.json"}
 VARIANT_LOGS = {BASE: LOGS, MEASURED: RECORDS / "standby-measured-logs", CLAMPED: RECORDS / "standby-clamped-logs"}
@@ -203,23 +203,23 @@ def apply(text, edits):
     return text
 
 
-def added(variant=CLAMPED):
+def added(variant=MEASURED):
     return ADDED + CLAMPED_ADDED if variant == CLAMPED else ADDED
 
 
-def regulator_edits(variant=CLAMPED):
+def regulator_edits(variant=MEASURED):
     return REGULATOR_EDITS + CLAMPED_REGULATOR_SWAPS if variant == CLAMPED else REGULATOR_EDITS
 
 
-def circuit_edits(variant=CLAMPED):
+def circuit_edits(variant=MEASURED):
     return CIRCUIT_EDITS + CLAMPED_CIRCUIT_SWAPS if variant == CLAMPED else CIRCUIT_EDITS
 
 
-def gated(variant=CLAMPED):
+def gated(variant=MEASURED):
     """The EN-gated ``(regulators, circuit)`` texts derived from the pinned parents.
 
-    ``variant="base"`` is the cut of the committed ``standby.json`` record (#144); the default adds
-    the #155 containment on top of it.
+    ``variant="base"`` and the default ``variant="measured"`` are the unchanged cut of the committed
+    ``standby.json`` record (#144); ``variant="clamped"`` adds the unadopted #155 containment attempt.
     """
     regulators = apply(REGULATORS.read_text(), regulator_edits(variant))
     circuit = apply(screen.integrated(), circuit_edits(variant)) + "\n" + "\n".join(added(variant))
@@ -242,7 +242,7 @@ def slug(point, step_ns=STEP_NS):
     return point.slug() if step_ns == STEP_NS else point.slug(f"{step_ns}ns")
 
 
-def measurements(point, variant=CLAMPED):
+def measurements(point, variant=MEASURED):
     """The ``(required, optional)`` measurement keys and the control lines that print them."""
     lines = [f"let {vector} = {expression}" for vector, expression in CURRENTS]
     required, optional = [], []
@@ -287,7 +287,7 @@ def measurements(point, variant=CLAMPED):
     return required, optional, lines
 
 
-def deck(point, models, step_ns=STEP_NS, variant=CLAMPED):
+def deck(point, models, step_ns=STEP_NS, variant=MEASURED):
     """One self-contained deck: (deck text, terminal pairs, required keys, optional keys)."""
     regulators, circuit = gated(variant)
     pairs = TerminalPairs.of(regulators, circuit, reverse_pnp=True)
@@ -360,7 +360,7 @@ def verdict(row):
     return out
 
 
-def unit(point, step_ns, variant=CLAMPED):
+def unit(point, step_ns, variant=MEASURED):
     text, pairs, required, optional = deck(point, MODELS, step_ns, variant)
     return {
         "id": f"standby-{slug(point, step_ns)}", "point": point.key(), "step_ns": step_ns, "text": text,
@@ -369,19 +369,19 @@ def unit(point, step_ns, variant=CLAMPED):
     }
 
 
-def plan(variant=CLAMPED):
+def plan(variant=MEASURED):
     """Every unit in record order: the 135-corner grid at the committed step, then the sentinel refinements."""
     return [unit(p, STEP_NS, variant) for p in points()] + [unit(p, REFINED_NS, variant) for p in SENTINEL_POINTS.values()]
 
 
-def render(destination, skip=None, variant=CLAMPED):
+def render(destination, skip=None, variant=MEASURED):
     """Write the deck list into ``destination``; ``skip`` names unit ids an earlier run already passed."""
     units = [u for u in plan(variant) if u["id"] not in (skip or set())]
     return render_deck_request(destination, units, timeout_s=UNIT_TIMEOUT_S, job_timeout_s=JOB_TIMEOUT_S,
                                max_concurrent_jobs=MAX_CONCURRENT_JOBS)
 
 
-def passed(run_dir, variant=CLAMPED):
+def passed(run_dir, variant=MEASURED):
     """The unit ids a deck-list run passed, with their parsed rows and provenance."""
     base = Path(run_dir)
     report = load_deck_report(base)
@@ -398,7 +398,7 @@ def passed(run_dir, variant=CLAMPED):
     return rows, report
 
 
-def collect(run_dirs, output=None, variant=CLAMPED):
+def collect(run_dirs, output=None, variant=MEASURED):
     """Turn one or more deck-list runs (later runs retry what earlier ones could not place) into the record."""
     run_dirs = [run_dirs] if isinstance(run_dirs, (str, Path)) else list(run_dirs)
     output = output or VARIANT_OUTPUT[variant]
@@ -474,7 +474,7 @@ def worst(rows, key, high=True):
     return {"point": row["point"], "value": row["measurements"][key]}
 
 
-def summary(rows, variant=CLAMPED):
+def summary(rows, variant=MEASURED):
     nominal = next(r for r in rows if r["point"] == NOMINAL.key())
     m = nominal["measurements"]
 
@@ -585,7 +585,7 @@ def convergence(rows, refined):
     return out
 
 
-def area_delta(variant=CLAMPED):
+def area_delta(variant=MEASURED):
     """First-order area the cut adds, by the minimum demo-size plan's own model (#86, ``demo_variant.ASSUME``).
 
     The cut sits in the unscaled blocks (bandgap, error amplifiers, oscillator enable), so its
@@ -631,7 +631,7 @@ def area_delta(variant=CLAMPED):
     }
 
 
-def probe(vin, temp=25, step_ns=STEP_NS, keep=None, variant=CLAMPED):
+def probe(vin, temp=25, step_ns=STEP_NS, keep=None, variant=MEASURED):
     """Run one corner locally (a probe, never the grid) and return its row."""
     point = Point("typical", "typical", "typical", "typical", temp, vin)
     models = str(verify_pdk(MODEL_SHA).model_lib.parent)
@@ -644,10 +644,10 @@ def probe(vin, temp=25, step_ns=STEP_NS, keep=None, variant=CLAMPED):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("render", "collect", "probe", "area"))
-    parser.add_argument("--variant", choices=(MEASURED, CLAMPED), default=CLAMPED,
-                        help="the circuit: the unchanged cut with min/max measurements, or the containment attempt")
+    parser.add_argument("--variant", choices=(BASE, MEASURED, CLAMPED), default=MEASURED,
+                        help="the circuit: base (committed #144 cut), measured (default: unchanged cut with min/max measurements), or clamped (unadopted #155 containment attempt)")
     parser.add_argument("paths", type=Path, nargs="*", help="render: output directory; collect: the klt sim run directories")
-    parser.add_argument("--output", type=Path, default=None, help="collect: the record to write (default records/standby-<variant>.json)")
+    parser.add_argument("--output", type=Path, default=None, help="collect: the record to write (default per --variant; records/standby-measured.json for measured)")
     parser.add_argument("--skip-run", type=Path, action="append", default=[],
                         help="render: an earlier run directory whose passed units are left out (a capacity retry)")
     parser.add_argument("--vin", type=float, default=3.30, help="probe: input voltage")

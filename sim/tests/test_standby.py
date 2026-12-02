@@ -1,6 +1,8 @@
 """Check that the EN-low standby record cites the simulated circuit, its cut and its logs (#144)."""
 
+import contextlib
 import gzip
+import io
 import json
 import math
 import runpy
@@ -278,6 +280,27 @@ class GatedRailExcursions(unittest.TestCase):
             self.assertLessEqual(summary["warm_standby_max_input_a"]["max"]["value"], 2e-6)
             self.assertLessEqual(summary["all_out_max_v"]["value"], 5.5)
 
+    def test_defaults_select_the_unchanged_cut_not_the_unadopted_clamped_attempt(self):
+        b = bench()
+        self.assertEqual(b["gated"](), b["gated"]("measured"))
+        self.assertEqual(b["gated"](), b["gated"]("base"))
+        self.assertNotEqual(b["gated"](), b["gated"]("clamped"))
+        self.assertEqual(b["area_delta"](), self.base["area_delta"])
+        self.assertEqual(b["area_delta"](), self.measured["area_delta"])
+        self.assertNotEqual(b["area_delta"](), self.clamped["area_delta"])
+        point = b["NOMINAL"]
+        self.assertEqual(b["deck"](point, b["MODELS"])[0], b["deck"](point, b["MODELS"], variant="measured")[0])
+        for argv, expected in (
+            (["area"], self.base["area_delta"]),
+            (["area", "--variant", "base"], self.base["area_delta"]),
+            (["area", "--variant", "measured"], self.measured["area_delta"]),
+            (["area", "--variant", "clamped"], self.clamped["area_delta"]),
+        ):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                b["main"](argv)
+            self.assertEqual(json.loads(buf.getvalue()), expected, argv)
+
     def test_s6_is_reported_failed_and_the_spec_quotes_the_records(self):
         ms, cs = self.measured["summary"], self.clamped["summary"]
         mex, cex = ms["gated_rail_excursions"], cs["gated_rail_excursions"]
@@ -298,15 +321,17 @@ class GatedRailExcursions(unittest.TestCase):
         x = lambda d, k: d["s6_exceedances"][k]
         figures = (
             f"{abs(mex['vbg']['all_min_v']['value']) * 1e3:.1f} mV", f"{abs(mex['shunt_gate']['all_min_v']['value']) * 1e3:.1f} mV",
-            f"{3.63 - mex['vbg']['all_min_v']['value']:.4f} V", f"{3.63 - mex['shunt_gate']['all_min_v']['value']:.4f} V",
+            f"{3.63 - mex['vbg']['all_min_v']['value']:.4f} V", f"{3.63 - mex['shunt_gate']['all_min_v']['value']:.5f} V",
             f"{mex['drv_pass_gate']['all_max_v']['value']:.3f} V",
             f"{cex['vbg']['all_min_v']['value'] * 1e6:.1f} µV",
+            f"{cex['shunt_gate']['all_min_v']['point']}",
             f"{x(cs, 'pfet_03v3:db:xsh.xerr.xp2.xt')['peak_v']:.4f} V", f"{x(cs, 'pfet_03v3:db:xref.xp1.xt')['peak_v']:.4f} V",
             f"{x(cs, 'pfet_03v3:db:xref.xp1.xt')['corners']}", f"{x(cs, 'pfet_03v3:db:xdrv.xerr.xp2.xt')['peak_v']:.4f} V",
             f"{x(cs, 'pfet_03v3:db:xdrv.xerr.xp1.xt')['peak_v']:.4f} V", f"{x(cs, 'pfet_03v3:db:xref.xctl.xp2.xt')['peak_v']:.4f} V",
             f"{x(cs, 'pfet_06v0:db_forward:xp1.xm')['peak_v']:.3f} V",
             f"{cs['recovery_a_enter_s']['max']['value'] * 1e6:.2f}", f"{cs['recovery_b_enter_s']['max']['value'] * 1e6:.2f}",
             f"{cs['cold_standby_input_a']['max']['value'] * 1e9:.1f}", f"{cs['all_out_max_v']['value']:.3f} V",
+            f"{cs['all_out_max_v']['point']}",
             f"{self.clamped['area_delta']['demo_core_with_cut_mm2']:.6f} mm²", f"`{len(cs['s6_exceedances'])}` exceedance classes",
         )
         for figure in figures:
