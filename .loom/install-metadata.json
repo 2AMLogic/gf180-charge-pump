@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.69",
-  "loom_commit": "c0b8082bb33c2b7b6b0ec485f4501c1d19cc4a19",
+  "loom_version": "0.20.70",
+  "loom_commit": "fd9504487c7baa37505705ea63ae1e56a5542514",
   "requires_daemon": "0.20.62",
   "install_date": "2026-11-24",
   "loom_source_remote": "git@github.com:2AMLogic/loom.git",
@@ -847,7 +847,8 @@
     ".loom/hooks/tests/test-guard-secret-scan.sh",
     ".loom/scripts/tests/test-builder-tracker-marker-skip.sh",
     ".loom/scripts/tests/test-ci-result-gate.sh",
-    ".agents/skills/loom-builder-pr/SKILL.md"
+    ".agents/skills/loom-builder-pr/SKILL.md",
+    ".loom/scripts/tests/test-guide-work-plan-never-list.sh"
   ],
   "last_resync": "2026-12-02"
 }
