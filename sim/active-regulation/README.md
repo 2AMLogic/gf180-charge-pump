@@ -159,6 +159,16 @@ restart and the restart from the EN-low reservoir; VOUT peaks at **5.396 V** at 
 whole transient. The output is discharged, not retained, with EN low: the shunt divider and
 the flying banks take it from 5.01 V to 0.61–1.27 V in 30 µs.
 
+**Gated-rail excursions (#155).** [`standby-measured.json`](records/standby-measured.json) re-runs the
+unchanged cut with whole-transient minima and maxima: `v(vbg)` undershoots ground by
+**67.1 mV** on the enable edges (which is the `xhdr.xt` peak of 3.697 V) and the shunt
+amplifier output by **149.7 mV** on the disable edge (the `3.779650 V` above).
+[`standby-clamped.json`](records/standby-clamped.json) tries clamps and a `6 V` series switch: S4, S8 and the
+2 µA standby hold in all 135 corners (slowest recovery **9.69 µs**), the `xsw` exceedance is gone and `xhdr`
+falls to 46 µV over, but S6 is still failed:
+the bandgap's `xref.xp1.xt` reaches **4.078 V**. Not adopted;
+[`spec/0002`](../../spec/0002-en-low-standby.md) §9 has the table.
+
 The candidate still fails S6. Forward body-junction bias on the pump, NAND and ring 6 V
 PMOS reaches 0.950 V (`xp1.xm`, all 135 corners), a class this screen surfaces beyond the
 ones 0001's pinned S6 row lists; 3.3 V devices reach 3.78 V at the 3.63 V input
