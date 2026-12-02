@@ -22,9 +22,9 @@ MANAGED = (".agents/", ".claude/", ".loom/", ".codex/")
 
 UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
 FENCE = re.compile(r"^ {0,3}(?:(`{3,})[^`]*$|(~{3,}).*$)")
-#: A fence opened on a list-item or block-quote line (``- ```text``): its closing fence
-#: is indented or quoted, so it must not be mistaken for a top-level opener.
-NESTED_FENCE = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)]|>)[ \t]+(?:(`{3,})[^`]*$|(~{3,}).*$)")
+#: A fence opened on a list-item line (``- ```text``): its indented closing fence
+#: must not be mistaken for a top-level opener.
+LIST_FENCE = re.compile(r"^( {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4})(?:(`{3,})[^`]*$|(~{3,}).*$)")
 HTML_COMMENT = re.compile(r"^ {0,3}<!--")
 ROW_ANCHOR = re.compile(r"^ {0,3}[^\s]")
 BLOCK_START = re.compile(r"^ {0,3}(?:#{1,6}\s|>|[-*+]\s|\d{1,9}[.)]\s|<(?:/?[A-Za-z]|!|\?))")
@@ -62,11 +62,6 @@ def closing_fence(marker):
     return re.compile(rf"^ {{0,3}}{re.escape(marker[0])}{{{len(marker)},}}\s*$")
 
 
-def nested_closing_fence(marker):
-    """Closing fence for a fence opened inside a list item or quote: any indent, optional ``>`` prefix."""
-    return re.compile(rf"^[ \t>]*{re.escape(marker[0])}{{{len(marker)},}}\s*$")
-
-
 def scan(text):
     """Yield (line, cells, expected) for each table row whose cell count differs from its delimiter row.
 
@@ -80,31 +75,45 @@ def scan(text):
     more is a code block, so a table whose rows all carry a list-item or quote prefix, or
     four or more leading spaces, is skipped. An unmarked continuation line indented one
     to three spaces is not distinguished from a top-level row and can still be linted,
-    even when GitHub renders it inside a list item. A fence opened on a list-item or
-    quote line is skipped through its closing fence, after which top-level rows are
-    checked again.
+    even when GitHub renders it inside a list item. A fence opened on a list-item line is
+    skipped through its matching closing fence (or until a non-blank line dedents out of
+    the list item), and a fence inside a block quote stays confined to its ``>`` lines,
+    so neither hides later top-level tables.
     """
     findings = []
     lines = text.replace("\r\n", "\n").split("\n")
     fence = None
+    fence_indent = 0
     in_comment = False
     header = None
     i = 0
     while i < len(lines):
         line = lines[i]
         if fence is not None:
-            if fence.match(line):
+            if fence_indent:
+                expanded = line.expandtabs(4)
+                if line.strip() and not expanded.startswith(" " * fence_indent):
+                    fence = None
+                    fence_indent = 0
+                    header = None
+                    continue
+                candidate = expanded[fence_indent:]
+            else:
+                candidate = line
+            if fence.match(candidate):
                 fence = None
+                fence_indent = 0
             header = None
         elif in_comment:
             in_comment = "-->" not in line
             header = None
-        elif NESTED_FENCE.match(line):
-            nested = NESTED_FENCE.match(line)
-            fence = nested_closing_fence(nested.group(1) or nested.group(2))
+        elif listed := LIST_FENCE.match(line):
+            fence = closing_fence(listed.group(2) or listed.group(3))
+            fence_indent = len(listed.group(1))
             header = None
-        elif FENCE.match(line):
-            fence = closing_fence(FENCE.match(line).group(1) or FENCE.match(line).group(2))
+        elif opened := FENCE.match(line):
+            fence = closing_fence(opened.group(1) or opened.group(2))
+            fence_indent = 0
             header = None
         elif HTML_COMMENT.match(line):
             in_comment = "-->" not in line
@@ -255,9 +264,41 @@ class Scan(unittest.TestCase):
             self.assertEqual(scan(text), [], text)
 
     def test_a_fence_opened_in_a_list_item_does_not_hide_later_top_level_tables(self):
-        for opener, closer in (("- ```text", "  ```"), ("1. ~~~", "   ~~~"), ("> ```", "> ```")):
-            text = f"{opener}\n  sample\n{closer}\n\n| a | b |\n|--|--|\n|x|\n"
+        for opener, body, closer in (
+            ("- ```text", "  sample", "  ```"),
+            ("1. ~~~", "   sample", "   ~~~"),
+            ("> ```", "> sample", "> ```"),
+        ):
+            text = f"{opener}\n{body}\n{closer}\n\n| a | b |\n|--|--|\n|x|\n"
             self.assertEqual(scan(text), [(7, 1, 2)], text)
+
+    def test_an_unclosed_quoted_fence_ends_with_the_quote(self):
+        text = "> ~~~text\n> sample\n\n| a | b |\n| --- | --- |\n| x |\n"
+        self.assertEqual(scan(text), [(6, 1, 2)])
+        for case, expected in (
+            ("> ```md\n| a | b |\n| --- | --- |\n| x |\n", [(4, 1, 2)]),
+            ("> - ```text\n>   sample\n>   ```\n\n| a | b |\n| --- | --- |\n| x |\n", [(7, 1, 2)]),
+            ("- > ```text\n  > sample\n  > ```\n\n| a | b |\n| --- | --- |\n| x |\n", [(7, 1, 2)]),
+            ("> ~~~text\n> sample\n~~~\n\n| a | b |\n| --- | --- |\n| x |\n", []),
+        ):
+            self.assertEqual(scan(case), expected, case)
+
+    def test_literal_markers_inside_a_list_item_fence_do_not_close_it(self):
+        text = "- ~~~md\n  > ~~~\n  ~~~\n\n| a | b |\n| --- | --- |\n| x |\n"
+        self.assertEqual(scan(text), [(7, 1, 2)])
+        for case in (
+            "- ```md\n      ```\n  ```\n\n| a | b |\n| --- | --- |\n| x |\n",
+            "- ```text\n\tsample\n  ```\n\n| a | b |\n| --- | --- |\n| x |\n",
+        ):
+            self.assertEqual(scan(case), [(7, 1, 2)], case)
+
+    def test_an_unclosed_list_item_fence_ends_when_the_list_item_dedents(self):
+        for case, expected in (
+            ("- ~~~text\n  sample\n\n| a | b |\n| --- | --- |\n| x |\n", [(6, 1, 2)]),
+            ("1. ```text\n   sample\n  | a | b |\n  | --- | --- |\n  | x |\n", [(5, 1, 2)]),
+            ("- ~~~text\n  sample\n~~~\n\n| a | b |\n| --- | --- |\n| x |\n", []),
+        ):
+            self.assertEqual(scan(case), expected, case)
 
     def test_a_table_inside_a_list_item_fence_is_ignored(self):
         text = "- ```md\n  | a | b |\n  | - | - |\n  | c |\n  ```\n"
