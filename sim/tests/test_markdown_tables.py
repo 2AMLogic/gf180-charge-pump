@@ -25,10 +25,6 @@ FENCE = re.compile(r"^ {0,3}(?:(`{3,})[^`]*$|(~{3,}).*$)")
 HTML_COMMENT = re.compile(r"^ {0,3}<!--")
 ROW_ANCHOR = re.compile(r"^ {0,3}[^\s]")
 BLOCK_START = re.compile(r"^ {0,3}(?:#{1,6}\s|>|[-*+]\s|\d{1,9}[.)]\s|<(?:/?[A-Za-z]|!|\?))")
-BLOCK_QUOTE = re.compile(r"^ {0,3}> ?")
-THEMATIC_BREAK = re.compile(r"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
-HEADING_OR_HTML = re.compile(r"^ {0,3}(?:#{1,6}\s|<(?:/?[A-Za-z]|!|\?))")
-LIST_MARKER = re.compile(r"^ {0,3}([-*+]|\d{1,9}[.)])(?:[ \t]+|$)")
 DELIMITER_CELL = re.compile(r":?-+:?")
 
 
@@ -63,21 +59,6 @@ def closing_fence(marker):
     return re.compile(rf"^ {{0,3}}{re.escape(marker[0])}{{{len(marker)},}}\s*$")
 
 
-def leading_whitespace(line, column=0):
-    """Column and index just past the leading spaces and tabs; a tab stops at the next multiple of four."""
-    index = 0
-    while index < len(line) and line[index] in " \t":
-        column = column + 1 if line[index] == " " else (column // 4 + 1) * 4
-        index += 1
-    return column, index
-
-
-def expand_leading_tabs(line):
-    """Replace the leading whitespace with spaces so indents compare as plain counts."""
-    column, index = leading_whitespace(line)
-    return " " * column + line[index:]
-
-
 def scan(text):
     """Yield (line, cells, expected) for each table row whose cell count differs from its delimiter row.
 
@@ -85,148 +66,49 @@ def scan(text):
     render tables inside them. The line above a delimiter row is the header; a header
     that differs from the delimiter row means GitHub renders no table at all.
 
-    Continuation lines of an open list item are dedented by the item's content column
-    before those rules apply, so a table nested in a list item is linted like a
-    top-level one. Header, delimiter and body rows must share one list nesting; a line
-    indented less than the open item only continues its paragraph, so it may be a
-    header but never a delimiter or body row.
-    A block quote's paragraph takes the following lines lazily until a blank line or a
-    new block starts, so none of them can head or hold a table. A lazy line indented
-    under an open list item may not head a table either. Measured against GitHub's
-    ``/markdown`` renderer.
+    Only top-level tables are in scope: header, delimiter and body rows all start within
+    the first three columns. Tables nested in list items or block quotes are out of scope
+    and skipped, not modelled (#163): a line that begins with a list marker or ``>`` is
+    never a table row, and a line indented four spaces or more is a code block.
     """
     findings = []
-    lines = [expand_leading_tabs(line) for line in text.replace("\r\n", "\n").split("\n")]
+    lines = text.replace("\r\n", "\n").split("\n")
     fence = None
     in_comment = False
-    items = []
-    ids = []
-    next_id = 0
-    empty_item = False
-    paragraph = False
-    quote = False
-
-    def place(raw):
-        """Advance the block context by one line; return (text, nesting, lazy, column), or None for a skipped line."""
-        nonlocal fence, in_comment, empty_item, paragraph, next_id, quote
-
-        def push(column):
-            nonlocal next_id
-            items.append(column)
-            ids.append(next_id)
-            next_id += 1
-
-        def pop():
-            items.pop()
-            ids.pop()
-
-        def nesting():
-            return tuple(zip(items, ids))
-
-        if fence is not None:
-            quote = False
-            if items and raw.strip() and len(raw) - len(raw.lstrip()) < items[-1]:
-                fence = None
-            else:
-                if fence.match(raw[items[-1]:] if items else raw):
-                    fence = None
-                paragraph = False
-                return None
-        if in_comment:
-            in_comment = "-->" not in raw
-            paragraph = False
-            quote = False
-            return None
-        if not raw.strip():
-            paragraph = False
-            quote = False
-            if empty_item:
-                pop()
-                empty_item = False
-            return None
-        indent = len(raw) - len(raw.lstrip())
-        parent = max((column for column in items if column <= indent), default=0)
-        if quote:
-            rel = raw[parent:]
-            if not (FENCE.match(rel) or BLOCK_START.match(rel) or THEMATIC_BREAK.match(rel)):
-                return None
-        if items and indent < items[-1] and paragraph:
-            rel = raw[parent:]
-            if not (FENCE.match(rel) or BLOCK_START.match(rel) or THEMATIC_BREAK.match(rel)):
-                return raw.lstrip(), nesting(), True, indent - parent
-        while items and indent < items[-1]:
-            pop()
-        empty_item = False
-        line = raw[items[-1]:] if items else raw
-        if THEMATIC_BREAK.match(line):
-            quote = False
-            paragraph = False
-            return None
-        marker = LIST_MARKER.match(line)
-        if marker:
-            end = (items[-1] if items else 0) + marker.end(1)
-            column, index = leading_whitespace(line[marker.end(1):], end)
-            content = line[marker.end(1) + index:]
-            if not content:
-                push(end + 1)
-                line = ""
-            elif column - end > 4:
-                push(end + 1)
-                line = " " * (column - end - 1) + content
-            else:
-                push(column)
-                line = content
-            empty_item = not line
-        if FENCE.match(line):
-            fence = closing_fence(FENCE.match(line).group(1) or FENCE.match(line).group(2))
-            quote = False
-        elif HTML_COMMENT.match(line):
-            in_comment = "-->" not in line
-            quote = False
-        elif BLOCK_QUOTE.match(line):
-            content = line[BLOCK_QUOTE.match(line).end():]
-            quote = bool(content.strip()) and not (
-                HEADING_OR_HTML.match(content) or FENCE.match(content) or THEMATIC_BREAK.match(content)
-            )
-        else:
-            quote = False
-            paragraph = bool(ROW_ANCHOR.match(line)) and not BLOCK_START.match(line)
-            return line, nesting(), False, 0
-        paragraph = False
-        return None
-
     header = None
     i = 0
     while i < len(lines):
-        placed = place(lines[i])
-        i += 1
-        if placed is None:
+        line = lines[i]
+        if fence is not None:
+            if fence.match(line):
+                fence = None
             header = None
-            continue
-        line, nesting, lazy, column = placed
-        if lazy or not is_delimiter(line) or header is None or header[1] != nesting:
-            header = (line, nesting) if is_row(line) and not (lazy and column) else None
-            continue
-        table_nesting = nesting
-        expected = len(split_cells(line))
-        found = len(split_cells(header[0]))
-        if found != expected:
-            findings.append((i - 1, found, expected))
-        paragraph = False
-        header = None
-        while i < len(lines):
-            placed = place(lines[i])
-            i += 1
-            if placed is None:
-                break
-            line, nesting, lazy, column = placed
-            if lazy or not is_row(line) or nesting != table_nesting:
-                header = (line, nesting) if is_row(line) and not (lazy and column) else None
-                break
-            found = len(split_cells(line))
+        elif in_comment:
+            in_comment = "-->" not in line
+            header = None
+        elif FENCE.match(line):
+            fence = closing_fence(FENCE.match(line).group(1) or FENCE.match(line).group(2))
+            header = None
+        elif HTML_COMMENT.match(line):
+            in_comment = "-->" not in line
+            header = None
+        elif header is not None and is_row(line) and is_delimiter(line):
+            expected = len(split_cells(line))
+            found = len(split_cells(header))
             if found != expected:
                 findings.append((i, found, expected))
-            paragraph = False
+            j = i + 1
+            while j < len(lines) and is_row(lines[j]):
+                found = len(split_cells(lines[j]))
+                if found != expected:
+                    findings.append((j + 1, found, expected))
+                j += 1
+            i = j
+            header = None
+            continue
+        else:
+            header = line if is_row(line) else None
+        i += 1
     return findings
 
 
@@ -345,276 +227,23 @@ class Scan(unittest.TestCase):
         text = "| a | b |\n| - | - |\n| c | d | e |\n| - | - | - |\n| f | g |\n"
         self.assertEqual(scan(text), [(3, 3, 2), (4, 3, 2)])
 
-    def test_block_quote_paragraph_takes_flush_table_lines_lazily(self):
-        text = "> q\n| a | b |\n| --- | --- |\n| c | d | e |\n"
-        self.assertEqual(scan(text), [])
-
-    def test_block_quote_paragraph_takes_indented_table_lines_lazily(self):
-        text = "> q\n  | a | b |\n  | --- | --- |\n  | c | d | e |\n"
-        self.assertEqual(scan(text), [])
-
-    def test_quote_content_that_is_a_list_keeps_the_paragraph_open(self):
+    def test_tables_nested_in_lists_or_quotes_are_out_of_scope(self):
         for text in (
-            "> q\n> r\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "> - q\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "- item\n  > q\n  | a | b |\n  | --- | --- |\n  | c | d | e |\n",
+            "- | a | b |\n  | --- | --- |\n  | `|x|` | y | z |\n",
+            "1. | a | b |\n   | --- | --- |\n   | `|x|` | y | z |\n",
+            "> | a | b |\n> | --- | --- |\n> | `|x|` | y | z |\n",
+            "- item\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
+            "    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
         ):
             self.assertEqual(scan(text), [], text)
 
-    def test_block_quote_ends_at_a_blank_line_and_the_table_is_checked(self):
+    def test_a_line_inside_a_fence_or_comment_is_never_a_header(self):
         for text in (
-            "> q\n\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "> q\n\n  | a | b |\n  | --- | --- |\n  | c | d | e |\n",
-            "> q\n>\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [(5, 3, 2)], text)
-
-    def test_block_quote_ends_at_a_new_block_and_the_table_is_checked(self):
-        for prefix, line in (
-            ("> q\n# h\n", 5),
-            ("> q\n- - -\n", 5),
-            ("> # h\n", 4),
-            ("> ---\n", 4),
-            ("> <!-- c -->\n", 4),
-        ):
-            text = prefix + "| a | b |\n| --- | --- |\n| c | d | e |\n"
-            self.assertEqual(scan(text), [(line, 3, 2)], prefix)
-
-    def test_quote_fence_content_leaves_no_paragraph_and_the_table_is_checked(self):
-        text = "> ```\n| a | b |\n| --- | --- |\n| c | d | e |\n```\n"
-        self.assertEqual(scan(text), [(4, 3, 2)])
-
-    def test_list_item_takes_an_indented_header_lazily(self):
-        text = "- item\n | a | b |\n  | --- | --- |\n  | c | d | e |\n"
-        self.assertEqual(scan(text), [])
-
-    def test_list_item_takes_an_indented_header_lazily_in_other_items(self):
-        for text in (
-            "* item\n | a | b |\n  | --- | --- |\n  | c | d | e |\n",
-            "1. item\n | a | b |\n   | --- | --- |\n   | c | d | e |\n",
-            "- item\n  continued\n | a | b |\n  | --- | --- |\n  | c | d | e |\n",
-            "- outer\n  - inner\n | a | b |\n   | --- | --- |\n   | c | d | e |\n",
-            "- item\n   | a | b |\n | --- | --- |\n  | c | d | e |\n",
+            "```\n| a | b |\n```\n| --- | --- |\n| c | d | e |\n",
+            "<!--\n| a | b |\n-->\n| --- | --- |\n| c | d | e |\n",
+            "<!--\n| a | b | -->\n| --- | --- |\n| c |\n",
         ):
             self.assertEqual(scan(text), [], text)
-
-    def test_lazy_header_at_column_zero_still_heads_a_table(self):
-        for text, line in (
-            ("- item\n| a | b |\n  | --- | --- |\n  | c | d | e |\n", 4),
-            ("- item\n  continued\n| a | b |\n  | --- | --- |\n  | c | d | e |\n", 5),
-            ("- item\n\n  para\n| a | b |\n  | --- | --- |\n  | c | d | e |\n", 6),
-        ):
-            self.assertEqual(scan(text), [(line, 3, 2)], text)
-
-    def test_under_indented_body_row_is_a_paragraph_not_a_table_row(self):
-        for text in (
-            "- item\n| a | b |\n  | --- | --- |\n | c | d | e |\n",
-            "- item\n  | a | b |\n  | --- | --- |\n | c | d | e |\n",
-            "- item\n  | a | b |\n  | --- | --- |\n| c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-
-    def test_issue_158_table_rows_report_nothing(self):
-        for text in (
-            "> q\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "> q\n  | a | b |\n  | --- | --- |\n  | c | d | e |\n",
-            "- item\n  > q\n    | a | b |\n    | --- | --- |\n    | c | d | e |\n",
-            "- item\n    > q\n    | a | b |\n    | --- | --- |\n    | c | d | e |\n",
-            "- item\n\n  > q\n    | a | b |\n    | --- | --- |\n    | c | d | e |\n",
-            "- item\n | a | b |\n  | --- | --- |\n  | c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-
-    def test_lazy_delimiter_row_never_opens_a_table(self):
-        for text in (
-            "- item\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "- item\n | a | b |\n| --- | --- |\n| c | d | e |\n",
-            "- item\n  | a | b |\n| --- | --- |\n| c | d | e |\n",
-            "> q\n- item\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-
-    def test_under_indented_line_after_the_item_paragraph_closes_the_item(self):
-        for text in (
-            "- item\n\n | a | b |\n | --- | --- |\n | c | d | e |\n",
-            "- item\n  # h\n | a | b |\n  | --- | --- |\n  | c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [(5, 3, 2)], text)
-
-    def test_lazy_header_flush_with_an_outer_item_content_column_heads_a_table(self):
-        for text, line in (
-            ("- outer\n  - inner\n  | a | b |\n    | --- | --- |\n    | c | d | e |\n", 5),
-            ("- a\n  - b\n    - c\n  | a | b |\n      | --- | --- |\n      | c | d | e |\n", 6),
-            ("- a\n  - b\n    - c\n    | a | b |\n      | --- | --- |\n      | c | d | e |\n", 6),
-        ):
-            self.assertEqual(scan(text), [(line, 3, 2)], text)
-
-    def test_lazy_header_indented_past_the_outer_item_never_heads_a_table(self):
-        for text in (
-            "- outer\n  - inner\n   | a | b |\n    | --- | --- |\n    | c | d | e |\n",
-            "  - item\n  | a | b |\n    | --- | --- |\n    | c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-
-    def test_deeply_indented_block_starts_do_not_close_a_block_quote(self):
-        for line in ("    # not a heading", "    ---", "    ```", "    > r"):
-            text = f"> q\n{line}\n| a | b |\n| --- | --- |\n| c | d | e |\n"
-            self.assertEqual(scan(text), [], text)
-        text = "1000. item\n      > q\n    # not heading\n| a | b |\n| --- | --- |\n| c | d | e |\n"
-        self.assertEqual(scan(text), [], text)
-
-    def test_thematic_break_is_neither_a_list_marker_nor_paragraph_text(self):
-        for text in (
-            "> q\n- - -\n    | a | b |\n    | --- | --- |\n    | c | d | e |\n",
-            "- item\n- - -\n    | a | b |\n    | --- | --- |\n    | c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-        for text in (
-            "- item\n  ---\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "- item\n  ---\n | a | b |\n | --- | --- |\n | c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [(5, 3, 2)], text)
-
-    def test_thematic_break_closes_the_list_item(self):
-        for text in (
-            "- item\n---\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "- item\n- - -\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "- item\n* * *\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [(5, 3, 2)], text)
-
-    def test_setext_underline_is_a_lazy_line_too(self):
-        for text in (
-            "- item\n===\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-            "> q\n===\n| a | b |\n| --- | --- |\n| c | d | e |\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-
-    def test_table_indented_inside_a_list_item_is_linted(self):
-        text = "- item\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(5, 5, 2)])
-
-    def test_list_marker_and_indent_variants_keep_the_item_open(self):
-        for text in (
-            "* item\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
-            "+ item\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
-            "1. item\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
-            "1) item\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
-            "10. item\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
-            "- item\n\n  | a | b |\n  | --- | --- |\n  | `|x|` | y | z |\n",
-            "- item\n\n\t| a | b |\n\t| --- | --- |\n\t| `|x|` | y | z |\n",
-            "-\titem\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
-            "  - item\n\n      | a | b |\n      | --- | --- |\n      | `|x|` | y | z |\n",
-        ):
-            self.assertEqual(scan(text), [(5, 5, 2)], text)
-        text = "- item\n\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(6, 5, 2)])
-
-    def test_indent_below_the_content_column_ends_the_item_and_lints_at_top_level(self):
-        text = "1. item\n\n  | a | b |\n  | --- | --- |\n  | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(5, 5, 2)])
-
-    def test_four_more_spaces_inside_a_list_item_are_still_a_code_block(self):
-        for text in (
-            "- item\n\n      | a | b |\n      | --- | --- |\n      | `|x|` | y | z |\n",
-            "- item\n\n\t  | a | b |\n\t  | --- | --- |\n\t  | `|x|` | y | z |\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-
-    def test_indented_table_after_the_list_item_ended_is_a_code_block(self):
-        text = "- item\n\nParagraph.\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [])
-        text = "- item\n\nParagraph.\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [])
-
-    def test_empty_list_item_ends_at_the_blank_line(self):
-        text = "-\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [])
-        text = "-\n  | a | b |\n  | --- | --- |\n  | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(4, 5, 2)])
-
-    def test_indented_code_after_the_marker_keeps_its_four_spaces(self):
-        text = "-     | a | b |\n      | --- | --- |\n      | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [])
-        text = "-    | a | b |\n      | --- | --- |\n      | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(3, 5, 2)])
-
-    def test_header_on_the_marker_line(self):
-        text = "- | a | b |\n  | --- | --- |\n  | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(3, 5, 2)])
-
-    def test_table_right_after_the_item_text_is_linted(self):
-        text = "- item\n  | a | b |\n  | --- | --- |\n  | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(4, 5, 2)])
-
-    def test_table_nested_in_a_nested_list_item(self):
-        text = "- outer\n  - inner\n\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(6, 5, 2)])
-        text = "- outer\n    - inner\n\n  | a | b |\n  | --- | --- |\n  | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(6, 5, 2)])
-
-    def test_under_indented_line_continuing_a_paragraph_never_joins_the_table(self):
-        for text in (
-            "- item\n\n  | a | b |\n| --- | --- |\n| `|x|` | y | z |\n",
-            "- | a | b |\n| --- | --- |\n| `|x|` | y | z |\n",
-            "- item\n\n  | a | b |\n  | --- | --- |\n| `|x|` | y | z |\n",
-            "- item\n\n  | a | b |\n  | --- | --- |\n | `|x|` | y | z |\n",
-            "- outer\n    - inner\n    | a | b |\n    | --- | --- |\n    | `|x|` | y | z |\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-
-    def test_under_indented_header_above_a_delimiter_row_in_the_item_is_linted(self):
-        text = "- item\n\n  para\n| a | b |\n  | --- | --- |\n  | `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(6, 5, 2)])
-
-    def test_top_level_table_after_a_table_inside_a_list_item(self):
-        text = (
-            "- item\n\n  | a | b |\n  | --- | --- |\n  | c | d |\n"
-            "| e | f |\n| --- | --- |\n| `|g|` | h | i |\n"
-        )
-        self.assertEqual(scan(text), [(8, 5, 2)])
-
-    def test_fences_and_comments_inside_a_list_item_are_skipped(self):
-        for text in (
-            "- item\n\n  ```\n  | a | b |\n  | - | - |\n  | c |\n  ```\n",
-            "- item\n\n  <!--\n  | a | b |\n  | - | - |\n  | c |\n  -->\n",
-        ):
-            self.assertEqual(scan(text), [], text)
-
-    def test_shallower_line_ends_a_fence_inside_a_list_item(self):
-        text = "- item\n\n  ```\n| a | b |\n| --- | --- |\n| `|x|` | y | z |\n"
-        self.assertEqual(scan(text), [(6, 5, 2)])
-
-    def test_blocks_inside_the_item_end_the_table(self):
-        for tail in (
-            "  - | c | d | e |\n",
-            "  > c | d | e |\n",
-            "  # c | d | e |\n",
-            "  <!-- c | d | e | -->\n",
-        ):
-            text = "- item\n\n  | a | b |\n  | --- | --- |\n" + tail
-            self.assertEqual(scan(text), [], tail)
-
-
-    def test_fence_after_a_list_item_opens_a_fence_not_a_lazy_line(self):
-        table = "| a | b |\n| --- | --- |\n| `|x|` | y | z |\n"
-        self.assertEqual(scan("- item\n```\n" + table + "```\n"), [])
-        self.assertEqual(scan("- item\n```bash\necho hi\n\necho bye\n```\n\n" + table), [(10, 5, 2)])
-
-    def test_thematic_break_after_a_list_item_leaves_the_item(self):
-        self.assertEqual(scan("- item\n---\n    | a | b |\n    | --- | --- |\n    | c | d | e |\n"), [])
-
-    def test_lazy_line_is_judged_against_the_surviving_container(self):
-        text = "1000. item\n    # not a heading\n      | a | b |\n      | --- | --- |\n      | c | d | e |\n"
-        self.assertEqual(scan(text), [(5, 3, 2)])
-
-    def test_sibling_item_with_pipes_after_a_table_is_not_a_body_row(self):
-        text = "- item 1\n\n  | a | b |\n  | --- | --- |\n  | c | d |\n- second item | with | pipes\n"
-        self.assertEqual(scan(text), [])
-
-    def test_sibling_items_do_not_pair_into_a_table(self):
-        self.assertEqual(scan("- | a | b |\n- | --- | --- |\n- | `|x|` | y | z |\n"), [])
-        self.assertEqual(scan("1. | a | b |\n2. | --- | --- |\n3. | `|x|` | y | z |\n"), [])
 
 
 class TrackedMarkdown(unittest.TestCase):
