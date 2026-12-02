@@ -16,7 +16,7 @@ from harness import pdk  # noqa: E402,F401
 from harness.ngspice_screen import (  # noqa: E402
     MIM, MODEL_SHA, MOS, TEMPS, VINS, Point, corner_header, preflight, read_measurements, run_spice,
 )
-from harness.terminal_stress import TERMINALS, TerminalPairs, voltage  # noqa: E402
+from harness.terminal_stress import S6, TerminalPairs, score_stress, voltage  # noqa: E402
 
 ORIGINAL = HERE.parent / "clock-cap-screen" / "candidate.spice"
 REGULATORS = HERE / "regulators.spice"
@@ -25,7 +25,7 @@ FREQ_HZ = (1e3, 1e5, 1e6, 1e7, 1e8, 3e8)
 #: The proposed S6 bound the reverse PNP emitter-base junction is scored against,
 #: the value topology-compare/compare.py scores it with (PR #6,
 #: spec/0001-target-spec.md @ 06ee017). Not a spec row of this record.
-PNP_REVERSE_MAX_V = 3.63
+PNP_REVERSE_MAX_V = S6["pnp_reverse"]
 
 
 def points(missing_mims=False):
@@ -81,38 +81,10 @@ def grouped_stress(pairs, result):
     alone and is not the whole-S6 verdict ``compare.stress`` returns; the MOS
     and MIM groups are retained unscored, as the committed records have them.
     """
-    extrema = pairs.extrema(result)
-
-    def values(a, b):
-        return (0.0, 0.0) if a == b else extrema[a, b]
-
-    groups = {}
-    for name, (model, nets) in pairs.devices.items():
-        group = groups.setdefault(model[5:], {})
-        for label, a, b in TERMINALS:
-            lo, hi = values(nets[a], nets[b])
-            metrics = {label: max(abs(lo), abs(hi))}
-            if label in ("db", "sb"):
-                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
-            for k, v in metrics.items():
-                if k not in group or v > group[k][0]:
-                    group[k] = [v, name]
-    max_mim = max(
-        (max(abs(x) for x in values(*nets)), name) for name, nets in pairs.caps.items()
-    )
-    max_be = max(
-        (values(nets[2], nets[1])[1], name) for name, nets in pairs.bipolar.items()
-    )
-    max_reverse = max(
-        (values(nets[1], nets[2])[1], name) for name, nets in pairs.bipolar.items()
-    )
-    exceedances = []
-    if max_reverse[0] > PNP_REVERSE_MAX_V:
-        exceedances.append({"instance": max_reverse[1], "model": "pnp_05p00x05p00",
-                            "metric": "eb_reverse", "value_v": max_reverse[0],
-                            "bound_v": PNP_REVERSE_MAX_V})
-    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_be,
-            "max_pnp_be_v": max_reverse, "exceedances": exceedances}
+    scored = score_stress(pairs, result, {"pnp_reverse": PNP_REVERSE_MAX_V}, sort_devices=False)
+    return {"mos_v": scored["mos_v"], "max_mim_v": scored["max_mim_v"],
+            "max_pnp_eb_v": scored["max_pnp_eb_v"], "max_pnp_be_v": scored["max_pnp_be_v"],
+            "exceedances": scored["exceedances"]}
 
 
 def deck(point, models, step_ns=0.2, ramp=False, variant=None):

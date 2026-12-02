@@ -16,7 +16,7 @@ CLOCK = SIM / "clock-cap-screen"
 SCREENS = ((ACTIVE, "screen.py"), (TOPOLOGY, "compare.py"))
 RUNNERS = ((ACTIVE, "host_pulses.py"), (ACTIVE, "cold_start.py"))
 PRODUCERS = ((CLOCK, "terminal_stress.py"),)
-COPIES = r"(?m)^(def (inventory|voltage|extrema_pairs)\(|class TerminalPairs\b|TERMINALS = |MOS_MODELS = )"
+COPIES = r"(?m)^(def (inventory|voltage|extrema_pairs|score_stress)\(|class TerminalPairs\b|TERMINALS = |MOS_MODELS = |S6 = |FORWARD_METRICS = )"
 BODY = ".subckt n6 d g s b\nxm d g s b nfet_06v0\n.ends\n"
 DECK = """* one hierarchy level and every classified device family
 .subckt n6 d g s b params: w=1u l=0.6u
@@ -128,13 +128,64 @@ class TerminalPairs(unittest.TestCase):
         self.assertEqual(list(result), ["end_time", "before_out_min"])
 
 
+SCORE_DECK = """xa o1 g 0 0 nfet_03v3
+xb o2 g 0 0 nfet_06v0
+xc o1 0 cap_mim_2f0_m4m5_noshield c_length=1u
+xq 0 b o1 pnp_05p00x05p00
+"""
+
+
+class ScoreStress(unittest.TestCase):
+    def pairs(self):
+        return terminal_stress.TerminalPairs.of(SCORE_DECK, reverse_pnp=True)
+
+    def result(self, pairs, lo, hi):
+        out = {}
+        for i in range(len(pairs.pairs)):
+            out[f"pair{i}_min"], out[f"pair{i}_max"] = lo, hi
+        return out
+
+    def test_extrema_are_consumed_once_and_maxima_are_tuples(self):
+        pairs = self.pairs()
+        result = {"end_time": 1.0, **self.result(pairs, -0.1, 0.2)}
+        scored = terminal_stress.score_stress(pairs, result, {})
+        self.assertEqual(list(result), ["end_time"])
+        for key in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v"):
+            self.assertIsInstance(scored[key], tuple)
+        self.assertEqual(scored["exceedances"], [])
+
+    def test_families_prepopulate_and_only_present_families_otherwise(self):
+        pairs = terminal_stress.TerminalPairs.of("xa o1 g 0 0 nfet_03v3\nxc o1 0 cap_mim_2f0_m4m5_noshield\n"
+                                                 "xq 0 b o1 pnp_05p00x05p00\n", reverse_pnp=True)
+        bare = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 0.0), {})
+        self.assertEqual(list(bare["mos_v"]), ["03v3"])
+        full = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 0.0), {}, families=("03v3", "06v0"))
+        self.assertEqual(full["mos_v"]["06v0"], {})
+
+    def test_reverse_only_bounds_score_only_the_pnp_junction(self):
+        pairs = self.pairs()
+        only = terminal_stress.score_stress(pairs, self.result(pairs, -9.0, 9.0), {"pnp_reverse": 3.63})
+        self.assertEqual([e["metric"] for e in only["exceedances"]], ["eb_reverse"])
+        full = terminal_stress.score_stress(pairs, self.result(pairs, -9.0, 9.0), terminal_stress.S6)
+        metrics = {e["metric"] for e in full["exceedances"]}
+        self.assertLessEqual({"eb_reverse", "plate", "gs", "db_forward"}, metrics)
+
+    def test_sort_devices_picks_the_tie_break_winner(self):
+        deck = "xz o1 g 0 0 nfet_03v3\nxa o1 g 0 0 nfet_03v3\nxc o1 0 cap_mim_2f0_m4m5_noshield\nxq 0 b o1 pnp_05p00x05p00\n"
+        pairs = terminal_stress.TerminalPairs.of(deck, reverse_pnp=True)
+        unsorted = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 1.0), {}, sort_devices=False)
+        ordered = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 1.0), {}, sort_devices=True)
+        self.assertEqual(unsorted["mos_v"]["03v3"]["gs"][1], "xz")
+        self.assertEqual(ordered["mos_v"]["03v3"]["gs"][1], "xa")
+
+
 class Binding(unittest.TestCase):
     def test_screens_runners_and_producers_bind_the_shared_module_and_keep_no_copy(self):
         for directory, name in SCREENS:
             with self.subTest(screen=name):
                 self.assertNotRegex((directory / name).read_text(), COPIES)
                 screen = runpy.run_path(str(directory / name))
-                for helper in ("TERMINALS", "TerminalPairs"):
+                for helper in ("S6", "TerminalPairs", "score_stress"):
                     self.assertIs(screen[helper], getattr(terminal_stress, helper))
         for directory, runner in RUNNERS:
             with self.subTest(runner=runner):

@@ -63,8 +63,6 @@ import screen
 from screen import MODEL_SHA, ORIGINAL, REGULATORS, replace_once
 
 sys.path.insert(0, str(SIM))
-sys.path.insert(0, str(SIM / "topology-compare"))
-from compare import BAND, S6, STARTUP_MAX_S, stress
 from harness.ngspice_screen import (
     FLEET_MODELS,
     SENTINEL_POINTS,
@@ -82,7 +80,7 @@ from harness.ngspice_screen import (
     single_fleet_engine,
     verify_pdk,
 )
-from harness.terminal_stress import TerminalPairs, inventory, voltage
+from harness.terminal_stress import FORWARD_METRICS, S6, TerminalPairs, inventory, score_stress, voltage
 
 RECORDS = HERE / "records"
 OUTPUT = RECORDS / "standby.json"
@@ -102,6 +100,17 @@ COLD = (ENABLE_A / 2, ENABLE_A)
 IDLE = (DISABLE - 2, DISABLE)
 WARM = (ENABLE_B - 10, ENABLE_B)
 #: Recovery probes (us after the EN edge): VOUT must be inside the S4 band from each of these to the end.
+#: Proposed S4 bounds scored against (spec/0001-target-spec.md, as topology-compare/compare.py scores them).
+BAND = (4.5, 5.5)
+STARTUP_MAX_S = 10e-6
+
+
+def stress(pairs, result):
+    """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
+    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"))
+    return {**scored, **{k: list(scored[k]) for k in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v")}}
+
+
 RECOVERY_PROBES_US = (1.0, 5.0, STARTUP_MAX_S * 1e6)
 STEP_NS = 0.2
 REFINED_NS = 0.1
@@ -555,7 +564,7 @@ def max_metric(row):
     best = (0.0, None)
     for family, group in row["mos_v"].items():
         for metric, (value, instance) in group.items():
-            bound = S6["forward"] if metric.endswith("_forward") else S6[family]
+            bound = S6["forward"] if metric in FORWARD_METRICS else S6[family]
             if value / bound > best[0]:
                 best = (value / bound, f"{instance}/{metric}")
     return best
