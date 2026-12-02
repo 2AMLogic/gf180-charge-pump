@@ -49,7 +49,7 @@ from harness.ngspice_screen import (
     pdk_pin, read_measurements, run_spice, verify_pdk, write_deck_request,
 )
 from harness.strict_json import no_duplicate_keys
-from harness.terminal_stress import TERMINALS, TerminalPairs
+from harness.terminal_stress import FORWARD_METRICS, S6, TERMINALS, TerminalPairs, score_stress
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump.spice"
 RECORD = HERE / "records" / "comparison.json"
@@ -61,7 +61,6 @@ MIM = "cap_mim_2f0_m4m5_noshield"
 BAND = (4.5, 5.5)
 RIPPLE_MAX_V = 0.100
 STARTUP_MAX_S = 10e-6
-S6 = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
 LOAD_A = 0.010
 
 CANDIDATES = ("dickson1", "dickson2", "cross_coupled")
@@ -92,7 +91,6 @@ SHORT_TIMELINE = {
 #: comparator, slow enough that its delay moves the trip points by < 5 mV.
 PGOOD_TIMELINE = {"tstop_s": 4.6e-3, "ramp_s": (0.5e-3, 2.5e-3, 2.6e-3, 4.6e-3), "peak_v": 6.0,
                   "step_s": 0.5e-6}
-FORWARD_METRICS = ("db_forward", "sb_forward")
 CURRENT_KEYS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a")
 
 
@@ -344,43 +342,8 @@ def build_deck(candidate, point, variant=None, timeline=None):
 
 def stress(pairs, result):
     """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
-    extrema = pairs.extrema(result)
-
-    def span(a, b):
-        return (0.0, 0.0) if a == b else extrema[a, b]
-
-    families, exceedances = {"03v3": {}, "06v0": {}}, []
-    for instance, (model, nets) in sorted(pairs.devices.items()):
-        family = model[5:]
-        for label, a, b in TERMINALS:
-            lo, hi = span(nets[a], nets[b])
-            metrics = {label: max(abs(lo), abs(hi))}
-            if label in ("db", "sb"):
-                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
-            for metric, value in metrics.items():
-                bound = S6["forward"] if metric in FORWARD_METRICS else S6[family]
-                group = families[family]
-                if metric not in group or value > group[metric][0]:
-                    group[metric] = [value, instance]
-                if value > bound:
-                    exceedances.append({"instance": instance, "model": model, "metric": metric,
-                                        "value_v": value, "bound_v": bound})
-    mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
-    pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
-            for name, nets in pairs.bipolar.items()}
-    max_mim = max((v, k) for k, v in mims.items())
-    max_pnp = max((v[0], k) for k, v in pnps.items())
-    max_pnp_rev = max((v[1], k) for k, v in pnps.items())
-    for name, value in mims.items():
-        if value > S6["mim"]:
-            exceedances.append({"instance": name, "model": MIM, "metric": "plate",
-                                "value_v": value, "bound_v": S6["mim"]})
-    if max_pnp_rev[0] > S6["pnp_reverse"]:
-        exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
-                            "metric": "eb_reverse", "value_v": max_pnp_rev[0],
-                            "bound_v": S6["pnp_reverse"]})
-    return {"mos_v": families, "max_mim_v": list(max_mim), "max_pnp_eb_v": list(max_pnp),
-            "max_pnp_be_v": list(max_pnp_rev), "exceedances": exceedances}
+    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"))
+    return {**scored, **{k: list(scored[k]) for k in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v")}}
 
 
 # -------------------------------------------------------------------- results
