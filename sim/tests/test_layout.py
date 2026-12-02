@@ -9,9 +9,7 @@ and ``klt``: they skip without them and fail under ``REQUIRE_SIM=1`` (CI), like
 the simulator-gated tests.
 """
 
-import functools
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -129,27 +127,6 @@ else:
     wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
     wrapper.chmod(0o755)
     return script
-
-
-def _can_generate():
-    return importlib.util.find_spec("klayout") is not None and shutil.which("klt") is not None
-
-
-def requires_layout(can_generate):
-    """Skip without the layout toolchain; fail when REQUIRE_SIM (CI) is set."""
-
-    def decorate(fn):
-        @functools.wraps(fn)
-        def wrapper(self, *args, **kwargs):
-            if not can_generate():
-                if simgate.require_sim_enabled():
-                    self.fail("REQUIRE_SIM is set but the layout toolchain is unavailable: needs klayout and klt")
-                raise unittest.SkipTest("needs klayout and klt")
-            return fn(self, *args, **kwargs)
-
-        return wrapper
-
-    return decorate
 
 
 def flattened():
@@ -964,12 +941,12 @@ class DrcRunner(unittest.TestCase):
 
 
 class Regeneration(unittest.TestCase):
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_check_passes_on_the_committed_stream(self):
         result = run_generator("--check")
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_fresh_generation_matches_the_recorded_hash_and_pins(self):
         pins, pdk_report = toolchain_pin.require_pinned()
         data, fresh = generate_layout.generate(Path(pdk_report["root"]) / pdk_report["variant"], pins, pdk_report)
@@ -979,7 +956,7 @@ class Regeneration(unittest.TestCase):
         self.assertEqual([pin["name"] for pin in fresh["pins"]], INTERFACE)
         self.assertEqual(generate_layout.render_record(fresh), RECORD.read_bytes())
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_resistor_unit_cells_carry_the_marker_layers_of_their_voltage_class(self):
         """#114: every poly resistor carries Resistor (62/0); only the 6 V one carries Dualgate (55/0)."""
         import klayout.db as db  # noqa: PLC0415
@@ -997,7 +974,7 @@ class Regeneration(unittest.TestCase):
             checked += 1
         self.assertEqual(checked, 12)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_extract_reports_every_poly_resistor_at_its_design_length_width_and_resistance(self):
         """#130: LVS does not compare resistor L/W, so the extracted geometry is asserted against the design here."""
         with tempfile.TemporaryDirectory() as temp:
@@ -1019,7 +996,7 @@ class Regeneration(unittest.TestCase):
             self.assertEqual((device.length, device.width, 1000 * device.length / device.width), meant, path)
             self.assertIn(meant, extracted, path)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_every_recorded_pin_is_a_labelled_metal1_pad_on_its_cell_edge(self):
         from klayout import db
 
@@ -1050,7 +1027,7 @@ class Regeneration(unittest.TestCase):
         pcell_labels = sum(cell.shapes(label).size() for cell in layout.each_cell() if cell.name.startswith("PNP"))
         self.assertEqual(pcell_labels, 0)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_check_fails_on_a_mutated_copy(self):
         for name in ("charge_pump.gds", "record.json"):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
@@ -1061,7 +1038,7 @@ class Regeneration(unittest.TestCase):
                 self.assertEqual(result.returncode, 3)
                 self.assertIn(f"{name}: differs", result.stderr)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_check_fails_when_the_stream_is_missing(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -1070,7 +1047,7 @@ class Regeneration(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("charge_pump.gds: missing", result.stderr)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_committed_stream_is_on_the_manufacturing_grid(self):
         import klayout.db as db  # noqa: PLC0415
 
@@ -1092,7 +1069,7 @@ class Regeneration(unittest.TestCase):
         self.assertEqual(generate_layout.off_grid_placements(layout), 1)
         self.assertEqual([generate_layout.on_grid(value) for value in (731356, 8821, -2, 422.82 * 1000)], [731355, 8820, 0, 422820])
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_committed_drc_report_is_fresh_and_a_changed_stream_is_rejected(self):
         import klayout.db as db  # noqa: PLC0415
 

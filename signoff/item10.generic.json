@@ -66,14 +66,14 @@
         "role": "hygiene",
         "path": "sim/harness/simgate.py",
         "passed": true,
-        "content_hash": "sha256:10415d0ed3d60e95b07fef563a91345afc0f8ea07f1d86dc949d55c765a8e241"
+        "content_hash": "sha256:d4073a7ccb66af18f881d404f5fc7c43802f3068ccb54d5eb61f2853fe0f96c4"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "sim/tests/test_simgate.py",
         "passed": true,
-        "content_hash": "sha256:cdd74c213fb089d1a60d4d075b393a6ab1fc0beb763281656dc5dc3edc7b200c"
+        "content_hash": "sha256:3e3c55a528760965b33259ae8945915d218b5ba1269338602d5b235b88a088b5"
       },
       {
         "check": "command",
