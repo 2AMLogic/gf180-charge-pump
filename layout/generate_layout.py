@@ -35,8 +35,8 @@ What the stream is, and is not (layout/record.json records the same):
   is labelled with the design's flattened net it connects to, so a net carries
   one name at every level. ``CHARGE_PUMP`` routes the inter-tile nets between
   ``XCORE``, ``XCA``, ``XCB`` and ``XCO`` and connects the five interface nets
-  up to their labelled Metal5 pads (``Builder.route_pads``, #117); no dedicated
-  supply rail, well tap, guard ring or fill is drawn (#115).
+  up to their labelled Metal5 pads (``Builder.route_pads``, #117). A contacted
+  guard ring surrounds each MOS array and joins its routed body rail (#115).
 - every placement origin sits on the 0.005 um manufacturing grid and the
   cells are spaced by ``UNIT_GAP``/``CELL_GAP``/``BLOCK_GAP`` (um, converted
   to database units); the generator refuses a stream with an off-grid vertex
@@ -104,6 +104,11 @@ GRID = 5
 METAL1, VIA1, METAL2, VIA2, METAL3, VIA3, METAL4, VIA4, METAL5 = (34, 0), (35, 0), (36, 0), (38, 0), (42, 0), (40, 0), (46, 0), (41, 0), (81, 0)
 PIN_LABEL_LAYER = (34, 10)  # Metal1/LABEL: every cell's boundary pins (the gf180mcu LVS deck's label layer)
 COMP, POLY2, CONTACT, NPLUS, PPLUS = (22, 0), (30, 0), (33, 0), (32, 0), (31, 0)
+NWELL = (21, 0)
+#: Guard-ring dimensions (um). CO.1 specifies a 0.22 cut. Keeping the CO.2b
+#: array spacing of 0.28 even for a single row gives a minimum pitch of 0.50.
+RING_GAP, RING_WIDTH, IMPLANT_ENC = 1.0, 0.60, 0.16
+CONTACT_SIZE, CONTACT_MIN_PITCH = 0.22, 0.50
 #: Wire width, wire pitch and via cut side (um) of the routing stack: the deck's
 #: gf180mcu rules are 0.28 for Metal2..Metal5 width and space and 0.26 for a via.
 WIRE, PITCH, VIA = 0.4, 0.8, 0.26
@@ -354,6 +359,15 @@ def on_grid(dbu: int) -> int:
     return round(dbu / GRID) * GRID
 
 
+def spaced(first: int, last: int, min_pitch: int) -> list[int]:
+    """Distribute contact centres between grid-aligned endpoints using a grid-aligned minimum pitch (dbu)."""
+    span = last - first
+    intervals = span // min_pitch
+    if not intervals:
+        return [on_grid((first + last) // 2)]
+    return [first + (span // GRID * i // intervals) * GRID for i in range(intervals + 1)]
+
+
 def gap_dbu(gap: tuple[float, float]) -> tuple[int, int]:
     """An (x, y) gap in um as database units on the manufacturing grid."""
     return on_grid(to_dbu(gap[0])), on_grid(to_dbu(gap[1]))
@@ -565,8 +579,8 @@ class Builder:
                 region.insert(s.polygon)
         return region.merged()
 
-    def _put(self, cell, spec: tuple[int, int], box) -> None:
-        cell.shapes(self.layer(spec)).insert(box)
+    def _put(self, cell, spec: tuple[int, int], shape) -> None:
+        cell.shapes(self.layer(spec)).insert(shape)
 
     def _via(self, cell, spec: tuple[int, int], x: int, y: int) -> None:
         side = to_dbu(VIA) // 2
@@ -665,6 +679,40 @@ class Builder:
             self.rotated.add(name)
         return name
 
+    def guard_ring(self, cell, nmos: bool, bulk) -> None:
+        """Surround the placed MOS units and join the ring to their routed B conductor."""
+        db = self.db
+        inner = cell.bbox().enlarged(to_dbu(RING_GAP))
+        width, enc = to_dbu(RING_WIDTH), to_dbu(IMPLANT_ENC)
+        outer = inner.enlarged(width)
+        ring = db.Region(outer) - db.Region(inner)
+        self._put(cell, COMP, ring)
+        self._put(cell, METAL1, ring)
+        self._put(cell, PPLUS if nmos else NPLUS,
+                  db.Region(outer.enlarged(enc)) - db.Region(inner.enlarged(-enc)))
+        if not nmos:
+            self._put(cell, NWELL, outer.enlarged(2 * enc))
+
+        # Share corner contacts between the horizontal and vertical rows.
+        centres = outer.enlarged(-width // 2)
+        pitch, half_cut = to_dbu(CONTACT_MIN_PITCH), to_dbu(CONTACT_SIZE) // 2
+        xs = spaced(centres.left, centres.right, pitch)
+        ys = spaced(centres.bottom, centres.top, pitch)
+        def contact(x: int, y: int) -> None:
+            self._put(cell, CONTACT, db.Box(x - half_cut, y - half_cut, x + half_cut, y + half_cut))
+
+        for y in (centres.bottom, centres.top):
+            for x in xs:
+                contact(x, y)
+        for x in (centres.left, centres.right):
+            for y in ys[1:-1]:
+                contact(x, y)
+
+        # B is the leftmost Metal1 landing of the first unit. Its existing
+        # Via1 and the device's B bus carry this strap to every unit and port.
+        half_wire = to_dbu(WIRE) // 2
+        self._put(cell, METAL1, db.Box(centres.left, bulk.y - half_wire, bulk.x, bulk.y + half_wire))
+
     def device_cell(self, device: Device) -> str:
         """One device instance: ``m`` unit cells on a deterministic grid, wired in parallel per terminal."""
         unit = self.cell(self.unit(device))
@@ -687,6 +735,9 @@ class Builder:
             for row in shelves.values():
                 for item in row:
                     cell.insert(self.db.CellInstArray(unit.cell_index(), item.trans))
+            if MODELS[device.model][0] == "mos":
+                bulk = shelves[0][0].trans * self.db.Point(*terms["B"])
+                self.guard_ring(cell, device.model.startswith("nfet"), bulk)
             rows = [Row(y, y + box.height(), shelves[y]) for y in sorted(shelves)]
             # One net per terminal: the terminals stay apart inside the device cell whatever nets the call
             # site binds them to, and the pins are labelled with those nets.
@@ -757,7 +808,7 @@ class Builder:
         port_nets = {net for _, net, _ in ports}
         top = rows[-1].top
         pad_y = top + channel(len(nets)) + to_dbu(MARGIN) + pin // 2
-        right = max((item.trans * item.cell.bbox()).right for row in rows for item in row.items) + to_dbu(CLEAR) + pin // 2
+        right = cell.bbox().right + to_dbu(CLEAR) + pin // 2
 
         def spine(k: int) -> int:  # left edge of net k's spine, in the left margin
             return -to_dbu(CLEAR) - (len(nets) - k) * to_dbu(PITCH) + (to_dbu(PITCH) - wire) // 2
@@ -1044,15 +1095,16 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
             },
         },
         "claims": {
-            "area": "none: no area or density claim is made until taps, guard rings, supply rails (#115) and full DRC (#55) "
-                    "and LVS (#56) signoff are complete on this stream",
+            "area": "none: no area or density claim is made pending full signoff (#55, #56)",
             "connectivity": "whole-block signal and interface routing (#116, #117): every cell below the top routes its own "
                             "nets -- the m units of each device in parallel, and every net of every subcircuit between the "
                             "pins of its children, with each port a labelled Metal1 pin on the cell boundary (record.json "
                             "routing.cells); CHARGE_PUMP routes every inter-tile net between XCORE, XCA, XCB and XCO "
                             "(including cfa, cfa_clk, cfb and cfb_clk) and connects each interface net (vdd, vss, en, vout, "
                             "pgood) through continuous metal and vias to its labelled Metal5 pad (record.json routing.top); "
-                            "no dedicated supply rail, well tap, guard ring or fill is drawn (#115)",
+                            "each MOS array has a contacted COMP and Metal1 guard ring (#115), P+ substrate tie for NMOS "
+                            "or N+ tie in one continuous Nwell for PMOS. A Metal1 strap joins the ring to the array's "
+                            "routed B terminal on its labelled design net. No fill is drawn.",
             "drc": "see layout/reports/drc.json (#55): the T1 item 3 evidence, bound to this stream by sha256 and "
                    "to the pinned deck by content hash; the claim is that report's status and coverage, never this text",
             "lvs": "see layout/lvs/report.json (#56, #117): the T1 item 4 evidence on this stream, bound by sha256 to this "
