@@ -4,7 +4,6 @@ import contextlib
 import io
 import json
 from pathlib import Path
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -13,7 +12,11 @@ import unittest
 from unittest.mock import patch
 
 
+ROOT = Path(__file__).resolve().parents[2]
 SIM = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from sim.tests.test_ngspice_screen import load_script, script_context  # noqa: E402
+
 SCREEN = SIM / "clock-cap-screen"
 ACTIVE = SIM / "active-regulation"
 DENSITY = {"DCF.1b", "PL.8", "M1.4", "M2.4", "M3.4"}
@@ -86,15 +89,12 @@ def masked(call):
 
 
 def coupon_drc():
-    return runpy.run_path(str(SCREEN / "coupon_drc.py"))
+    return load_script(SCREEN / "coupon_drc.py")
 
 
-@contextlib.contextmanager
 def check_coupon():
     """Load check_coupon.py the way its CLI does, with its own `screen` module first on the path."""
-    with patch.dict(sys.modules), patch.object(sys, "path", [str(ACTIVE), *sys.path]):
-        sys.modules.pop("screen", None)
-        yield runpy.run_path(str(ACTIVE / "check_coupon.py"))
+    return script_context(ACTIVE / "check_coupon.py")
 
 
 def native_reports():

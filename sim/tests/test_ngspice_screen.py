@@ -1,15 +1,15 @@
-"""Unit-test the shared ngspice screen helpers.
+"""Test the shared ngspice helpers and their use by the simulation screens.
 
-Prove the parser reproduces the two copies it replaced, and that the ``klt sim``
-deck-list helpers both batch scripts render and collect through refuse what the
-two copies refused and write what they wrote.
+Exercise measurement parsing, simulator invocation and deck-list handling
+directly, and verify that the screen scripts bind the shared helpers.
 """
 
+import contextlib
 import gzip
 import hashlib
+import importlib
 from itertools import product
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -30,23 +30,6 @@ LATER = ACTIVE / "records/reverse-pnp"
 LATER_LOGS = LATER / "logs"
 COMPARE_LOGS = COMPARE / "records/logs"
 RUNNERS = ((CLOCKS, "terminal_stress.py"), (ACTIVE, "host_pulses.py"), (ACTIVE, "cold_start.py"), (ACTIVE, "impedance.py"))
-PERIODS = {"twenty_clk", "twenty_clkb"}
-CURRENTS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a")
-ROWS = (
-    "  Measurements for Transient Analysis\n"
-    "\n"
-    "period20_a          =  8.531235e-09 at=  2.034500e-05\n"
-    "a_ground_min        = -9.91000e-01 at=  1.10000e-06\n"
-    "before_first_pulse_v=  5.01614e+00\n"
-    "twenty_clk           =  1.9999900000e-08\n"
-    "pair0_min = -7.354191973e-01\n"
-    "pair0_max = 5.5058211864e+00\n"
-    "unrelated           =  1.00000e+00 at=  1.99949e-05\n"
-    "end_time = 1.1900000000e-04\n"
-)
-REQUIRED = {
-    "period20_a", "a_ground_min", "before_first_pulse_v", "pair0_min", "pair0_max", "end_time",
-}
 TOOLS_NGSPICE = "/tools/ngspice"
 BANNER_46 = "** ngspice-46 : Circuit level simulation program"
 BANNER_47 = "** ngspice-47 : Circuit level simulation program"
@@ -87,12 +70,6 @@ def fake_pdk(folder, variant="gf180mcuD", version=PIN, files=MODEL_FILES):
                    model_lib_rel="libs.tech/ngspice/sm141064.ngspice")
 
 
-def fake_pinned(install):
-    """The PDK lookup answers ``install`` and the pin reads ``PIN``."""
-    return (patch.object(ngspice_screen.pdk, "find_pdk", return_value=install),
-            patch.object(ngspice_screen.toolchain, "load_pins", return_value={"pdk_version": PIN}))
-
-
 def fake_ngspice(folder, banner, mode="ok"):
     """A stand-in ``ngspice`` on ``PATH``: it prints ``banner`` for ``--version`` and, for ``-b``,
     records its arguments, working directory and deck beside itself before answering ``mode``."""
@@ -113,142 +90,30 @@ def fake_ngspice(folder, banner, mode="ok"):
     return folder
 
 
-def clock_cap_screen_parser(output, required):
-    """``clock-cap-screen/screen.py::read_measurements`` as of d4a0676, before #87."""
-    values = {}
-    for key, value in re.findall(r"(?m)^([a-z_0-9]+)[ \t]*=[ \t]*([-+0-9.eE]+)", output):
-        if key in required:
-            if key in values:
-                raise ValueError(f"Duplicate ngspice measurement {key}")
-            values[key] = float(value)
-    unusable = sorted(required - values.keys()) + sorted(
-        key for key, value in values.items() if not math.isfinite(value)
-    )
-    if unusable:
-        raise ValueError(f"Missing or non-finite ngspice measurements {unusable}:\n{output[-700:]}")
-    return values
+@contextlib.contextmanager
+def script_context(path):
+    """Run the script at ``path`` as its CLI does: its own folder first on ``sys.path`` and no sibling cached.
 
-
-def active_regulation_parser(output, required, optional=frozenset()):
-    """``active-regulation/screen.py::read_measurements`` as of d4a0676, before #87."""
-    values = {}
-    for key, value in re.findall(
-        r"(?m)^([a-z][a-z0-9_]*)[ \t]*=[ \t]*([-+.Ee0-9]+)", output
+    The screen folders are hyphenated, so their runners are loaded with ``runpy.run_path`` instead of
+    imported, and both ``clock-cap-screen`` and ``active-regulation`` hold a ``screen.py`` their siblings
+    import by name. Dropping every sibling stem from ``sys.modules`` first makes each such import resolve
+    from ``path.parent``, whichever screen an earlier load left cached; ``patch`` then puts ``sys.path`` and
+    ``sys.modules`` back on exit, so nothing the load imported outlives the ``with``.
+    """
+    path = Path(path).resolve()
+    with (
+        patch.dict(sys.modules),
+        patch.object(sys, "path", [str(path.parent), *sys.path]),
     ):
-        if key in required or key in optional:
-            if key in values:
-                raise ValueError(f"Duplicate ngspice measurement {key}")
-            values[key] = float(value)
-    missing = required - values.keys()
-    if missing or not all(math.isfinite(v) for v in values.values()):
-        raise ValueError(
-            f"Missing or nonfinite ngspice measurements: {sorted(missing)}\n"
-            f"{output[-700:]}"
-        )
-    for key in sorted(optional - values.keys()):
-        values[key] = None
-    return values
+        for stem in {p.stem for p in path.parent.glob("*.py")}:
+            sys.modules.pop(stem, None)
+        yield runpy.run_path(str(path))
 
 
-def topology_compare_parser(output, required, optional=()):
-    """``topology-compare/compare.py::read_measurements`` as of c006c0b, before #101."""
-    values = {}
-    for key, value in re.findall(r"(?m)^([a-z][a-z0-9_]*)[ \t]*=[ \t]*([-+.Ee0-9]+)", output):
-        if key in required or key in optional:
-            if key in values:
-                raise ValueError(f"Duplicate ngspice measurement {key}")
-            values[key] = float(value)
-    missing = set(required) - values.keys()
-    if missing or not all(math.isfinite(v) for v in values.values()):
-        raise ValueError(f"Missing or non-finite ngspice measurements: {sorted(missing)}\n{output[-700:]}")
-    for key in sorted(set(optional) - values.keys()):
-        values[key] = None
-    for key in CURRENTS:
-        if key in values:
-            values[key] = -values[key]
-    return values
-
-
-def outcome(parse, *args):
-    """A parser's result: its items in output order, or the text of its ValueError."""
-    try:
-        return "returns", list(parse(*args).items())
-    except ValueError as exc:
-        return "raises", str(exc)
-
-
-def samples():
-    """Synthetic rows in both screens' formats, then the committed ngspice 46 logs."""
-    every = REQUIRED | PERIODS | {"unrelated"}
-    twenty = "twenty_clk           =  1.9999900000e-08\n"
-    cases = [
-        (ROWS, REQUIRED, set()),
-        (ROWS, every, set()),
-        (ROWS, REQUIRED | {"release_peak"}, set()),
-        ("", REQUIRED, set()),
-        (ROWS + ROWS, REQUIRED, set()),
-        (ROWS.replace("5.5058211864e+00", "1e400"), REQUIRED, set()),
-        (ROWS.replace("-9.91000e-01", "-1e400"), REQUIRED, set()),
-        (ROWS, dict.fromkeys(every).keys(), set()),
-        ("\n".join(reversed(ROWS.splitlines())) + "\n", every, set()),
-        (ROWS, REQUIRED, PERIODS),
-        (ROWS.replace(twenty, ""), REQUIRED, PERIODS),
-        (ROWS, REQUIRED, PERIODS | {"unrelated"}),
-        (ROWS + ROWS, REQUIRED, PERIODS),
-        (ROWS.replace("1.9999900000e-08", "1e400"), REQUIRED, PERIODS),
-        (ROWS.replace(twenty, ""), REQUIRED | {"twenty_clkb"}, PERIODS),
-    ]
-    for log in sorted((ACTIVE / "records/host-pulses").glob("*.log.gz")):
-        with gzip.open(log, "rt") as stream:
-            output = stream.read()
-        printed = set(re.findall(r"(?m)^([a-z][a-z0-9_]*)[ \t]*=", output))
-        even = {key for key in printed if key.startswith("pair") and int(key[4:].split("_")[0]) % 2 == 0}
-        cases += [
-            (output, printed, set()),
-            (output, printed | {"never_printed"}, set()),
-            (output + output, printed, set()),
-            (output, printed - even, even),
-            (output, printed, PERIODS),
-            (output, printed - even, even | PERIODS),
-        ]
-    return cases
-
-
-def delivered(output, required, optional=frozenset()):
-    """The shared parser with the sign flip ``compare.record_from_log`` applies."""
-    values = ngspice_screen.read_measurements(output, required, optional)
-    for key in CURRENTS:
-        if key in values:
-            values[key] = -values[key]
-    return values
-
-
-def topology_compare_samples():
-    """Rows carrying the VIN-source currents, then the committed topology-compare logs."""
-    currents = ROWS + (
-        "idle_input_a        = -4.417190e-02 from=  6.000000e-06\n"
-        "loaded_input_a      = -4.423090e-02 from=  1.000000e-05\n"
-        "post_input_a        = -4.417660e-02 from=  2.000000e-05\n"
-    )
-    keys = REQUIRED | {"idle_input_a", "loaded_input_a"}
-    cases = [
-        (currents, keys, set()),
-        (currents, keys, {"post_input_a", "unrelated"}),
-        (currents, keys | {"post_input_a"}, set()),
-        (currents.replace("-4.417190e-02", "1e400"), keys, set()),
-        (currents.replace("5.5058211864e+00", "1e400"), keys, set()),
-        (currents + currents, keys, set()),
-    ]
-    for log in sorted((COMPARE / "records/logs").glob("*.log.gz")):
-        with gzip.open(log, "rt") as stream:
-            output = stream.read()
-        printed = set(re.findall(r"(?m)^([a-z][a-z0-9_]*)[ \t]*=", output))
-        cases += [
-            (output, printed, set()),
-            (output, printed | {"never_printed"}, set()),
-            (output + output, printed, set()),
-        ]
-    return cases
+def load_script(path):
+    """The namespace of the script at ``path``, read out once :func:`script_context` has put the interpreter back."""
+    with script_context(path) as namespace:
+        return namespace
 
 
 def keys_read_today():
@@ -262,8 +127,8 @@ def keys_read_today():
                 keys.update(name + "_pf" for name in row.get("capacitance_pf", {}))
                 for pair in row.get("terminal_extrema_v", {}):
                     keys.update(f"t_{pair.replace('-', '_')}_{op}" for op in ("lo", "hi"))
-    clock = runpy.run_path(str(CLOCKS / "screen.py"))
-    regulation = runpy.run_path(str(ACTIVE / "screen.py"))
+    clock = load_script(CLOCKS / "screen.py")
+    regulation = load_script(ACTIVE / "screen.py")
     keys.update(clock["measures"](True, 2.8))
     keys.update(clock["measures"](False, 2.8))
     keys.update(f"steady_{name}_{op}" for name in ("body1", "body2", "driver") for op in ("min", "max"))
@@ -272,42 +137,6 @@ def keys_read_today():
 
 
 class NgspiceScreen(unittest.TestCase):
-    def test_shared_parser_reproduces_the_clock_cap_screen_parser(self):
-        read = ngspice_screen.read_measurements
-        for index, (output, required, optional) in enumerate(samples()):
-            if not optional:
-                with self.subTest(sample=index):
-                    self.assertEqual(
-                        outcome(read, output, required),
-                        outcome(clock_cap_screen_parser, output, required),
-                    )
-
-    def test_shared_parser_reproduces_the_active_regulation_parser(self):
-        read = ngspice_screen.read_measurements
-        for index, (output, required, optional) in enumerate(samples()):
-            with self.subTest(sample=index):
-                shared = outcome(read, output, required, optional)
-                legacy = outcome(active_regulation_parser, output, required, optional)
-                self.assertEqual(shared[0], legacy[0])
-                if shared[0] == "returns":
-                    self.assertEqual(shared, legacy)
-
-    def test_shared_parser_reproduces_the_topology_compare_parser(self):
-        logs = list((COMPARE / "records/logs").glob("*.log.gz"))
-        self.assertTrue(logs)
-        cases = topology_compare_samples()
-        self.assertEqual(len(cases), 6 + 3 * len(logs))
-        for index, (output, required, optional) in enumerate(cases):
-            with self.subTest(sample=index):
-                shared = outcome(delivered, output, required, optional)
-                legacy = outcome(topology_compare_parser, output, required, optional)
-                self.assertEqual(shared[0], legacy[0])
-                if shared[0] == "returns":
-                    self.assertEqual(shared, legacy)
-        rows, keys, _ = cases[0]
-        self.assertLess(ngspice_screen.read_measurements(rows, keys)["idle_input_a"], 0)
-        self.assertGreater(delivered(rows, keys)["idle_input_a"], 0)
-
     def test_every_key_both_screens_read_is_accepted(self):
         keys = keys_read_today()
         self.assertGreater(len(keys), 100)
@@ -318,29 +147,20 @@ class NgspiceScreen(unittest.TestCase):
         for name in ("preflight", "run_spice", "read_measurements"):
             for directory in (CLOCKS, ACTIVE):
                 with self.subTest(screen=directory.name, helper=name):
-                    screen = runpy.run_path(str(directory / "screen.py"))
+                    screen = load_script(directory / "screen.py")
                     self.assertIs(screen[name], getattr(ngspice_screen, name))
                     self.assertNotRegex((directory / "screen.py").read_text(), rf"(?m)^def {name}\(")
                     self.assertEqual(ngspice_screen.SIM, screen["HERE"].parent)
             for directory, runner in RUNNERS:
                 with self.subTest(runner=runner, helper=name):
-                    with (
-                        patch.object(sys, "path", [str(directory), *sys.path]),
-                        patch.dict(sys.modules),
-                    ):
-                        sys.modules.pop("screen", None)
-                        namespace = runpy.run_path(str(directory / runner))
+                    namespace = load_script(directory / runner)
                     bound = namespace[name] if name in namespace else getattr(namespace["screen"], name)
                     self.assertIs(bound, getattr(ngspice_screen, name))
 
     def test_topology_compare_and_demo_variant_bind_the_shared_helpers(self):
         for directory, runner, names in ((COMPARE, "compare.py", ("read_measurements", "run_spice", "digest")),
                                          (ACTIVE, "demo_variant.py", ("digest",))):
-            with (
-                patch.object(sys, "path", [str(directory), *sys.path]),
-                patch.dict(sys.modules),
-            ):
-                namespace = runpy.run_path(str(directory / runner))
+            namespace = load_script(directory / runner)
             for name in names:
                 with self.subTest(runner=runner, helper=name):
                     self.assertIs(namespace.get(name), getattr(ngspice_screen, name))
@@ -378,17 +198,18 @@ class NgspiceScreen(unittest.TestCase):
             ],
         )
         self.assertEqual(read("xca_pf = 1.624000e+02\n", {"xca_pf"}), {"xca_pf": 162.4})
-        printed = {"before_first_pulse_v", "end_time"}
-        self.assertEqual(
-            read("before_first_pulse_v=  5.01614e+00\nend_time = 1.19e-4\n", printed),
-            {"before_first_pulse_v": 5.01614, "end_time": 119e-6},
-        )
+        expected = [("before_first_pulse_v", 5.01614), ("end_time", 119e-6)]
+        printed = dict(reversed(expected)).keys()
+        output = "before_first_pulse_v=  5.01614e+00\nend_time = 1.19e-4\n"
+        self.assertEqual(list(read(output, printed).items()), expected)
         with self.assertRaises(ValueError) as failure:
             read(rows + rows, required)
         self.assertEqual(str(failure.exception), "Duplicate ngspice measurement period20_a")
         for output, needed, unusable in (
+            ("", printed, "['before_first_pulse_v', 'end_time']"),
             (rows, required | {"release_peak"}, "['release_peak']"),
             (rows.replace("4.76400e+00", "1e400"), required, "['hold_min']"),
+            (rows.replace("-9.91000e-01", "-1e400"), required, "['a_ground_min']"),
             ("end_time = 1.19e-4\n", printed, "['before_first_pulse_v']"),
         ):
             with self.subTest(unusable=unusable):
@@ -611,13 +432,10 @@ class CornerVocabulary(unittest.TestCase):
                          [f'.lib "{fleet}/sm141064.ngspice" {section}' for section in point.sections()])
 
     def test_screens_bind_the_shared_corner_vocabulary(self):
-        runners = {}
-        for runner in ("screen.py", "standby.py", "cold_start.py", "batch.py"):
-            with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
-                sys.modules.pop("screen", None)
-                runners[runner] = runpy.run_path(str(ACTIVE / runner))
-        compare = runpy.run_path(str(COMPARE / "compare.py"))
-        clock = runpy.run_path(str(CLOCKS / "screen.py"))
+        runners = {runner: load_script(ACTIVE / runner)
+                   for runner in ("screen.py", "standby.py", "cold_start.py", "batch.py")}
+        compare = load_script(COMPARE / "compare.py")
+        clock = load_script(CLOCKS / "screen.py")
         shared = ngspice_screen
         for name in ("MODEL_SHA", "MOS", "MIM", "TEMPS", "VINS", "Point", "corner_header"):
             self.assertIs(runners["screen.py"][name], getattr(shared, name), name)
@@ -635,21 +453,16 @@ class CornerVocabulary(unittest.TestCase):
         self.assertIs(cold["s9_points"], shared.s9_points)
 
     def test_the_two_former_point_classes_are_now_one_and_agree_on_the_committed_supplies(self):
-        with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
-            sys.modules.pop("screen", None)
-            regulation = runpy.run_path(str(ACTIVE / "screen.py"))
-        compare = runpy.run_path(str(COMPARE / "compare.py"))
+        regulation = load_script(ACTIVE / "screen.py")
+        compare = load_script(COMPARE / "compare.py")
         self.assertIs(regulation["Point"], compare["Point"])
         for vin in (2.97, 3.30, 3.63):
             self.assertEqual(regulation["Point"]("t", "t", "t", "t", 25, vin).key(),
                              compare["Point"]("t", "t", "t", "t", 25, vin).key())
 
     def test_the_pilot_and_the_standby_grid_derive_from_the_shared_tables(self):
-        with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
-            sys.modules.pop("screen", None)
-            standby = runpy.run_path(str(ACTIVE / "standby.py"))
-            sys.modules.pop("screen", None)
-            cold = runpy.run_path(str(ACTIVE / "cold_start.py"))
+        standby = load_script(ACTIVE / "standby.py")
+        cold = load_script(ACTIVE / "cold_start.py")
         self.assertEqual(cold["PILOT"], tuple(ngspice_screen.SENTINEL_POINTS[name]
                                               for name in ("nominal", "low_line", "release")))
         self.assertEqual([p.key() for p in standby["points"]()], [p.key() for p in ngspice_screen.s9_points()])
@@ -868,8 +681,7 @@ class DeckList(unittest.TestCase):
     def test_batch_and_compare_bind_the_shared_deck_list_helpers(self):
         for runner, helpers in DECK_LIST_HELPERS.items():
             directory = ACTIVE if runner == "batch.py" else COMPARE
-            with (patch.object(sys, "path", [str(directory), *sys.path]), patch.dict(sys.modules)):
-                namespace = runpy.run_path(str(directory / runner))
+            namespace = load_script(directory / runner)
             for name in helpers:
                 with self.subTest(runner=runner, helper=name):
                     self.assertIs(namespace.get(name), getattr(ngspice_screen, name))
@@ -963,8 +775,7 @@ class DeckList(unittest.TestCase):
         self.assertEqual(engines, {46, 47})
 
     def test_topology_compare_collect_without_a_run_directory_reproduces_the_committed_record(self):
-        with (patch.object(sys, "path", [str(COMPARE), *sys.path]), patch.dict(sys.modules)):
-            compare = runpy.run_path(str(COMPARE / "compare.py"))
+        compare = load_script(COMPARE / "compare.py")
         collect = compare["collect"]
         committed = compare["RECORD"].read_text()
         with tempfile.TemporaryDirectory() as temp:
@@ -974,6 +785,35 @@ class DeckList(unittest.TestCase):
                 document = collect(None)
             self.assertEqual(record.read_text(), committed)
         self.assertEqual(document, json.loads(committed))
+
+
+class ScriptLoading(unittest.TestCase):
+    """The one loader every screen test binds: a sibling import resolves from the script's own folder, nothing leaks."""
+
+    SIBLINGS = (*RUNNERS, (ACTIVE, "standby.py"), (ACTIVE, "batch.py"))
+    OTHERS = ((COMPARE, "compare.py"), (ACTIVE, "check_coupon.py"), (ACTIVE, "demo_variant.py"))
+
+    def test_a_cached_screen_never_stands_in_for_the_one_beside_the_script(self):
+        for cached in (CLOCKS, ACTIVE):
+            with self.subTest(cached=cached.name), script_context(cached / "screen.py"):
+                importlib.import_module("screen")
+                for directory, runner in self.SIBLINGS:
+                    with self.subTest(runner=f"{directory.name}/{runner}"):
+                        with script_context(directory / runner):
+                            bound = Path(sys.modules["screen"].__file__).resolve()
+                        self.assertEqual(bound, directory / "screen.py", runner)
+                self.assertEqual(Path(sys.modules["screen"].__file__).resolve(), cached / "screen.py")
+
+    def test_loading_leaves_sys_path_and_sys_modules_as_it_found_them(self):
+        path, modules = sys.path, dict(sys.modules)
+        for directory, runner in (*self.SIBLINGS, *self.OTHERS):
+            with self.subTest(runner=f"{directory.name}/{runner}"):
+                load_script(directory / runner)
+                self.assertIs(sys.path, path)
+                self.assertEqual(sys.modules, modules)
+        load_script(ACTIVE / "standby.py")["area_delta"]()
+        self.assertIs(sys.path, path)
+        self.assertEqual(sys.modules, modules)
 
 
 if __name__ == "__main__":

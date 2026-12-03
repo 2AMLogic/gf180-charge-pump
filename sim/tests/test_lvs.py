@@ -1,15 +1,15 @@
 """LVS of the charge-pump stream against its design netlist: reference, request, report binding, check modes and controls (issue #56).
 
-Pure Python for the flattened reference, the request, the committed report and
-its signoff binding (nothing here skips). The check, rerun and control tests
-need the pinned ``klayout`` package and ``klt``: they skip without them and
-fail under ``REQUIRE_SIM=1`` (CI), like the simulator-gated tests.
+Pure Python for the flattened reference, the request, the committed report
+and its signoff binding, and for the runner's CLI boundary and committed-report
+pipeline against a stand-in ``klt`` (nothing here skips). The check, rerun and
+control tests against the real toolchain need the pinned ``klayout`` package
+and ``klt``: they skip without them and fail under ``REQUIRE_SIM=1`` (CI), like
+the simulator-gated tests.
 """
 
 import contextlib
-import functools
 import hashlib
-import importlib.util
 import io
 import json
 import re
@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
@@ -51,9 +52,8 @@ COMMIT = "046ba74652fc096bd97071fc3237f7159dd40183"
 #: the deck's 350 Ω/□ class, which the plain ppolyf_u PCell extracts as (#114), and its 1 kΩ/□ counterpart
 PLAIN_RESISTOR_CLASS = "ppolyf_u"
 HIGH_RS_RESISTOR_CLASS = "ppolyf_u_1k"
-#: the whole-stream layout's top-level pins (#116): the five interface pads and, until #117 connects the tiles to
-#: them, one core-side net per interface name that the tiles' own pin labels name alike
-INTERFACE_PINS = 12
+#: the whole-stream layout's top-level pins (#117): the five labelled Metal5 interface pads
+INTERFACE_PINS = 5
 
 
 def digest(data):
@@ -71,7 +71,7 @@ def requirement(name):
 
 
 def cards(text):
-    return [line for line in text.splitlines() if line.startswith("x")]
+    return [line for line in text.splitlines() if line.startswith(("x", "Q"))]
 
 
 def units(card):
@@ -79,8 +79,10 @@ def units(card):
 
 
 def card_model(card):
-    """The device model of a card: the token before the first ``name=`` parameter."""
+    """The device model of a card: the token before the first ``name=`` parameter (or the PNP model for a plain ``Q`` card)."""
     tokens = card.split()
+    if card.startswith("Q") and "bjt" in tokens:
+        return "pnp_05p00x05p00"
     return next(token for token in tokens if token in generate_layout.MODELS)
 
 
@@ -102,27 +104,6 @@ def run_runner(*argv, root=ROOT):
                           capture_output=True, text=True, check=False)
 
 
-def _can_run():
-    return importlib.util.find_spec("klayout") is not None and shutil.which("klt") is not None
-
-
-def requires_layout(can_run):
-    """Skip without the layout toolchain; fail when REQUIRE_SIM (CI) is set."""
-
-    def decorate(fn):
-        @functools.wraps(fn)
-        def wrapper(self, *args, **kwargs):
-            if not can_run():
-                if simgate.require_sim_enabled():
-                    self.fail("REQUIRE_SIM is set but the layout toolchain is unavailable: needs klayout and klt")
-                raise unittest.SkipTest("needs klayout and klt")
-            return fn(self, *args, **kwargs)
-
-        return wrapper
-
-    return decorate
-
-
 class Reference(unittest.TestCase):
     """reference.spice: the design netlist flattened to the devices that are drawn."""
 
@@ -139,9 +120,10 @@ class Reference(unittest.TestCase):
         body = [line for line in self.text.splitlines() if not line.startswith("*")]
         self.assertEqual(body[0], ".subckt charge_pump " + " ".join(INTERFACE))
         self.assertEqual(body[-1], ".ends charge_pump")
-        self.assertTrue(all(line.startswith("x") for line in body[1:-1]), body[1])
+        self.assertTrue(all(line.startswith(("x", "Q")) for line in body[1:-1]), body[1])
         self.assertNotIn("{", "\n".join(body))
         self.assertEqual(len(self.cards), 83)
+        self.assertEqual(sum(line.startswith("Q") for line in self.cards), 10)
         for card in self.cards:
             self.assertIn(card_model(card), generate_layout.MODELS, card)
 
@@ -158,7 +140,7 @@ class Reference(unittest.TestCase):
             "xxcore.xref.xctl.xp1.xt xcore.xref.xctl.m xcore.xref.small xcore.xref.xctl.s vdd pfet_03v3 w=60u l=2u m=1",
             "xxcore.xosc.xtrueout.xn cfa_clk xcore.xosc.a1 vss vss nfet_03v3 w=10u l=0.28u m=30",
             "xxcore.xref.xstart.xr xcore.xref.gate vss vss ppolyf_u_1k r_width=1u r_length=700u",
-            "xxcore.xref.xsmall vss vss xcore.xref.small pnp_05p00x05p00",
+            "Qxcore.xref.xsmall vss vss xcore.xref.small bjt AE=25p PE=20u",
             "xxco vout vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=109",
             "xxcore.xosc.xsense.xn xcore.xosc.buf xcore.xosc.r0 vss vss nfet_03v3 w=10u l=0.28u m=1",
             "xxcore.xosc.xtrue.xn xcore.xosc.a1 xcore.xosc.buf vss vss nfet_03v3 w=10u l=0.28u m=5",
@@ -206,6 +188,13 @@ class Reference(unittest.TestCase):
         fractional = text.replace("xn1 cfa cfb vdd vss n6 w=40u fingers=10", "xn1 cfa cfb vdd vss n6 w=40u fingers=2.5")
         with self.assertRaisesRegex(generate_layout.DesignError, "m must be a positive integer"):
             run_lvs.reference_netlist(fractional)
+        # A primitive with the wrong terminal count is a DesignError, not a malformed card: the reference is rendered
+        # from generate_layout.flatten's Device tree, which counts the terminals (#176).
+        three_terminal = text.replace("xm d g s b nfet_06v0 w={w}", "xm d g s nfet_06v0 w={w}")
+        with self.assertRaisesRegex(generate_layout.DesignError, "xcore.xosc.xnand1.xm: 3 nets for the 4 terminals of nfet_06v0"):
+            run_lvs.reference_netlist(three_terminal)
+        with self.assertRaisesRegex(generate_layout.DesignError, "3 nets for the 4 terminals of nfet_06v0"):
+            run_lvs.cell_netlist(three_terminal)
 
 
 class Request(unittest.TestCase):
@@ -249,15 +238,18 @@ class CellReference(unittest.TestCase):
         self.assertEqual(run_lvs.fresh_files()[CELL_REFERENCE], CELL_REFERENCE.read_bytes())
         self.assertEqual(load(CELLS)["reference"]["sha256"], digest(CELL_REFERENCE.read_bytes()))
 
-    def test_one_circuit_per_subcircuit_cell_named_like_the_layout_cell(self):
+    def test_one_circuit_per_design_subcircuit_cell(self):
         self.assertEqual([header.split()[1] for header in self.headers], list(self.summaries))
         self.assertEqual(len(self.headers), 66)
-        self.assertTrue(set(self.summaries) <= stream_cell_names() - {generate_layout.TOP_CELL})
         self.assertNotIn(generate_layout.TOP_CELL, self.summaries)
         self.assertTrue(all(line.startswith(("*", ".subckt", ".ends")) or line[0] in "xMQR" for line in self.text.splitlines()),
                         self.text[:200])
         self.assertNotIn(".", "".join(token for line in self.text.splitlines() if line[0] in "xMQR" and not line.startswith(".")
                                       for token in line.split()[:1]))
+
+    @simgate.requires_layout()
+    def test_every_reference_cell_exists_below_the_stream_top(self):
+        self.assertTrue(set(self.summaries) <= stream_cell_names() - {generate_layout.TOP_CELL})
 
     def test_every_cell_states_its_ports_devices_and_subcircuit(self):
         self.assertEqual(self.summaries["XCORE_XREF_XCTL_XN1"], {
@@ -288,8 +280,16 @@ class CellReference(unittest.TestCase):
         for card in (line for line in self.text.splitlines() if line.startswith("x")):
             self.assertNotIn("pnp_", card)
 
-    def test_whole_stream_reference_keeps_its_subckt_call_bipolar_cards(self):
-        self.assertTrue(any("pnp_05p00x05p00" in card for card in cards(REFERENCE.read_text())))
+    def test_whole_stream_reference_states_bipolar_emitter_geometry(self):
+        """#117: whole-stream reference reuses bjt_card so the 10 PNPs carry their emitter geometry."""
+        fresh_text, _ = run_lvs.reference_netlist(NETLIST.read_text())
+        qs = [line for line in fresh_text.splitlines() if line.startswith("Q")]
+        self.assertEqual(len(qs), 10)
+        self.assertIn("Qxcore.xref.xsmall vss vss xcore.xref.small bjt AE=25p PE=20u", qs)
+        self.assertTrue(all(line.endswith(" bjt AE=25p PE=20u") for line in qs), qs)
+        for line in fresh_text.splitlines():
+            if line.startswith("x"):
+                self.assertNotIn("pnp_", line)
 
 
 def stream_cell_names():
@@ -333,61 +333,41 @@ class Report(unittest.TestCase):
         self.assertEqual(self.report["top"], "CHARGE_PUMP")
 
     def test_report_names_the_interface_pins(self):
-        """The five pads are pins, and so are the core-side nets the tiles' own pin labels name alike (#116);
-        with 12 against 5 no pin is anchored until the tiles are connected to the pads (#117)."""
+        """#117: all five Metal5 interface pads connect to their nets and pair by name (5 layout vs 5 reference pins)."""
+        expected_pairs = [["en", "EN"], ["pgood", "PGOOD"], ["vdd", "VDD"], ["vout", "VOUT"], ["vss", "VSS"]]
         self.assertIs(self.report["options"]["anchor_top_level_pins"], True)
         self.assertEqual(self.report["counts"]["pins"], {"layout": INTERFACE_PINS, "reference": 5, "matched": INTERFACE_PINS})
         self.assertEqual(run_lvs.observed(self.report), {
-            "status": "mismatch", "devices": 564, "nets": 50, "pins": INTERFACE_PINS, "anchored": [], "rejected": [],
-            "pin_pairs": [["en", "EN"], ["pgood", "PGOOD"], ["vdd", "VDD"]], "pin_count_error": True})
-        self.assertEqual([row["category"] for row in self.report["mismatches"] if row["category"].startswith("topology")], [])
-        count = next(row for row in self.report["mismatches"] if row["category"] == "pin.count")
-        self.assertEqual((count["severity"], count["details"]), ("error", {"layout_pin_count": INTERFACE_PINS, "reference_pin_count": 5}))
-        fragments = sorted((row["details"]["supply"], row["details"]["fragment_count"]) for row in self.report["mismatches"]
-                           if row["category"] == "net.supply_fragmented")
-        self.assertEqual(fragments, [("VDD", 2), ("VSS", 3)])
+            "status": "match", "devices": 564, "nets": 39, "pins": INTERFACE_PINS,
+            "anchored": ["EN", "PGOOD", "VDD", "VOUT", "VSS"], "rejected": [],
+            "pin_pairs": expected_pairs, "exact_pin_pairs": expected_pairs, "pin_count_error": False})
+        self.assertEqual([row["category"] for row in self.report["mismatches"] if row["category"].startswith("topology")],
+                         ["topology.top_level_pins_anchored"])
+        self.assertEqual([row for row in self.report["mismatches"] if row["category"] == "pin.count"], [])
+        self.assertEqual([row for row in self.report["mismatches"] if row["category"] == "net.supply_fragmented"], [])
 
-    def test_report_verdict_is_the_recorded_mismatch(self):
-        self.assertEqual(self.report["status"], "mismatch")
-        self.assertEqual(self.report["counts"]["devices"], {"layout": 564, "reference": 564, "matched": 293})
-        self.assertEqual(self.report["counts"]["nets"], {"layout": 50, "reference": 39, "matched": 30})
-        self.assertEqual(self.report["mismatch_count"], 343)
-        self.assertEqual(self.report["error_count"], 337)
+    def test_report_verdict_is_the_recorded_match(self):
+        self.assertEqual(self.report["status"], "match")
+        self.assertEqual(self.report["counts"]["devices"], {"layout": 564, "reference": 564, "matched": 564})
+        self.assertEqual(self.report["counts"]["nets"], {"layout": 39, "reference": 39, "matched": 39})
+        self.assertEqual(self.report["mismatch_count"], 5)
+        self.assertEqual(self.report["error_count"], 0)
         self.assertEqual(self.report["category_counts"], {
-            "device.geometry_not_compared": 2, "device.placeholder_value": 2, "device.property": 60,
-            "device.unmatched": 261, "net.merged": 2, "net.split": 13, "net.supply_fragmented": 2, "pin.count": 1})
-        self.assertTrue(all(row["severity"] != "error" for row in self.report["mismatches"] if row["category"] in
-                            ("device.geometry_not_compared", "device.placeholder_value", "net.supply_fragmented")))
+            "device.geometry_not_compared": 2, "device.placeholder_value": 2, "topology.top_level_pins_anchored": 1})
+        self.assertEqual(self.report["category_error_counts"], {})
+        self.assertTrue(all(row["severity"] != "error" for row in self.report["mismatches"]))
 
-    def test_report_shows_the_tiles_routed_inside_but_not_between(self):
-        """Every layout device pairs with a reference device; what does not match is what crosses a tile: the
-        221 units of the three MIM tiles, the 40 pump units on the flying-capacitor nets, and the nets that
-        reach the tiles or the pads."""
-        errors = {(row["category"], row["side"]) for row in self.report["mismatches"] if row["severity"] == "error"}
-        self.assertEqual(errors, {("device.property", "both"), ("device.unmatched", "reference"), ("net.merged", "reference"),
-                                  ("net.split", "layout"), ("pin.count", "both")})
-        unmatched = [row["device"]["reference"] for row in self.report["mismatches"] if row["category"] == "device.unmatched"]
-        tiles = [name for name in unmatched if re.match(r"XCA_|XCB_|XCO_", name)]
-        self.assertEqual((len(tiles), len(unmatched) - len(tiles)), (221, 40))
-        self.assertTrue(all(name.startswith(("XCORE_XN", "XCORE_XP")) for name in unmatched if name not in tiles))
-        self.assertEqual(sorted(row["net"]["layout"] for row in self.report["mismatches"] if row["category"] == "net.split"),
-                         ["cfa", "cfa", "cfa_clk", "cfb", "cfb", "cfb_clk", "en", "pgood", "vdd", "vout", "vout", "vss", "vss"])
-        self.assertEqual(sorted(row["net"]["reference"] for row in self.report["mismatches"] if row["category"] == "net.merged"),
-                         ["CFA", "CFB"])
+    def test_report_verifies_all_bodies_with_zero_errors(self):
+        errors = [row for row in self.report["mismatches"] if row["severity"] == "error"]
+        self.assertEqual(errors, [])
         self.assertEqual(self.report["body_verification"]["status"], "verified")
         self.assertEqual(self.report["body_verification"]["device_count"], 0)
         self.assertEqual(self.report["power_connectivity"]["status"], "unchecked")
 
-    def test_report_discloses_the_bipolar_emitter_area_it_cannot_compare(self):
-        """The subckt-call reference states no emitter area for the deck's device_map PNP, so the 10 paired BJTs
-        fail on AE (and on the secondary geometry the primary failure exposes); the cell-level reference
-        states it (test_bipolar_cards_state_the_emitter_geometry_of_the_pdk_cell) and those compares match."""
+    def test_report_verifies_the_bipolar_emitter_geometry(self):
+        """#117: plain-element Q cards in reference.spice carry AE=25p PE=20u, so all 10 BJTs match with 0 property errors."""
         rows = [row for row in self.report["mismatches"] if row["category"] == "device.property"]
-        self.assertEqual(len(rows), 60)
-        self.assertEqual(sorted({row["device"]["class"] for row in rows}), ["bjt"])
-        self.assertEqual(sorted({row["property"]["name"] for row in rows}), ["ab", "ac", "ae", "pb", "pc", "pe"])
-        self.assertEqual({row["property"]["reference"] for row in rows}, {0.0})
-        self.assertEqual(next(row["property"]["layout"] for row in rows if row["property"]["name"] == "ae"), 25.0)
+        self.assertEqual(rows, [])
 
     def test_report_places_every_resistor_in_the_designs_class(self):
         """#114: no drawn resistor may extract as the 350 Ω/□ class the plain PCell produces."""
@@ -418,28 +398,88 @@ class Signoff(unittest.TestCase):
 
     def test_grade_reads_the_report_for_item_4_and_records_the_verdict(self):
         grade = load(GRADE)
-        self.assertEqual(grade["t1_met_count"], 5)
+        stream_hash = "sha256:" + load(RECORD)["stream"]["sha256"]
+        expected_met = {1, 2, 3, 4, 9, 10, 11}
+        actual_met = {row["id"] for row in grade["items"] if row["tier"] == "T1" and row["status"] == "met"}
+        self.assertEqual(actual_met, expected_met)
+        self.assertEqual(grade["t1_met_count"], len(expected_met))
         item = next(row for row in grade["items"] if row["id"] == 4)
-        self.assertEqual((item["status"], item["reason"], item["citation"]), ("unmet", "check_failed", None))
+        self.assertEqual((item["status"], item["reason"]), ("met", None))
+        self.assertEqual(item["citation"]["file"], "layout/lvs/report.json")
+        self.assertEqual(item["citation"]["check_status"], "match")
+        self.assertEqual(item["citation"]["content_hash"], stream_hash)
+        self.assertTrue(item["citation"]["input_verified"])
         self.assertTrue(item["graded_by_build"])
-        for met in (1, 2, 3, 9, 10):
-            self.assertEqual(next(row for row in grade["items"] if row["id"] == met)["status"], "met")
+        item2 = next(row for row in grade["items"] if row["id"] == 2)
+        self.assertEqual(item2["citation"]["content_hash"], stream_hash)
         self.assertEqual(grade["build"]["git_commit"], COMMIT)
 
+
+class ControlPredictions(unittest.TestCase):
+    def test_topology_can_pair_a_renamed_pin_without_an_exact_name_match(self):
+        for renamed in ("vdd|vdd_cut", "vdd_cut"):
+            with self.subTest(renamed=renamed):
+                report = load(CELL_REPORTS / "XCORE.report.json")
+                report["net_correspondence"] = [
+                    {"layout": renamed, "reference": "VDD", "pin": True},
+                    {"layout": "internal", "reference": "INTERNAL", "pin": False},
+                    {"layout": "vss", "reference": "VSS", "pin": True},
+                ]
+                seen = run_lvs.observed(report)
+                self.assertEqual(seen["pin_pairs"], [[renamed, "VDD"], ["vss", "VSS"]])
+                self.assertEqual(seen["exact_pin_pairs"], [["vss", "VSS"]])
+
+    def test_predictions_on_whole_stream_and_xcore_reports(self):
+        for path, cut_pins in ((REPORT, 4), (CELL_REPORTS / "XCORE.report.json", 8)):
+            with self.subTest(report=path.name):
+                base = run_lvs.observed(load(path))
+                predictions = run_lvs.control_predictions(base, {"xcore.xref.gate", "vss"}, cut_pins)
+                supply = {
+                    "devices": base["devices"],
+                    "anchored": [pin for pin in base["anchored"] if pin != "VDD"],
+                    "rejected": [],
+                    "exact_pin_pairs": [pair for pair in base["exact_pin_pairs"] if pair[1] != "VDD"],
+                }
+                self.assertEqual(predictions["cut_supply_pin"], {
+                    **supply, "status": "mismatch", "pin_count_error": True,
+                    "pin_pairs": [pair for pair in base["pin_pairs"] if pair[1] != "VDD"],
+                })
+                self.assertEqual(predictions["rename_supply_pin"], {
+                    **supply, "status": base["status"], "pins": cut_pins + 1,
+                    "nets": base["nets"], "pin_count_error": base["pin_count_error"],
+                })
+                self.assertEqual(predictions["rewire_device"], {
+                    "status": "mismatch", "devices": base["devices"], "nets": base["nets"] - 1,
+                    "anchored": [pin for pin in base["anchored"] if pin != "VSS"],
+                    "pin_count_error": base["pin_count_error"],
+                })
+
+    def test_predictions_on_a_mismatched_base_preserve_unaffected_pins(self):
+        base = run_lvs.observed(load(REPORT))
+        base.update(status="mismatch", pin_count_error=True, anchored=["EN", "XCORE.XREF.GATE", "XCORE_XREF_GATE"],
+                    rejected=["VDD", "VSS"])
+        predictions = run_lvs.control_predictions(base, {"xcore.xref.gate", "vss"}, 10)
+        for control in ("cut_supply_pin", "rename_supply_pin"):
+            self.assertEqual(predictions[control]["rejected"], ["VSS"])
+        rename = predictions["rename_supply_pin"]
+        self.assertEqual((rename["status"], rename["pins"], rename["pin_count_error"]), ("mismatch", 11, True))
+        self.assertEqual(predictions["rewire_device"]["anchored"], ["EN"])
+
+
 class Check(unittest.TestCase):
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_passes_on_the_committed_report(self):
         result = run_runner("--check")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("current; status: mismatch", result.stdout)
+        self.assertIn("current; status: match", result.stdout)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_rerun_reproduces_the_committed_report(self):
         result = run_runner("--check", "--rerun")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("current and reproduced", result.stdout)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_controls_detect_each_corruption(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -453,30 +493,60 @@ class Check(unittest.TestCase):
         self.assertEqual(list(rows), ["cut_supply_pin", "rename_supply_pin", "rewire_device"])
         self.assertTrue(all(status == "detected" for status, _, _ in rows.values()), out.getvalue())
         base = run_lvs.observed(load(REPORT))
-        self.assertEqual(base["anchored"], [])
-        self.assertTrue(base["pin_count_error"])
+        self.assertEqual(base["anchored"], ["EN", "PGOOD", "VDD", "VOUT", "VSS"])
+        self.assertFalse(base["pin_count_error"])
+        without_vdd = ["EN", "PGOOD", "VOUT", "VSS"]
+        exact_without_vdd = [["en", "EN"], ["pgood", "PGOOD"], ["vout", "VOUT"], ["vss", "VSS"]]
         for name in ("cut_supply_pin", "rename_supply_pin"):
             predicted, observed = rows[name][1:]
-            self.assertEqual(observed["anchored"], [])
+            self.assertEqual(observed["anchored"], without_vdd)
             self.assertEqual(observed["rejected"], [])
-            self.assertEqual(observed["pin_pairs"], [["en", "EN"], ["pgood", "PGOOD"]])
-            self.assertEqual(observed["status"], "mismatch")
+            self.assertEqual(observed["exact_pin_pairs"], exact_without_vdd)
             self.assertTrue(all(observed[key] == value for key, value in predicted.items()))
-        # The cut pad is no pin any more, and neither is the core-side net its label named: 12 -> 10 pins;
-        # the renamed pad keeps a pin under its new name: one more than the cut pad.
-        self.assertEqual((rows["cut_supply_pin"][2]["pins"], rows["rename_supply_pin"][2]["pins"]), (10, 11))
+        # Cut loses the top-level vdd pin (5 -> 4, pin_count_error True, mismatch); rename keeps 5 pins
+        # with VDD paired only by topology (vdd|vdd_cut -> VDD) so exact_pin_pairs and anchored drop VDD.
+        self.assertEqual(rows["cut_supply_pin"][2]["status"], "mismatch")
+        self.assertEqual(rows["cut_supply_pin"][2]["pin_pairs"], exact_without_vdd)
+        self.assertEqual((rows["cut_supply_pin"][2]["pins"], rows["rename_supply_pin"][2]["pins"]), (4, 5))
         self.assertTrue(rows["cut_supply_pin"][2]["pin_count_error"])
-        self.assertTrue(rows["rename_supply_pin"][2]["pin_count_error"])
-        self.assertEqual(rows["cut_supply_pin"][2]["nets"], 49)
+        self.assertFalse(rows["rename_supply_pin"][2]["pin_count_error"])
+        self.assertEqual(rows["rename_supply_pin"][2]["status"], "match")
+        self.assertIn(["vdd|vdd_cut", "VDD"], rows["rename_supply_pin"][2]["pin_pairs"])
+        self.assertEqual(rows["cut_supply_pin"][2]["nets"], base["nets"])
         self.assertEqual(rows["rename_supply_pin"][2]["nets"], base["nets"])
-        # The strap shorts one unit's drain, source and bulk tie: drain on xcore.xref.gate, source and bulk
-        # tie both on vss, so two nets become one.
+        # The strap shorts one unit's drain (xcore.xref.gate), source (vss) and bulk tie (vss): 39 -> 38 nets,
+        # merging vss with xcore_xref_gate so VSS also leaves anchored.
+        self.assertEqual(rows["rewire_device"][2]["status"], "mismatch")
         self.assertEqual(rows["rewire_device"][2]["nets"], base["nets"] - 1)
         self.assertEqual(rows["rewire_device"][2]["devices"], 564)
-        self.assertEqual(STREAM.read_bytes(), (ROOT / "layout/charge_pump.gds").read_bytes())
+        self.assertEqual(rows["rewire_device"][2]["anchored"], ["EN", "PGOOD", "VDD", "VOUT"])
+        self.assertEqual(digest(STREAM.read_bytes()), load(RECORD)["stream"]["sha256"])
         self.assertEqual(run_lvs.fresh_files()[REFERENCE], REFERENCE.read_bytes())
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
+    def test_controls_on_clean_xcore(self):
+        base = run_lvs.observed(load(CELL_REPORTS / "XCORE.report.json"))
+        self.assertEqual(base["status"], "match")
+        self.assertIn(["vdd", "VDD"], base["exact_pin_pairs"])
+        self.assertIn("VDD", base["anchored"])
+        self.assertIn("VSS", base["anchored"])
+
+        rows = {row["control"]: row for row in run_lvs.run_controls(cell="XCORE")}
+        self.assertEqual(set(rows), {"cut_supply_pin", "rename_supply_pin", "rewire_device"})
+        for row in rows.values():
+            self.assertTrue(row["detected"], row)
+        cut = rows["cut_supply_pin"]["observed"]
+        self.assertEqual((cut["status"], cut["pins"], cut["pin_count_error"]), ("mismatch", 8, True))
+        rename = rows["rename_supply_pin"]["observed"]
+        self.assertEqual((rename["status"], rename["pins"], rename["pin_count_error"]), ("match", 9, False))
+        self.assertIn(["vdd|vdd_cut", "VDD"], rename["pin_pairs"])
+        self.assertNotIn("VDD", rename["anchored"])
+        self.assertNotIn("VDD", [reference for _, reference in rename["exact_pin_pairs"]])
+        rewire = rows["rewire_device"]["observed"]
+        self.assertEqual((rewire["status"], rewire["nets"]), ("mismatch", 38))
+        self.assertNotIn("VSS", rewire["anchored"])
+
+    @simgate.requires_layout()
     def test_check_fails_on_a_stale_stream(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -490,7 +560,7 @@ class Check(unittest.TestCase):
             self.assertNotIn("found None", result.stderr)
             self.assertRegex(result.stderr, rf"environment\.layout_sha256: expected {prefix}[0-9a-f]+, found (?!{prefix})[0-9a-f]{{64}}")
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_on_a_stale_reference(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -500,7 +570,7 @@ class Check(unittest.TestCase):
             self.assertEqual(result.returncode, 3)
             self.assertIn("reference.spice: differs from a fresh generation", result.stderr)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_when_a_file_is_missing(self):
         for name, code in (("report.json", 2), ("reference.spice", 2), ("request.json", 2), ("cells.spice", 2), ("cells.json", 2)):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
@@ -510,19 +580,19 @@ class Check(unittest.TestCase):
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertIn(f"{name}: missing", result.stderr)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_rerun_fails_when_the_report_no_longer_matches_a_fresh_compare(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
             report = root / "layout/lvs/report.json"
             edited = load(report)
-            edited["status"] = "match"
+            edited["status"] = "mismatch"
             report.write_text(json.dumps(edited, indent=2) + "\n")
             result = run_runner("--check", "--rerun", root=root)
             self.assertEqual(result.returncode, 3, result.stderr)
             self.assertIn("a fresh compare differs from the committed report in status", result.stderr)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_rerun_requires_check(self):
         result = run_runner("--rerun")
         self.assertEqual(result.returncode, 2)
@@ -607,19 +677,19 @@ class Cells(unittest.TestCase):
                          (["xcore_xref_xctl_m", "vss"], ["VSS", "XCORE_XREF_XCTL_M"],
                           ["xcore_xref_xctl_m", "xcore_xref_xctl_m", "vss", "vss"]))
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_passes_on_the_committed_cells(self):
         result = run_runner("--check")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"{CELLS}: current; 66 subcircuit cells, 66 match", result.stdout)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_rerun_reproduces_the_smallest_and_the_largest_cell(self):
         result = run_runner("--check", "--rerun")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("current and the smallest and largest cells reproduced; 66 subcircuit cells, 66 match", result.stdout)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_on_a_stale_cell_summary_or_report(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -650,7 +720,7 @@ class Cells(unittest.TestCase):
             self.assertEqual(result.returncode, 2, result.stderr)
             self.assertIn("cells.json: missing", result.stderr)
 
-    @requires_layout(_can_run)
+    @simgate.requires_layout()
     def test_check_fails_when_the_stream_moved_and_the_cells_did_not(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -661,6 +731,162 @@ class Cells(unittest.TestCase):
             result = run_runner("--check", root=root)
             self.assertEqual(result.returncode, 3, result.stderr)
             self.assertIn("klt lvs --check reports drifted", result.stderr)
+
+
+def fake_lvs_klt(folder, check_status="match", checks=(), check_exit=0, run_exit=0, deck_hash=run_lvs.DECK_HASH, mutate=None):
+    """A stand-in ``klt`` for the runner's compares: ``lvs --check`` prints a check report (``status`` and
+    ``checks`` as given) and exits ``check_exit``; ``lvs <request>`` writes to ``-o`` the committed report of
+    the request's ``layout.top`` (the whole-stream report for the top cell, else the cell's own) with
+    ``mutate[top]`` applied over it and its recorded deck hash set to ``deck_hash``, and exits ``run_exit``.
+    Every call is appended to ``calls.log`` as ``{"args": argv after klt, "top": the request's layout.top}``."""
+    script = Path(folder) / "fake_lvs_klt.py"
+    script.write_text(f'''
+import json, sys
+from pathlib import Path
+args = sys.argv[1:]
+top = None if args[1] == "--check" else json.loads(Path(args[1]).read_text())["layout"]["top"]
+with open({str(Path(folder) / "calls.log")!r}, "a") as log:
+    log.write(json.dumps({{"args": args, "top": top}}) + "\\n")
+if top is None:
+    print(json.dumps({{"status": {check_status!r}, "checks": {list(checks)!r}}}))
+    sys.exit({check_exit})
+committed = {str(LVS)!r} + ("/report.json" if top == {generate_layout.TOP_CELL!r} else "/cells/" + top + ".report.json")
+report = json.loads(Path(committed).read_text())
+report.update(json.loads({json.dumps(mutate or {})!r}).get(top, {{}}))
+report["provenance"]["deck"]["content_hash"] = {deck_hash!r}
+text = json.dumps(report, indent=2) + "\\n"
+Path(args[args.index("-o") + 1]).write_text(text)
+print(text, end="")
+sys.exit({run_exit})
+''')
+    return script
+
+
+class RunnerPlumbing(unittest.TestCase):
+    """The CLI boundary and the committed-report pipeline both checks share, against a stand-in ``klt``
+    (pure Python: nothing here skips). One handler in ``main`` turns each failure into an exit code:
+    a refused design and a compare without a verdict into 1, a drifted deck and a malformed report into 3."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.temp = Path(temp.name)
+        # The toolchain guard has its own tests (sim/tests/test_layout_toolchain.py); the stand-in speaks `lvs` only.
+        guard = patch.object(run_lvs.toolchain_pin, "require_pinned", return_value=({}, {}))
+        guard.start()
+        self.addCleanup(guard.stop)
+
+    def klt(self, **knobs):
+        return (sys.executable, str(fake_lvs_klt(self.temp, **knobs)))
+
+    def calls(self):
+        """Every stand-in invocation so far, in order."""
+        log = self.temp / "calls.log"
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+    def run_main(self, *argv, klt=None):
+        """``main(argv, klt)`` with stdout and stderr captured."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = run_lvs.main(list(argv), klt=klt or self.klt())
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_refused_design_exits_1_in_every_mode(self):
+        """``--cells`` and ``--controls`` flatten the design outside the handler ``main`` used to keep around
+        ``fresh_files`` only, and surfaced the DesignError as a traceback."""
+        refused = self.temp / "charge_pump.spice"
+        refused.write_text(NETLIST.read_text().replace("xm d g s b nfet_06v0 w={w}", "xm d g s b nfet_10v0_asym w={w}"))
+        with patch.object(run_lvs, "NETLIST", refused):
+            for argv in ([], ["--check"], ["--cells"], ["--controls"]):
+                with self.subTest(argv=argv):
+                    code, out, err = self.run_main(*argv)
+                    self.assertEqual(code, 1, err)
+                    self.assertIn("nfet_10v0_asym on xcore.xosc.xnand1.xm is refused: it needs a decision record (CLAUDE.md)", err)
+                    self.assertEqual(out, "")
+        self.assertEqual(self.calls(), [])
+
+    def test_a_malformed_report_exits_3_instead_of_a_traceback(self):
+        """``load_report`` refuses a duplicate key and truncated JSON with a ValueError no handler used to catch."""
+        for name, attr, text, needle in (
+                ("report.json", "REPORT", '{"status": "match", "status": "mismatch"}', "duplicate JSON object key 'status'"),
+                ("report.json", "REPORT", '{"status": "match"', "Expecting"),
+                ("cells.json", "CELLS", '{"cells": [], "cells": []}', "duplicate JSON object key 'cells'")):
+            with self.subTest(attr=attr, text=text):
+                malformed = self.temp / name
+                malformed.write_text(text)
+                with patch.object(run_lvs, attr, malformed):
+                    code, _, err = self.run_main("--check")
+                self.assertEqual(code, 3, err)
+                self.assertIn(needle, err)
+
+    def test_a_compare_on_another_deck_exits_3(self):
+        code, _, err = self.run_main("--check", "--rerun", klt=self.klt(deck_hash="sha256:" + "0" * 64))
+        self.assertEqual(code, 3, err)
+        self.assertIn(f"the compare recorded deck {run_lvs.DECK} sha256:" + "0" * 64 + f", not the pinned {run_lvs.DECK_HASH}", err)
+
+    def test_a_compare_without_a_verdict_exits_1(self):
+        for argv, knobs, needle in ((("--check",), dict(check_exit=1), "lvs --check"),
+                                    (("--check", "--rerun"), dict(run_exit=1), "exited 1 without a report")):
+            with self.subTest(argv=argv):
+                code, _, err = self.run_main(*argv, klt=self.klt(**knobs))
+                self.assertEqual(code, 1, err)
+                self.assertIn(f"`{sys.executable}", err)
+                self.assertIn(needle, err)
+                self.assertIn("exited 1", err)
+
+    def test_check_runs_both_report_kinds_through_the_stand_in(self):
+        """``klt`` reaches every compare of the whole-stream and the cell checks: three cheap checks, and with
+        ``--rerun`` the three compares, each of its request's own top."""
+        fresh = run_lvs.fresh_files()
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(run_lvs.check(fresh, rerun=False, klt=self.klt()), 0, err.getvalue())
+        self.assertEqual(err.getvalue(), "")
+        self.assertIn(f"{REPORT}: current; status: match", out.getvalue())
+        self.assertIn(f"{CELLS}: current; 66 subcircuit cells, 66 match", out.getvalue())
+        calls = self.calls()
+        self.assertEqual([call["args"][:2] for call in calls], [["lvs", "--check"]] * 3)
+        self.assertEqual([Path(call["args"][2]).name for call in calls], ["report.json", "XCORE_XDRV_XBOT.report.json", "XCORE.report.json"])
+        self.assertEqual([call["top"] for call in calls], [None] * 3)
+        (self.temp / "calls.log").unlink()
+        code, out, err = self.run_main("--check", "--rerun")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(err, "")
+        self.assertIn(f"{REPORT}: current and reproduced; status: match", out)
+        self.assertIn(f"{CELLS}: current and the smallest and largest cells reproduced; 66 subcircuit cells, 66 match", out)
+        calls = self.calls()
+        self.assertEqual([call["args"][1] == "--check" for call in calls], [True, False] * 3)
+        self.assertEqual([Path(call["args"][2]).name for call in calls if call["args"][1] == "--check"],
+                         ["report.json", "XCORE_XDRV_XBOT.report.json", "XCORE.report.json"])
+        self.assertEqual([call["top"] for call in calls], [None, generate_layout.TOP_CELL, None, "XCORE_XDRV_XBOT", None, "XCORE"])
+
+    def test_check_names_each_shortfall_of_a_committed_report(self):
+        """The four steps every committed report goes through, each with its exit code and its reason on stderr."""
+        missing = self.temp / "missing.json"
+        drifted = [dict(field="environment.layout_sha256", expected="a" * 8, actual="b" * 8, match=False)]
+        cases = {
+            "missing": (dict(REPORT=missing), {}, 2, f"{missing}: missing (run python3 layout/lvs/run_lvs.py)"),
+            "cells.json missing": (dict(CELLS=missing), {}, 2, f"{missing}: missing (run python3 layout/lvs/run_lvs.py --cells)"),
+            "klt lvs --check no longer holds": ({}, dict(check_status="drifted", checks=drifted), 3,
+                                    f"{REPORT}: klt lvs --check reports drifted:\n  environment.layout_sha256: expected {'a' * 8}, found {'b' * 8}"),
+            "not bound to the stream": (dict(STREAM=NETLIST), {}, 3,
+                                    f"{REPORT}: provenance.input.content_hash does not pin the committed stream"),
+            "whole-stream compare not reproduced": ({}, dict(mutate={generate_layout.TOP_CELL: {"status": "mismatch"}}), 3,
+                                    f"{REPORT}: a fresh compare differs from the committed report in status"),
+            "cell compare not reproduced": ({}, dict(mutate={"XCORE_XDRV_XBOT": {"status": "mismatch"}}), 3,
+                                    "XCORE_XDRV_XBOT.report.json: a fresh compare differs from the committed report in status"),
+        }
+        for name, (redirect, knobs, code, needle) in cases.items():
+            with self.subTest(name=name):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.ExitStack() as stack:
+                    stack.enter_context(contextlib.redirect_stdout(out))
+                    stack.enter_context(contextlib.redirect_stderr(err))
+                    for attr, value in redirect.items():
+                        stack.enter_context(patch.object(run_lvs, attr, value))
+                    found = run_lvs.check(run_lvs.fresh_files(), rerun=True, klt=self.klt(**knobs))
+                self.assertEqual(found, code, err.getvalue())
+                self.assertIn(needle, err.getvalue())
 
 
 if __name__ == "__main__":

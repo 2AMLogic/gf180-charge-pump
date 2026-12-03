@@ -9,14 +9,14 @@
     "library": "CHARGE_PUMP",
     "dbu_um": 0.001,
     "write_timestamps": false,
-    "bytes": 1261384,
-    "sha256": "ea256bdf3599833ff55c191f84eae201ff90cc1d41809dc51dce72508f7dabe8"
+    "bytes": 1923992,
+    "sha256": "de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108"
   },
   "outline_um": {
-    "left": 0.0,
+    "left": -8.0,
     "bottom": 0.0,
-    "width": 1252.37,
-    "height": 917.15
+    "width": 1260.37,
+    "height": 935.88
   },
   "interface": {
     "subckt": "charge_pump",
@@ -43,7 +43,7 @@
       ],
       "bbox_um": [
         0.0,
-        897.15,
+        915.88,
         20.0,
         20.0
       ],
@@ -64,7 +64,7 @@
       ],
       "bbox_um": [
         40.0,
-        897.15,
+        915.88,
         20.0,
         20.0
       ],
@@ -85,7 +85,7 @@
       ],
       "bbox_um": [
         80.0,
-        897.15,
+        915.88,
         20.0,
         20.0
       ],
@@ -106,7 +106,7 @@
       ],
       "bbox_um": [
         120.0,
-        897.15,
+        915.88,
         20.0,
         20.0
       ],
@@ -127,7 +127,7 @@
       ],
       "bbox_um": [
         160.0,
-        897.15,
+        915.88,
         20.0,
         20.0
       ],
@@ -142,7 +142,7 @@
       "cell": "XCA",
       "bbox_um": [
         0.0,
-        542.85,
+        552.13,
         368.45,
         334.3
       ]
@@ -151,7 +151,7 @@
       "cell": "XCB",
       "bbox_um": [
         388.45,
-        542.85,
+        552.13,
         368.45,
         334.3
       ]
@@ -171,17 +171,17 @@
         0.0,
         0.0,
         726.22,
-        522.85
+        532.13
       ]
     }
   ],
   "hierarchy": {
     "cells": 185,
     "instances": 713,
-    "drawn_shapes": 19221
+    "drawn_shapes": 29464
   },
   "routing": {
-    "scope": "intra-cell (#116): every cell below the top; nothing between the cells of CHARGE_PUMP (#117)",
+    "scope": "intra-cell (#116) and top-cell inter-tile and interface-pad routing (#117): every cell below the top routes its own nets, and CHARGE_PUMP routes every inter-tile net and connects each interface net to its labelled Metal5 pad",
     "stack": {
       "stub": [
         36,
@@ -203,12 +203,32 @@
         38,
         0
       ],
+      "via3": [
+        40,
+        0
+      ],
+      "riser": [
+        46,
+        0
+      ],
+      "via4": [
+        41,
+        0
+      ],
       "pin": [
         34,
         0
       ],
       "pin_label": [
         34,
+        10
+      ],
+      "pad": [
+        81,
+        0
+      ],
+      "pad_label": [
+        81,
         10
       ]
     },
@@ -218,6 +238,47 @@
     "pin_um": 0.5,
     "pin_label": "the pin's flattened net with '.' written as '_', on Metal1/LABEL",
     "pins_on": "each cell's pins lie on its top edge; a cell with pins_on 'right' is placed turned 90 degrees",
+    "top": {
+      "cell": "CHARGE_PUMP",
+      "nets": [
+        "cfa",
+        "cfa_clk",
+        "cfb",
+        "cfb_clk",
+        "en",
+        "pgood",
+        "vdd",
+        "vout",
+        "vss"
+      ],
+      "pads": [
+        [
+          "vdd",
+          10.0,
+          925.88
+        ],
+        [
+          "vss",
+          50.0,
+          925.88
+        ],
+        [
+          "en",
+          90.0,
+          925.88
+        ],
+        [
+          "vout",
+          130.0,
+          925.88
+        ],
+        [
+          "pgood",
+          170.0,
+          925.88
+        ]
+      ]
+    },
     "cells": [
       {
         "cell": "XCORE_XREF_XCTL_XTAIL_XR",
@@ -297,28 +358,28 @@
             "D",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
-            5.87,
+            7.79,
             63.07
           ],
           [
             "G",
             "xcore.xref.small",
             "xcore_xref_small",
-            5.87,
+            7.79,
             63.87
           ],
           [
             "S",
             "xcore.xref.xctl.s",
             "xcore_xref_xctl_s",
-            5.87,
+            7.79,
             64.67
           ],
           [
             "B",
             "vdd",
             "vdd",
-            5.87,
+            7.79,
             62.27
           ]
         ]
@@ -338,28 +399,28 @@
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
             -2.2,
-            15.37
+            17.29
           ],
           [
             "g",
             "xcore.xref.small",
             "xcore_xref_small",
             -3.0,
-            15.37
+            17.29
           ],
           [
             "s",
             "xcore.xref.xctl.s",
             "xcore_xref_xctl_s",
             -1.4,
-            15.37
+            17.29
           ],
           [
             "b",
             "vdd",
             "vdd",
             -3.8,
-            15.37
+            17.29
           ]
         ]
       },
@@ -377,28 +438,28 @@
             "D",
             "xcore.xref.err",
             "xcore_xref_err",
-            5.87,
+            7.79,
             63.07
           ],
           [
             "G",
             "xcore.xref.ptat",
             "xcore_xref_ptat",
-            5.87,
+            7.79,
             63.87
           ],
           [
             "S",
             "xcore.xref.xctl.s",
             "xcore_xref_xctl_s",
-            5.87,
+            7.79,
             64.67
           ],
           [
             "B",
             "vdd",
             "vdd",
-            5.87,
+            7.79,
             62.27
           ]
         ]
@@ -418,28 +479,28 @@
             "xcore.xref.err",
             "xcore_xref_err",
             -3.0,
-            15.37
+            17.29
           ],
           [
             "g",
             "xcore.xref.ptat",
             "xcore_xref_ptat",
             -2.2,
-            15.37
+            17.29
           ],
           [
             "s",
             "xcore.xref.xctl.s",
             "xcore_xref_xctl_s",
             -1.4,
-            15.37
+            17.29
           ],
           [
             "b",
             "vdd",
             "vdd",
             -3.8,
-            15.37
+            17.29
           ]
         ]
       },
@@ -455,28 +516,28 @@
             "D",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
-            5.87,
+            7.63,
             32.87
           ],
           [
             "G",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
-            5.87,
+            7.63,
             33.67
           ],
           [
             "S",
             "vss",
             "vss",
-            5.87,
+            7.63,
             34.47
           ],
           [
             "B",
             "vss",
             "vss",
-            5.87,
+            7.63,
             32.07
           ]
         ]
@@ -494,28 +555,28 @@
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
             -1.4,
-            13.77
+            15.53
           ],
           [
             "g",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
             -1.4,
-            13.77
+            15.53
           ],
           [
             "s",
             "vss",
             "vss",
             -2.2,
-            13.77
+            15.53
           ],
           [
             "b",
             "vss",
             "vss",
             -2.2,
-            13.77
+            15.53
           ]
         ]
       },
@@ -532,28 +593,28 @@
             "D",
             "xcore.xref.err",
             "xcore_xref_err",
-            5.87,
+            7.63,
             32.87
           ],
           [
             "G",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
-            5.87,
+            7.63,
             33.67
           ],
           [
             "S",
             "vss",
             "vss",
-            5.87,
+            7.63,
             34.47
           ],
           [
             "B",
             "vss",
             "vss",
-            5.87,
+            7.63,
             32.07
           ]
         ]
@@ -572,28 +633,28 @@
             "xcore.xref.err",
             "xcore_xref_err",
             -2.2,
-            14.57
+            16.33
           ],
           [
             "g",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
             -1.4,
-            14.57
+            16.33
           ],
           [
             "s",
             "vss",
             "vss",
             -3.0,
-            14.57
+            16.33
           ],
           [
             "b",
             "vss",
             "vss",
             -3.0,
-            14.57
+            16.33
           ]
         ]
       },
@@ -614,36 +675,36 @@
             "plus",
             "xcore.xref.small",
             "xcore_xref_small",
-            70.22,
-            84.68
+            72.14,
+            92.04
           ],
           [
             "minus",
             "xcore.xref.ptat",
             "xcore_xref_ptat",
-            70.22,
-            83.88
+            72.14,
+            91.24
           ],
           [
             "out",
             "xcore.xref.err",
             "xcore_xref_err",
-            70.22,
-            83.08
+            72.14,
+            90.44
           ],
           [
             "vin",
             "vdd",
             "vdd",
-            70.22,
-            81.48
+            72.14,
+            88.84
           ],
           [
             "vss",
             "vss",
             "vss",
-            70.22,
-            82.28
+            72.14,
+            89.64
           ]
         ]
       },
@@ -660,28 +721,28 @@
             "D",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            4.87,
+            6.79,
             11.07
           ],
           [
             "G",
             "xcore.xref.err",
             "xcore_xref_err",
-            4.87,
+            6.79,
             11.87
           ],
           [
             "S",
             "vdd",
             "vdd",
-            4.87,
+            6.79,
             12.67
           ],
           [
             "B",
             "vdd",
             "vdd",
-            4.87,
+            6.79,
             10.27
           ]
         ]
@@ -700,28 +761,28 @@
             "xcore.xref.gate",
             "xcore_xref_gate",
             -1.4,
-            13.57
+            15.49
           ],
           [
             "g",
             "xcore.xref.err",
             "xcore_xref_err",
             -2.2,
-            13.57
+            15.49
           ],
           [
             "s",
             "vdd",
             "vdd",
             -3.0,
-            13.57
+            15.49
           ],
           [
             "b",
             "vdd",
             "vdd",
             -3.0,
-            13.57
+            15.49
           ]
         ]
       },
@@ -738,28 +799,28 @@
             "D",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            4.87,
+            6.63,
             10.87
           ],
           [
             "G",
             "xcore.xref.err",
             "xcore_xref_err",
-            4.87,
+            6.63,
             11.67
           ],
           [
             "S",
             "vss",
             "vss",
-            4.87,
+            6.63,
             12.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.87,
+            6.63,
             10.07
           ]
         ]
@@ -778,28 +839,28 @@
             "xcore.xref.gate",
             "xcore_xref_gate",
             -1.4,
-            13.57
+            15.33
           ],
           [
             "g",
             "xcore.xref.err",
             "xcore_xref_err",
             -2.2,
-            13.57
+            15.33
           ],
           [
             "s",
             "vss",
             "vss",
             -3.0,
-            13.57
+            15.33
           ],
           [
             "b",
             "vss",
             "vss",
             -3.0,
-            13.57
+            15.33
           ]
         ]
       },
@@ -878,28 +939,28 @@
             "D",
             "xcore.xref.small",
             "xcore_xref_small",
-            5.87,
+            7.79,
             11.07
           ],
           [
             "G",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            5.87,
+            7.79,
             11.87
           ],
           [
             "S",
             "vdd",
             "vdd",
-            5.87,
+            7.79,
             12.67
           ],
           [
             "B",
             "vdd",
             "vdd",
-            5.87,
+            7.79,
             10.27
           ]
         ]
@@ -918,28 +979,28 @@
             "xcore.xref.small",
             "xcore_xref_small",
             -1.4,
-            14.57
+            16.49
           ],
           [
             "g",
             "xcore.xref.gate",
             "xcore_xref_gate",
             -2.2,
-            14.57
+            16.49
           ],
           [
             "s",
             "vdd",
             "vdd",
             -3.0,
-            14.57
+            16.49
           ],
           [
             "b",
             "vdd",
             "vdd",
             -3.0,
-            14.57
+            16.49
           ]
         ]
       },
@@ -956,28 +1017,28 @@
             "D",
             "xcore.xref.ptat",
             "xcore_xref_ptat",
-            5.87,
+            7.79,
             11.07
           ],
           [
             "G",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            5.87,
+            7.79,
             11.87
           ],
           [
             "S",
             "vdd",
             "vdd",
-            5.87,
+            7.79,
             12.67
           ],
           [
             "B",
             "vdd",
             "vdd",
-            5.87,
+            7.79,
             10.27
           ]
         ]
@@ -996,28 +1057,28 @@
             "xcore.xref.ptat",
             "xcore_xref_ptat",
             -1.4,
-            14.57
+            16.49
           ],
           [
             "g",
             "xcore.xref.gate",
             "xcore_xref_gate",
             -2.2,
-            14.57
+            16.49
           ],
           [
             "s",
             "vdd",
             "vdd",
             -3.0,
-            14.57
+            16.49
           ],
           [
             "b",
             "vdd",
             "vdd",
             -3.0,
-            14.57
+            16.49
           ]
         ]
       },
@@ -1034,28 +1095,28 @@
             "D",
             "xcore.ref",
             "xcore_ref",
-            5.87,
+            7.79,
             11.07
           ],
           [
             "G",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            5.87,
+            7.79,
             11.87
           ],
           [
             "S",
             "vdd",
             "vdd",
-            5.87,
+            7.79,
             12.67
           ],
           [
             "B",
             "vdd",
             "vdd",
-            5.87,
+            7.79,
             10.27
           ]
         ]
@@ -1074,28 +1135,28 @@
             "xcore.ref",
             "xcore_ref",
             -2.2,
-            14.57
+            16.49
           ],
           [
             "g",
             "xcore.xref.gate",
             "xcore_xref_gate",
             -1.4,
-            14.57
+            16.49
           ],
           [
             "s",
             "vdd",
             "vdd",
             -3.0,
-            14.57
+            16.49
           ],
           [
             "b",
             "vdd",
             "vdd",
             -3.0,
-            14.57
+            16.49
           ]
         ]
       },
@@ -1605,21 +1666,21 @@
             "vdd",
             "vdd",
             -7.8,
-            104.92
+            106.84
           ],
           [
             "ref",
             "xcore.ref",
             "xcore_ref",
             -6.2,
-            104.92
+            106.84
           ],
           [
             "vss",
             "vss",
             "vss",
             -7.0,
-            104.92
+            106.84
           ]
         ]
       },
@@ -1825,28 +1886,28 @@
             "D",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
-            4.87,
+            6.63,
             38.87
           ],
           [
             "G",
             "xcore.xdrv.fb",
             "xcore_xdrv_fb",
-            4.87,
+            6.63,
             39.67
           ],
           [
             "S",
             "xcore.xdrv.xerr.s",
             "xcore_xdrv_xerr_s",
-            4.87,
+            6.63,
             40.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.87,
+            6.63,
             38.07
           ]
         ]
@@ -1866,28 +1927,28 @@
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
             -2.2,
-            14.37
+            16.13
           ],
           [
             "g",
             "xcore.xdrv.fb",
             "xcore_xdrv_fb",
             -3.0,
-            14.37
+            16.13
           ],
           [
             "s",
             "xcore.xdrv.xerr.s",
             "xcore_xdrv_xerr_s",
             -1.4,
-            14.37
+            16.13
           ],
           [
             "b",
             "vss",
             "vss",
             -3.8,
-            14.37
+            16.13
           ]
         ]
       },
@@ -1905,28 +1966,28 @@
             "D",
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
-            4.87,
+            6.63,
             38.87
           ],
           [
             "G",
             "xcore.ref",
             "xcore_ref",
-            4.87,
+            6.63,
             39.67
           ],
           [
             "S",
             "xcore.xdrv.xerr.s",
             "xcore_xdrv_xerr_s",
-            4.87,
+            6.63,
             40.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.87,
+            6.63,
             38.07
           ]
         ]
@@ -1946,28 +2007,28 @@
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
             -2.2,
-            14.37
+            16.13
           ],
           [
             "g",
             "xcore.ref",
             "xcore_ref",
             -3.0,
-            14.37
+            16.13
           ],
           [
             "s",
             "xcore.xdrv.xerr.s",
             "xcore_xdrv_xerr_s",
             -1.4,
-            14.37
+            16.13
           ],
           [
             "b",
             "vss",
             "vss",
             -3.8,
-            14.37
+            16.13
           ]
         ]
       },
@@ -1983,28 +2044,28 @@
             "D",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
-            4.87,
+            6.79,
             63.07
           ],
           [
             "G",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
-            4.87,
+            6.79,
             63.87
           ],
           [
             "S",
             "vdd",
             "vdd",
-            4.87,
+            6.79,
             64.67
           ],
           [
             "B",
             "vdd",
             "vdd",
-            4.87,
+            6.79,
             62.27
           ]
         ]
@@ -2022,28 +2083,28 @@
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
             -1.4,
-            12.77
+            14.69
           ],
           [
             "g",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
             -1.4,
-            12.77
+            14.69
           ],
           [
             "s",
             "vdd",
             "vdd",
             -2.2,
-            12.77
+            14.69
           ],
           [
             "b",
             "vdd",
             "vdd",
             -2.2,
-            12.77
+            14.69
           ]
         ]
       },
@@ -2060,28 +2121,28 @@
             "D",
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
-            4.87,
+            6.79,
             63.07
           ],
           [
             "G",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
-            4.87,
+            6.79,
             63.87
           ],
           [
             "S",
             "vdd",
             "vdd",
-            4.87,
+            6.79,
             64.67
           ],
           [
             "B",
             "vdd",
             "vdd",
-            4.87,
+            6.79,
             62.27
           ]
         ]
@@ -2100,28 +2161,28 @@
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
             -2.2,
-            13.57
+            15.49
           ],
           [
             "g",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
             -1.4,
-            13.57
+            15.49
           ],
           [
             "s",
             "vdd",
             "vdd",
             -3.0,
-            13.57
+            15.49
           ],
           [
             "b",
             "vdd",
             "vdd",
             -3.0,
-            13.57
+            15.49
           ]
         ]
       },
@@ -2142,36 +2203,36 @@
             "plus",
             "xcore.xdrv.fb",
             "xcore_xdrv_fb",
-            69.42,
-            97.9
+            71.34,
+            105.26
           ],
           [
             "minus",
             "xcore.ref",
             "xcore_ref",
-            69.42,
-            97.1
+            71.34,
+            104.46
           ],
           [
             "out",
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
-            69.42,
-            98.7
+            71.34,
+            106.06
           ],
           [
             "vin",
             "vdd",
             "vdd",
-            69.42,
-            95.5
+            71.34,
+            102.86
           ],
           [
             "vss",
             "vss",
             "vss",
-            69.42,
-            96.3
+            71.34,
+            103.66
           ]
         ]
       },
@@ -2188,28 +2249,28 @@
             "D",
             "xcore.vr",
             "xcore_vr",
-            78.25,
+            80.17,
             88.74
           ],
           [
             "G",
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
-            78.25,
+            80.17,
             89.54
           ],
           [
             "S",
             "vdd",
             "vdd",
-            78.25,
+            80.17,
             90.34
           ],
           [
             "B",
             "vdd",
             "vdd",
-            78.25,
+            80.17,
             87.94
           ]
         ]
@@ -2228,28 +2289,28 @@
             "xcore.vr",
             "xcore_vr",
             -2.2,
-            86.95
+            88.87
           ],
           [
             "g",
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
             -1.4,
-            86.95
+            88.87
           ],
           [
             "s",
             "vdd",
             "vdd",
             -3.0,
-            86.95
+            88.87
           ],
           [
             "b",
             "vdd",
             "vdd",
             -3.0,
-            86.95
+            88.87
           ]
         ]
       },
@@ -2318,28 +2379,28 @@
             "vdd",
             "vdd",
             190.9,
-            362.57
+            382.81
           ],
           [
             "ref",
             "xcore.ref",
             "xcore_ref",
             190.9,
-            364.17
+            384.41
           ],
           [
             "vr",
             "xcore.vr",
             "xcore_vr",
             190.9,
-            364.97
+            385.21
           ],
           [
             "vss",
             "vss",
             "vss",
             190.9,
-            363.37
+            383.61
           ]
         ]
       },
@@ -2545,28 +2606,28 @@
             "D",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
-            4.87,
+            6.63,
             38.87
           ],
           [
             "G",
             "xcore.xsh.fb",
             "xcore_xsh_fb",
-            4.87,
+            6.63,
             39.67
           ],
           [
             "S",
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
-            4.87,
+            6.63,
             40.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.87,
+            6.63,
             38.07
           ]
         ]
@@ -2586,28 +2647,28 @@
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
             -2.2,
-            14.37
+            16.13
           ],
           [
             "g",
             "xcore.xsh.fb",
             "xcore_xsh_fb",
             -3.0,
-            14.37
+            16.13
           ],
           [
             "s",
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
             -1.4,
-            14.37
+            16.13
           ],
           [
             "b",
             "vss",
             "vss",
             -3.8,
-            14.37
+            16.13
           ]
         ]
       },
@@ -2625,28 +2686,28 @@
             "D",
             "xcore.xsh.gate",
             "xcore_xsh_gate",
-            4.87,
+            6.63,
             38.87
           ],
           [
             "G",
             "xcore.ref",
             "xcore_ref",
-            4.87,
+            6.63,
             39.67
           ],
           [
             "S",
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
-            4.87,
+            6.63,
             40.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.87,
+            6.63,
             38.07
           ]
         ]
@@ -2666,28 +2727,28 @@
             "xcore.xsh.gate",
             "xcore_xsh_gate",
             -2.2,
-            14.37
+            16.13
           ],
           [
             "g",
             "xcore.ref",
             "xcore_ref",
             -3.0,
-            14.37
+            16.13
           ],
           [
             "s",
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
             -1.4,
-            14.37
+            16.13
           ],
           [
             "b",
             "vss",
             "vss",
             -3.8,
-            14.37
+            16.13
           ]
         ]
       },
@@ -2703,28 +2764,28 @@
             "D",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
-            4.87,
+            6.79,
             63.07
           ],
           [
             "G",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
-            4.87,
+            6.79,
             63.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.87,
+            6.79,
             64.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.87,
+            6.79,
             62.27
           ]
         ]
@@ -2742,28 +2803,28 @@
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
             -1.4,
-            12.77
+            14.69
           ],
           [
             "g",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
             -1.4,
-            12.77
+            14.69
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
             -2.2,
-            12.77
+            14.69
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
             -2.2,
-            12.77
+            14.69
           ]
         ]
       },
@@ -2780,28 +2841,28 @@
             "D",
             "xcore.xsh.gate",
             "xcore_xsh_gate",
-            4.87,
+            6.79,
             63.07
           ],
           [
             "G",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
-            4.87,
+            6.79,
             63.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.87,
+            6.79,
             64.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.87,
+            6.79,
             62.27
           ]
         ]
@@ -2820,28 +2881,28 @@
             "xcore.xsh.gate",
             "xcore_xsh_gate",
             -2.2,
-            13.57
+            15.49
           ],
           [
             "g",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
             -1.4,
-            13.57
+            15.49
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.57
+            15.49
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.57
+            15.49
           ]
         ]
       },
@@ -2862,36 +2923,36 @@
             "plus",
             "xcore.xsh.fb",
             "xcore_xsh_fb",
-            69.42,
-            97.45
+            71.34,
+            104.81
           ],
           [
             "minus",
             "xcore.ref",
             "xcore_ref",
-            69.42,
-            95.85
+            71.34,
+            103.21
           ],
           [
             "out",
             "xcore.xsh.gate",
             "xcore_xsh_gate",
-            69.42,
-            98.25
+            71.34,
+            105.61
           ],
           [
             "vin",
             "xcore.vr",
             "xcore_vr",
-            69.42,
-            96.65
+            71.34,
+            104.01
           ],
           [
             "vss",
             "vss",
             "vss",
-            69.42,
-            95.05
+            71.34,
+            102.41
           ]
         ]
       },
@@ -2948,28 +3009,28 @@
             "vout",
             "vout",
             -3.0,
-            77.27
+            79.03
           ],
           [
             "g",
             "xcore.xsh.gate",
             "xcore_xsh_gate",
             -1.4,
-            77.27
+            79.03
           ],
           [
             "s",
             "vss",
             "vss",
             -2.2,
-            77.27
+            79.03
           ],
           [
             "b",
             "vss",
             "vss",
             -2.2,
-            77.27
+            79.03
           ]
         ]
       },
@@ -3013,29 +3074,29 @@
             "ref",
             "xcore.ref",
             "xcore_ref",
-            101.3,
-            234.09
+            108.66,
+            237.77
           ],
           [
             "vr",
             "xcore.vr",
             "xcore_vr",
-            101.3,
-            234.89
+            108.66,
+            238.57
           ],
           [
             "vout",
             "vout",
             "vout",
-            101.3,
-            232.49
+            108.66,
+            236.17
           ],
           [
             "vss",
             "vss",
             "vss",
-            101.3,
-            233.29
+            108.66,
+            236.97
           ]
         ]
       },
@@ -3179,28 +3240,28 @@
             "D",
             "xcore.xpg.pd",
             "xcore_xpg_pd",
-            4.87,
+            6.63,
             12.87
           ],
           [
             "G",
             "xcore.xpg.fb",
             "xcore_xpg_fb",
-            4.87,
+            6.63,
             13.67
           ],
           [
             "S",
             "xcore.xpg.s",
             "xcore_xpg_s",
-            4.87,
+            6.63,
             14.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.87,
+            6.63,
             12.07
           ]
         ]
@@ -3220,28 +3281,28 @@
             "xcore.xpg.pd",
             "xcore_xpg_pd",
             -2.2,
-            14.37
+            16.13
           ],
           [
             "g",
             "xcore.xpg.fb",
             "xcore_xpg_fb",
             -3.0,
-            14.37
+            16.13
           ],
           [
             "s",
             "xcore.xpg.s",
             "xcore_xpg_s",
             -1.4,
-            14.37
+            16.13
           ],
           [
             "b",
             "vss",
             "vss",
             -3.8,
-            14.37
+            16.13
           ]
         ]
       },
@@ -3259,28 +3320,28 @@
             "D",
             "xcore.xpg.m",
             "xcore_xpg_m",
-            4.87,
+            6.63,
             12.87
           ],
           [
             "G",
             "xcore.ref",
             "xcore_ref",
-            4.87,
+            6.63,
             13.67
           ],
           [
             "S",
             "xcore.xpg.s",
             "xcore_xpg_s",
-            4.87,
+            6.63,
             14.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.87,
+            6.63,
             12.07
           ]
         ]
@@ -3300,28 +3361,28 @@
             "xcore.xpg.m",
             "xcore_xpg_m",
             -2.2,
-            14.37
+            16.13
           ],
           [
             "g",
             "xcore.ref",
             "xcore_ref",
             -3.0,
-            14.37
+            16.13
           ],
           [
             "s",
             "xcore.xpg.s",
             "xcore_xpg_s",
             -1.4,
-            14.37
+            16.13
           ],
           [
             "b",
             "vss",
             "vss",
             -3.8,
-            14.37
+            16.13
           ]
         ]
       },
@@ -3337,28 +3398,28 @@
             "D",
             "xcore.xpg.m",
             "xcore_xpg_m",
-            4.87,
+            6.79,
             23.07
           ],
           [
             "G",
             "xcore.xpg.m",
             "xcore_xpg_m",
-            4.87,
+            6.79,
             23.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.87,
+            6.79,
             24.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.87,
+            6.79,
             22.27
           ]
         ]
@@ -3376,28 +3437,28 @@
             "xcore.xpg.m",
             "xcore_xpg_m",
             -1.4,
-            12.77
+            14.69
           ],
           [
             "g",
             "xcore.xpg.m",
             "xcore_xpg_m",
             -1.4,
-            12.77
+            14.69
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
             -2.2,
-            12.77
+            14.69
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
             -2.2,
-            12.77
+            14.69
           ]
         ]
       },
@@ -3414,28 +3475,28 @@
             "D",
             "xcore.xpg.pd",
             "xcore_xpg_pd",
-            4.87,
+            6.79,
             23.07
           ],
           [
             "G",
             "xcore.xpg.m",
             "xcore_xpg_m",
-            4.87,
+            6.79,
             23.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.87,
+            6.79,
             24.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.87,
+            6.79,
             22.27
           ]
         ]
@@ -3454,28 +3515,28 @@
             "xcore.xpg.pd",
             "xcore_xpg_pd",
             -1.4,
-            13.57
+            15.49
           ],
           [
             "g",
             "xcore.xpg.m",
             "xcore_xpg_m",
             -2.2,
-            13.57
+            15.49
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.57
+            15.49
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.57
+            15.49
           ]
         ]
       },
@@ -3554,28 +3615,28 @@
             "D",
             "pgood",
             "pgood",
-            4.15,
+            5.91,
             12.87
           ],
           [
             "G",
             "xcore.xpg.pd",
             "xcore_xpg_pd",
-            4.15,
+            5.91,
             13.67
           ],
           [
             "S",
             "vss",
             "vss",
-            4.15,
+            5.91,
             14.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.15,
+            5.91,
             12.07
           ]
         ]
@@ -3593,28 +3654,28 @@
             "D",
             "pgood",
             "pgood",
-            4.15,
+            6.07,
             23.07
           ],
           [
             "G",
             "xcore.xpg.pd",
             "xcore_xpg_pd",
-            4.15,
+            6.07,
             23.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.15,
+            6.07,
             24.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.15,
+            6.07,
             22.27
           ]
         ]
@@ -3634,28 +3695,28 @@
             "xcore.xpg.pd",
             "xcore_xpg_pd",
             -1.4,
-            26.45
+            30.13
           ],
           [
             "z",
             "pgood",
             "pgood",
             -3.8,
-            26.45
+            30.13
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
             -2.2,
-            26.45
+            30.13
           ],
           [
             "vss",
             "vss",
             "vss",
             -3.0,
-            26.45
+            30.13
           ]
         ]
       },
@@ -3679,35 +3740,35 @@
             "xcore.ref",
             "xcore_ref",
             -5.4,
-            74.35
+            78.03
           ],
           [
             "vr",
             "xcore.vr",
             "xcore_vr",
             -4.6,
-            74.35
+            78.03
           ],
           [
             "vout",
             "vout",
             "vout",
             -7.0,
-            74.35
+            78.03
           ],
           [
             "out",
             "pgood",
             "pgood",
             -7.8,
-            74.35
+            78.03
           ],
           [
             "vss",
             "vss",
             "vss",
             -6.2,
-            74.35
+            78.03
           ]
         ]
       },
@@ -3725,28 +3786,28 @@
             "D",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            4.69,
+            6.45,
             11.26
           ],
           [
             "G",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
-            4.69,
+            6.45,
             12.06
           ],
           [
             "S",
             "xcore.xosc.nstack",
             "xcore_xosc_nstack",
-            4.69,
+            6.45,
             12.86
           ],
           [
             "B",
             "vss",
             "vss",
-            4.69,
+            6.45,
             10.46
           ]
         ]
@@ -3766,28 +3827,28 @@
             "xcore.xosc.r0",
             "xcore_xosc_r0",
             -2.2,
-            14.19
+            15.95
           ],
           [
             "g",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
             -1.4,
-            14.19
+            15.95
           ],
           [
             "s",
             "xcore.xosc.nstack",
             "xcore_xosc_nstack",
             -3.0,
-            14.19
+            15.95
           ],
           [
             "b",
             "vss",
             "vss",
             -3.8,
-            14.19
+            15.95
           ]
         ]
       },
@@ -3804,28 +3865,28 @@
             "D",
             "xcore.xosc.nstack",
             "xcore_xosc_nstack",
-            4.69,
+            6.45,
             11.26
           ],
           [
             "G",
             "en",
             "en",
-            4.69,
+            6.45,
             12.06
           ],
           [
             "S",
             "vss",
             "vss",
-            4.69,
+            6.45,
             12.86
           ],
           [
             "B",
             "vss",
             "vss",
-            4.69,
+            6.45,
             10.46
           ]
         ]
@@ -3844,28 +3905,28 @@
             "xcore.xosc.nstack",
             "xcore_xosc_nstack",
             -1.4,
-            13.39
+            15.15
           ],
           [
             "g",
             "en",
             "en",
             -3.0,
-            13.39
+            15.15
           ],
           [
             "s",
             "vss",
             "vss",
             -2.2,
-            13.39
+            15.15
           ],
           [
             "b",
             "vss",
             "vss",
             -2.2,
-            13.39
+            15.15
           ]
         ]
       },
@@ -3882,28 +3943,28 @@
             "D",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            4.69,
+            6.61,
             11.26
           ],
           [
             "G",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
-            4.69,
+            6.61,
             12.06
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.69,
+            6.61,
             12.86
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.69,
+            6.61,
             10.46
           ]
         ]
@@ -3922,28 +3983,28 @@
             "xcore.xosc.r0",
             "xcore_xosc_r0",
             -2.2,
-            13.39
+            15.31
           ],
           [
             "g",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
             -1.4,
-            13.39
+            15.31
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.39
+            15.31
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.39
+            15.31
           ]
         ]
       },
@@ -3960,28 +4021,28 @@
             "D",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            4.69,
+            6.61,
             11.26
           ],
           [
             "G",
             "en",
             "en",
-            4.69,
+            6.61,
             12.06
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.69,
+            6.61,
             12.86
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.69,
+            6.61,
             10.46
           ]
         ]
@@ -4000,28 +4061,28 @@
             "xcore.xosc.r0",
             "xcore_xosc_r0",
             -1.4,
-            13.39
+            15.31
           ],
           [
             "g",
             "en",
             "en",
             -3.0,
-            13.39
+            15.31
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
             -2.2,
-            13.39
+            15.31
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
             -2.2,
-            13.39
+            15.31
           ]
         ]
       },
@@ -4038,28 +4099,28 @@
             "D",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
-            4.69,
+            6.45,
             7.26
           ],
           [
             "G",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            4.69,
+            6.45,
             8.06
           ],
           [
             "S",
             "vss",
             "vss",
-            4.69,
+            6.45,
             8.86
           ],
           [
             "B",
             "vss",
             "vss",
-            4.69,
+            6.45,
             6.46
           ]
         ]
@@ -4077,29 +4138,29 @@
             "d",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
-            10.36,
-            11.54
+            12.12,
+            13.3
           ],
           [
             "g",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            10.36,
-            10.74
+            12.12,
+            12.5
           ],
           [
             "s",
             "vss",
             "vss",
-            10.36,
-            9.94
+            12.12,
+            11.7
           ],
           [
             "b",
             "vss",
             "vss",
-            10.36,
-            9.94
+            12.12,
+            11.7
           ]
         ]
       },
@@ -4116,28 +4177,28 @@
             "D",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
-            4.69,
+            6.61,
             11.26
           ],
           [
             "G",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            4.69,
+            6.61,
             12.06
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.69,
+            6.61,
             12.86
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.69,
+            6.61,
             10.46
           ]
         ]
@@ -4156,28 +4217,28 @@
             "xcore.xosc.r1",
             "xcore_xosc_r1",
             -1.4,
-            13.39
+            15.31
           ],
           [
             "g",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
             -2.2,
-            13.39
+            15.31
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.39
+            15.31
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.39
+            15.31
           ]
         ]
       },
@@ -4195,29 +4256,29 @@
             "a",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            17.61,
-            34.45
+            19.53,
+            38.13
           ],
           [
             "z",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
-            17.61,
-            35.25
+            19.53,
+            38.93
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            17.61,
-            33.65
+            19.53,
+            37.33
           ],
           [
             "vss",
             "vss",
             "vss",
-            17.61,
-            32.85
+            19.53,
+            36.53
           ]
         ]
       },
@@ -4234,28 +4295,28 @@
             "D",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
-            4.69,
+            6.45,
             7.26
           ],
           [
             "G",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
-            4.69,
+            6.45,
             8.06
           ],
           [
             "S",
             "vss",
             "vss",
-            4.69,
+            6.45,
             8.86
           ],
           [
             "B",
             "vss",
             "vss",
-            4.69,
+            6.45,
             6.46
           ]
         ]
@@ -4273,29 +4334,29 @@
             "d",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
-            10.36,
-            11.54
+            12.12,
+            13.3
           ],
           [
             "g",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
-            10.36,
-            10.74
+            12.12,
+            12.5
           ],
           [
             "s",
             "vss",
             "vss",
-            10.36,
-            9.94
+            12.12,
+            11.7
           ],
           [
             "b",
             "vss",
             "vss",
-            10.36,
-            9.94
+            12.12,
+            11.7
           ]
         ]
       },
@@ -4312,28 +4373,28 @@
             "D",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
-            4.69,
+            6.61,
             11.26
           ],
           [
             "G",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
-            4.69,
+            6.61,
             12.06
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.69,
+            6.61,
             12.86
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.69,
+            6.61,
             10.46
           ]
         ]
@@ -4352,28 +4413,28 @@
             "xcore.xosc.r2",
             "xcore_xosc_r2",
             -1.4,
-            13.39
+            15.31
           ],
           [
             "g",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
             -2.2,
-            13.39
+            15.31
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.39
+            15.31
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            13.39
+            15.31
           ]
         ]
       },
@@ -4391,29 +4452,29 @@
             "a",
             "xcore.xosc.r1",
             "xcore_xosc_r1",
-            17.61,
-            34.45
+            19.53,
+            38.13
           ],
           [
             "z",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
-            17.61,
-            35.25
+            19.53,
+            38.93
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            17.61,
-            33.65
+            19.53,
+            37.33
           ],
           [
             "vss",
             "vss",
             "vss",
-            17.61,
-            32.85
+            19.53,
+            36.53
           ]
         ]
       },
@@ -4430,28 +4491,28 @@
             "D",
             "xcore.xosc.buf",
             "xcore_xosc_buf",
-            4.15,
+            5.91,
             12.87
           ],
           [
             "G",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            4.15,
+            5.91,
             13.67
           ],
           [
             "S",
             "vss",
             "vss",
-            4.15,
+            5.91,
             14.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.15,
+            5.91,
             12.07
           ]
         ]
@@ -4469,28 +4530,28 @@
             "D",
             "xcore.xosc.buf",
             "xcore_xosc_buf",
-            4.15,
+            6.07,
             23.07
           ],
           [
             "G",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            4.15,
+            6.07,
             23.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.15,
+            6.07,
             24.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.15,
+            6.07,
             22.27
           ]
         ]
@@ -4510,28 +4571,28 @@
             "xcore.xosc.r0",
             "xcore_xosc_r0",
             -1.4,
-            26.45
+            30.13
           ],
           [
             "z",
             "xcore.xosc.buf",
             "xcore_xosc_buf",
             -2.2,
-            26.45
+            30.13
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            26.45
+            30.13
           ],
           [
             "vss",
             "vss",
             "vss",
             -3.8,
-            26.45
+            30.13
           ]
         ]
       },
@@ -4587,28 +4648,28 @@
             "D",
             "xcore.xosc.a1",
             "xcore_xosc_a1",
-            19.75,
+            21.67,
             23.07
           ],
           [
             "G",
             "xcore.xosc.buf",
             "xcore_xosc_buf",
-            19.75,
+            21.67,
             23.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            19.75,
+            21.67,
             24.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            19.75,
+            21.67,
             22.27
           ]
         ]
@@ -4627,29 +4688,29 @@
             "a",
             "xcore.xosc.buf",
             "xcore_xosc_buf",
-            26.17,
-            48.37
+            28.09,
+            52.05
           ],
           [
             "z",
             "xcore.xosc.a1",
             "xcore_xosc_a1",
-            26.17,
-            47.57
+            28.09,
+            51.25
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            26.17,
-            46.77
+            28.09,
+            50.45
           ],
           [
             "vss",
             "vss",
             "vss",
-            26.17,
-            45.97
+            28.09,
+            49.65
           ]
         ]
       },
@@ -4745,29 +4806,29 @@
             "a",
             "xcore.xosc.a1",
             "xcore_xosc_a1",
-            62.8,
-            92.28
+            64.72,
+            95.96
           ],
           [
             "z",
             "cfa_clk",
             "cfa_clk",
-            62.8,
-            89.88
+            64.72,
+            93.56
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            62.8,
-            91.48
+            64.72,
+            95.16
           ],
           [
             "vss",
             "vss",
             "vss",
-            62.8,
-            90.68
+            64.72,
+            94.36
           ]
         ]
       },
@@ -4784,28 +4845,28 @@
             "D",
             "xcore.xosc.ib",
             "xcore_xosc_ib",
-            4.15,
+            5.91,
             12.87
           ],
           [
             "G",
             "xcore.xosc.buf",
             "xcore_xosc_buf",
-            4.15,
+            5.91,
             13.67
           ],
           [
             "S",
             "vss",
             "vss",
-            4.15,
+            5.91,
             14.47
           ],
           [
             "B",
             "vss",
             "vss",
-            4.15,
+            5.91,
             12.07
           ]
         ]
@@ -4823,28 +4884,28 @@
             "D",
             "xcore.xosc.ib",
             "xcore_xosc_ib",
-            4.15,
+            6.07,
             23.07
           ],
           [
             "G",
             "xcore.xosc.buf",
             "xcore_xosc_buf",
-            4.15,
+            6.07,
             23.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            4.15,
+            6.07,
             24.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            4.15,
+            6.07,
             22.27
           ]
         ]
@@ -4864,28 +4925,28 @@
             "xcore.xosc.buf",
             "xcore_xosc_buf",
             -2.2,
-            26.45
+            30.13
           ],
           [
             "z",
             "xcore.xosc.ib",
             "xcore_xosc_ib",
             -1.4,
-            26.45
+            30.13
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
             -3.0,
-            26.45
+            30.13
           ],
           [
             "vss",
             "vss",
             "vss",
             -3.8,
-            26.45
+            30.13
           ]
         ]
       },
@@ -4941,28 +5002,28 @@
             "D",
             "xcore.xosc.b1",
             "xcore_xosc_b1",
-            19.75,
+            21.67,
             23.07
           ],
           [
             "G",
             "xcore.xosc.ib",
             "xcore_xosc_ib",
-            19.75,
+            21.67,
             23.87
           ],
           [
             "S",
             "xcore.vr",
             "xcore_vr",
-            19.75,
+            21.67,
             24.67
           ],
           [
             "B",
             "xcore.vr",
             "xcore_vr",
-            19.75,
+            21.67,
             22.27
           ]
         ]
@@ -4981,29 +5042,29 @@
             "a",
             "xcore.xosc.ib",
             "xcore_xosc_ib",
-            26.17,
-            48.37
+            28.09,
+            52.05
           ],
           [
             "z",
             "xcore.xosc.b1",
             "xcore_xosc_b1",
-            26.17,
-            47.57
+            28.09,
+            51.25
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            26.17,
-            46.77
+            28.09,
+            50.45
           ],
           [
             "vss",
             "vss",
             "vss",
-            26.17,
-            45.97
+            28.09,
+            49.65
           ]
         ]
       },
@@ -5099,29 +5160,29 @@
             "a",
             "xcore.xosc.b1",
             "xcore_xosc_b1",
-            62.8,
-            92.28
+            64.72,
+            95.96
           ],
           [
             "z",
             "cfb_clk",
             "cfb_clk",
-            62.8,
-            89.88
+            64.72,
+            93.56
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            62.8,
-            91.48
+            64.72,
+            95.16
           ],
           [
             "vss",
             "vss",
             "vss",
-            62.8,
-            90.68
+            64.72,
+            94.36
           ]
         ]
       },
@@ -5220,36 +5281,36 @@
             "en",
             "en",
             "en",
-            93.78,
-            357.54
+            97.46,
+            372.58
           ],
           [
             "vr",
             "xcore.vr",
             "xcore_vr",
-            93.78,
-            359.14
+            97.46,
+            374.18
           ],
           [
             "clk",
             "cfa_clk",
             "cfa_clk",
-            93.78,
-            355.94
+            97.46,
+            370.98
           ],
           [
             "clkb",
             "cfb_clk",
             "cfb_clk",
-            93.78,
-            356.74
+            97.46,
+            371.78
           ],
           [
             "vss",
             "vss",
             "vss",
-            93.78,
-            358.34
+            97.46,
+            373.38
           ]
         ]
       },
@@ -5307,29 +5368,29 @@
             "d",
             "cfa",
             "cfa",
-            48.7,
-            47.96
+            50.46,
+            49.72
           ],
           [
             "g",
             "cfb",
             "cfb",
-            48.7,
-            48.76
+            50.46,
+            50.52
           ],
           [
             "s",
             "vdd",
             "vdd",
-            48.7,
-            49.56
+            50.46,
+            51.32
           ],
           [
             "b",
             "vss",
             "vss",
-            48.7,
-            50.36
+            50.46,
+            52.12
           ]
         ]
       },
@@ -5387,29 +5448,29 @@
             "d",
             "cfb",
             "cfb",
-            48.7,
-            48.76
+            50.46,
+            50.52
           ],
           [
             "g",
             "cfa",
             "cfa",
-            48.7,
-            47.96
+            50.46,
+            49.72
           ],
           [
             "s",
             "vdd",
             "vdd",
-            48.7,
-            49.56
+            50.46,
+            51.32
           ],
           [
             "b",
             "vss",
             "vss",
-            48.7,
-            50.36
+            50.46,
+            52.12
           ]
         ]
       },
@@ -5426,28 +5487,28 @@
             "D",
             "cfa",
             "cfa",
-            44.65,
+            46.57,
             83.26
           ],
           [
             "G",
             "cfb",
             "cfb",
-            44.65,
+            46.57,
             84.06
           ],
           [
             "S",
             "vout",
             "vout",
-            44.65,
+            46.57,
             84.86
           ],
           [
             "B",
             "vout",
             "vout",
-            44.65,
+            46.57,
             82.46
           ]
         ]
@@ -5466,28 +5527,28 @@
             "cfa",
             "cfa",
             -3.0,
-            53.35
+            55.27
           ],
           [
             "g",
             "cfb",
             "cfb",
             -2.2,
-            53.35
+            55.27
           ],
           [
             "s",
             "vout",
             "vout",
             -1.4,
-            53.35
+            55.27
           ],
           [
             "b",
             "vout",
             "vout",
             -1.4,
-            53.35
+            55.27
           ]
         ]
       },
@@ -5504,28 +5565,28 @@
             "D",
             "cfb",
             "cfb",
-            44.65,
+            46.57,
             83.26
           ],
           [
             "G",
             "cfa",
             "cfa",
-            44.65,
+            46.57,
             84.06
           ],
           [
             "S",
             "vout",
             "vout",
-            44.65,
+            46.57,
             84.86
           ],
           [
             "B",
             "vout",
             "vout",
-            44.65,
+            46.57,
             82.46
           ]
         ]
@@ -5544,28 +5605,28 @@
             "cfb",
             "cfb",
             -2.2,
-            53.35
+            55.27
           ],
           [
             "g",
             "cfa",
             "cfa",
             -3.0,
-            53.35
+            55.27
           ],
           [
             "s",
             "vout",
             "vout",
             -1.4,
-            53.35
+            55.27
           ],
           [
             "b",
             "vout",
             "vout",
             -1.4,
-            53.35
+            55.27
           ]
         ]
       },
@@ -5591,63 +5652,63 @@
             "vdd",
             "vdd",
             -4.6,
-            522.6
+            531.88
           ],
           [
             "vss",
             "vss",
             "vss",
             -3.0,
-            522.6
+            531.88
           ],
           [
             "en",
             "en",
             "en",
             -6.2,
-            522.6
+            531.88
           ],
           [
             "vout",
             "vout",
             "vout",
             -3.8,
-            522.6
+            531.88
           ],
           [
             "pgood",
             "pgood",
             "pgood",
             -5.4,
-            522.6
+            531.88
           ],
           [
             "cfa",
             "cfa",
             "cfa",
             -9.4,
-            522.6
+            531.88
           ],
           [
             "cfa_clk",
             "cfa_clk",
             "cfa_clk",
             -8.6,
-            522.6
+            531.88
           ],
           [
             "cfb",
             "cfb",
             "cfb",
             -7.8,
-            522.6
+            531.88
           ],
           [
             "cfb_clk",
             "cfb_clk",
             "cfb_clk",
             -7.0,
-            522.6
+            531.88
           ]
         ]
       },
@@ -6495,7 +6556,7 @@
       "layer": 22,
       "datatype": 0,
       "name": "COMP",
-      "shapes": 51
+      "shapes": 100
     },
     {
       "layer": 30,
@@ -6507,25 +6568,25 @@
       "layer": 32,
       "datatype": 0,
       "name": "Nplus",
-      "shapes": 19
+      "shapes": 45
     },
     {
       "layer": 31,
       "datatype": 0,
       "name": "Pplus",
-      "shapes": 56
+      "shapes": 79
     },
     {
       "layer": 33,
       "datatype": 0,
       "name": "Contact",
-      "shapes": 3180
+      "shapes": 13076
     },
     {
       "layer": 34,
       "datatype": 0,
       "name": "Metal1",
-      "shapes": 702
+      "shapes": 800
     },
     {
       "layer": 55,
@@ -6537,7 +6598,7 @@
       "layer": 21,
       "datatype": 0,
       "name": "Nwell",
-      "shapes": 10
+      "shapes": 36
     },
     {
       "layer": 49,
@@ -6561,25 +6622,25 @@
       "layer": 42,
       "datatype": 0,
       "name": "Metal3",
-      "shapes": 738
+      "shapes": 761
     },
     {
       "layer": 38,
       "datatype": 0,
       "name": "Via2",
-      "shapes": 3287
+      "shapes": 3325
     },
     {
       "layer": 35,
       "datatype": 0,
       "name": "Via1",
-      "shapes": 2828
+      "shapes": 2843
     },
     {
       "layer": 36,
       "datatype": 0,
       "name": "Metal2",
-      "shapes": 3134
+      "shapes": 3163
     },
     {
       "layer": 34,
@@ -6591,7 +6652,7 @@
       "layer": 46,
       "datatype": 0,
       "name": "Metal4",
-      "shapes": 12
+      "shapes": 22
     },
     {
       "layer": 81,
@@ -6603,13 +6664,13 @@
       "layer": 40,
       "datatype": 0,
       "name": "Via3",
-      "shapes": 8
+      "shapes": 13
     },
     {
       "layer": 41,
       "datatype": 0,
       "name": "Via4",
-      "shapes": 4522
+      "shapes": 4527
     },
     {
       "layer": 75,
@@ -6681,7 +6742,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "1867fd6cbf897cfb2b94f425d352625a244c2c887d7926aee837a0c6538b20c8"
+      "sha256": "82de597070e734a9208d7675fd144739edad7e0d54bd8bb7607db7c8140a7572"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
@@ -6689,7 +6750,7 @@
     },
     "layout_toolchain": {
       "path": "layout/toolchain.json",
-      "sha256": "3439722053bb9d655fc5eef2df69a4e0ec0c93a89b8ba65b0950b8c2a8fea95b"
+      "sha256": "a9fc95b6c5da3d91b21c0f511404edb2c227c311fdf108f12aa2cd6768503f44"
     },
     "harness_toolchain": {
       "path": "sim/harness/toolchain.py",
@@ -6715,10 +6776,10 @@
     }
   },
   "claims": {
-    "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
-    "connectivity": "intra-cell only (#116): every cell below the top routes its own nets -- the m units of each device in parallel, and every net of every subcircuit between the pins of its children, with each port a labelled Metal1 pin on the cell boundary (record.json routing); nothing is routed between the cells of CHARGE_PUMP or to its interface pads (#117), and no supply rail, well tap, guard ring or fill is drawn (#115)",
+    "area": "none: no area or density claim is made pending full signoff (#55, #56)",
+    "connectivity": "whole-block signal and interface routing (#116, #117): every cell below the top routes its own nets -- the m units of each device in parallel, and every net of every subcircuit between the pins of its children, with each port a labelled Metal1 pin on the cell boundary (record.json routing.cells); CHARGE_PUMP routes every inter-tile net between XCORE, XCA, XCB and XCO (including cfa, cfa_clk, cfb and cfb_clk) and connects each interface net (vdd, vss, en, vout, pgood) through continuous metal and vias to its labelled Metal5 pad (record.json routing.top); each MOS array has a contacted COMP and Metal1 guard ring (#115), P+ substrate tie for NMOS or N+ tie in one continuous Nwell for PMOS. A Metal1 strap joins the ring to the array's routed B terminal on its labelled design net. No fill is drawn.",
     "drc": "see layout/reports/drc.json (#55): the T1 item 3 evidence, bound to this stream by sha256 and to the pinned deck by content hash; the claim is that report's status and coverage, never this text",
-    "lvs": "mismatch on this stream (#56): the cells of CHARGE_PUMP are not connected to each other or to the interface pads (#117), so the whole-stream compare (layout/lvs/report.json) matches no top-level net; the intra-cell routing is compared cell by cell (layout/lvs/cells.json)",
+    "lvs": "see layout/lvs/report.json (#56, #117): the T1 item 4 evidence on this stream, bound by sha256 to this stream, layout/lvs/reference.spice and the pinned deck; the intra-cell routing is also compared cell by cell (layout/lvs/cells.json)",
     "refused_pcells": {
       "nfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)",
       "pfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)"

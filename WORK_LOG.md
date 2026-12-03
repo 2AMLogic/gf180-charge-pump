@@ -8,8 +8,57 @@ _None yet._
 
 ## Entries
 
+### 2026-12-03
+
+- **Issue #203** (closed): Consolidate duplicated screen-script loading and stand-in ngspice helpers across sim/tests/
+- **PR #206**: refactor: share one isolated script loader across screen tests
+- **Issue #61** (closed): Check supply continuity and all well ties on the delivered pump geometry
+- **PR #200**: feat(layout): verify routed supply islands and well ties for signoff
+- **Issue #56** (closed): Compare the extracted pump connectivity against its design netlist
+- **Issue #202** (closed): Make the DRC runner test pass with TMPDIR inside the checkout
+- **PR #204**: test(drc): record fixture paths via run_drc.rel for any TMPDIR
+- **Issue #113** (closed): Route the charge-pump placement so the stream carries the design's connectivity
+- **Issue #115** (closed): Draw well taps, guard rings and supply rails in the charge-pump layout generator
+- **PR #205**: feat(layout): connect MOS guard rings to their routed body rails
+- **Issue #197** (closed): Split sim/tests/test_layout.py (1,138 lines) into sibling layout, toolchain-pin, and DRC test modules and unify fake_klt
+- **PR #199**: test(layout): split toolchain and DRC suites and share the klt stand-in
+- **Issue #122** (closed): Revalidate the LVS negative controls before a clean verdict rests on them
+- **PR #195**: fix(lvs): detect renamed pins and lost anchors on clean cells
+- **Issue #188** (closed): Remove frozen pre-migration parser copies from sim/tests/test_ngspice_screen.py (~190 LOC)
+- **PR #201**: test(sim): replace frozen ngspice parser copies with direct edge cases
+- **PR #196**: feat(layout): route top-cell tiles and Metal5 pads for LVS match
+- **Issue #117** (closed): Route inter-tile nets and interface pads; reach LVS match on the charge-pump stream
+- **Issue #182** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
+- **PR #193**: ci: render the layout preview without text labels
+
+### 2026-12-02
+
+- **PR #192**: feat: publish a rolling charge pump layout preview
+- **Issue #163** (closed): Simplify markdown table lint: drop unused GFM container modelling (~400 LOC)
+- **PR #189**: refactor(sim): drop GFM container modelling from the markdown table lint
+- **Issue #187** (closed): Consolidate duplicated terminal-stress scoring into harness/terminal_stress and drop standby.py cross-experiment import
+- **PR #191**: refactor(sim): share one terminal-stress scorer across screens
+- **PR #184**: sim(standby): measure gated-rail excursions; record a clamp attempt that leaves S6 failed
+- **PR #186**: refactor(lvs): consolidate report verification and error plumbing in run_lvs.py
+- **Issue #155** (closed): Contain ring/undershoot on the gated rail of the EN-low bias cut (S6 exceedances)
+- **Issue #185** (closed): Consolidate duplicated report-verification and CLI error plumbing in layout/lvs/run_lvs.py
+- **PR #180**: refactor(sim): move the toolchain skip/fail test gates into harness/simgate
+- **Issue #179** (closed): Consolidate duplicated toolchain skip/fail test gates into sim/harness/simgate.py
+
 ### 2026-12-01
 
+- **PR #177**: refactor(lvs): render the LVS references from generate_layout.flatten instead of a private walker
+- **Issue #176** (closed): Consolidate duplicated netlist flattener in layout/lvs/run_lvs.py onto generate_layout.flatten
+- **PR #172**: fix(layout): hash the pin gate's harness modules in record inputs
+- **Issue #171** (closed): layout/record.json inputs do not hash sim/harness/toolchain.py, which now gates the layout lane
+- **PR #170**: refactor(toolchain): import the pin-file skeleton in layout/toolchain_pin from harness.toolchain
+- **Issue #168** (closed): Consolidate the generic pin-check skeleton re-derived in layout/toolchain_pin.py into harness/toolchain
+- **PR #169**: refactor(sim): move Point, MODEL_SHA, corner header and deck-list provenance into harness/ngspice_screen
+- **Issue #164** (closed): Consolidate duplicated 6-axis Point, deck header, MODEL_SHA, and batch unit-provenance helpers into harness/ngspice_screen
+- **PR #167**: test(sim): pin §7's xn1/xn2 union, cut-device and convergence figures from the standby record
+- **Issue #166** (closed): test_standby: pin §7's remaining eight unpinned prose figures (xn1/xn2 counts, cut-device pair, convergence bounds)
+- **PR #165**: test(sim): pin §7's 0001-side 3.64875 V and 131 mV delta from records
+- **Issue #161** (closed): test_standby: pin §7's 0001-side 3.64875 V figure and the 131 mV delta
 - **PR #160**: docs(spec): frame the 131 mV delta as class-max and pin §7 counts
 - **PR #159**: fix: model GFM lazy continuation in the markdown table lint
 - **PR #154**: fix: lint markdown tables nested inside list items

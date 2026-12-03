@@ -22,6 +22,7 @@ klt signoff --attest 2 --input layout/charge_pump.gds --inventory signoff/item2.
 # committed report must still bind the committed stream and the pinned deck,
 # and reproduce byte-for-byte from a fresh run of the deck (layout/run_drc.py).
 python3 layout/run_drc.py --check --rerun
+python3 layout/run_taps.py --check
 # Item 4 cites the committed LVS report. It is current when klt lvs --check
 # re-hashes its stream, reference and deck, when the runner reproduces it from
 # a fresh compare, and when its negative controls still detect a cut or renamed
@@ -29,4 +30,14 @@ python3 layout/run_drc.py --check --rerun
 klt lvs --check layout/lvs/report.json
 python3 layout/lvs/run_lvs.py --check --rerun
 python3 layout/lvs/run_lvs.py --controls
+python3 layout/erc/run_erc.py --check
 klt signoff --manifest signoff/block-manifest.json --check signoff/block-manifest.signoff.json
+python3 - <<'PYTHON'
+import json
+from pathlib import Path
+
+items = json.loads(Path("signoff/block-manifest.signoff.json").read_text())["items"]
+row = next(item for item in items if item["id"] == 11)
+if row["status"] != "met":
+    raise SystemExit(f"item 11 supply and well connectivity: {row['status']} ({row['reason']})")
+PYTHON

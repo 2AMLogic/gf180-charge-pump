@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-11-30T23:22:49Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T10:25:35Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -19,20 +19,19 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
 - **#1**: Ratify the target spec
-- **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
+- **#182**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(held)*
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-- **#72**: Resync installed Loom scripts: config-resolver argv bug breaks create-pr.sh
+- **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#72**: Resync installed Loom scripts: config-resolver argv bug breaks create-pr.sh
-- **#149**: Markdown table lint skips tables indented inside list items (false negative)
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -45,8 +44,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1**: Ratify the target spec
-- **#115**: Draw well taps, guard rings and supply rails in the charge-pump layout generator
-- **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 
 ## PRs Awaiting Review
@@ -66,14 +63,11 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 Issues carrying `loom:curated`.
 
 - **#1**: Ratify the target spec *(curated)*
-- **#56**: Compare the extracted pump connectivity against its design netlist *(curated)* *(held)*
 - **#57**: Verify the selected pump against each ratified spec row across PVT *(curated)* *(held)*
 - **#62**: Correct the MIM voltage comparison in the capacitor-model producer *(curated)* *(held)*
-- **#72**: Resync installed Loom scripts: config-resolver argv bug breaks create-pr.sh *(curated)*
-- **#115**: Draw well taps, guard rings and supply rails in the charge-pump layout generator *(curated)*
-- **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)*
+- **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)* *(held)*
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
-- **#149**: Markdown table lint skips tables indented inside list items (false negative) *(curated)*
+- **#182**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -90,12 +84,12 @@ _None._
 | Operator merge-risk holds | 1 |
 | Very important | 2 |
 | Important | 1 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 4 |
-| Held, no other bucket | 9 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 6 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 9 |
+| Curated | 6 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

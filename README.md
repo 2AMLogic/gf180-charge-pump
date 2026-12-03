@@ -14,12 +14,10 @@ antifuses can be programmed without an external high-voltage pin, which a
 
 ```
 Area (measured, post-layout): not yet measured
-Design stage: schematic-sim
+Design stage: layout-DRC-LVS-clean
 ```
 
-<!-- The two fields above are correct as they stand for a repo where nothing is
-     built yet, so there is nothing to fill in here — only to keep current. They
-     are a fixed-location summary a chip-level integrator reads without parsing
+<!-- The two fields above are a fixed-location summary a chip-level integrator reads without parsing
      the prose below, so the keys, their spelling, and their order do not change.
 
      Area (measured, post-layout): the as-built area of a DRC-clean,
@@ -33,12 +31,17 @@ Design stage: schematic-sim
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Topology selected, schematic simulated.** The target spec is still in
+**The routed layout matches the schematic.** Whole-block LVS pairs all 564
+devices, 39 nets and five interface pins. The curated gf180mcu DRC deck reports
+zero violations on the same GDS. The native PDK deck and extracted-parasitic
+verification are still pending. [Layout verification records](layout/README.md)
+
+The target spec is still in
 ratification; the [topology decision record](design/topology-selection.md)
 selects the cross-coupled doubler against its proposed rows with simulated
 evidence, and [the design netlist](design/charge_pump.spice) is generated
-from its Python generator. Nothing has been drawn, taped out or measured on
-silicon.
+from its Python generator. The decision record lists the remaining device-stress
+gaps. The chip has yet to be taped out or measured on silicon.
 
 Deliberately **not** being built yet:
 
@@ -48,20 +51,20 @@ Deliberately **not** being built yet:
   KLayout PCell for that device currently fails the native DRC deck
   (`CO.4`, `DF.6_MV`, `PL.4_MV`) at default settings. A high-voltage stretch
   variant waits on a DRC-clean 10 V device.
-- **Layout.** A device placement of the selected design exists:
-  `layout/charge_pump.gds` is generated and hash-bound by
-  `layout/generate_layout.py` from `design/charge_pump.spice`, with the five
-  interface pins as MET5 pads. It is not routed, so the LVS against the design
-  netlist (`layout/lvs/report.json`, #56) matches none of its 564 devices and
-  T1 item 4 is unmet until it is routed (#113); DRC has not run on it, and the
-  target spec below is still proposed, so it carries no area, density or
-  connectivity claim and is regenerated whenever the design changes. The
-  topology (cross-coupled doubler, two phases, on-chip oscillator) is chosen
-  in `design/topology-selection.md` with simulated evidence; its open gaps
-  against the device-stress row are listed there.
 - **A full regulator.** The first deliverable is the pump with enable,
   clocking and output-voltage limiting. Tight regulation and a programmable
   output are stretch rows.
+
+## Layout
+
+![Charge pump layout, work in progress](https://github.com/2AMLogic/gf180-charge-pump/releases/download/layout-latest/overview.png)
+
+The layout is a **work in progress**. The preview updates when the
+[committed GDS](layout/charge_pump.gds) changes on `main`. The
+[release notes](https://github.com/2AMLogic/gf180-charge-pump/releases/tag/layout-latest)
+identify the pictured commit, the GDS SHA-256, and whether the preview job ran
+DRC. See the [layout verification records](layout/README.md) for this chip’s
+DRC and LVS results.
 
 ## CI
 

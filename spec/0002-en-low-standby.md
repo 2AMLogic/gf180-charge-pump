@@ -185,3 +185,86 @@ power-up with a slow `VIN` ramp and an EN glitch shorter than the RC were not si
 A `batch_no_capacity` refusal is retried for the units that did not place:
 `render DIR --skip-run RUN` then `collect RUN DIR`. One corner may run locally as a probe
 (`probe --vin 3.3`); the grid never does.
+
+## 9. Gated-rail excursions: mechanism and a containment attempt (#155)
+
+This section supersedes §7's "the record does not measure the mechanism" and §8's open item. It
+does not edit them: [`standby.json`](../sim/active-regulation/records/standby.json) and its logs stay as
+evidence, and the two records below are later records that say why. Both re-run the same 135-corner
+plan and five `0.1 ns` sentinels on the batch fleet with whole-transient `meas tran` minimum and maximum of
+`v(vbg)`, the driver error-amplifier output (`xdrv.apg`), the pass gate (`xdrv.pg`) and the shunt
+error-amplifier output (`xsh.gate`), over `0` to `51 µs` and per EN edge (power-up and recovery A,
+disable, recovery B). [`standby-measured.json`](../sim/active-regulation/records/standby-measured.json) is the cut of
+§2 **unchanged**: its `s6_exceedances` block equals `standby.json`'s, so the added measurements do not
+perturb it. [`standby-clamped.json`](../sim/active-regulation/records/standby-clamped.json) is the containment attempt below.
+
+### Mechanism (unchanged cut, `standby-measured.json`, zero load)
+
+- **The gated rail undershoots ground on the two enable edges.** `v(vbg)` reaches **-67.1 mV below ground**
+  (`ss/ff/ss/ss/-40C/3.63V`), on the power-up and recovery-B edges only; on the disable edge it stays at or
+  above `0.1 mV`. The `xhdr` header's `|Vds|` is `VIN - v(vbg)`, so `3.63 V + 67.1 mV = 3.6971 V`:
+  the recorded `xhdr.xt` peak of `3.6971 V` is this undershoot. The data fix the edge and the node, not the path; the header gate falling through its
+  `960 µm` gate capacitance into the near-floating rail is the consistent reading, not isolated by a separate measurement.
+- **The shunt amplifier's output undershoots at the disable edge.** `v(xsh.gate)` reaches **-149.7 mV**
+  (`-149.65 mV` at `ss/ss/ss/ss/125C/3.63V`) in the disable window, as the rail collapses
+  under it (the gate-to-output compensation capacitor following a falling VOUT is the consistent reading; not isolated). The amplifier's `xp2` drain-body bias is `VIN` minus that,
+  `3.63 V + 149.65 mV = 3.77965 V`: this is the `3.779650 V` of §7, and
+  the whole `131 mV` the cut adds to 0001's `3.64875 V`.
+- **The pass gate overshoots VIN on power-up.** `v(xdrv.pg)` reaches `3.683 V` (`typical/ff/typical/typical/125C/3.63V`) on the two enable edges only (`3.63 V` on the disable edge); charge injection from the pull-up
+  device `xpup` turning off with its gate rising is the consistent reading, not isolated. At `ss/ff/ss/ss/-40C/3.63V`, where `v(xdrv.pg)` peaks at `3.6736 V` and the amplifier output `v(xdrv.apg)` reaches
+  `-20.5 mV` below ground, the series switch `xsw` sees the `3.6925 V` `|Vds|` peak of §7.
+
+### Containment attempt (`standby-clamped.json`)
+
+Three changes to the cut (`CLAMPED_*` in `standby.py`), none touching the pinned parents: a `6 V` NMOS clamp `xclp` from the gated rail to
+ground, held on by the inverted EN, so the rail cannot be coupled below ground by the header edge; the series
+switch `xsw` becomes a `6 V` PMOS (`40 µm`, four fingers) so the pass-gate overshoot is inside its rating; and a `6 V` NMOS clamp `xclg`
+on the shunt amplifier output, released with the early EN edge (`en_n0`). Two variants were rejected on the way, from unrecorded single-corner
+zero-load runs on the fleet: releasing `xclg` with the late `en_n` leaves the shunt not ready when the
+pump restarts (S8 failed); a `20 µm` two-finger `6 V` switch fails S4 recovery A at `ss/ss/ss/ss/-40C/2.97V` (the output
+enters the band at `50 µs`).
+
+What it contains, against the unchanged cut:
+
+| Device / net | Unchanged cut | With the clamps | Bound |
+|---|---|---|---|
+| `v(vbg)` minimum | -67.1 mV | -45.7 µV | 0 V |
+| `xhdr.xt` `\|Vds\|`/`\|Vdb\|` peak | `3.6971 V` in 39 corners | `3.630046 V` in 45 corners | 3.63 V |
+| `xdrv.xsw` `\|Vds\|` peak | `3.6925 V` in 45 corners | no exceedance (`6 V` device) | 3.63 V (6 V) |
+| `xsh.xerr.xp2.xt` drain-body peak | `3.7797 V` | `3.6864 V` | 3.63 V (0001: 3.64875 V) |
+
+**S6 is still failed, and the clamps move excursions rather than remove them.** The residual on `xhdr` is
+`46 µV` over the bound, in `45` corners (the rail still dips `46 µV`
+below ground while the clamp releases), and the bound is exact, so a reduced exceedance is not a pass. The shunt amplifier output still undershoots on recovery B (`up_b`, while `disable` stays at or above `-1.4 mV`):
+`-60.1 mV` worst-case at `ss/ss/ss/ss/125C/2.97V` (no S6 exceedance at `2.97 V`), and `-56.4 mV` at
+`ss/ss/ss/ss/125C/3.63V`, setting the `xsh.xerr.xp2.xt` drain-body peak of `3.6864 V` (`37.6 mV` above 0001's class maximum
+of `3.64875 V`). Holding the rail at ground pushes the undershoot into the blocks hanging on it:
+
+- driver error amplifier output `-80.5 mV` (was `-20.5 mV`): `xdrv.xerr.xp2.xt` drain-body
+  `3.7105 V` (was `3.6505 V`) and `xdrv.xerr.xp1.xt`
+  `3.7034 V` in `26` corners (was `3.6319 V` in `6`);
+- the bandgap: `xref.xp1.xt` drain-body **`4.0775 V`** in `27` corners, which the unchanged cut does not exceed, and
+  `xref.xctl.xp2.xt` `3.8161 V` (was `3.7606 V`).
+
+The `6 V` PMOS drain-body forward bias is reported either way: `xp1.xm` `0.951 V` in `135` of 135 corners
+(unchanged cut `0.950 V`), bound `0.30 V`; the clamps do not touch it. The record counts `57` exceedance classes (`59` unchanged).
+
+The clamps are therefore **not adopted** as the proposed cut, and no S6 pass is claimed for either circuit. They are kept as evidence of what the lever does.
+
+### What the clamped circuit does not regress
+
+| Check | Unchanged cut | With the clamps | Bound |
+|---|---|---|---|
+| Disabled standby `I_VDD`, worst of 135 (cold / warm) | `324.2` / `313.7 nA` | `327.3` / `318.3 nA` | 2 µA (proposed S11) |
+| Slowest recovery A / B into the 4.5 V band | `9.40` / `9.31 µs` | `9.69` / `9.57 µs` | 10 µs (S4), `135` / `135` of 135 stay in band |
+| VOUT peak over the transient, zero load (worst corner `ss/ff/ss/ss/25C/3.63V`) | `5.396 V` | `5.397 V` | 5.5 V (S8), `135` of 135 pass |
+
+The slowest recovery is `309 ns` inside S4, the thinnest margin of any row here. Halved step, same engine, five sentinels: the largest S6 ratio moves by at most
+`0.0048`, the VOUT peak by at most `0.17 mV`.
+Area: `0.023033 mm²` added, the demo core `0.170448 mm²` against the proposed `0.20 mm²` S7 bound.
+
+Not verified: the clamp release timing against the `RC` at corners the five sentinels do not cover; any
+Monte Carlo spread; a clamp on the bandgap's own nodes. Nothing here relaxes an S6 bound.
+
+Producers: `python3 sim/active-regulation/standby.py render DIR --variant measured|clamped`, the `klt sim` command of *Reproduce*, then
+`collect RUN --variant measured|clamped`.

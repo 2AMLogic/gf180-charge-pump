@@ -1,4 +1,4 @@
-"""REQUIRE_SIM turns a missing simulator from a skip into a failure (issue #21)."""
+"""REQUIRE_SIM turns a missing simulator, layout toolchain or PDK from a skip into a failure (issues #21, #179)."""
 
 import os
 import sys
@@ -6,13 +6,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from harness import simgate  # noqa: E402
+SIM = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SIM.parent))
+sys.path.insert(0, str(SIM))
+from harness import pdk, simgate  # noqa: E402
 
 
-def _run(can_simulate, env):
+def _run(decorator, env):
     class Case(unittest.TestCase):
-        @simgate.requires_sim(can_simulate)
+        @decorator
         def test_x(self):
             pass
 
@@ -24,22 +26,174 @@ def _run(can_simulate, env):
     return result
 
 
+def _counts(decorator, env):
+    r = _run(decorator, env)
+    return len(r.skipped), len(r.failures), len(r.errors)
+
+
+def _skip_reason(decorator, env):
+    return _run(decorator, env).skipped[0][1]
+
+
+def _failure_text(decorator, env):
+    return _run(decorator, env).failures[0][1]
+
+
 class SimGate(unittest.TestCase):
     def test_missing_sim_skips_without_env(self):
-        r = _run(lambda: False, {})
+        r = _run(simgate.requires_sim(lambda: False), {})
         self.assertEqual((len(r.skipped), len(r.failures)), (1, 0))
 
     def test_missing_sim_fails_with_env(self):
-        r = _run(lambda: False, {"REQUIRE_SIM": "1"})
+        r = _run(simgate.requires_sim(lambda: False), {"REQUIRE_SIM": "1"})
         self.assertEqual((len(r.skipped), len(r.failures)), (0, 1))
 
     def test_zero_is_not_enabled(self):
-        r = _run(lambda: False, {"REQUIRE_SIM": "0"})
+        r = _run(simgate.requires_sim(lambda: False), {"REQUIRE_SIM": "0"})
         self.assertEqual(len(r.skipped), 1)
 
     def test_available_sim_runs(self):
-        r = _run(lambda: True, {"REQUIRE_SIM": "1"})
+        r = _run(simgate.requires_sim(lambda: True), {"REQUIRE_SIM": "1"})
         self.assertEqual((r.testsRun, len(r.skipped), len(r.failures), len(r.errors)), (1, 0, 0, 0))
+
+    def test_messages_are_unchanged(self):
+        self.assertEqual(_skip_reason(simgate.requires_sim(lambda: False), {}), "needs ngspice and the gf180mcu PDK")
+        self.assertIn("REQUIRE_SIM is set but the simulator is unavailable: needs ngspice and the gf180mcu PDK",
+                      _failure_text(simgate.requires_sim(lambda: False), {"REQUIRE_SIM": "1"}))
+
+
+class LayoutGate(unittest.TestCase):
+    def test_missing_layout_skips_without_env(self):
+        self.assertEqual(_counts(simgate.requires_layout(lambda: False), {}), (1, 0, 0))
+
+    def test_missing_layout_fails_with_env(self):
+        self.assertEqual(_counts(simgate.requires_layout(lambda: False), {"REQUIRE_SIM": "1"}), (0, 1, 0))
+
+    def test_zero_is_not_enabled(self):
+        self.assertEqual(_counts(simgate.requires_layout(lambda: False), {"REQUIRE_SIM": "0"}), (1, 0, 0))
+
+    def test_available_layout_runs(self):
+        self.assertEqual(_counts(simgate.requires_layout(lambda: True), {"REQUIRE_SIM": "1"}), (0, 0, 0))
+
+    def test_messages_are_unchanged(self):
+        self.assertEqual(_skip_reason(simgate.requires_layout(lambda: False), {}), "needs klayout and klt")
+        self.assertIn("REQUIRE_SIM is set but the layout toolchain is unavailable: needs klayout and klt",
+                      _failure_text(simgate.requires_layout(lambda: False), {"REQUIRE_SIM": "1"}))
+
+
+class PdkGate(unittest.TestCase):
+    def test_missing_pdk_skips_without_env(self):
+        self.assertEqual(_counts(simgate.requires_pdk(lambda: False), {}), (1, 0, 0))
+
+    def test_missing_pdk_fails_with_env(self):
+        self.assertEqual(_counts(simgate.requires_pdk(lambda: False), {"REQUIRE_SIM": "1"}), (0, 1, 0))
+
+    def test_zero_is_not_enabled(self):
+        self.assertEqual(_counts(simgate.requires_pdk(lambda: False), {"REQUIRE_SIM": "0"}), (1, 0, 0))
+
+    def test_available_pdk_runs(self):
+        self.assertEqual(_counts(simgate.requires_pdk(lambda: True), {"REQUIRE_SIM": "1"}), (0, 0, 0))
+
+    def test_messages(self):
+        self.assertEqual(_skip_reason(simgate.requires_pdk(lambda: False), {}), "needs the gf180mcu PDK")
+        self.assertIn("REQUIRE_SIM is set but the PDK is unavailable: needs the gf180mcu PDK",
+                      _failure_text(simgate.requires_pdk(lambda: False), {"REQUIRE_SIM": "1"}))
+
+
+class DefaultProbes(unittest.TestCase):
+    def test_can_find_pdk_is_false_without_a_usable_pdk(self):
+        for error in (pdk.PdkNotFound("none"), pdk.PdkConfigError("misconfigured")):
+            with self.subTest(error=type(error).__name__), mock.patch.object(pdk, "find_pdk", side_effect=error):
+                self.assertFalse(simgate.can_find_pdk())
+
+    def test_can_find_pdk_is_true_with_a_pdk(self):
+        with mock.patch.object(pdk, "find_pdk", return_value=object()):
+            self.assertTrue(simgate.can_find_pdk())
+
+    def test_can_find_pdk_does_not_swallow_unrelated_errors(self):
+        with mock.patch.object(pdk, "find_pdk", side_effect=PermissionError("unreadable")):
+            with self.assertRaises(PermissionError):
+                simgate.can_find_pdk()
+
+    def test_can_simulate_needs_both_pdk_and_ngspice(self):
+        cases = ((True, "/bin/ngspice", True), (True, None, False), (False, "/bin/ngspice", False))
+        for found, which, expected in cases:
+            with (
+                self.subTest(found=found, which=which),
+                mock.patch.object(simgate, "can_find_pdk", return_value=found),
+                mock.patch("shutil.which", return_value=which),
+            ):
+                self.assertEqual(simgate.can_simulate(), expected)
+
+    def test_can_run_layout_needs_both_klayout_and_klt(self):
+        cases = ((object(), "/bin/klt", True), (object(), None, False), (None, "/bin/klt", False))
+        for spec, which, expected in cases:
+            with (
+                self.subTest(spec=spec, which=which),
+                mock.patch("importlib.util.find_spec", return_value=spec),
+                mock.patch("shutil.which", return_value=which),
+            ):
+                self.assertEqual(simgate.can_run_layout(), expected)
+
+
+class DefaultGates(unittest.TestCase):
+    """The zero-argument decorators gate on the shared probes, so no test file needs a local helper."""
+
+    def test_requires_sim_without_arguments(self):
+        with mock.patch.object(pdk, "find_pdk", side_effect=pdk.PdkNotFound("none")):
+            self.assertEqual(_counts(simgate.requires_sim(), {}), (1, 0, 0))
+            self.assertEqual(_counts(simgate.requires_sim(), {"REQUIRE_SIM": "1"}), (0, 1, 0))
+        with (
+            mock.patch.object(pdk, "find_pdk", return_value=object()),
+            mock.patch("shutil.which", return_value="/bin/ngspice"),
+        ):
+            self.assertEqual(_counts(simgate.requires_sim(), {"REQUIRE_SIM": "1"}), (0, 0, 0))
+
+    def test_requires_layout_without_arguments(self):
+        with mock.patch("importlib.util.find_spec", return_value=None):
+            self.assertEqual(_counts(simgate.requires_layout(), {}), (1, 0, 0))
+            self.assertEqual(_counts(simgate.requires_layout(), {"REQUIRE_SIM": "1"}), (0, 1, 0))
+        with (
+            mock.patch("importlib.util.find_spec", return_value=object()),
+            mock.patch("shutil.which", return_value="/bin/klt"),
+        ):
+            self.assertEqual(_counts(simgate.requires_layout(), {"REQUIRE_SIM": "1"}), (0, 0, 0))
+
+    def test_requires_pdk_without_arguments(self):
+        with mock.patch.object(pdk, "find_pdk", side_effect=pdk.PdkNotFound("none")):
+            self.assertEqual(_counts(simgate.requires_pdk(), {}), (1, 0, 0))
+            self.assertEqual(_counts(simgate.requires_pdk(), {"REQUIRE_SIM": "1"}), (0, 1, 0))
+        with mock.patch.object(pdk, "find_pdk", return_value=object()):
+            self.assertEqual(_counts(simgate.requires_pdk(), {"REQUIRE_SIM": "1"}), (0, 0, 0))
+
+
+class DemoVariantPdkTest(unittest.TestCase):
+    """The demo-variant PDK test skips, or fails under REQUIRE_SIM, instead of passing without asserting."""
+
+    NAME = "test_embedded_pdk_constants_agree_with_an_installed_pdk"
+
+    def _call(self, env):
+        from sim.tests import test_demo_variant
+        case = test_demo_variant.DemoVariant(self.NAME)
+        with mock.patch.object(pdk, "find_pdk", side_effect=pdk.PdkNotFound("none")):
+            with mock.patch.dict(os.environ, env, clear=False):
+                os.environ.pop("REQUIRE_SIM", None)
+                os.environ.update(env)
+                try:
+                    getattr(case, self.NAME)()
+                except unittest.SkipTest as skip:
+                    return "skipped", str(skip)
+                except AssertionError as failure:
+                    return "failed", str(failure)
+        return "ran", ""
+
+    def test_skips_without_env(self):
+        self.assertEqual(self._call({}), ("skipped", "needs the gf180mcu PDK"))
+
+    def test_fails_with_env(self):
+        outcome, message = self._call({"REQUIRE_SIM": "1"})
+        self.assertEqual(outcome, "failed")
+        self.assertIn("REQUIRE_SIM is set but the PDK is unavailable", message)
 
 
 if __name__ == "__main__":

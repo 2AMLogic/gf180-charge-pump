@@ -3,21 +3,22 @@ from hashlib import sha256
 import json
 import math
 from pathlib import Path
-import runpy
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
+ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = Path(__file__).resolve().parents[1] / "active-regulation"
+sys.path.insert(0, str(ROOT))
+from sim.tests.test_ngspice_screen import load_script  # noqa: E402
+
 LATER = ACTIVE / "records/reverse-pnp"
 TRACE = ["v(en)", "v(vin)", "v(out)", "v(ref)", "v(clk)", "v(clkb)"]
 PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version"}
 
 
 def cold_start():
-    with patch.object(sys, "path", [str(ACTIVE), *sys.path]):
-        return runpy.run_path(str(ACTIVE / "cold_start.py"))
+    return load_script(ACTIVE / "cold_start.py")
 
 
 def load(path):
@@ -83,8 +84,7 @@ class EnableStartTests(unittest.TestCase):
                           if k not in {"records", "ngspice", "supersedes", "supersedes_because", "screen", "agreement", "environment"}},
                          {k: v for k, v in committed.items() if k not in ("records", "ngspice")})
         self.assertEqual(committed["ngspice"], 46)
-        with patch.object(sys, "path", [str(ACTIVE), *sys.path]):
-            module = runpy.run_path(str(ACTIVE / "batch.py"))
+        module = load_script(ACTIVE / "batch.py")
         self.assertEqual(later["agreement"], module["agreement"]("cold-start", later["records"]))
         self.assertLessEqual(later["agreement"]["max_delta"]["scalars"], 0.002)
         self.assertLessEqual(later["agreement"]["max_delta"]["terminal_extrema"], 0.01)

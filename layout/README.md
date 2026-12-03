@@ -1,18 +1,18 @@
 # layout
 
-The placed and intra-cell routed layout of the selected charge pump (#54,
-#116), generated from the #53 design and bound by hash in the T1 item 2
-attestation.
+The placed and routed layout of the selected charge pump (#54, #116, #117),
+generated from the #53 design and bound by hash in the T1 item 2 attestation.
 
 | File | What it is |
 |---|---|
-| `generate_layout.py` | generator: flattens `design/charge_pump.spice` to its drawn devices, places one pinned GF180D PCell per unit device with every origin on the 0.005 um manufacturing grid, and routes every cell inside itself; `--check` regenerates in memory and exits 3 on any byte drift |
+| `generate_layout.py` | generator: flattens `design/charge_pump.spice` to its drawn devices, places one pinned GF180D PCell per unit device, surrounds each MOS array with a contacted body ring, keeps every origin on the 0.005 um manufacturing grid, routes every cell inside itself (#116), and routes inter-tile nets and interface pads at the top cell (#117); `--check` regenerates in memory and exits 3 on any byte drift |
 | `charge_pump.gds` | the GDSII stream (top cell and library `CHARGE_PUMP`, dbu 1 nm, no timestamps); generated, never edited by hand |
 | `record.json` | the record derived with the stream: cell, outline, interface and pins, tiles, device inventory, unit PCells, the routing of every cell (`routing`), layer map, input hashes, tool versions, stream sha256 and the explicit claims section |
 | `toolchain.json` | the layout toolchain pin (`klt` release and commit, required subcommands, exact `klayout` package, open_pdks revision, DRC deck content hash) |
 | `toolchain_pin.py` | the one shared guard every `layout/` runner imports: `require_pinned()` and `require_deck()` refuse (exit 3) on any drift before anything is drawn or graded |
 | `run_drc.py` | the T1 item 3 runner: runs the pinned `klt drc` deck with a negative control on the stream `record.json` names, writes the report and refuses a report that does not bind the stream and the deck |
 | `reports/drc.json` | the committed `klt drc` report (T1 item 3 evidence): status, findings per rule, the deck's content hash, the stream's sha256, the negative control's outcome and the deck's own `coverage` block |
+| `run_taps.py`, `tap_stack.json`, `reports/taps.json` | MOS guard-ring and tap-distance checks, their contact and metal stack, and the results bound to the stream hash |
 | `reports/negative_control.gds` | the known-bad stream `run_drc.py` draws and the deck must flag before the real one is judged |
 | `reports/drc-54-stream-before-fix.json` | verdict-bearing fields of the DRC run on the #54 stream as published, which this issue's generator fix supersedes |
 | `lvs/` | the LVS of this stream against the design (#56) and of every subcircuit cell against its own subcircuit (#116): requests, generated references, the committed `klt lvs` reports and their runner — see [lvs/README.md](lvs/README.md) |
@@ -84,29 +84,67 @@ the nets here have up to five pins inside a cell and the pins sit inside the
 children; the generator draws the wires itself and the gap is filed as
 klayout-tools #8241.
 
-- **Nothing is routed between the tiles.** The four cells of `CHARGE_PUMP`
-  (`XCORE`, `XCA`, `XCB`, `XCO`) are placed and nothing connects them to each
-  other or to the interface pads (#117). No supply rail, well tap, guard ring
-  or fill is drawn either (#115); each device has only its PCell's own tie.
-  The record's `claims.connectivity` says so.
-- **No area or density claim is made.** The outline in `record.json` is the
-  bounding box of this placement, not a block area: that is claimed only
-  once a routed stream has DRC (#55) and LVS (#56) evidence. The
-  routing channels, the pin rows and the unit landings grew the outline from
-  703 x 1063 um to 1252.37 x 917.15 um (the gaps are now converted to
-  database units, #55); the top cell chooses its row width for the shortest
-  long side.
-- **LVS has run**: every subcircuit cell below the top matches its own
-  subcircuit (66 of 66, [lvs/README.md](lvs/README.md)), and the
-  whole-stream compare is a `mismatch` because the tiles are not connected
-  to each other or to the pads: `layout/lvs/report.json` matches 293 of 564
-  devices and 30 of 39 reference nets. DRC (#55) has run (below); extraction (#59)
-  has not; the supply-continuity check (#61) has not either. Routing is
-  tracked in #113.
+- **Top-cell inter-tile and interface-pad routing (#117).** `CHARGE_PUMP`
+  reuses `Builder.route` (with `label_pins=False`, so no duplicate Metal1/LABEL
+  pin is added at the top) to route all nine top-level nets (`cfa`, `cfa_clk`,
+  `cfb`, `cfb_clk`, `en`, `pgood`, `vdd`, `vout`, `vss`) between `XCORE`,
+  `XCA`, `XCB` and `XCO`. `Builder.route_pads` then connects each of the five
+  interface spines (`vdd`, `vss`, `en`, `vout`, `pgood`) through Metal2 → Via2
+  → Metal3 → Via3 → Metal4 → Via4 directly onto its labelled 20 x 20 um Metal5
+  pad (`Metal5/LABEL`, 81/10), keeping each pad identifiable as one external
+  pin. Each MOS guard ring connects to its design rail through this hierarchy.
+- **No area or density claim is made.** The outline in `record.json`
+  (`1260.37 x 935.88 um`, left `-8.0 um` for the top-cell spine margin) measures
+  the bounding box of this placement and routing.
+- **LVS has run and matches**: the whole-stream compare (`layout/lvs/report.json`)
+  reports `status: match` (564 of 564 devices, 39 of 39 nets, 5 of 5 interface
+  pins paired by name, `body_verification: verified`, 0 errors), and all 66
+  subcircuit cells below the top still match (`layout/lvs/cells.json`,
+  [lvs/README.md](lvs/README.md)). DRC (#55) has run and is clean within the
+  curated deck's coverage (below). The [item 11 checks](#supply-continuity-and-well-ties-t1-item-11)
+  cover supply continuity and well ties on the #115 layout. Extraction is tracked in #59.
 - Assumed parasitics (`cpa`, `cpb`, `cr0`-`cr2`) are not devices and are not
   drawn; `record.json` lists them under `undrawn`.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are refused by the generator; they need
   a decision record (CLAUDE.md).
+
+## MOS guard rings and body rails (#115)
+
+Each of the 49 MOS device cells has a 0.60 µm wide COMP and Metal1 ring
+around its full array. NMOS rings use P+ diffusion in the substrate and
+connect to `vss`. PMOS rings use N+ diffusion in the same continuous Nwell
+as the enclosed units and connect to `vdd`, `vout` or `xcore.vr`, according to
+the netlist. A short Metal1 strap joins the left side of the ring to the
+first unit's bulk landing. The device cell’s existing B bus connects that
+landing to the other units and to the labelled body pin. The MOS devices in
+this design use 3.3 V and 6 V PCells with deep Nwell disabled.
+
+A single row of 0.22 µm square contacts follows all four sides, sharing
+the corner cuts. The generator floors the number of pitch intervals so
+edge-to-edge spacing meets 0.28 µm even after snapping to the 0.005 µm
+grid. This uses the pinned PDK's CO.2b array spacing for a single row.
+The stream regression measures the cut spacing and traces the metal and
+vias from each B pin to its ring without merging by net name or through silicon.
+
+`run_taps.py` runs the pinned klt `ring-check` and `tap-distance` engines.
+It checks COMP and Metal1 separately over each ring's footprint, excluding
+the pin pads outside it. For DF.13 (well taps) and DF.14 (substrate taps), it
+checks active diffusion against contacted taps on the named body rails,
+including the PNP's own ties. `tap_stack.json` traces actual contact cuts
+through Metal1 and the Via1/Metal2/Via2/Metal3 routing to Metal1 labels.
+DF.13 restricts the search to the subject's own Nwell island.
+
+| PDK rule | Voltage | Limit | Largest measured upper bound |
+|---|---|---:|---:|
+| DF.13_LV | 3.3 V | 20 µm | 2.821 µm |
+| DF.13_MV | 5/6 V | 15 µm | 1.941 µm |
+| DF.14_LV | 3.3 V | 20 µm | 2.511 µm |
+| DF.14_MV | 5/6 V | 15 µm | 1.941 µm |
+
+The limits come from `libs.tech/klayout/tech/drc/rule_decks/comp.rb` in
+the pinned gf180mcuD PDK. To regenerate or verify the report, run
+`python3 layout/run_taps.py` or `python3 layout/run_taps.py --check`.
+[Measured rings and tap distances](reports/taps.json)
 
 ## DRC: T1 item 3 (#55)
 
@@ -164,11 +202,9 @@ quotes the same three fields beside the item 3 verdict.
 - `coverage.rules_checked`: 89 of the deck's 126 rules ran on this stream.
   The other 37 are `coverage.rules_skipped`, every one for
   `no_applicable_geometry`: they govern layers this stream does not draw
-  (MetalTop, ESD, eFuse, poly fuse, MVSD/MVPSD, DNWELL, the guard-ring
-  separation rules). The intra-cell routing (#116) makes the Metal2-Metal5 and
-  Via rules applicable, but nothing is routed between the four tiles or to
-  the pads yet (#117), so the clean verdict says nothing about that
-  interconnect.
+  (including MetalTop, ESD, eFuse, poly fuse, MVSD/MVPSD and DNWELL). The
+  `guard_ring_mk` separation rules require a marker layer. The #115 body rings
+  use contacted, implanted COMP and Metal1.
 - `coverage.layers_in_stream_without_rules`: `34/10`, `81/10`, `118/5` are
   the Metal1, Metal5 and MetalTop label layers, which carry the PCells' and
   the pins' LVS labels; the deck has no rule for a label.
@@ -195,8 +231,6 @@ quotes the same three fields beside the item 3 verdict.
 - `provenance.klayout_version_mismatch` is `true`: the pinned `klayout`
   0.30.14 is not the 0.30.12 klt 0.9.2 was tested against, and klt warns
   that marker counts may differ from a 0.30.12 engine.
-- Area and density claims stay held until LVS (#56) exists on a routed
-  stream, as before.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are not in the stream (the generator
   refuses them, CLAUDE.md), so their known in-PCell native-deck findings are
   not part of this verdict either way.
@@ -225,8 +259,78 @@ rather than letting `klayout-tools`' `klayout>=0.30` floor float.
 
 After a design change, regenerate the netlist first
 (`python3 design/generate_netlist.py`), then the layout, then
-`python3 layout/run_drc.py`, then its LVS reports
+`python3 layout/run_taps.py`, `python3 layout/run_drc.py`, then its LVS reports
 (`python3 layout/lvs/run_lvs.py`, then `python3 layout/lvs/run_lvs.py
---cells`), then re-attest items 2 and 4 and update the manifest as described in
+--cells`), then `python3 layout/erc/run_erc.py`. Re-attest item 2 and update the manifest as described in
 [signoff/README.md](../signoff/README.md), and commit the stream, the record,
 the reports and the envelope together.
+
+## Supply continuity and well ties (T1 item 11)
+
+Run `python3 layout/erc/run_erc.py --check` from the repository root with the
+layout pins installed. It reruns the intact ERC and a physical VDD-pad open,
+compares both with the committed evidence, and checks the source body domains
+and full-block LVS pairs. Omit `--check` to regenerate the two reports. After
+a stream change, update the manifest's item 11 hashes along with item 4 and
+regenerate the grade. `bash signoff/check.sh` replays the evidence and
+requires item 11 to grade `met`.
+
+On the #115 guard-ring stream (`de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108`),
+VDD, VSS, VOUT and the regulated internal rail XCORE_VR each have one island.
+The ERC is clean. The item 4 LVS on those bytes pairs each rail to the
+same-named source net, including XCORE_VR as an internal net. Its subcircuit
+reference carries its own supply pins and bulk terminals. The ordinary
+compare checks them and reports verified bodies. The separate Verilog-only
+`power_connectivity` check is inapplicable. [ERC report](erc/report.json) ·
+[Full-block LVS](lvs/report.json) · [Signoff grade](../signoff/block-manifest.signoff.json)
+
+| Drawn body domain | Source terminal and intended net | Measured coverage |
+|---|---|---|
+| Native p substrate | All NMOS bulks (including XCORE.XN1/XN2), resistor substrate terminals and PNP collectors reach VSS | One substrate region, checked for contacted P+ COMP outside Nwell |
+| Reference and driver-regulator PMOS Nwells | Fourth MOS terminal reaches VDD, including the clock regulator pass transistor | 9 Nwell islands |
+| Oscillator, PGOOD and shunt-amplifier PMOS Nwells | Fourth MOS terminal reaches XCORE_VR | 15 Nwell islands |
+| Pump PMOS Nwells | XCORE.XP1 and XCORE.XP2 have both source and bulk on VOUT | 2 Nwell islands |
+| Bandgap vertical PNP Nwells | The ten PNP base terminals reach VSS | 10 Nwell islands selected by LVS_BJT (118/5) |
+
+The runner flattens `design/charge_pump.spice` with the LVS netlist reader and
+compares the placed devices' well islands and intended bulk nets with ERC's
+per-island results. CFA and CFB are the boosted MIM plates and cross-coupled
+pump drain/gate nodes. CFA_CLK and CFB_CLK are their clock plates. All four
+are signal nets with a one-island expectation. Switching or floating during
+a clock phase concerns circuit operation. ERC checks their drawn conductors.
+
+The pinned gf180mcuD layer map (`libs.tech/klayout/tech/gf180mcu.lyp`) and
+the PDK's `tech/lvs/rule_decks/{layers_definitions,mos_derivations,bjt_derivations}.lvs`
+define the process geometry. The corresponding tool deck identifies Nwell on
+21/0, N+ COMP inside Nwell as a well tap and P+ COMP outside Nwell as a
+substrate tap. Each ERC tap also requires a drawn 33/0 contact reaching
+Metal1. The generator selects `deepnwell=False` for these MOS devices. The
+checker verifies that DNwell (12/0) and LVPwell (204/0) are absent. The
+substrate region is asserted as the complement of drawn Nwell within the top
+cell. Two placement windows distinguish VDD from VR where the same PMOS
+PCell is used on both rails. Taps use drawn geometry throughout. [Pinned
+gf180mcu extraction deck](https://github.com/2AMLogic/klayout-tools/blob/046ba74652fc096bd97071fc3237f7159dd40183/src/klayout_tools/decks/gf180mcu.py)
+· [Supply spec and well selectors](erc/supply-spec.json)
+
+The spec spans Poly2, Contact, Metal1–Metal5 and Via1–Via4. Labels on 34/10
+and 81/10 name the islands. The deck excludes resistor bodies and capacitor
+vias from conducting paths. On this stream ERC reports zero undeclared
+drawn routing layers and zero skipped connectivity checks. The findings-only
+run skips antenna ratios. The tie check measures whether each well has a tap
+on its intended rail. Each PMOS array now shares one continuous Nwell, giving
+36 Nwell islands across the block, including the ten PNP wells. On the same
+stream, all 49 MOS rings are continuous in COMP and Metal1, and all four
+DF.13 and DF.14 tap-distance checks pass. [Ring and tap measurements](reports/taps.json)
+
+The control removes the single Via4 under the labelled VDD Metal5 pad on a
+scratch stream. VDD changes from one island to two, and the only finding is
+`erc.unconnected_net` on VDD. The spec, source and other island counts stay
+fixed. The receipt identifies the cut in DBU and binds both stream hashes.
+[Physical-open control](erc/vdd-open.json)
+
+For comparison, running the same spec and deck on the pre-#117 stream at
+`92a39c5` (`ea256bdf3599833ff55c191f84eae201ff90cc1d41809dc51dce72508f7dabe8`)
+measured two VDD islands, three VSS, three VOUT, one VR and two on each
+flying or clock plate. This reproduces the VDD and VSS fragmentation in the
+then-mismatching full-block LVS. ERC groups labelled conductor islands.
+Device-aware LVS also compares source terminals, devices and named pins.

@@ -39,8 +39,10 @@ local loop; one corner may run locally as a probe (``probe --vin 3.3``):
         -o /tmp/pump-standby/run --report-out /tmp/pump-standby/run/report.json
     python3 sim/active-regulation/standby.py collect /tmp/pump-standby/run
 
-``collect`` writes the append-only ``records/standby.json`` and archives each
-unit's raw log under ``records/standby-logs/``.
+``collect`` writes the append-only record for the selected ``--variant`` (default ``measured``,
+``records/standby-measured.json`` and ``records/standby-measured-logs/``; ``--variant base``
+writes ``records/standby.json`` and ``records/standby-logs/``; ``--variant clamped`` writes
+``records/standby-clamped.json`` and ``records/standby-clamped-logs/``).
 """
 
 from __future__ import annotations
@@ -59,10 +61,9 @@ SIM = HERE.parent
 sys.path.insert(0, str(HERE))
 import screen
 from screen import MODEL_SHA, ORIGINAL, REGULATORS, replace_once
+from demo_variant import ASSUME
 
 sys.path.insert(0, str(SIM))
-sys.path.insert(0, str(SIM / "topology-compare"))
-from compare import BAND, S6, STARTUP_MAX_S, stress
 from harness.ngspice_screen import (
     FLEET_MODELS,
     SENTINEL_POINTS,
@@ -80,11 +81,17 @@ from harness.ngspice_screen import (
     single_fleet_engine,
     verify_pdk,
 )
-from harness.terminal_stress import TerminalPairs, inventory, voltage
+from harness.terminal_stress import FORWARD_METRICS, S6, TerminalPairs, inventory, score_stress, voltage
 
 RECORDS = HERE / "records"
 OUTPUT = RECORDS / "standby.json"
 LOGS = RECORDS / "standby-logs"
+#: The #155 records supersede ``standby.json`` for the excursion mechanism (which stays, append-only):
+#: ``base`` is the committed record's cut; ``measured`` (the default) is that same unchanged cut with
+#: whole-transient min/max of the excursion nets added; ``clamped`` is the unadopted containment attempt.
+BASE, MEASURED, CLAMPED = "base", "measured", "clamped"
+VARIANT_OUTPUT = {BASE: OUTPUT, MEASURED: RECORDS / "standby-measured.json", CLAMPED: RECORDS / "standby-clamped.json"}
+VARIANT_LOGS = {BASE: LOGS, MEASURED: RECORDS / "standby-measured-logs", CLAMPED: RECORDS / "standby-clamped-logs"}
 MODELS = FLEET_MODELS
 
 #: Stimulus (us): EN rises into a discharged reservoir, falls from enabled idle, rises again.
@@ -94,6 +101,17 @@ COLD = (ENABLE_A / 2, ENABLE_A)
 IDLE = (DISABLE - 2, DISABLE)
 WARM = (ENABLE_B - 10, ENABLE_B)
 #: Recovery probes (us after the EN edge): VOUT must be inside the S4 band from each of these to the end.
+#: Proposed S4 bounds scored against (spec/0001-target-spec.md, as topology-compare/compare.py scores them).
+BAND = (4.5, 5.5)
+STARTUP_MAX_S = 10e-6
+
+
+def stress(pairs, result):
+    """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
+    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"))
+    return {**scored, **{k: list(scored[k]) for k in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v")}}
+
+
 RECOVERY_PROBES_US = (1.0, 5.0, STARTUP_MAX_S * 1e6)
 STEP_NS = 0.2
 REFINED_NS = 0.1
@@ -129,6 +147,17 @@ REGULATOR_EDITS = (
     (".subckt regshunt vin ref vout", ".subckt regshunt vin vbg ref vout"),
     ("xerr fb ref gate vin otan tail=.8", "xerr fb ref gate vin vbg otan tail=.8"),
 )
+#: The #155 containment, as exact-line changes to the edits above (the committed record
+#: ``standby.json`` and its logs are the unchanged cut and stay reproducible with ``variant="base"``):
+#: a 6 V series switch, so the pass-gate overshoot above VIN is inside its rating, and a clamp on
+#: the shunt error-amplifier output released with the early EN edge.
+CLAMPED_REGULATOR_SWAPS = (
+    ("xsw pg en_n apg vin mp3 width=20u len=.6u", "xsw pg en_n apg vin p6 w=40u fingers=4"),
+    (".subckt regshunt vin vbg ref vout", ".subckt regshunt vin vbg en_n ref vout"),
+    ("xerr fb ref gate vin vbg otan tail=.8",
+     "xerr fb ref gate vin vbg otan tail=.8\nxclg gate en_n 0 0 n6 w=10u fingers=1"),
+)
+CLAMPED_CIRCUIT_SWAPS = (("xsh vin bgsh ref sh regshunt", "xsh vin bgsh en_n0 ref sh regshunt"),)
 #: The devices the cut adds: an EN inverter and RC sequencing node, the delayed ring enable,
 #: the header, a 1 MOhm rail bleed, and three 0 V sources splitting the header current.
 ADDED = (
@@ -166,6 +195,15 @@ CURRENTS = (
     ("isupply", "-i(vinput)"), ("idriver", "i(vdriver)"), ("ishunt", "i(vshunt)"),
     ("ibandgap", "i(vbref)"), ("idriverbias", "i(vbdrv)"), ("ishuntbias", "i(vbsh)"),
 )
+#: Nets whose whole-transient min and max are recorded (#155): the gated rail, the driver
+#: error-amplifier output behind the series switch, the pass gate, and the shunt amplifier output.
+EXCURSION_NETS = (("vbg", "vbg"), ("drv_amp_out", "xdrv.apg"), ("drv_pass_gate", "xdrv.pg"), ("shunt_gate", "xsh.gate"))
+#: Per-edge windows (us) of the same nets: power-up and recovery A, the disable, recovery B.
+EXCURSION_EDGES = (("up_a", (0, DISABLE)), ("disable", (DISABLE, ENABLE_B)), ("up_b", (ENABLE_B, END)))
+#: The clamp on the gated rail added by the containment: an NMOS held on by the inverted EN, so the
+#: rail cannot be coupled below ground by the header's turn-on edge.
+CLAMPED_ADDED = ("* #155 containment: a 6 V NMOS clamp holds the gated rail at ground until the header edge.",
+                 "xclp vbg en_n 0 0 n6 w=20u fingers=2")
 BIAS_KEYS = (("bgp", "ibandgap"), ("drvbias", "idriverbias"), ("shbias", "ishuntbias"))
 
 
@@ -175,10 +213,26 @@ def apply(text, edits):
     return text
 
 
-def gated():
-    """The EN-gated ``(regulators, circuit)`` texts derived from the pinned parents."""
-    regulators = apply(REGULATORS.read_text(), REGULATOR_EDITS)
-    circuit = apply(screen.integrated(), CIRCUIT_EDITS) + "\n" + "\n".join(ADDED)
+def added(variant=MEASURED):
+    return ADDED + CLAMPED_ADDED if variant == CLAMPED else ADDED
+
+
+def regulator_edits(variant=MEASURED):
+    return REGULATOR_EDITS + CLAMPED_REGULATOR_SWAPS if variant == CLAMPED else REGULATOR_EDITS
+
+
+def circuit_edits(variant=MEASURED):
+    return CIRCUIT_EDITS + CLAMPED_CIRCUIT_SWAPS if variant == CLAMPED else CIRCUIT_EDITS
+
+
+def gated(variant=MEASURED):
+    """The EN-gated ``(regulators, circuit)`` texts derived from the pinned parents.
+
+    ``variant="base"`` and the default ``variant="measured"`` are the unchanged cut of the committed
+    ``standby.json`` record (#144); ``variant="clamped"`` adds the unadopted #155 containment attempt.
+    """
+    regulators = apply(REGULATORS.read_text(), regulator_edits(variant))
+    circuit = apply(screen.integrated(), circuit_edits(variant)) + "\n" + "\n".join(added(variant))
     return regulators, circuit
 
 
@@ -198,7 +252,7 @@ def slug(point, step_ns=STEP_NS):
     return point.slug() if step_ns == STEP_NS else point.slug(f"{step_ns}ns")
 
 
-def measurements(point):
+def measurements(point, variant=MEASURED):
     """The ``(required, optional)`` measurement keys and the control lines that print them."""
     lines = [f"let {vector} = {expression}" for vector, expression in CURRENTS]
     required, optional = [], []
@@ -226,6 +280,11 @@ def measurements(point):
     for net in ("ref", "vr", "vbg"):
         lines.append(window(f"warm_standby_{net}_v", "avg", f"v({net})", WARM))
     lines.append(window("all_out_max_v", "max", "v(out)", (0, END)))
+    for name, net in EXCURSION_NETS if variant != BASE else ():
+        for op in ("min", "max"):
+            lines.append(window(f"all_{name}_{op}_v", op, f"v({net})", (0, END)))
+            for edge, span in EXCURSION_EDGES:
+                lines.append(window(f"{edge}_{name}_{op}_v", op, f"v({net})", span))
     for label, enable, stop in (("recovery_a", ENABLE_A, DISABLE), ("recovery_b", ENABLE_B, END)):
         start = enable - 0.1
         optional.append(f"{label}_enter_s")
@@ -238,12 +297,13 @@ def measurements(point):
     return required, optional, lines
 
 
-def deck(point, models, step_ns=STEP_NS):
+def deck(point, models, step_ns=STEP_NS, variant=MEASURED):
     """One self-contained deck: (deck text, terminal pairs, required keys, optional keys)."""
-    regulators, circuit = gated()
+    regulators, circuit = gated(variant)
     pairs = TerminalPairs.of(regulators, circuit, reverse_pnp=True)
-    required, optional, lines = measurements(point)
-    nodes = sorted(set(pairs.nodes) | {"en", "vin", "out", "vr", "ref", "clk", "clkb", "vbg"})
+    required, optional, lines = measurements(point, variant)
+    extra = {n for _, n in EXCURSION_NETS} if variant != BASE else set()
+    nodes = sorted(set(pairs.nodes) | {"en", "vin", "out", "vr", "ref", "clk", "clkb", "vbg"} | extra)
     commands = [
         ".control",
         "set numdgt=10",
@@ -310,8 +370,8 @@ def verdict(row):
     return out
 
 
-def unit(point, step_ns):
-    text, pairs, required, optional = deck(point, MODELS, step_ns)
+def unit(point, step_ns, variant=MEASURED):
+    text, pairs, required, optional = deck(point, MODELS, step_ns, variant)
     return {
         "id": f"standby-{slug(point, step_ns)}", "point": point.key(), "step_ns": step_ns, "text": text,
         "parse": lambda folder, log: parse(point, step_ns, pairs, required, optional, log),
@@ -319,41 +379,43 @@ def unit(point, step_ns):
     }
 
 
-def plan():
+def plan(variant=MEASURED):
     """Every unit in record order: the 135-corner grid at the committed step, then the sentinel refinements."""
-    return [unit(p, STEP_NS) for p in points()] + [unit(p, REFINED_NS) for p in SENTINEL_POINTS.values()]
+    return [unit(p, STEP_NS, variant) for p in points()] + [unit(p, REFINED_NS, variant) for p in SENTINEL_POINTS.values()]
 
 
-def render(destination, skip=None):
+def render(destination, skip=None, variant=MEASURED):
     """Write the deck list into ``destination``; ``skip`` names unit ids an earlier run already passed."""
-    units = [u for u in plan() if u["id"] not in (skip or set())]
+    units = [u for u in plan(variant) if u["id"] not in (skip or set())]
     return render_deck_request(destination, units, timeout_s=UNIT_TIMEOUT_S, job_timeout_s=JOB_TIMEOUT_S,
                                max_concurrent_jobs=MAX_CONCURRENT_JOBS)
 
 
-def passed(run_dir):
+def passed(run_dir, variant=MEASURED):
     """The unit ids a deck-list run passed, with their parsed rows and provenance."""
     base = Path(run_dir)
     report = load_deck_report(base)
-    planned = {u["id"]: u for u in plan()}
+    planned = {u["id"]: u for u in plan(variant)}
     rows = {}
-    LOGS.mkdir(parents=True, exist_ok=True)
+    logs = VARIANT_LOGS[variant]
+    logs.mkdir(parents=True, exist_ok=True)
     for ran in report["units"]:
         u = planned[ran["id"]]
         if ran["status"] != "pass":
             continue
-        log, provenance = collect_unit_provenance(base, ran, u["text"], LOGS)
+        log, provenance = collect_unit_provenance(base, ran, u["text"], logs)
         rows[ran["id"]] = (u["parse"](base / ran["id"], log.decode()), provenance)
     return rows, report
 
 
-def collect(run_dirs, output=OUTPUT):
+def collect(run_dirs, output=None, variant=MEASURED):
     """Turn one or more deck-list runs (later runs retry what earlier ones could not place) into the record."""
     run_dirs = [run_dirs] if isinstance(run_dirs, (str, Path)) else list(run_dirs)
-    planned = {u["id"]: u for u in plan()}
+    output = output or VARIANT_OUTPUT[variant]
+    planned = {u["id"]: u for u in plan(variant)}
     collected, environment, engines, runs = {}, None, set(), []
     for run_dir in run_dirs:
-        rows, report = passed(run_dir)
+        rows, report = passed(run_dir, variant)
         if environment is None:
             environment = fleet_environment(report, MODEL_SHA, pdk_revision=pdk_pin())
         collected.update(rows)
@@ -372,17 +434,25 @@ def collect(run_dirs, output=OUTPUT):
         raise SystemExit(f"expected 135 grid rows, found {len(rows)}")
     ordered = [by_point[p.key()] for p in points()]
     refined = {row["point"]: row for row in refined}
-    regulators, circuit = gated()
+    regulators, circuit = gated(variant)
     document = {
+        "variant": variant,
+        "supersedes": None if variant == BASE else {
+            "record": "records/standby.json",
+            "reason": ("the same 135-corner plan and halved-step sentinels, with the whole-transient min and max of "
+                       "the gated rail and the amplifier outputs added" + (
+                           "; the circuit is the committed cut, unchanged" if variant == MEASURED else
+                           "; the circuit adds the #155 containment (clamps, 6 V series switch)")),
+        },
         "ngspice": engine,
         "model_sha256": MODEL_SHA,
         "core_sha256": sha256(ORIGINAL.read_bytes()).hexdigest(),
         "regulator_sha256": sha256(REGULATORS.read_bytes()).hexdigest(),
         "en_gate": {
             "sha256": sha256((regulators + "\n" + circuit).encode()).hexdigest(),
-            "regulator_edits": [list(e) for e in REGULATOR_EDITS],
-            "circuit_edits": [list(e) for e in CIRCUIT_EDITS],
-            "added": list(ADDED),
+            "regulator_edits": [list(e) for e in regulator_edits(variant)],
+            "circuit_edits": [list(e) for e in circuit_edits(variant)],
+            "added": list(added(variant)),
         },
         "step_ns": STEP_NS,
         "stimulus": STIMULUS,
@@ -394,8 +464,8 @@ def collect(run_dirs, output=OUTPUT):
         "runs": [{"report": name, "passed": sum(1 for u in report["units"] if u["status"] == "pass"),
                   "units": len(report["units"])} for name, report in runs],
         "environment": environment,
-        "area_delta": area_delta(),
-        "summary": summary(ordered),
+        "area_delta": area_delta(variant),
+        "summary": summary(ordered, variant),
         "convergence": convergence(ordered, refined),
         "records": ordered,
         "refined_records": [refined[p.key()] for p in SENTINEL_POINTS.values() if p.key() in refined],
@@ -414,7 +484,7 @@ def worst(rows, key, high=True):
     return {"point": row["point"], "value": row["measurements"][key]}
 
 
-def summary(rows):
+def summary(rows, variant=MEASURED):
     nominal = next(r for r in rows if r["point"] == NOMINAL.key())
     m = nominal["measurements"]
 
@@ -439,7 +509,16 @@ def summary(rows):
             if item in row["s6_unlisted_exceedances"]:
                 count, peak = unlisted.get(key, (0, 0.0))
                 unlisted[key] = (count + 1, max(peak, item["value_v"]))
+    excursions = {}
+    if variant != BASE:
+        for name, net in EXCURSION_NETS:
+            excursions[name] = {"net": net}
+            for op in ("min", "max"):
+                excursions[name][f"all_{op}_v"] = worst(rows, f"all_{name}_{op}_v", high=op == "max")
+                excursions[name][f"{op}_by_edge_v"] = {
+                    edge: worst(rows, f"{edge}_{name}_{op}_v", high=op == "max") for edge, _ in EXCURSION_EDGES}
     return {
+        **({"gated_rail_excursions": excursions} if variant != BASE else {}),
         "corners": len(rows),
         "enabled_idle_input_a": call("enabled_idle_a"),
         "enabled_idle_vs_committed_unloaded": {
@@ -486,7 +565,7 @@ def max_metric(row):
     best = (0.0, None)
     for family, group in row["mos_v"].items():
         for metric, (value, instance) in group.items():
-            bound = S6["forward"] if metric.endswith("_forward") else S6[family]
+            bound = S6["forward"] if metric in FORWARD_METRICS else S6[family]
             if value / bound > best[0]:
                 best = (value / bound, f"{instance}/{metric}")
     return best
@@ -516,24 +595,23 @@ def convergence(rows, refined):
     return out
 
 
-def area_delta():
+def area_delta(variant=MEASURED):
     """First-order area the cut adds, by the minimum demo-size plan's own model (#86, ``demo_variant.ASSUME``).
 
     The cut sits in the unscaled blocks (bandgap, error amplifiers, oscillator enable), so its
     area is the same at the 10 mA baseline and at the demo. The 0.6 um PMOS lengths are costed
     at the model's 0.7 um finger pitch, the only entry between its 0.28 and 1.0 um rows.
     """
-    if str(HERE) not in sys.path:
-        sys.path.insert(0, str(HERE))
-    from demo_variant import ASSUME
-    _, circuit = gated()
-    mos, _, _ = inventory(apply(REGULATORS.read_text(), REGULATOR_EDITS), circuit)
+    _, circuit = gated(variant)
+    mos, _, _ = inventory(apply(REGULATORS.read_text(), regulator_edits(variant)), circuit)
     added_mos = (
         ("xinvn.xn", "nfet_03v3", 10.0, 0.28), ("xinvn.xp", "pfet_03v3", 20.0, 0.28),
         ("xosc.xn", "nfet_03v3", 50.0, 0.28), ("xosc.xp", "pfet_03v3", 100.0, 0.28),
         ("xbyp.xt", "pfet_03v3", 10.0, 0.7),
         ("xhdr.xt", "pfet_03v3", 960.0, 0.28),
-        ("xdrv.xsw.xt", "pfet_03v3", 20.0, 0.7), ("xdrv.xpup.xt", "pfet_03v3", 40.0, 0.7),
+        ("xdrv.xpup.xt", "pfet_03v3", 40.0, 0.7),
+        *((("xdrv.xsw.xm", "pfet_06v0", 160.0, 0.7), ("xclp.xm", "nfet_06v0", 40.0, 0.7),
+           ("xsh.xclg.xm", "nfet_06v0", 10.0, 0.7)) if variant == CLAMPED else (("xdrv.xsw.xt", "pfet_03v3", 20.0, 0.7),)),
     )
     added_poly = (("xrn", 470), ("xpdn", 1000))
     for name, model, _, _ in added_mos:
@@ -542,7 +620,7 @@ def area_delta():
     square = ASSUME["resistor_width_um"] ** 2 * ASSUME["resistor_factor"]
     devices = sum(w * ASSUME["mos_pitch_um"][str(length)] for _, _, w, length in added_mos)
     devices += sum(units * square + ASSUME["resistor_overhead_um2"] for _, units in added_poly)
-    mim_units = sum(round(float(c.split("m=")[1])) for c in ADDED if "m=" in c and "cap_mim" in c)
+    mim_units = sum(round(float(c.split("m=")[1])) for c in added(variant) if "m=" in c and "cap_mim" in c)
     mim_pitch = mim_units * ASSUME["pitch_um"] ** 2
     block = devices / ASSUME["active_utilization"]
     return {
@@ -560,11 +638,11 @@ def area_delta():
     }
 
 
-def probe(vin, temp=25, step_ns=STEP_NS, keep=None):
+def probe(vin, temp=25, step_ns=STEP_NS, keep=None, variant=MEASURED):
     """Run one corner locally (a probe, never the grid) and return its row."""
     point = Point("typical", "typical", "typical", "typical", temp, vin)
     models = str(verify_pdk(MODEL_SHA).model_lib.parent)
-    text, pairs, required, optional = deck(point, models, step_ns)
+    text, pairs, required, optional = deck(point, models, step_ns, variant)
     folder = keep or tempfile.mkdtemp(prefix="standby-probe-")
     log = run_spice(text, Path(folder), shutil.which("ngspice"))
     return parse(point, step_ns, pairs, required, optional, log), folder
@@ -573,22 +651,24 @@ def probe(vin, temp=25, step_ns=STEP_NS, keep=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("render", "collect", "probe", "area"))
+    parser.add_argument("--variant", choices=(BASE, MEASURED, CLAMPED), default=MEASURED,
+                        help="the circuit: base (committed #144 cut), measured (default: unchanged cut with min/max measurements), or clamped (unadopted #155 containment attempt)")
     parser.add_argument("paths", type=Path, nargs="*", help="render: output directory; collect: the klt sim run directories")
-    parser.add_argument("--output", type=Path, default=OUTPUT, help="collect: the record to write")
+    parser.add_argument("--output", type=Path, default=None, help="collect: the record to write (default per --variant; records/standby-measured.json for measured)")
     parser.add_argument("--skip-run", type=Path, action="append", default=[],
                         help="render: an earlier run directory whose passed units are left out (a capacity retry)")
     parser.add_argument("--vin", type=float, default=3.30, help="probe: input voltage")
     parser.add_argument("--temp", type=int, default=25, help="probe: temperature")
     args = parser.parse_args(argv)
     if args.command == "render":
-        skip = {uid for run in args.skip_run for uid in passed(run)[0]}
-        print(f"{len(render(args.paths[0], skip)['decks'])} decks in {args.paths[0] / 'decks'}")
+        skip = {uid for run in args.skip_run for uid in passed(run, args.variant)[0]}
+        print(f"{len(render(args.paths[0], skip, args.variant)['decks'])} decks in {args.paths[0] / 'decks'}")
     elif args.command == "collect":
-        print(json.dumps(collect(args.paths, args.output)["summary"], indent=2))
+        print(json.dumps(collect(args.paths, args.output, args.variant)["summary"], indent=2))
     elif args.command == "area":
-        print(json.dumps(area_delta(), indent=2))
+        print(json.dumps(area_delta(args.variant), indent=2))
     else:
-        row, folder = probe(args.vin, args.temp, keep=args.paths[0] if args.paths else None)
+        row, folder = probe(args.vin, args.temp, keep=args.paths[0] if args.paths else None, variant=args.variant)
         print(json.dumps({"measurements": row["measurements"], "verdict": verdict(row),
                           "exceedances": row["exceedances"]}, indent=2))
         print(f"deck and log kept in {folder}")
