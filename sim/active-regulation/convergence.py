@@ -156,13 +156,19 @@ def collect_record(base, logs):
         u = planned[ran["id"]]
         if ran["status"] != "pass":
             raise SystemExit(f"{ran['id']}: {ran['status']} {ran.get('diagnostics')}")
+        # KLT hashes the staged deck that ngspice ran. IDs alone survive
+        # changes to solver options between rendering and collection.
+        submitted_hash = ran.get("deck_sha256")
+        expected_hash = sha256(u["text"].encode()).hexdigest()
+        if submitted_hash != expected_hash:
+            raise SystemExit(f"{ran['id']}: reported deck_sha256 {submitted_hash!r}, expected {expected_hash}")
         if any(name not in ran.get("outputs", []) for name in u["outputs"]):
             raise SystemExit(f"{ran['id']}: declared outputs missing {ran.get('missing_outputs')}")
         log = archive_unit_log(base, ran, logs)
         row = u["parse"](base / ran["id"], log.decode())
         engines.add(int(ran["engine_version"]))
         rows.append({"id": u["id"], "case": u["case"], "step_ns": u["step_ns"],
-                     "deck_sha256": sha256(u["text"].encode()).hexdigest(),
+                     "deck_sha256": submitted_hash,
                      "log_sha256": sha256(log).hexdigest(), "row": row})
     if len(engines) != 1:
         raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")

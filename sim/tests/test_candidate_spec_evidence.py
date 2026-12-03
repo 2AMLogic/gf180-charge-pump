@@ -165,10 +165,16 @@ class CandidateSpecTest(unittest.TestCase):
 
     def test_selected_pump_interface_and_stress_evidence(self):
         spec = (ROOT / "spec/0001-target-spec.md").read_text()
-        comparison = json.loads((ROOT / "sim/topology-compare/records/comparison.json").read_bytes())
+        comparison = json.loads((ROOT / "sim/topology-compare/records/comparison-regraded.json").read_bytes())
         selected = {r["id"]: r for r in comparison["records"] if r["candidate"] == "cross_coupled"}
         shunt = [r for r in selected.values() if r["variant"] == "shunt"]
         self.assertEqual(len(shunt), 5)
+        dwell = [r["derived"]["preload_in_band_us"] for r in shunt]
+        self.assertIn(f"{min(dwell):.6f}–{max(dwell):.6f} µs", spec)
+        for r in shunt:
+            self.assertFalse(r["derived"]["checks"]["s4_entry_and_hold"])
+            self.assertAlmostEqual(r["derived"]["flat_top_us"], 9.999)
+            self.assertIn(f"{r['derived']['flat_top_us']:.3f} µs flat top", spec)
         self.assertTrue(all(r["derived"]["s6_pass"] is False for r in shunt))
         max_bias = max(r["mos_v"]["06v0"]["db_forward"][0] for r in shunt)
         low_line = selected["cross_coupled-low_line"]["measurements"]

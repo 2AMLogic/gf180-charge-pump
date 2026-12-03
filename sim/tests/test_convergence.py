@@ -64,7 +64,7 @@ class ConvergenceTest(unittest.TestCase):
         self.assertIn(f"{peak:.8f} V", (ACTIVE.parents[1] / "spec/0001-target-spec.md").read_text())
 
     def test_collection_failure_retry_and_changed_evidence(self):
-        planned = CONVERGENCE["plan"]()[:4]  # real thin_gd decks and parsers
+        planned = [u for u in CONVERGENCE["plan"]() if u["case"] == "thin_ds"]
         with tempfile.TemporaryDirectory() as tmp:
             run = Path(tmp) / "run"
             run.mkdir()
@@ -75,7 +75,8 @@ class ConvergenceTest(unittest.TestCase):
                 archived = ACTIVE / f"records/convergence-logs/{name}.log.gz"
                 (run / name).write_bytes(gzip.decompress(archived.read_bytes()))
                 units.append({"id": name, "status": "pass", "engine_version": 47,
-                              "stdout": name, "stderr": "stderr", "outputs": []})
+                              "stdout": name, "stderr": "stderr", "outputs": [],
+                              "deck_sha256": hashlib.sha256(deck["text"].encode()).hexdigest()})
             (run / "stderr").touch()
             report = {"mode": "decks", "units": units}
 
@@ -93,6 +94,23 @@ class ConvergenceTest(unittest.TestCase):
                 times = {p: (records / p).stat().st_mtime_ns for p in before}
                 self.assertEqual(first, collect())
                 self.assertEqual({p: (records / p).stat().st_mtime_ns for p in before}, times)
+                # Same unit ID and a valid result from a different solver deck.
+                control = json.loads((ACTIVE / "records/thin-ds-voltage-tolerance.json").read_bytes())
+                unit = next(u for u in units if u["id"] == control["base_unit"])
+                stdout = run / unit["stdout"]
+                original = stdout.read_bytes()
+                stdout.write_bytes(gzip.decompress((ACTIVE / "records/thin-ds-voltage-tolerance.log.gz").read_bytes()))
+                for submitted_hash in (control["deck_sha256"], None):
+                    with self.subTest(submitted_hash=submitted_hash):
+                        if submitted_hash is None:
+                            del unit["deck_sha256"]
+                        else:
+                            unit["deck_sha256"] = submitted_hash
+                        with self.assertRaisesRegex(SystemExit, unit["id"] + ".*deck_sha256"):
+                            collect()
+                        self.assertEqual(snapshot(), before)
+                unit["deck_sha256"] = control["base_deck_sha256"]
+                stdout.write_bytes(original)
                 with (run / units[0]["stdout"]).open("ab") as handle:
                     handle.write(b"\n")
                 units[1]["status"] = "fail"

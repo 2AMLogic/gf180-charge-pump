@@ -283,15 +283,20 @@ def load_deck_report(run_dir):
     return report
 
 
+def read_unit_log(base, unit):
+    """Read a successful fleet unit's stdout and stderr in archive order."""
+    if unit["status"] != "pass":
+        raise SystemExit(f"{unit['id']}: {unit['status']} {unit.get('diagnostics')}")
+    return (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
+
+
 def archive_unit_log(base, unit, logs_dir):
     """Archive a passed unit's stdout then stderr as ``logs_dir/<id>.log.gz`` and return the raw log.
 
     ``mtime=0`` keeps the archive bytes reproducible across collections. A unit
     that did not pass ends the collection here, naming its status.
     """
-    if unit["status"] != "pass":
-        raise SystemExit(f"{unit['id']}: {unit['status']} {unit.get('diagnostics')}")
-    log = (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
+    log = read_unit_log(base, unit)
     with open(logs_dir / f"{unit['id']}.log.gz", "wb") as raw, \
             gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
         handle.write(log)

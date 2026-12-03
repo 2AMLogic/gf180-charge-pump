@@ -45,14 +45,14 @@ SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
 from harness.ngspice_screen import (
-    MODEL_SHA, SENTINELS, Point, archive_unit_log, corner_header, digest, fleet_environment, load_deck_report,
-    pdk_pin, read_measurements, run_spice, verify_pdk, write_deck_request,
+    MODEL_SHA, SENTINELS, Point, corner_header, digest, fleet_environment, load_deck_report,
+    pdk_pin, read_measurements, read_unit_log, run_spice, verify_pdk, write_deck_request,
 )
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import FORWARD_METRICS, S6, TERMINALS, TerminalPairs, score_stress
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump.spice"
-RECORD = HERE / "records" / "comparison.json"
+RECORD = HERE / "records" / "comparison-regraded.json"
 LOGS = HERE / "records" / "logs"
 PDK_REV = pdk_pin().removeprefix("open_pdks ")
 MIM = "cap_mim_2f0_m4m5_noshield"
@@ -61,13 +61,15 @@ MIM = "cap_mim_2f0_m4m5_noshield"
 BAND = (4.5, 5.5)
 RIPPLE_MAX_V = 0.100
 STARTUP_MAX_S = 10e-6
+ZERO_LOAD_HOLD_MIN_S = 10e-6
+LOAD_EDGE_S = 1e-9
 LOAD_A = 0.010
 
 CANDIDATES = ("dickson1", "dickson2", "cross_coupled")
 OPEN_SHUNT_SENTINELS = ("release", "high_cold")
 
-#: Host-pulse timeline: EN at 100 ns, 10 us at zero load (S4 hold), 1 ns edge
-#: to 10 mA, 10 us hold (S3), 1 ns release, 4 us of enabled idle afterwards.
+#: Archived pilot: the load starts rising at 10 us and starts falling at 20 us.
+#: Its 1 ns leading edge leaves 9.999 us at full load.
 FULL_TIMELINE = {
     "en_edge_s": (100e-9, 102e-9),
     "load_on_s": 10e-6,
@@ -276,8 +278,8 @@ def build_deck(candidate, point, variant=None, timeline=None):
         start, stop = timeline["load_on_s"], timeline["load_off_s"]
         stimulus = [f"vinput vdd 0 {vdd}",
                     f"ven en 0 pwl(0 0 {on:g} 0 {off:g} {vdd})",
-                    (f"iload out 0 pwl(0 0 {start:g} 0 {start + 1e-9:g} 10m "
-                     f"{stop:g} 10m {stop + 1e-9:g} 0)")]
+                    (f"iload out 0 pwl(0 0 {start:g} 0 {start + LOAD_EDGE_S:g} 10m "
+                     f"{stop:g} 10m {stop + LOAD_EDGE_S:g} 0)")]
         if variant == "soft_start":
             stimulus.append("bsoft vsoft 0 v='min(max(time-100n,0),1u)/1u*v(xdut.xcore.vr)'")
     saved = sorted(set(pairs.nodes) | {"en", "vdd", "out", "pgood"} | set(internal_nodes(candidate).values()))
@@ -312,9 +314,9 @@ def build_deck(candidate, point, variant=None, timeline=None):
         meas("vout_at_pgood", "FIND v(out) WHEN v(pgood)=1.5 RISE=1", True)
         meas("idle_input_a", f"AVG i(vinput) from={(idle_lo + idle_hi) / 2:g} to={idle_hi:g}")
         meas("all_max", f"MAX v(out) from=0 to={tstop:g}")
-        meas("hold_min", f"MIN v(out) from={load_on + 1e-9:g} to={load_off:g}")
-        meas("hold_max", f"MAX v(out) from={load_on + 1e-9:g} to={load_off:g}")
-        meas("hold_pgood_min", f"MIN v(pgood) from={load_on + 1e-9:g} to={load_off:g}")
+        meas("hold_min", f"MIN v(out) from={load_on + LOAD_EDGE_S:g} to={load_off:g}")
+        meas("hold_max", f"MAX v(out) from={load_on + LOAD_EDGE_S:g} to={load_off:g}")
+        meas("hold_pgood_min", f"MIN v(pgood) from={load_on + LOAD_EDGE_S:g} to={load_off:g}")
         meas("settled_min", f"MIN v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("settled_max", f"MAX v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("ripple_pp", f"PP v(out) from={settle_lo:g} to={settle_hi:g}")
@@ -380,6 +382,14 @@ def derive(record, timeline):
     load_on = timeline["load_on_s"]
     entry = last_entry_before_load(m, load_on)
     out["band_entry_us"] = None if entry is None else (entry - m["t_en_half"]) * 1e6
+    # Whole-run first/last crossings can leave the pre-load history ambiguous.
+    # Credit dwell only after a proven last entry, with no subsequent exit.
+    fall, over = m["t_fall_last"], m["t_above_5v5"]
+    continuous = (entry is not None and entry == m["t_rise_last"] and m["t_en_half"] <= entry < load_on
+                  and (fall is None or fall <= entry or fall >= load_on)
+                  and (over is None or over >= load_on))
+    out["preload_in_band_us"] = (load_on - entry) * 1e6 if continuous else None
+    out["flat_top_us"] = (timeline["load_off_s"] - (load_on + LOAD_EDGE_S)) * 1e6
     # The soft-start control feeds the drivers from a bench source, so its
     # VIN current is not the design's input power.
     on_bench_rail = record["variant"] == "soft_start"
@@ -390,9 +400,8 @@ def derive(record, timeline):
     out["fclk_mhz"] = 20 / max(periods) / 1e6 if periods else None
     out["pgood_threshold_v"] = m["vout_at_pgood"]
     checks = {
-        "s4_entry_and_hold": bool(entry is not None and entry - m["t_en_half"] <= STARTUP_MAX_S
-                                  and (m["t_above_5v5"] is None or m["t_above_5v5"] >= load_on)
-                                  and m["idle_min"] >= BAND[0] and m["idle_max"] <= BAND[1]),
+        "s4_entry_and_hold": continuous and entry - m["t_en_half"] <= STARTUP_MAX_S
+                             and load_on >= entry + ZERO_LOAD_HOLD_MIN_S,
         "s2_loaded_band": bool(m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]),
         "s5_ripple": bool(m["ripple_pp"] <= RIPPLE_MAX_V),
         "pgood_low_until_4v5": bool((m["vout_at_pgood"] is None and m["pgood_high"] < 1.5)
@@ -556,40 +565,47 @@ def run_unit(unit_id, timeline=None):
 
 
 def collect(run_dir=None):
-    prior = json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys) if RECORD.exists() else None
-    prior_rows = {row["id"]: row for row in prior["records"]} if prior else {}
-    fresh = {}
-    LOGS.mkdir(parents=True, exist_ok=True)
-    report = {}
-    if run_dir is not None:
-        base = Path(run_dir)
-        report = load_deck_report(base)
-        for unit in report["units"]:
-            fresh[unit["id"]] = (archive_unit_log(base, unit, LOGS), unit.get("engine_version"))
+    base = Path(run_dir) if run_dir is not None else None
+    report = load_deck_report(base) if base is not None else {}
+    fresh = {unit["id"]: unit for unit in report.get("units", [])}
     expected = [uid for uid, *_ in unit_ids()]
+    if len(fresh) != len(report.get("units", [])) or fresh.keys() - set(expected):
+        raise ValueError("unexpected or duplicate comparison unit in the fleet report")
+    prior_environment, prior_rows = None, {}
+    if set(fresh) != set(expected):
+        # Regrade from the as-run record even if the regraded file is absent.
+        prior = json.loads((LOGS.parent / "comparison.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        if prior["inputs"]["design_netlist_sha256"] != digest(DESIGN_NETLIST):
+            raise ValueError("archived comparison used a different design netlist")
+        prior_environment = prior["environment"]
+        prior_rows = {row["id"]: row for row in prior["records"]}
     records = []
     for uid in expected:
         if uid in fresh:
-            log, engine_version = fresh[uid]
+            unit = fresh[uid]
+            log = read_unit_log(base, unit)
+            engine = unit["engine_version"]
         else:
+            unit = prior_rows[uid]
             with gzip.open(LOGS / f"{uid}.log.gz", "rb") as handle:
                 log = handle.read()
-            engine_version = prior_rows[uid]["fleet_engine_version"]
+            engine = unit["fleet_engine_version"]
         row = record_from_log(uid, log.decode())
         row["log_sha256"] = hashlib.sha256(log).hexdigest()
-        row["fleet_engine_version"] = engine_version
+        if row["deck_sha256"] != unit.get("deck_sha256"):
+            raise ValueError(f"{uid}: deck_sha256 differs from rendered deck")
+        if uid not in fresh and row["log_sha256"] != unit["log_sha256"]:
+            raise ValueError(f"{uid}: archived log_sha256 differs from the original record")
+        row["fleet_engine_version"] = engine
         records.append(row)
-    if run_dir is None and prior is None:
-        raise SystemExit("collect without a run directory requires an existing comparison record")
-    partial = prior is not None and set(fresh) != set(expected)
-    environment = fleet_environment(report, MODEL_SHA, pdk_revision=PDK_REV,
-                                    prior=prior["environment"] if partial else None)
+    environment = fleet_environment(report, MODEL_SHA, pdk_revision=PDK_REV, prior=prior_environment)
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
+        "grading": "Supersedes the startup grading in comparison.json. S4 requires 10 us continuously in band after entry.",
         "spec": {"source": "PR #6 spec/0001-target-spec.md @ 06ee017 (proposed rows)",
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
-                 "s6_bounds_v": S6},
+                 "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6},
         "environment": environment,
         "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in FULL_TIMELINE.items()},
         "pgood_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PGOOD_TIMELINE.items()},
@@ -602,7 +618,13 @@ def collect(run_dir=None):
         "records": records,
         "summary": summarize(records),
     }
-    RECORD.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
+    # Fresh fleet runs already retain their raw logs. Publish their result
+    # beside the run, so a retry cannot replace the historical evidence.
+    output = RECORD if base is None else base / "comparison.json"
+    with tempfile.TemporaryDirectory(dir=output.parent) as staging:
+        staged = Path(staging) / output.name
+        staged.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
+        staged.replace(output)
     return document
 
 
@@ -634,9 +656,11 @@ def main(argv=None):
         print(f"{len(request['decks'])} decks in {Path(args.path) / 'decks'}")
     elif args.command == "collect":
         document = collect(args.path)
-        print(f"{len(document['records'])} records -> {RECORD}")
+        output = RECORD if args.path is None else args.path / "comparison.json"
+        print(f"{len(document['records'])} records -> {output}")
     elif args.command == "figures":
-        print("\n".join(key_figures(json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys))))
+        source = args.path or RECORD
+        print("\n".join(key_figures(json.loads(source.read_text(), object_pairs_hook=no_duplicate_keys))))
     else:
         if not args.unit:
             parser.error("probe needs --unit UNIT_ID")

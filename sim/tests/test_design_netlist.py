@@ -24,7 +24,7 @@ from harness.terminal_stress import inventory
 DESIGN = ROOT / "design"
 GENERATOR = DESIGN / "generate_netlist.py"
 NETLIST = DESIGN / "charge_pump.spice"
-RECORD = SIM / "topology-compare/records/comparison.json"
+RECORD = compare.RECORD
 SELECTION = DESIGN / "topology-selection.md"
 SHUNT_LINE = "xsh ref vr vout vss regshunt"
 
@@ -135,7 +135,7 @@ class SentinelSimulation(unittest.TestCase):
         self.assertLessEqual(m["hold_max"], compare.BAND[1])
         self.assertGreaterEqual(m["idle_min"], compare.BAND[0])
         self.assertLessEqual(m["idle_max"], compare.BAND[1])
-        self.assertTrue(row["derived"]["checks"]["s4_entry_and_hold"])
+        self.assertFalse(row["derived"]["checks"]["s4_entry_and_hold"])
         self.assertTrue(row["derived"]["checks"]["pgood_low_until_4v5"])
         self.assertGreaterEqual(m["vout_at_pgood"], compare.BAND[0])
         self.assertGreater(m["ref_v"], 1.0)
@@ -157,6 +157,19 @@ class SentinelSimulation(unittest.TestCase):
 
 
 class ComparisonRecord(unittest.TestCase):
+    def test_s4_requires_a_full_uninterrupted_hold_after_the_last_entry(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        m = row["measurements"].copy()
+        row = {**row, "measurements": m}
+        last = m["t_rise_last"]
+        for dwell, passes in [(9.999e-6, False), (10e-6, True), (10.001e-6, True)]:
+            with self.subTest(dwell=dwell):
+                timeline = {**compare.FULL_TIMELINE, "load_on_s": last + dwell}
+                self.assertEqual(compare.derive(row, timeline)["checks"]["s4_entry_and_hold"], passes)
+        # The last fall leaves the output below the floor before the load.
+        m["t_fall_last"] = last + 9.5e-6
+        self.assertFalse(compare.derive(row, timeline)["checks"]["s4_entry_and_hold"])
+
     def test_record_binds_the_committed_inputs(self):
         data = record()
         self.assertEqual(data["inputs"]["design_netlist_sha256"], digest(NETLIST.read_bytes()))
@@ -198,8 +211,11 @@ class ComparisonRecord(unittest.TestCase):
 
     def test_committed_logs_replay_every_record(self):
         data = record()
-        for row in data["records"]:
+        original = json.loads((RECORD.parent / "comparison.json").read_bytes())
+        for row, old in zip(data["records"], original["records"], strict=True):
             with self.subTest(unit=row["id"]):
+                for key in ("id", "deck_sha256", "log_sha256", "measurements"):
+                    self.assertEqual(row[key], old[key])
                 with gzip.open(SIM / f"topology-compare/records/logs/{row['id']}.log.gz", "rb") as log:
                     raw = log.read()
                 self.assertEqual(row["log_sha256"], digest(raw))
@@ -214,6 +230,31 @@ class ComparisonRecord(unittest.TestCase):
         with self.assertRaises(ValueError) as failure:
             compare.record_from_log("cross_coupled-nominal", corrupted)
         self.assertIn("Missing or non-finite ngspice measurements ['hold_min']", str(failure.exception))
+
+    def test_partial_fleet_run_is_bound_to_its_deck_and_keeps_the_archive(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        log = compare.LOGS / (row["id"] + ".log.gz")
+        archived = log.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "stdout").write_bytes(gzip.decompress(archived) + b"\n")
+            (run / "stderr").touch()
+            unit = {"id": row["id"], "status": "pass", "engine_version": 47,
+                    "deck_sha256": row["deck_sha256"], "stdout": "stdout", "stderr": "stderr"}
+            report = run / "report.json"
+            report.write_text(json.dumps({"mode": "decks", "units": [unit]}))
+            result = compare.collect(run)
+            output = run / "comparison.json"
+            published = output.read_bytes()
+            self.assertEqual(result, json.loads(published))
+            actual = next(r for r in result["records"] if r["id"] == row["id"])
+            self.assertEqual(actual["log_sha256"], digest((run / "stdout").read_bytes()))
+            unit["deck_sha256"] = "0" * 64
+            report.write_text(json.dumps({"mode": "decks", "units": [unit]}))
+            with self.assertRaisesRegex(ValueError, row["id"] + ".*deck_sha256"):
+                compare.collect(run)
+            self.assertEqual(output.read_bytes(), published)
+            self.assertEqual(log.read_bytes(), archived)
 
     def test_summary_key_figures_are_quoted_in_the_selection_record(self):
         text = SELECTION.read_text()
