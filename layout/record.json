@@ -9,14 +9,14 @@
     "library": "CHARGE_PUMP",
     "dbu_um": 0.001,
     "write_timestamps": false,
-    "bytes": 1261384,
-    "sha256": "ea256bdf3599833ff55c191f84eae201ff90cc1d41809dc51dce72508f7dabe8"
+    "bytes": 1268744,
+    "sha256": "9cbe922e1d725e36156ef915580f1f76b623196950a1a5ca046951e2c1471486"
   },
   "outline_um": {
-    "left": 0.0,
+    "left": -8.0,
     "bottom": 0.0,
-    "width": 1252.37,
-    "height": 917.15
+    "width": 1260.37,
+    "height": 926.6
   },
   "interface": {
     "subckt": "charge_pump",
@@ -43,7 +43,7 @@
       ],
       "bbox_um": [
         0.0,
-        897.15,
+        906.6,
         20.0,
         20.0
       ],
@@ -64,7 +64,7 @@
       ],
       "bbox_um": [
         40.0,
-        897.15,
+        906.6,
         20.0,
         20.0
       ],
@@ -85,7 +85,7 @@
       ],
       "bbox_um": [
         80.0,
-        897.15,
+        906.6,
         20.0,
         20.0
       ],
@@ -106,7 +106,7 @@
       ],
       "bbox_um": [
         120.0,
-        897.15,
+        906.6,
         20.0,
         20.0
       ],
@@ -127,7 +127,7 @@
       ],
       "bbox_um": [
         160.0,
-        897.15,
+        906.6,
         20.0,
         20.0
       ],
@@ -178,10 +178,10 @@
   "hierarchy": {
     "cells": 185,
     "instances": 713,
-    "drawn_shapes": 19221
+    "drawn_shapes": 19336
   },
   "routing": {
-    "scope": "intra-cell (#116): every cell below the top; nothing between the cells of CHARGE_PUMP (#117)",
+    "scope": "intra-cell (#116) and top-cell inter-tile and interface-pad routing (#117): every cell below the top routes its own nets, and CHARGE_PUMP routes every inter-tile net and connects each interface net to its labelled Metal5 pad",
     "stack": {
       "stub": [
         36,
@@ -203,12 +203,32 @@
         38,
         0
       ],
+      "via3": [
+        40,
+        0
+      ],
+      "riser": [
+        46,
+        0
+      ],
+      "via4": [
+        41,
+        0
+      ],
       "pin": [
         34,
         0
       ],
       "pin_label": [
         34,
+        10
+      ],
+      "pad": [
+        81,
+        0
+      ],
+      "pad_label": [
+        81,
         10
       ]
     },
@@ -218,6 +238,47 @@
     "pin_um": 0.5,
     "pin_label": "the pin's flattened net with '.' written as '_', on Metal1/LABEL",
     "pins_on": "each cell's pins lie on its top edge; a cell with pins_on 'right' is placed turned 90 degrees",
+    "top": {
+      "cell": "CHARGE_PUMP",
+      "nets": [
+        "cfa",
+        "cfa_clk",
+        "cfb",
+        "cfb_clk",
+        "en",
+        "pgood",
+        "vdd",
+        "vout",
+        "vss"
+      ],
+      "pads": [
+        [
+          "vdd",
+          10.0,
+          916.6
+        ],
+        [
+          "vss",
+          50.0,
+          916.6
+        ],
+        [
+          "en",
+          90.0,
+          916.6
+        ],
+        [
+          "vout",
+          130.0,
+          916.6
+        ],
+        [
+          "pgood",
+          170.0,
+          916.6
+        ]
+      ]
+    },
     "cells": [
       {
         "cell": "XCORE_XREF_XCTL_XTAIL_XR",
@@ -6561,25 +6622,25 @@
       "layer": 42,
       "datatype": 0,
       "name": "Metal3",
-      "shapes": 738
+      "shapes": 756
     },
     {
       "layer": 38,
       "datatype": 0,
       "name": "Via2",
-      "shapes": 3287
+      "shapes": 3320
     },
     {
       "layer": 35,
       "datatype": 0,
       "name": "Via1",
-      "shapes": 2828
+      "shapes": 2843
     },
     {
       "layer": 36,
       "datatype": 0,
       "name": "Metal2",
-      "shapes": 3134
+      "shapes": 3163
     },
     {
       "layer": 34,
@@ -6591,7 +6652,7 @@
       "layer": 46,
       "datatype": 0,
       "name": "Metal4",
-      "shapes": 12
+      "shapes": 22
     },
     {
       "layer": 81,
@@ -6603,13 +6664,13 @@
       "layer": 40,
       "datatype": 0,
       "name": "Via3",
-      "shapes": 8
+      "shapes": 13
     },
     {
       "layer": 41,
       "datatype": 0,
       "name": "Via4",
-      "shapes": 4522
+      "shapes": 4527
     },
     {
       "layer": 75,
@@ -6681,7 +6742,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "1867fd6cbf897cfb2b94f425d352625a244c2c887d7926aee837a0c6538b20c8"
+      "sha256": "b4628106debc55706f8730d1aced86d102bc4949fd1ef56c8f1f156efac52ef1"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
@@ -6715,10 +6776,10 @@
     }
   },
   "claims": {
-    "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
-    "connectivity": "intra-cell only (#116): every cell below the top routes its own nets -- the m units of each device in parallel, and every net of every subcircuit between the pins of its children, with each port a labelled Metal1 pin on the cell boundary (record.json routing); nothing is routed between the cells of CHARGE_PUMP or to its interface pads (#117), and no supply rail, well tap, guard ring or fill is drawn (#115)",
+    "area": "none: no area or density claim is made until taps, guard rings, supply rails (#115) and full DRC (#55) and LVS (#56) signoff are complete on this stream",
+    "connectivity": "whole-block signal and interface routing (#116, #117): every cell below the top routes its own nets -- the m units of each device in parallel, and every net of every subcircuit between the pins of its children, with each port a labelled Metal1 pin on the cell boundary (record.json routing.cells); CHARGE_PUMP routes every inter-tile net between XCORE, XCA, XCB and XCO (including cfa, cfa_clk, cfb and cfb_clk) and connects each interface net (vdd, vss, en, vout, pgood) through continuous metal and vias to its labelled Metal5 pad (record.json routing.top); no dedicated supply rail, well tap, guard ring or fill is drawn (#115)",
     "drc": "see layout/reports/drc.json (#55): the T1 item 3 evidence, bound to this stream by sha256 and to the pinned deck by content hash; the claim is that report's status and coverage, never this text",
-    "lvs": "mismatch on this stream (#56): the cells of CHARGE_PUMP are not connected to each other or to the interface pads (#117), so the whole-stream compare (layout/lvs/report.json) matches no top-level net; the intra-cell routing is compared cell by cell (layout/lvs/cells.json)",
+    "lvs": "see layout/lvs/report.json (#56, #117): the T1 item 4 evidence on this stream, bound by sha256 to this stream, layout/lvs/reference.spice and the pinned deck; the intra-cell routing is also compared cell by cell (layout/lvs/cells.json)",
     "refused_pcells": {
       "nfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)",
       "pfet_10v0_asym": "not used; needs a decision record (CLAUDE.md)"

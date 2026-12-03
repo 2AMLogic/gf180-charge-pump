@@ -1,12 +1,11 @@
 # layout
 
-The placed and intra-cell routed layout of the selected charge pump (#54,
-#116), generated from the #53 design and bound by hash in the T1 item 2
-attestation.
+The placed and routed layout of the selected charge pump (#54, #116, #117),
+generated from the #53 design and bound by hash in the T1 item 2 attestation.
 
 | File | What it is |
 |---|---|
-| `generate_layout.py` | generator: flattens `design/charge_pump.spice` to its drawn devices, places one pinned GF180D PCell per unit device with every origin on the 0.005 um manufacturing grid, and routes every cell inside itself; `--check` regenerates in memory and exits 3 on any byte drift |
+| `generate_layout.py` | generator: flattens `design/charge_pump.spice` to its drawn devices, places one pinned GF180D PCell per unit device with every origin on the 0.005 um manufacturing grid, routes every cell inside itself (#116), and routes inter-tile nets and interface pads at the top cell (#117); `--check` regenerates in memory and exits 3 on any byte drift |
 | `charge_pump.gds` | the GDSII stream (top cell and library `CHARGE_PUMP`, dbu 1 nm, no timestamps); generated, never edited by hand |
 | `record.json` | the record derived with the stream: cell, outline, interface and pins, tiles, device inventory, unit PCells, the routing of every cell (`routing`), layer map, input hashes, tool versions, stream sha256 and the explicit claims section |
 | `toolchain.json` | the layout toolchain pin (`klt` release and commit, required subcommands, exact `klayout` package, open_pdks revision, DRC deck content hash) |
@@ -84,25 +83,30 @@ the nets here have up to five pins inside a cell and the pins sit inside the
 children; the generator draws the wires itself and the gap is filed as
 klayout-tools #8241.
 
-- **Nothing is routed between the tiles.** The four cells of `CHARGE_PUMP`
-  (`XCORE`, `XCA`, `XCB`, `XCO`) are placed and nothing connects them to each
-  other or to the interface pads (#117). No supply rail, well tap, guard ring
-  or fill is drawn either (#115); each device has only its PCell's own tie.
-  The record's `claims.connectivity` says so.
-- **No area or density claim is made.** The outline in `record.json` is the
-  bounding box of this placement, not a block area: that is claimed only
-  once a routed stream has DRC (#55) and LVS (#56) evidence. The
-  routing channels, the pin rows and the unit landings grew the outline from
-  703 x 1063 um to 1252.37 x 917.15 um (the gaps are now converted to
-  database units, #55); the top cell chooses its row width for the shortest
-  long side.
-- **LVS has run**: every subcircuit cell below the top matches its own
-  subcircuit (66 of 66, [lvs/README.md](lvs/README.md)), and the
-  whole-stream compare is a `mismatch` because the tiles are not connected
-  to each other or to the pads: `layout/lvs/report.json` matches 293 of 564
-  devices and 30 of 39 reference nets. DRC (#55) has run (below); extraction (#59)
-  has not; the supply-continuity check (#61) has not either. Routing is
-  tracked in #113.
+- **Top-cell inter-tile and interface-pad routing (#117).** `CHARGE_PUMP`
+  reuses `Builder.route` (with `label_pins=False`, so no duplicate Metal1/LABEL
+  pin is added at the top) to route all nine top-level nets (`cfa`, `cfa_clk`,
+  `cfb`, `cfb_clk`, `en`, `pgood`, `vdd`, `vout`, `vss`) between `XCORE`,
+  `XCA`, `XCB` and `XCO`. `Builder.route_pads` then connects each of the five
+  interface spines (`vdd`, `vss`, `en`, `vout`, `pgood`) through Metal2 → Via2
+  → Metal3 → Via3 → Metal4 → Via4 directly onto its labelled 20 x 20 um Metal5
+  pad (`Metal5/LABEL`, 81/10), keeping each pad identifiable as one external
+  pin. No dedicated supply rail, well tap, guard ring or fill is drawn yet
+  (#115); each device still carries only its PCell's own tie. The record's
+  `claims.connectivity` says so.
+- **No area or density claim is made.** The outline in `record.json`
+  (`1260.37 x 926.6 um`, left `-8.0 um` for the top-cell spine margin) is the
+  bounding box of this placement and routing, not a block area: that is claimed
+  only once taps, guard rings, supply rails (#115) and full signoff are
+  complete.
+- **LVS has run and matches**: the whole-stream compare (`layout/lvs/report.json`)
+  reports `status: match` (564 of 564 devices, 39 of 39 nets, 5 of 5 interface
+  pins paired by name, `body_verification: verified`, 0 errors), and all 66
+  subcircuit cells below the top still match (`layout/lvs/cells.json`,
+  [lvs/README.md](lvs/README.md)). DRC (#55) has run and is clean within the
+  curated deck's coverage (below); extraction (#59) and the supply-continuity /
+  well-tie check (#61) have not run yet. Remaining layout work is tracked in
+  #113 and #115.
 - Assumed parasitics (`cpa`, `cpb`, `cr0`-`cr2`) are not devices and are not
   drawn; `record.json` lists them under `undrawn`.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are refused by the generator; they need
@@ -165,10 +169,9 @@ quotes the same three fields beside the item 3 verdict.
   The other 37 are `coverage.rules_skipped`, every one for
   `no_applicable_geometry`: they govern layers this stream does not draw
   (MetalTop, ESD, eFuse, poly fuse, MVSD/MVPSD, DNWELL, the guard-ring
-  separation rules). The intra-cell routing (#116) makes the Metal2-Metal5 and
-  Via rules applicable, but nothing is routed between the four tiles or to
-  the pads yet (#117), so the clean verdict says nothing about that
-  interconnect.
+  separation rules). The intra-cell (#116) and top-cell inter-tile / pad (#117)
+  routing exercise Metal2-Metal5 and Via1-Via4 under those 89 rules; guard
+  rings, well taps and supply rails (#115) are not drawn yet.
 - `coverage.layers_in_stream_without_rules`: `34/10`, `81/10`, `118/5` are
   the Metal1, Metal5 and MetalTop label layers, which carry the PCells' and
   the pins' LVS labels; the deck has no rule for a label.
@@ -195,8 +198,8 @@ quotes the same three fields beside the item 3 verdict.
 - `provenance.klayout_version_mismatch` is `true`: the pinned `klayout`
   0.30.14 is not the 0.30.12 klt 0.9.2 was tested against, and klt warns
   that marker counts may differ from a 0.30.12 engine.
-- Area and density claims stay held until LVS (#56) exists on a routed
-  stream, as before.
+- Area and density claims stay held until taps, guard rings, supply rails (#115)
+  and full signoff are complete, as before.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are not in the stream (the generator
   refuses them, CLAUDE.md), so their known in-PCell native-deck findings are
   not part of this verdict either way.

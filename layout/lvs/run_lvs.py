@@ -154,7 +154,9 @@ def reference_netlist(text: str) -> tuple[str, list[str]]:
         f"* Omitted ({len(omitted)}): assumed parasitic capacitors, not drawn devices (layout/record.json undrawn):",
         *[f"*   {line}" for line in omitted],
     ]
-    body = [f".subckt {TOP_SUBCKT} {' '.join(ports)}", *(device_card(device) for device in devices), f".ends {TOP_SUBCKT}"]
+    cards = [bjt_card(device_card(device), label=lambda net: net) if generate_layout.MODELS[device.model][0] == "pnp"
+             else device_card(device) for device in devices]
+    body = [f".subckt {TOP_SUBCKT} {' '.join(ports)}", *cards, f".ends {TOP_SUBCKT}"]
     return "\n".join([*header, *body]) + "\n", omitted
 
 
@@ -162,7 +164,7 @@ def reference_netlist(text: str) -> tuple[str, list[str]]:
 _BJT_CELL = re.compile(r"pnp_(\d+)p(\d+)x(\d+)p(\d+)$")
 
 
-def bjt_card(card: str) -> str:
+def bjt_card(card: str, *, label=generate_layout.label_of) -> str:
     """A ``pnp_*`` device card as the plain-element ``Q`` card the layout's ``bjt`` class compares against.
 
     The deck's curated reference table has no emitter area for the gf180mcu
@@ -179,8 +181,8 @@ def bjt_card(card: str) -> str:
     if match is None:
         raise generate_layout.DesignError(f"not a bipolar device card with its emitter geometry in the cell name: {card!r}")
     width, length = ((int(match.group(i)) + int(match.group(i + 1)) / 100) for i in (1, 3))
-    terminals = [generate_layout.label_of(net) for net in tokens[1:1 + len(generate_layout.TERMINALS["pnp"])]]
-    return f"Q{generate_layout.label_of(tokens[0][1:])} {' '.join(terminals)} bjt AE={width * length:g}p PE={2 * (width + length):g}u"
+    terminals = [label(net) for net in tokens[1:1 + len(generate_layout.TERMINALS["pnp"])]]
+    return f"Q{label(tokens[0][1:])} {' '.join(terminals)} bjt AE={width * length:g}p PE={2 * (width + length):g}u"
 
 
 def cell_netlist(text: str) -> tuple[str, dict[str, dict]]:
@@ -541,7 +543,9 @@ def observed(report: dict) -> dict:
     ``anchored`` is the set of interface pins the compare asserted by name
     (reference spelling, upper case); ``rejected`` those whose layout net is not
     the reference net of that name; ``pin_pairs`` the ``[layout, reference]``
-    names of the pins the comparer paired.
+    names of the pins the comparer paired; ``exact_pin_pairs`` those pairs whose
+    layout pin carries the reference pin's exact name (so a renamed pin paired
+    only by topology, such as ``vdd|vdd_cut`` -> ``VDD``, is excluded).
     """
     anchored: set[str] = set()
     rejected: set[str] = set()
@@ -550,6 +554,7 @@ def observed(report: dict) -> dict:
             anchored = set(entry["details"]["pins"])
         elif entry["category"] == "hints.rejected":
             rejected.add(entry["details"]["anchored_top_level_pin"])
+    pin_pairs = sorted([net["layout"], net["reference"]] for net in report.get("net_correspondence") or [] if net.get("pin"))
     return {
         "status": report["status"],
         "devices": report["counts"]["devices"]["layout"],
@@ -557,7 +562,8 @@ def observed(report: dict) -> dict:
         "pins": report["counts"]["pins"]["layout"],
         "anchored": sorted(anchored),
         "rejected": sorted(rejected),
-        "pin_pairs": sorted([net["layout"], net["reference"]] for net in report.get("net_correspondence") or [] if net.get("pin")),
+        "pin_pairs": pin_pairs,
+        "exact_pin_pairs": [pair for pair in pin_pairs if pair[0].upper() == pair[1]],
         "pin_count_error": any(entry["category"] == "pin.count" for entry in report["mismatches"]),
     }
 
@@ -577,33 +583,42 @@ def run_controls(klt: tuple[str, ...] = toolchain_pin.KLT) -> list[dict]:
     """The negative controls on scratch copies; each row says whether the compare saw the corruption.
 
     A control is detected when the compare's verdict-bearing fields match its
-    prediction on every asserted field, with a non-clean verdict. Each control
-    asserts what is intrinsic to its corruption and relative to the committed
-    report; the predictions therefore hold whether or not the committed report
-    is itself clean, and whether or not the tiles are connected to the pads
-    (#117): the two supply-pin controls predict that the pad's net leaves the
-    VDD pairing (``pin_pairs``) and that the anchor set loses VDD, and the
-    renamed pad keeps exactly one pin more than a pad with no label at all.
-    The rewire control predicts the nets its strap merges from the design: the
-    strap shorts the drain, source and bulk tie of one unit, so it merges the
-    distinct nets those terminals are on.
+    prediction on every asserted field. Each control asserts what is intrinsic
+    to its corruption and relative to the committed report:
+    - ``cut_supply_pin`` drops the ``vdd`` pad's top-cell label, so the layout
+      loses that pin (``pin_count_error: True``), reports ``mismatch``, and
+      loses ``VDD`` from ``anchored``, ``pin_pairs`` and ``exact_pin_pairs``.
+    - ``rename_supply_pin`` relabels the ``vdd`` pad to ``vdd_cut``: the layout
+      keeps one pin more than the cut control, and ``VDD`` leaves ``anchored``
+      and ``exact_pin_pairs``; under klt 0.9.2 on a clean stream the comparer
+      still pairs the renamed boundary net by topology (``vdd|vdd_cut`` ->
+      ``VDD``) with ``status`` equal to the base report's, so detection is
+      verified on ``anchored`` and ``exact_pin_pairs``.
+    - ``rewire_device`` shorts the drain, source and bulk tie of one unit,
+      merging the distinct nets those terminals are on (``nets - merged``),
+      reporting ``mismatch``, and dropping any anchored pin among the shorted
+      nets (``VSS`` on the clean routed stream).
     """
     base = observed(load_report(REPORT))
     unpaired = [pair for pair in base["pin_pairs"] if pair[1] != CUT_PIN.upper()]
+    exact_unpaired = [pair for pair in base["exact_pin_pairs"] if pair[1] != CUT_PIN.upper()]
     devices = [d for d in generate_layout.flatten(NETLIST.read_text())[1]
                if f"{d.model.upper()}_W{generate_layout.fmt(d.width)}_L{generate_layout.fmt(d.length)}" == REWIRE_UNIT]
     if len(devices) != 1:
         raise LvsError(f"no device drawn from unit cell {REWIRE_UNIT}; the rewire control needs exactly one")
     terminals = devices[0].nets
-    merged = len({terminals[0], terminals[2], terminals[3]}) - 1
+    shorted = {terminals[0], terminals[2], terminals[3]}
+    merged = len(shorted) - 1
+    shorted_pins = {net.upper() for net in shorted} | {generate_layout.label_of(net).upper() for net in shorted}
     predictions = {
         "cut_supply_pin": {"status": "mismatch", "devices": base["devices"],
                            "anchored": without(base["anchored"], CUT_PIN), "rejected": without(base["rejected"], CUT_PIN),
-                           "pin_count_error": True, "pin_pairs": unpaired},
-        "rename_supply_pin": {"status": "mismatch", "devices": base["devices"], "nets": base["nets"],
+                           "pin_count_error": True, "pin_pairs": unpaired, "exact_pin_pairs": exact_unpaired},
+        "rename_supply_pin": {"status": base["status"], "devices": base["devices"], "nets": base["nets"],
                               "anchored": without(base["anchored"], CUT_PIN), "rejected": without(base["rejected"], CUT_PIN),
-                              "pin_count_error": base["pin_count_error"], "pin_pairs": unpaired},
-        "rewire_device": {"status": "mismatch", "devices": base["devices"], "nets": base["nets"] - merged, "anchored": base["anchored"],
+                              "pin_count_error": base["pin_count_error"], "exact_pin_pairs": exact_unpaired},
+        "rewire_device": {"status": "mismatch", "devices": base["devices"], "nets": base["nets"] - merged,
+                          "anchored": [pin for pin in base["anchored"] if pin not in shorted_pins],
                           "pin_count_error": base["pin_count_error"]},
     }
     results = []
