@@ -219,5 +219,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except (toolchain_pin.PinsError, toolchain_pin.ToolchainDrift) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(3)
     except (ValueError, OSError, RuntimeError) as exc:
         sys.exit(str(exc))

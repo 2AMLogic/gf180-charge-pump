@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -188,6 +189,25 @@ class ToolchainPin(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("cannot be read", result.stderr)
             self.assertNotIn("Traceback", result.stderr)
+
+    def test_erc_cli_exits_3_on_pin_failures(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = copy_tree(temp)
+            env = {**os.environ, "PATH": str(root / "empty-bin")}
+            for case, pin_text, diagnostic in (
+                ("missing klt", PINS.read_text(), "klt --version"),
+                ("malformed pin", "{", "toolchain.json is not valid JSON"),
+            ):
+                with self.subTest(case=case):
+                    (root / "layout/toolchain.json").write_text(pin_text)
+                    result = subprocess.run(
+                        [sys.executable, "layout/erc/run_erc.py", "--check"],
+                        cwd=root, env=env, capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(result.returncode, 3, result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
 
     def require(self, script, klayout_version="0.30.14", pins_dir=None):
         """require_pinned() against a stand-in klt; a fake klayout module stands in for the import."""

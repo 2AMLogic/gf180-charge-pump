@@ -104,9 +104,11 @@ klayout-tools #8241.
   pins paired by name, `body_verification: verified`, 0 errors), and all 66
   subcircuit cells below the top still match (`layout/lvs/cells.json`,
   [lvs/README.md](lvs/README.md)). DRC (#55) has run and is clean within the
-  curated deck's coverage (below); extraction (#59) and the supply-continuity /
-  well-tie check (#61) have not run yet. Remaining layout work is tracked in
-  #113 and #115.
+  curated deck's coverage (below). On the #117 stream, all four supply nets
+  have one island each, and the substrate and well ties pass the
+  [item 11 checks](#supply-continuity-and-well-ties-t1-item-11). Issue #61
+  tracks replaying those checks on the #115 stream. Extraction (#59) is pending.
+  Remaining layout work is tracked in #113 and #115.
 - Assumed parasitics (`cpa`, `cpb`, `cr0`-`cr2`) are not devices and are not
   drawn; `record.json` lists them under `undrawn`.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are refused by the generator; they need
