@@ -10,6 +10,18 @@ _None yet._
 
 ### 2026-12-03
 
+- **Issue #56** (closed): Compare the extracted pump connectivity against its design netlist
+- **Issue #202** (closed): Make the DRC runner test pass with TMPDIR inside the checkout
+- **PR #204**: test(drc): record fixture paths via run_drc.rel for any TMPDIR
+- **Issue #113** (closed): Route the charge-pump placement so the stream carries the design's connectivity
+- **Issue #115** (closed): Draw well taps, guard rings and supply rails in the charge-pump layout generator
+- **PR #205**: feat(layout): connect MOS guard rings to their routed body rails
+- **Issue #197** (closed): Split sim/tests/test_layout.py (1,138 lines) into sibling layout, toolchain-pin, and DRC test modules and unify fake_klt
+- **PR #199**: test(layout): split toolchain and DRC suites and share the klt stand-in
+- **Issue #122** (closed): Revalidate the LVS negative controls before a clean verdict rests on them
+- **PR #195**: fix(lvs): detect renamed pins and lost anchors on clean cells
+- **Issue #188** (closed): Remove frozen pre-migration parser copies from sim/tests/test_ngspice_screen.py (~190 LOC)
+- **PR #201**: test(sim): replace frozen ngspice parser copies with direct edge cases
 - **PR #196**: feat(layout): route top-cell tiles and Metal5 pads for LVS match
 - **Issue #117** (closed): Route inter-tile nets and interface pads; reach LVS match on the charge-pump stream
 - **Issue #182** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
