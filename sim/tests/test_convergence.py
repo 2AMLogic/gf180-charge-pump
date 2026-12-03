@@ -1,0 +1,112 @@
+"""Regression checks for timestep grading and append-only convergence evidence."""
+
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from sim.tests.test_ngspice_screen import load_script
+
+
+ACTIVE = Path(__file__).resolve().parents[1] / "active-regulation"
+CONVERGENCE = load_script(ACTIVE / "convergence.py")
+
+
+class ConvergenceTest(unittest.TestCase):
+    def test_bound_crossings_in_both_directions(self):
+        for values, above in (
+            ([5.490, 5.510, 5.511, 5.511], [False, True, True, True]),
+            ([5.511, 5.499, 5.498, 5.498], [True, False, False, False]),
+            ([5.500] * 4, [False] * 4),
+        ):
+            with self.subTest(values=values):
+                steps = CONVERGENCE["STEPS_NS"]
+                rows = [{"case": "s8_release_free", "step_ns": dt, "row": {"release_peak_v": v}}
+                        for dt, v in zip(steps, values)]
+                result = CONVERGENCE["verdicts"](rows)["s8_release_free"]
+                self.assertEqual([result["peaks"][str(s)]["exceeds_limit"] for s in steps], above)
+                self.assertEqual(result["delta_within_half_margin"], len(set(values)) == 1)
+                self.assertTrue(result["pairs"][-1]["within_half_margin"])
+                self.assertNotIn("exceedance_is_solver_artifact", result)
+
+    def test_regrade_preserves_the_fleet_record_and_its_inputs(self):
+        records = ACTIVE / "records"
+        source = (records / "convergence.json").read_bytes()
+        grade = json.loads((records / "convergence-grade.json").read_bytes())
+        rows = json.loads(source)["records"]
+        self.assertEqual(grade["source_sha256"], hashlib.sha256(source).hexdigest())
+        self.assertEqual(grade["summary"], CONVERGENCE["verdicts"](rows))
+        for unit, row in zip(CONVERGENCE["plan"](), rows, strict=True):
+            self.assertEqual(unit["id"], row["id"])
+            self.assertEqual(hashlib.sha256(unit["text"].encode()).hexdigest(), row["deck_sha256"])
+            log = gzip.decompress((records / "convergence-logs" / (unit["id"] + ".log.gz")).read_bytes())
+            self.assertEqual(hashlib.sha256(log).hexdigest(), row["log_sha256"])
+
+    def test_voltage_tolerance_control_replays_at_the_same_hotspot(self):
+        records = ACTIVE / "records"
+        control = json.loads((records / "thin-ds-voltage-tolerance.json").read_bytes())
+        unit = next(u for u in CONVERGENCE["plan"]() if u["id"] == control["base_unit"])
+        self.assertEqual(hashlib.sha256(unit["text"].encode()).hexdigest(), control["base_deck_sha256"])
+        options = ".options method=gear maxord=2"
+        self.assertEqual(unit["text"].count(options), 1)
+        self.assertEqual(control["options_line"], options + " reltol=1e-6 vntol=1e-8")
+        tight = unit["text"].replace(options, control["options_line"])
+        self.assertEqual(hashlib.sha256(tight.encode()).hexdigest(), control["deck_sha256"])
+        log = gzip.decompress((records / "thin-ds-voltage-tolerance.log.gz").read_bytes())
+        self.assertEqual(hashlib.sha256(log).hexdigest(), control["log_sha256"])
+        row = unit["parse"](records, log.decode())
+        peak, where = CONVERGENCE["peak"](unit["case"], row)
+        self.assertEqual(control["measurements"],
+                         {"end_time": row["measurements"]["end_time"], "thin_ds_v": peak, "instance": where})
+        self.assertIn(f"{peak:.8f} V", (ACTIVE.parents[1] / "spec/0001-target-spec.md").read_text())
+
+    def test_collection_failure_retry_and_changed_evidence(self):
+        planned = CONVERGENCE["plan"]()[:4]  # real thin_gd decks and parsers
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "run"
+            run.mkdir()
+            records = Path(tmp) / "records"
+            units = []
+            for deck in planned:
+                name = deck["id"]
+                archived = ACTIVE / f"records/convergence-logs/{name}.log.gz"
+                (run / name).write_bytes(gzip.decompress(archived.read_bytes()))
+                units.append({"id": name, "status": "pass", "engine_version": 47,
+                              "stdout": name, "stderr": "stderr", "outputs": []})
+            (run / "stderr").touch()
+            report = {"mode": "decks", "units": units}
+
+            def collect():
+                (run / "report.json").write_text(json.dumps(report))
+                return CONVERGENCE["collect"](run)
+
+            def snapshot():
+                return {p.relative_to(records): p.read_bytes() for p in records.rglob("*") if p.is_file()}
+
+            with patch.dict(CONVERGENCE["collect"].__globals__,
+                            RECORDS=records, plan=lambda: planned):
+                first = collect()
+                before = snapshot()
+                times = {p: (records / p).stat().st_mtime_ns for p in before}
+                self.assertEqual(first, collect())
+                self.assertEqual({p: (records / p).stat().st_mtime_ns for p in before}, times)
+                with (run / units[0]["stdout"]).open("ab") as handle:
+                    handle.write(b"\n")
+                units[1]["status"] = "fail"
+                with self.assertRaisesRegex(SystemExit, units[1]["id"]):
+                    collect()
+                self.assertEqual(snapshot(), before)
+
+                units[1]["status"] = "pass"
+                second = collect()
+                self.assertNotEqual(first, second)
+                for path, data in before.items():
+                    self.assertEqual((records / path).read_bytes(), data)
+                for record in (first, second):
+                    for row in json.loads(record.read_text())["records"]:
+                        log = record.parent / "logs" / (row["id"] + ".log.gz")
+                        self.assertEqual(hashlib.sha256(gzip.decompress(log.read_bytes())).hexdigest(),
+                                         row["log_sha256"])

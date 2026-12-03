@@ -1,0 +1,23 @@
+{
+  "base_unit": "s6-thin_ds-0.1ns",
+  "base_deck_sha256": "b5033ad6ee94ebfeaae8083aeffe6e1d399daff8323f3ceb457c9671d18b997b",
+  "options_line": ".options method=gear maxord=2 reltol=1e-6 vntol=1e-8",
+  "point": "ss/ff/ss/ss/125C/3.63V",
+  "step_ns": 0.1,
+  "deck_sha256": "88796e963bf6e2db45586fbbe827db9a3dbd0d053a2ab09c6187f45018d46c43",
+  "log_sha256": "f5ce0d8ef7194091fcbb98f68c497486f25e6a75454c485afb6bf05ee89b7002",
+  "engine": "ngspice-47",
+  "pdk_variant": "gf180mcuD",
+  "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+  },
+  "measurements": {
+    "end_time": 2.4e-05,
+    "thin_ds_v": 3.630139727,
+    "instance": "xsh.xerr.xp2.xt"
+  }
+}

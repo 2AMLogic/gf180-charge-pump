@@ -20,18 +20,18 @@ Every output-voltage row states its load current and corner.
 | # | Parameter | Proposed target | Load / corner | Basis |
 |---|---|---|---|---|
 | S1 | Input supply | 2.97-3.63 V (3.3 V ±10%) | all | README draft |
-| S2 | Output voltage | 4.5-5.5 V | I_load = 10 mA, all 135 MOS × MIM × temperature × supply cases in S9 | inherited A1; upper bound also set by §4 |
+| S2 | Output voltage | 4.5-5.5 V | I_load = 10 mA, all 135 MOS × MIM × junction temperature × supply cases in S9 | inherited A1; upper bound also set by §4 |
 | S3 | Load current | ≥ 10 mA, continuous for ≥ 10 µs | at S2 voltage, worst corner. Qualify the 1, 10 and 100 µs host pulses under S2 and S6, including both edges and S8 on release | inherited A2/A3 |
 | S4 | Enable to output in spec | ≤ 10 µs | discharged reservoir, stable S1 input, EN rising, load initially zero, worst corner | measure time to entering [4.5, 5.5] V and staying in band until load application; test the subsequent 0 → 10 mA step separately |
 | S5 | Output ripple | ≤ 100 mV p-p | I_load = 10 mA, worst corner | README draft; sets output capacitance (§3) |
-| S6 | Device stress | Instantaneous magnitudes of MOS gate (V_gs, V_gd, V_gb), drain-source (V_ds) and reverse body-junction (V_db,rev, V_sb,rev) must not exceed 3.63 V on `*_03v3` devices and 6.0 V on `*_06v0` devices; a device held at exactly its rated rail passes, and no tolerance is added above it. The same reverse limits apply to N-well/P-substrate junctions of the corresponding voltage class. Forward diffusion/body and N-well/P-substrate bias must not exceed 0.30 V on either class. MIM plate differential (V_top − V_bot, magnitude) must not exceed 6.0 V on `cap_mim_2f0`. PNP reverse emitter-base V_eb,rev must not exceed 3.63 V | all 135 S9 cases and all transient regimes (startup, switching, idle, load step, 1 ns release, disable); halved-step convergence required within 50 mV of any limit ([record](../sim/active-regulation/records/convergence.json)) | §4 |
+| S6 | Device stress | Instantaneous magnitudes of MOS gate (V_gs, V_gd, V_gb), drain-source (V_ds) and reverse body-junction (V_db,rev, V_sb,rev) must not exceed 3.63 V on `*_03v3` devices and 6.0 V on `*_06v0` devices; a device held at exactly its rated rail passes, and no tolerance is added above it. The same reverse limits apply to N-well/P-substrate junctions of the corresponding voltage class. Forward diffusion/body and N-well/P-substrate bias must not exceed 0.30 V on either class. MIM plate differential (V_top − V_bot, magnitude) must not exceed 6.0 V on `cap_mim_2f0`. PNP reverse emitter-base V_eb,rev must not exceed 3.63 V | all 135 S9 cases and all transient regimes (startup, switching, idle, load step, 1 ns release, disable); halved-step convergence required within 50 mV of any limit ([measurements](../sim/active-regulation/records/convergence.json), [assessment](../sim/active-regulation/records/convergence-grade.json)) | §4 |
 | S7 | Core area (footprint including all capacitors) | **OPEN, not ratified** (README draft 0.25 mm² stands as a draft only) | n/a | The number comes from the minimum demo-size variant defined in #86. Moving pump or reservoir capacitance off-die is an allowed route to minimum area and is evaluated in #86. Evidence against the open row: the measured unwired 246-PCell M4/M5 MIM coupon occupies 0.442420 mm² (0.386868 mm² active plates at 42.4 µm DRC pitch, §5), so the 0.25 mm² draft is infeasible with all capacitance on-die (§3.1) |
 | S8 | No-load behaviour | output ≤ 5.5 V with EN high and no load | all 135 S9 cases; start-up, enabled idle, and 10 mA → 0 load release (1 ns edge, matching host pulse gating, as well as slower ramps) | §4; an unloaded doubler reaches 2·VDD = 7.26 V |
-| S9 | Verification corners | TT/FF/SS/FS/SF MOS × typical/slow/fast MIM density × −40/25/125 °C × 2.97/3.30/3.63 V (135 combinations) | Apply to S2–S6, S8, S10 and S11. Check every input voltage and temperature for no-load and release overshoot. Retain worse results from the independent passive controls below. | §3.1 sizing uses minimum MIM density. |
+| S9 | Verification corners | TT/FF/SS/FS/SF MOS × typical/slow/fast MIM density × junction temperature −40/25/125 °C × 2.97/3.30/3.63 V (135 combinations) | Apply to S2–S6, S8, S10 and S11. Check every input voltage and temperature for no-load and release overshoot. Retain worse results from the independent passive controls below. | §3.1 sizing uses minimum MIM density. |
 | S10 | Conversion efficiency | **reported** (not gated); this block supplies a short OTP program pulse and is not rated as a continuous converter | I_load = 10 mA settled 10 µs pulse, all 135 S9 cases (report nominal TT/typical/25 °C/3.30 V and worst-case corners) | operator direction; `η = mean(VOUT · I_load) / mean(−VIN · I(VIN))` over the settled pulse (§5) |
-| S11 | Idle supply current | **reported** (not gated); this block supplies a short OTP program pulse and is not rated as a continuous converter | I_load = 0, settled with EN high (enabled idle) and separately with EN low (disabled standby), all 135 S9 cases (report nominal and worst-case corners) | operator direction; time-averaged input supply current in both EN states (§5) |
+| S11 | Idle supply current | **reported** (not gated). The macro supplies short OTP pulses and has no continuous-converter rating. The host controls enabled-idle duration independently of pulse width. | I_load = 0, settled with EN high (enabled idle) and separately with EN low (disabled standby), all 135 S9 cases (report nominal and worst-case corners) | operator direction; time-averaged input supply current in both EN states (§5) |
 
-Use the pinned GF180D MIM model section for each density point. For the baseline MOS rows track resistor and bipolar sections with slow/fast MOS and use their typical sections for TT/FS/SF. Independently cross the supported resistor and bipolar extremes at the regulating and startup limits, retaining any worse result. Document device-model correlations.
+Use the pinned GF180D MIM model section for each density point. For the baseline MOS rows track resistor and bipolar sections with slow/fast MOS and use their typical sections for TT/FS/SF. Independently cross the supported resistor and bipolar extremes at the regulating and startup limits, retaining any worse result. The passive-cross control in §5 sets the lowest measured baseline output outside the 135-case grid. Independent resistor/BJT coverage at the selected design’s limits remains open.
 
 Stretch rows (programmable 4.0-5.5 V, ≥ 20 mA, ≤ 2 µs enable, ≤ 25 mV ripple,
 ≤ 0.10 mm²) are **not proposed for ratification here**. §3 shows ≥ 20 mA and
@@ -196,39 +196,35 @@ Source of the figures: the candidate topology and its 100 nC / ~65 nF /
 `cap_mim_2f0` / ~6.7 V figures are from the 2026-11-25 comment on issue #1
 (community suggestion, wafer.space Discord). The arithmetic below is re-derived.
 
-An inverter drives the bottom plate of a cap; a diode from VDD feeds the top
-plate; the top reaches about 2·VDD − V_d, and the stored charge is dumped into
-the load. Charge delivered is Q = I · t, droop ΔV = Q / C. With the inherited
-10 mA and an allowed 1.5 V droop:
+An inverter drives the bottom plate and a diode charges the top plate from VDD.
+For a reservoir supplying the entire 10 mA pulse, `Q = I × t` and
+`C ≥ Q / ΔV`. The community experiment assumes 1.5 V of droop. A direct
+reservoir starting at the S8 ceiling of 5.5 V can lose only 1.0 V before it
+reaches the S2 floor of 4.5 V. Both columns give ideal lower bounds at
+1.791 fF/µm² minimum MIM density, before ripple, switch losses or routing.
 
-| Pulse | Q | C = Q / 1.5 V | Area at 1.79 fF/µm² |
-|---|---|---|---|
-| 10 µs (inherited A3) | 100 nC | 66.7 nF | 37 mm² |
-| 1 µs | 10 nC | 6.67 nF | 3.7 mm² |
-| 100 ns | 1 nC | 0.67 nF | 0.37 mm² |
+| Pulse at 10 mA | Charge | Experiment, 1.5 V droop (C / plate area) | S8 to S2, 1.0 V droop (C / plate area) |
+|---|---:|---:|---:|
+| 100 ns (exploratory) | 1 nC | 0.667 nF / 0.372 mm² | 1 nF / 0.558 mm² |
+| 1 µs (host minimum) | 10 nC | 6.67 nF / 3.72 mm² | 10 nF / 5.58 mm² |
+| 10 µs (host nominal) | 100 nC | 66.7 nF / 37.2 mm² | 100 nF / 55.8 mm² |
+| 100 µs (host maximum) | 1000 nC | 667 nF / 372 mm² | 1000 nF / 558 mm² |
 
-Reading:
-- At the inherited 10 µs it is two orders of magnitude over S7. It cannot meet
-  S3 as written, so it is **not a replacement for S3**.
-- It is viable only if the fuse blows on a short, high-current pulse, and that
-  duration is unsourced. At 100 ns the area (0.37 mm²) is comparable to the
-  continuous pump and, with the same overhead, still exceeds 0.25 mm².
-- Value as an experiment: stepped reservoir sizes bound the actual blow energy,
-  which would replace A2/A3 in gf180-efuse-otp with a measurement. That is
-  that repo's change.
-- It is proposed, at most, as a separate stretch row once a blow-energy figure
-  exists. It is not ratified here.
+At 10 µs, the in-band plates alone occupy about 223 times the README’s
+0.25 mm² draft footprint. S7 is open. Even the exploratory 100 ns pulse
+would need 0.558 mm² of on-die plates in band. Stepped reservoir sizes
+could measure the fuse’s blow energy. A change to the host current or pulse
+assumptions would require a host decision record before sizing to that result.
 
 ## 4. Device ceiling and stress arguments
 
 For each 3.3 V (`*_03v3`) or 6 V (`*_06v0`) MOS instance, record the
 simultaneous instantaneous terminal voltages throughout startup, switching,
 enabled idle, applied load, 1 ns load release and disable across all 135 S9
-cases. Because the public GF180MCU PDK and design manual (§§14.1.2–14.1.4)
-publish DC gate-oxide ceilings and operating supply ranges rather than
-hot-carrier lifetime tables, reverse-junction breakdown tables or substrate
-injection-current limits, S6 grades every stress mechanism by explicit,
-falsifiable instantaneous terminal-voltage bounds:
+cases. The public GF180MCU design manual (§§14.1.2–14.1.4) gives DC gate-oxide
+ceilings and operating supply ranges. The diode models also specify avalanche
+parameters. S6 uses the following instantaneous voltage limits. Hot-carrier
+lifetime and allowable substrate injection current remain unverified.
 
 - **Gate-oxide dielectric (`|Vgs|`, `|Vgd|`, `|Vgb|`):** `≤ 3.63 V` for
   `*_03v3` (thin oxide) and `≤ 6.0 V` for `*_06v0` (6 V thick-oxide option),
@@ -239,11 +235,11 @@ falsifiable instantaneous terminal-voltage bounds:
   for `*_06v0` (where `V_rev = V_diff − V_body` for NMOS and
   `V_body − V_diff` for PMOS when positive). These project bounds match each
   class's maximum operating supply envelope (`3.3 V + 10%` and `6.0 V`;
-  `diode_nd2ps_03v3`/`_06v0` and `diode_pd2nw_03v3`/`_06v0` carry the same
-  class designations in `sm141064.ngspice`). Because this block supplies a
-  short OTP program pulse rather than continuous DC conversion and the open PDK
-  provides no HCI model, drain stress is graded directly against this `|Vds|`
-  bound.
+  see the model pin in §3.0). The diffusion/body diodes `diode_nd2ps_03v3` and
+  `diode_pd2nw_03v3` specify avalanche `bv` of 11 V and 10.5 V respectively.
+  The 3.63 V project ceiling is roughly one third of those model parameters.
+  The open PDK provides no HCI lifetime model. S6 grades instantaneous
+  drain stress against the stated `|Vds|` bound.
 - **Forward source/drain-to-body junction (`V_db,fwd`, `V_sb,fwd`):**
   **`≤ 0.30 V`** instantaneous across both `*_03v3` and `*_06v0` (where
   `V_fwd = V_body − V_diff` for NMOS and `V_diff − V_body` for PMOS when
@@ -335,7 +331,12 @@ follow-on record with simulated evidence.
 
 ### Candidate measurements and remaining acceptance tests
 
-The table describes the active-regulation baseline. The selected design changes the shunt divider and amplifier supply and adds PGOOD. Its five sentinel simulations keep the 1 ns release at or below 5.363 V and thin MOS terminal stress below 3.197 V. Pump forward body bias still fails S6 at all five, and PGOOD drops under load at the lowest-output sentinel. Full-grid extracted qualification remains open. A separate EN-low bias-cut variant has 135-corner standby measurements and its own S6 failures. [Selected schematic and sentinel evidence](../design/topology-selection.md) · [Standby proposal and evidence](0002-en-low-standby.md)
+The five-sentinel topology comparison and the standby campaign measure different circuits from the **active-regulation baseline** in the table below.
+
+- **Selected schematic.** The fixed-divider, regulated-amplifier design with PGOOD uses 56 + 56 flying and 109 reservoir MIM units. Its five shunt-enabled sentinels cover a discharged start, 10 µs at 10 mA and a 1 ns release. Across those five, the loaded minimum is 4.61908 V at low line, worst settled ripple is 33.72 mV at high line/cold, and release peaks at 5.36289 V at SS/slow MIM/slow R/slow BJT, 25 °C and 2.97 V. All five fail S6 on forward drain/body bias in both pump NMOS and both pump PMOS devices. The largest excursion is 0.97568 V on `xn2` at FF/fast MIM/fast R/fast BJT, −40 °C and 3.63 V, against the 0.30 V limit. The low-line PGOOD failure is detailed in §6. At nominal the selected schematic draws 44.172 mA with EN high at zero load and 0.608 mA with EN low. The five-sentinel efficiency figures cover only the final 2 µs of the 10 µs hold. [Selected schematic, stimuli and raw-log replay](../design/topology-selection.md)
+- **EN-low bias-cut variant.** Record 0002 measures discharged wake-up across 135 corners with the reference switched off during standby. Worst S4 time is 9.4 µs at SS/slow MIM/slow R/slow BJT, −40 °C and 2.97 V. The baseline’s three S4 pilots start with the reference already biased. S4 applies from EN with a discharged reservoir and stable VIN in either architecture. The bias-cut variant has its own S6 failures and proposed 2 µA standby limit. Integration into the selected netlist and the gated standby decision remain open. [Standby record](0002-en-low-standby.md) · [Standby requirement](https://github.com/2AMLogic/gf180-charge-pump/issues/144) · [Integration](https://github.com/2AMLogic/gf180-charge-pump/issues/152)
+
+Qualification of the **selected schematic** still requires a switching or body-bias repair and signed terminal and well checks through disable. The required S9 campaign includes passive extremes, discharged startup, 1/10/100 µs pulses, both edge extrema, 1 ns release and near-limit refinements. It must measure full-pulse input/output energy and settled input current in both EN states on the same netlist. Seeded mismatch and extracted qualification are separate outstanding checks. [Deterministic qualification](https://github.com/2AMLogic/gf180-charge-pump/issues/57) · [Joint yield](https://github.com/2AMLogic/gf180-charge-pump/issues/58) · [Extracted verification](https://github.com/2AMLogic/gf180-charge-pump/issues/59)
 
 All 135 deterministic S9 combinations ship in this revision as 65 primary traces in [`pvt.json`](../sim/active-regulation/records/pvt.json) and 70 remaining MIM-density cross traces in [`mim-cross.json`](../sim/active-regulation/records/mim-cross.json), simulated in ngspice 46 across five MOS process sections, three MIM density sections, three temperatures and `2.97/3.30/3.63 V` (`0.2 ns` maximum step). Slow and fast MOS track their resistor and BJT corners in the 135-case grid, and TT/FS/SF use typical passives; separate passive-cross, supply-ramp and timestep controls are in [`controls.json`](../sim/active-regulation/records/controls.json) and [`isolation.json`](../sim/active-regulation/records/isolation.json). Six EN-rising runs (three discharged-reservoir and three unforced, followed by a `1 µs`, `10 mA` load pulse with `1 ns` edges) are in [`cold-start.json`](../sim/active-regulation/records/cold-start.json) ([`cold_start.py`](../sim/active-regulation/cold_start.py)), and three corners × three `1/10/100 µs` pulses (`1 ns` edges) are in [`host-pulses.json`](../sim/active-regulation/records/host-pulses.json) ([`host_pulses.py`](../sim/active-regulation/host_pulses.py)). The intact baseline decks use 108 distinct terminal pairs from `candidate.spice` and `regulators.spice`. Isolation controls that remove devices have fewer pairs.
 
@@ -344,12 +345,18 @@ All 135 deterministic S9 combinations ship in this revision as 65 primary traces
 | S2/S3/S5 | **`4.62248–5.10574 V`** across the full 10 mA hold over all 135 cases (`4.69170–5.10574 V` on the initial 65 in `pvt.json`). Worst individual hold ripple is **`40.19 mV`** across the 135 cases (`ss/ff/ss/ss/125C/2.97V`; `36.57 mV` on the initial 65; §3.1's `I/(2·f·C_out)` is an open-loop sizing upper bound while the shunt loop reduces settled ripple ~3×). An intact-loop passive-cross control (`ss` MOS, `ff` MIM/resistor/BJT, `125 °C`, `2.97 V`) lowers the loaded minimum to **`4.61299 V`** (`132.7 Ω` effective drop, leaving `11.3 Ω` to the `4.5 V` floor before layout extraction). |
 | S4 | In the three discharged-reservoir pilot corners of [`cold-start.json`](../sim/active-regulation/records/cold-start.json) (with stable VIN so the bandgap starts settled at `1.208–1.234 V`), `VOUT` enters `[4.5, 5.5] V` within **`0.12164–0.18607 µs`** of the EN midpoint and stays in band for `20.813–20.877 µs` at zero load before the `10 mA` step. Full 135-corner discharged startup, cold VIN+EN power-on and PGOOD remain open. |
 | Clock sizing | Across all 135 cases the slower of the two phases at 10 mA load spans **`122.83–343.83 MHz`**, computed from 20 elapsed periods at full load. |
-| S6 | **Baseline FAILS S6** on the following MOS limits: (1) on `6 V` NMOS switches `xn1.xm`/`xn2.xm`, forward drain-to-body bias reaches **`0.75006–0.97838 V`** (`> 0.30 V`) in **all 135 of 135** cases when flying nodes dip below ground; (2) on `3.3 V` error-amplifier devices in `regshunt`, `\|Vds\|` reaches **`3.63013 V`** and `V_db,rev` reaches **`3.64875 V`** (`> 3.63 V`) in **45 of 135** cases (every `3.63 V` input case; `35 of 65` in `pvt.json`). Thick-oxide `\|Vgb\|`/`V_db,rev` reach **`5.75772 V`** (`≤ 6.0 V`), and thin-oxide `\|Vgd\|` reaches **`3.61669 V`** (`3.61671 V` converged at `0.025 ns`, `≤ 3.63 V`). |
-| S8 | **Candidate FAILS S8 on the 1 ns load release.** On the 135-case PVT deck's `100 ns` load release, `VOUT` (and reservoir MIM `xco`) peaks at **`5.44194 V`** (`ss/ss/ss/ss/25C/2.97V`). On the **`1 ns` `10 mA → 0` release** in [`cold-start.json`](../sim/active-regulation/records/cold-start.json), `VOUT` peaks at **`5.50468 V`** (discharged start) and **`5.50471 V`** (unforced start) at `ss/ss/ss/ss/25C/2.97V` (~39 ns after load reaches zero; persistent under `0.1 ns` / `0.05 ns` / `0.025 ns` refinement at `5.50480 V` / `5.50461 V` / `5.50469 V` discharged and `5.50478 V` / `5.50467 V` / `5.50469 V` unforced, per [`convergence.json`](../sim/active-regulation/records/convergence.json)), exceeding `5.5 V` by `4.7 mV` (`0.495 V` below the `6.0 V` MIM rating). Re-centering the shunt setpoint/high-frequency conductance is open topology work, not a relaxation of S8. |
+| S6 | **Baseline FAILS S6** on the following MOS limits: (1) on `6 V` NMOS switches `xn1.xm`/`xn2.xm`, forward drain-to-body bias reaches **`0.75006–0.97838 V`** (`> 0.30 V`) in **all 135 of 135** cases when flying nodes dip below ground; (2) on `3.3 V` error-amplifier devices in `regshunt`, `\|Vds\|` reaches **`3.63013 V`** and reverse drain/body bias peaks at **`3.64875 V`**. The grid reports both above 3.63 V in **45 of 135** cases. See the numerical resolution of these readings below. Thick-oxide `\|Vgb\|`/`V_db,rev` reach **`5.75772 V`** (`≤ 6.0 V`), and thin-oxide `\|Vgd\|` reaches **`3.61669 V`** (`3.61671 V` converged at `0.025 ns`, `≤ 3.63 V`). |
+| S8 | **Candidate FAILS S8 on the 1 ns load release.** On the 135-case PVT deck's `100 ns` load release, `VOUT` (and reservoir MIM `xco`) peaks at **`5.44194 V`** (`ss/ss/ss/ss/25C/2.97V`). On the **`1 ns` `10 mA → 0` release** in [`cold-start.json`](../sim/active-regulation/records/cold-start.json), `VOUT` peaks at **`5.50468 V`** (discharged start) and **`5.50471 V`** (unforced start) at `ss/ss/ss/ss/25C/2.97V` (~39 ns after load reaches zero; persistent under `0.1 ns` / `0.05 ns` / `0.025 ns` refinement at `5.50480 V` / `5.50461 V` / `5.50469 V` discharged and `5.50478 V` / `5.50467 V` / `5.50469 V` unforced, per [`convergence.json`](../sim/active-regulation/records/convergence.json)), exceeding `5.5 V` by `4.7 mV` (`0.495 V` below the `6.0 V` MIM rating). These are pilot excursions. Cold-start and host-pulse runs together exercise 1 ns releases at five distinct baseline corners. The isolation control named `one_ns_load` applies load in 1 ns and releases it in 100 ns. The worst 1 ns release and corresponding MIM headroom over all 135 remain unknown. |
 | S7 | The 246-PCell M4/M5 MIM coupon (`241` of `40 µm`, `1` of `26 µm`, `1` of `20 µm`, `3` of `8 µm`; `0.386868 mm²` active plates at `42.4 µm` DRC pitch in 19 columns) measures **`804.4 × 550.0 µm = 0.442420 mm²`** unwired. Native MIM-B DRC passes all 12 rule categories with zero violations, while full native DRC finds five expected density markers (`DCF.1b`, `M1.4`, `M2.4`, `M3.4`, `PL.8`) on the bare array. S7 is open, so this is a measurement and not margin inside a bound. Against the withdrawn 0.50 mm² figure only **`0.057580 mm²`** (`11.5%`) would have remained unstacked for switches, regulators, wells, guard rings, power delivery, fill and routing. [Coupon GDS](../sim/active-regulation/records/capacitors.gds) · [DRC receipts](../sim/active-regulation/records/coupon-drc.json) · [Layout economy](../sim/active-regulation/records/coupon-economy.json) |
-| S10 / S11 (reported efficiency and idle current) | Short OTP program-pulse supply (not rated as a continuous converter; reported, not gated). Across all 135 cases at `10 mA` settled load, `VOUT` extrema bracket power efficiency at **`19.36–19.47%`** worst (`ff/ss/ff/ff/-40C/3.63V`, `68.979 mA` `I_VDD`), **`34.96–35.16%`** nominal (`TT/typical/25 °C/3.30 V`, `43.224 mA` `I_VDD`), and **`59.44–59.75%`** highest (`ss/ss/ss/ss/25C/2.97V`, `28.291 mA` `I_VDD`; integrated `10 µs` pulse efficiencies in [`host-pulses.json`](../sim/active-regulation/records/host-pulses.json) are `19.43%`, `35.08%`, and `58.71%`). Loaded average `I_VDD` spans **`27.052–68.979 mA`**. At **enabled idle (`EN` high, `I_load = 0`)**, settled `I_VDD` spans **`20.521–68.940 mA`** (`60.95–250.25 mW`, nominal **`43.150 mA`** / `142.40 mW`), including up to `131.535 mW` in the shunt. **Disabled standby (`EN` low, `I_load = 0`)** is not yet implemented or measured on the candidate (`EN` currently gates only the ring oscillator while `regulators.spice` remains biased from `VIN`). |
+| S10 / S11 (reported efficiency and idle current) | Across all 135 baseline cases at `10 mA` settled load, `VOUT` extrema bracket power efficiency at **`19.36–19.47%`** worst (`ff/ss/ff/ff/-40C/3.63V`, `68.979 mA` `I_VDD`), **`34.96–35.16%`** nominal (`TT/typical/25 °C/3.30 V`, `43.224 mA` `I_VDD`), and **`59.44–59.75%`** highest (`ss/ss/ss/ss/25C/2.97V`, `28.291 mA` `I_VDD`; integrated `10 µs` pulse efficiencies in [`host-pulses.json`](../sim/active-regulation/records/host-pulses.json) are `19.43%`, `35.08%`, and `58.71%`). Loaded average `I_VDD` spans **`27.052–68.979 mA`**. At **enabled idle (`EN` high, `I_load = 0`)**, settled `I_VDD` spans **`20.521–68.940 mA`** (`60.95–250.25 mW`, nominal **`43.150 mA`** / `142.40 mW`), including up to `131.535 mW` in the shunt. With **EN low at zero load**, the baseline stops the ring while the regulators remain biased. Its 135-case grid supplies no settled EN-low current. See the selected schematic and bias-cut measurements above. |
 
-Measure host supply power for S10 as the time average of `−VIN × I(VIN source)` and useful output power as the time average of `VOUT × Iload` over the settled 10 mA pulse. For S11, report settled input supply current in both `EN` high (`I_load = 0`) and `EN` low (`I_load = 0`) states alongside startup peak current, average on-load current, enabled idle power and reverse leakage with VOUT precharged. Both S10 and S11 are reported, non-gated rows because the macro operates on intermittent microsecond OTP program pulses rather than continuous conversion; any numerical efficiency floor or idle-current cap requires a separate host supply/thermal decision record.
+Measure host supply power for S10 as the time average of `−VIN × I(VIN source)` and useful output power as the time average of `VOUT × Iload` over the settled 10 mA pulse. For S11, report settled input supply current in both `EN` high (`I_load = 0`) and `EN` low (`I_load = 0`) states alongside startup peak current, average on-load current, enabled idle power and reverse leakage with VOUT precharged. The operator designated S10 and S11 as reporting requirements. The short program pulse sets the S10 integration interval. Enabled-idle dwell, repetition rate and permitted average power require a host allocation.
+
+At 10 mA, mean input power times the 1/10/100 µs flat-top duration gives baseline input energies of 0.143/1.427/14.264 µJ at nominal, 0.080/0.803/8.034 µJ at SS/slow MIM/slow R/slow BJT, 125 °C, 2.97 V and 0.251/2.504/25.040 µJ at FF/slow MIM/fast R/fast BJT, −40 °C, 3.63 V. A host event also costs the input energy during wake-up, both edges, release and shutdown, plus settled idle power times enabled dwell. Each extra microsecond at enabled idle costs 0.142 µJ nominal and up to 0.250 µJ on the baseline grid. [Pulse power measurements and integration windows](../sim/active-regulation/host_pulses.py) · [Pulse records](../sim/active-regulation/records/host-pulses.json)
+
+On the **selected schematic** at TT/typical MIM/R/BJT, 25 °C and 3.30 V, the 10 µs, 10 mA flat top takes **1.45995 µJ** from VDD and delivers **0.49522 µJ** to the load (33.92%). From the start of EN assertion through 24 µs the source supplies **3.49340 µJ**. Of this, 1.45069 µJ covers wake-up and enabled dwell before load, 1.46023 µJ covers the pulse including its two 1 ns edges, and 0.58248 µJ covers the following 3.998 µs at zero load with EN high. EN stays high at the end of this bench. A host budget still needs shutdown energy, qualified corner extrema and the permitted dwell and duty. To replay this pilot with the pinned PDK, render `sim/topology-compare/pulse_energy.py` into a deck beside `design/charge_pump.spice` and run ngspice 47 in that directory with `PDK_ROOT` set. [Energy probe](../sim/topology-compare/pulse_energy.py) · [Measurements and input hashes](../sim/topology-compare/records/nominal-pulse-energy.json) · [Raw log](../sim/topology-compare/records/nominal-pulse-energy.log.gz)
+
+S9 specifies **junction temperature** (`.temp`). S6’s forward-bias screen assumes the junction stays at or below 125 °C. The baseline draws up to 177.61 mW at enabled idle at 125 °C (FF/fast MIM/fast R/fast BJT, 3.63 V) and 250.25 mW at the cold power extreme. The simulations prescribe device temperature. Host ambient, package thermal impedance, dwell and repetition rate must leave room for self-heating within that ceiling. Thermal signoff of S6/S9 remains open.
 
 For **Area-Eff**, audit the final routed core with pinned `klt economy`. Use the S7 area that #86 sets once it exists (S7 is open) and require bbox tightness 1.0. Report each dead margin, the largest empty regions and utilization. Identify the guard, matching, isolation and routing function of any proposed reserved space. The analog core needs a layout-derived utilization floor. On the capacitor-only GDS, utilization is 92.79% with zero edge margins, bbox tightness 1.0 and a largest connected empty region of 31,893.76 µm². Each MIM and its shielding and routing consume upper-metal area. Any increase in reservoir area to limit S8 transients also consumes S7 headroom. [MIM placement](../sim/active-regulation/records/capacitors.gds) · [Native MIM-B and full-deck coupon DRC](../sim/active-regulation/records/coupon-drc.json) · [KLT layout economy](../sim/active-regulation/records/coupon-economy.json)
 
@@ -368,7 +375,8 @@ These are peak magnitudes in volts from simultaneous waveforms over all 135 comp
 
 Ninety of the 135 baseline cases (`50 of 65` in `pvt.json`) exceed `3.3 V` on at least one `3.3 V` MOS terminal pair. Against S6's `3.63 V` thin-oxide bounds:
 - **Thin gate pairs (`|Vgs|`, `|Vgd|`, `|Vgb| ≤ 3.63 V`):** all 135 cases stay below `3.63 V`. Peak `|Vgd|` reaches `3.61669 V` at the `0.2 ns` grid step (`13.31 mV` below `3.63 V`), and halved-step refinement across `0.2`, `0.1`, `0.05` and `0.025 ns` on the worst hotspots (`sf/ff/125C/3.63V`, `sf/ss/125C/3.63V`, `ss/ff/ss/ss/125C/3.63V`) converges to **`3.61671 V`** (`ΔGD ≤ 3.12 µV` from `0.05` to `0.025 ns`, `13.29 mV` below `3.63 V`).
-- **Thin drain and reverse drain-body (`|Vds|`, `V_db,rev ≤ 3.63 V`):** in **45 of 135** baseline cases (`35 of 65` in `pvt.json`, i.e. every `3.63 V` input case) both `DS` (`3.63013 V` max on `xsh.xerr.xp2.xt`) and reverse `DB` (`3.64875 V` max on `xsh.xerr.xn1.xt`) exceed `3.63 V` (`3.64883 V` at `0.025 ns`), **failing S6**. Thin forward `DB` stays at `0.16552 V` (`≤ 0.30 V`).
+- **Thin drain and reverse drain-body (`|Vds|`, `V_db,rev ≤ 3.63 V`):** in **45 of 135** baseline cases (`35 of 65` in `pvt.json`, i.e. every `3.63 V` input case) both `DS` (`3.63013 V` max on `xsh.xerr.xp2.xt`) and reverse `DB` (`3.64875 V` max on `xsh.xerr.xn1.xt`) exceed `3.63 V` (`3.64883 V` at `0.025 ns`), at the simulator’s default voltage tolerances. The DS excess spans only 0.066–0.134 mV. The largest reverse DB excess is 18.75 mV, but some DB excesses are also below 0.14 mV. All 45 are reported crossings at the grid settings. At the SS/fast MIM/slow R/slow BJT, 125 °C, 3.63 V DS hotspot, the same 24 µs deck at 0.1 ns gives **3.63013973 V** with `reltol=1e-6 vntol=1e-8` (original 3.63012960 V). This peak still exceeds the 3.63 V limit. The other high-line cases still need a voltage-tolerance sweep. To replay, render the convergence decks, append those tolerances to the existing `.options` line in `s6-thin_ds-0.1ns.cir`, and run ngspice 47 with the pinned PDK. The independent forward-body failures below establish the baseline S6 failure. Thin forward `DB` stays at `0.16552 V` (`≤ 0.30 V`). [Voltage-tolerance control](../sim/active-regulation/records/thin-ds-voltage-tolerance.json) · [Raw log](../sim/active-regulation/records/thin-ds-voltage-tolerance.log.gz)
+- **Convergence replay.** Run `python3 sim/active-regulation/convergence.py grade sim/active-regulation/records/convergence.json` from the repository root for per-step limit comparisons and each adjacent step’s change relative to half the distance to the limit. All three refinements exceed the bound for thin DS, reverse DB and both S8 pilots. All four thin GD measurements lie below it. The new assessment supersedes the historical record’s solver-artifact flag and binds the measurements by SHA-256. [Per-step assessment](../sim/active-regulation/records/convergence-grade.json)
 - **Thick-oxide forward drain-body (`V_db,fwd ≤ 0.30 V`):** in **135 of 135** baseline cases `6 V` NMOS pump switches `xn1.xm`/`xn2.xm` exceed `0.30 V` forward `DB` (`0.75006–0.97838 V`), clamping below-ground flying-node swings on the N+/P-substrate diode and **failing S6**. Thick-oxide gate, `|Vds|` and reverse `DB`/`SB` stay within `6.0 V` (`5.75772 V` max on the 135-case grid; on the `1 ns` release in `cold-start.json`, `6 V` `GD` reaches `4.70333 V` and `DS` reaches `5.50471 V`).
 
 The intact controls + 135-case grid give up to `3.29956 V` thin `GS`/`GB`, `0.00057 V` thin forward `SB`, and `0.83129 V` peak forward emitter-base (`max_pnp_eb_v` = `max(V_e − V_b)` on `pnp_05p00x05p00`; reverse bias is measured separately). The superseding 111-pair screen also measures `max(V_b − V_e)`. Its peak across 154 runs rounds to 0.000 V against the 3.63 V limit. [Reverse PNP evidence](../sim/active-regulation/README.md#reverse-emitter-base-screening)
@@ -394,11 +402,13 @@ For **electromigration and body current**, extract the actual current paths and 
 |---|---|---|
 | VDD | in | 3.3 V supply, S1 |
 | VSS | in | ground |
-| EN | in | enable, 3.3 V logic; low means output off and pump stopped |
-| CLK_EXT | in | optional external clock, test-only (§4); unused when internal oscillator runs |
-| TRIM[1:0] | in | output trim/limit setting; the limit holds Vout ≤ 5.5 V (S8); lower settings are the stretch programmable range |
-| PGOOD | out | high when Vout ≥ 4.5 V |
+| EN | in | 3.3 V enable. Low requests the pump and output off. It stops the selected oscillator. The bias stays powered and output isolation requires verification. |
+| PGOOD | out | The proposed pump interface calls for a low indication below 4.5 V and a high indication at or above 4.5 V. The selected comparator misses the in-band indication at low line. |
 | VOUT | out | program supply to the host OTP block |
+
+The selected subcircuit exposes exactly these five pins. It uses the internal clock and fixed shunt divider. S8 applies at that fixed setting. `CLK_EXT` is a test-clock option for a future implementation and `TRIM[1:0]` belongs to the programmable stretch proposal.
+
+At SS/fast MIM/slow R/slow BJT, 125 °C and 2.97 V, the selected PGOOD trips at 4.749 V rising and 4.744 V falling on a slow ramp. During the 10 mA pulse VOUT stays at or above 4.61908 V while PGOOD falls to −0.00245 V. The host’s A1–A3 give no alternate PGOOD transition band. A comparator correction or explicit host approval and verification of a different band is outstanding. [Selected PGOOD measurements](../design/topology-selection.md#pgood) · [Host specification](https://github.com/2AMLogic/gf180-efuse-otp/blob/d6399af39bad891b24b7b45cd93d1f8aeb6a0aa6/spec/efuse-otp.md)
 
 Load-side connection a host OTP block expects: VOUT is a supply rail feeding
 the OTP block's own program path, which gates the current; the pump sees
@@ -409,7 +419,7 @@ EN is low, VOUT must not back-drive VDD.
 
 Rows S1–S6 and S8–S11 are ratified on merge (S1–S6, S8, S9 as gated bounds and corner matrix;
 S10–S11 as mandatory reported, non-gated rows). Row S7 is **not** ratified: the operator withdrew the 0.50 mm² acceptance, and S7 stays open until a later decision record sets its number from the #86 minimum variant. Until ratification on merge, all rows are proposed
-targets. Stretch rows are outside this decision.
+targets. Stretch rows are outside this decision. The operator has been asked whether the outstanding selected-circuit qualification in §5 must precede release of this target record. [Qualification decision #211](https://github.com/2AMLogic/gf180-charge-pump/issues/211)
 
 Two independent reviewers, one EE and one market, review the same commit.
 Neither reviewer may have authored the PR or the design. The operator then

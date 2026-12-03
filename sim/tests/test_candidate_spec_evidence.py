@@ -153,6 +153,50 @@ class CandidateSpecTest(unittest.TestCase):
         idle_ma = [r["measurements"]["unloaded_input_a"] * 1e3 for r in grid]
         self.assertIn(f"{min(idle_ma):.3f}–{max(idle_ma):.3f} mA", spec)
 
+    def test_baseline_release_coverage_and_pulse_input_energy(self):
+        spec = (ROOT / "spec/0001-target-spec.md").read_text()
+        host = rows("host-pulses")
+        release_points = {r["point"] for r in rows("cold-start") + host}
+        self.assertEqual(len(release_points), 5)
+        self.assertIn("1 ns releases at five distinct baseline corners", spec)
+        for row in host:
+            energy_uj = [row["measurements"][f"pulse{us}_pin_w"] * us for us in (1, 10, 100)]
+            self.assertIn("/".join(f"{e:.3f}" for e in energy_uj) + " µJ", spec)
+
+    def test_selected_pump_interface_and_stress_evidence(self):
+        spec = (ROOT / "spec/0001-target-spec.md").read_text()
+        comparison = json.loads((ROOT / "sim/topology-compare/records/comparison.json").read_bytes())
+        selected = {r["id"]: r for r in comparison["records"] if r["candidate"] == "cross_coupled"}
+        shunt = [r for r in selected.values() if r["variant"] == "shunt"]
+        self.assertEqual(len(shunt), 5)
+        self.assertTrue(all(r["derived"]["s6_pass"] is False for r in shunt))
+        max_bias = max(r["mos_v"]["06v0"]["db_forward"][0] for r in shunt)
+        low_line = selected["cross_coupled-low_line"]["measurements"]
+        nom_idle = selected["cross_coupled-nominal"]["measurements"]["idle_input_a"]
+        nom_standby = selected["cross_coupled-nominal-en_low"]["measurements"]["standby_input_a"]
+        for figure in [f"{max_bias:.5f} V", f"{low_line['hold_min']:.5f} V",
+                       f"−{abs(low_line['hold_pgood_min']):.5f} V",
+                       f"{nom_idle * 1000:.3f} mA", f"{nom_standby * 1000:.3f} mA"]:
+            self.assertIn(figure, spec)
+
+    def test_selected_nominal_event_energy(self):
+        suite = ROOT / "sim/topology-compare"
+        record = json.loads((suite / "records/nominal-pulse-energy.json").read_bytes())
+        log = gzip.decompress((suite / "records/nominal-pulse-energy.log.gz").read_bytes())
+        deck = load_script(suite / "pulse_energy.py")["deck"]()
+        for data, key in [(log, "log_sha256"), (deck.encode(), "deck_sha256"),
+                          ((ROOT / "design/charge_pump.spice").read_bytes(), "design_sha256")]:
+            self.assertEqual(hashlib.sha256(data).hexdigest(), record[key])
+        m = read_measurements(log.decode(), record["measurements"].keys())
+        self.assertEqual(m, record["measurements"])
+        self.assertEqual(m["end_time"], 24e-6)
+        total = m["pre_input_j"] + m["pulse_input_j"] + m["post_input_j"]
+        self.assertAlmostEqual(total / m["event_input_j"], 1, places=5)
+        spec = (ROOT / "spec/0001-target-spec.md").read_text()
+        for key in ("event_input_j", "flat_input_j", "flat_output_j"):
+            self.assertIn(f"{m[key] * 1e6:.5f} µJ", spec)
+        self.assertIn(f"{100 * m['flat_output_j'] / m['flat_input_j']:.2f}%", spec)
+
     def test_capacitor_area_measured_on_the_delivered_coupon(self):
         spec = (ROOT / "spec/0001-target-spec.md").read_text()
         coupon = ART / "capacitors.gds"

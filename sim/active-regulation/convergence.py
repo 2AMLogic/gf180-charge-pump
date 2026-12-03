@@ -3,11 +3,12 @@
 Spec §4 requires any peak within ``50 mV`` of its S6 limit to be re-simulated
 at a halved maximum timestep, and S6 fails if the refined peak exceeds the
 limit or if ``|V(dt/2) - V(dt)|`` exceeds half the remaining margin. The same
-refinement is what shows the S8 ``5.5 V`` exceedance on the 1 ns load release
-is the circuit and not the integrator. This module renders those decks for the
-batch fleet (never a local loop), and ``collect`` writes one append-only
-record, ``records/convergence.json``; nothing already committed is touched:
+refinement tests the sensitivity of the S8 release peak to timestep. Collect
+publishes the complete record and its logs together under
+``records/convergence/<record SHA-256>/``. Grade recomputes the per-step
+assessment from any record, including the original fleet run:
 
+    python3 sim/active-regulation/convergence.py grade sim/active-regulation/records/convergence.json
     python3 sim/active-regulation/convergence.py render /tmp/pump-conv
     klt sim /tmp/pump-conv/request.json --backend batch \\
         --wait-for-capacity 600 --max-units-per-job 4 \\
@@ -23,10 +24,12 @@ so the comparison is like for like.
 from __future__ import annotations
 
 import argparse
+import errno
 from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
@@ -41,8 +44,6 @@ from harness.ngspice_screen import (  # noqa: E402
 )
 
 RECORDS = HERE / "records"
-OUTPUT = RECORDS / "convergence.json"
-LOGS = RECORDS / "convergence-logs"
 MODELS = f"$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}"
 TRACE = "trace.txt"
 UNIT_TIMEOUT_S = 3000
@@ -122,8 +123,9 @@ def verdicts(rows):
     cases = {}
     for r in rows:
         value, where = peak(r["case"], r["row"])
-        cases.setdefault(r["case"], {"limit_v": limits.get(r["case"], S8_LIMIT_V), "peaks": {}})
-        cases[r["case"]]["peaks"][str(r["step_ns"])] = {"peak_v": value, "at": where}
+        limit = limits.get(r["case"], S8_LIMIT_V)
+        case = cases.setdefault(r["case"], {"limit_v": limit, "peaks": {}})
+        case["peaks"][str(r["step_ns"])] = {"peak_v": value, "at": where, "exceeds_limit": value > limit}
     for case in cases.values():
         steps = [str(s) for s in STEPS_NS]
         values = [case["peaks"][s]["peak_v"] for s in steps]
@@ -131,25 +133,24 @@ def verdicts(rows):
         refined = values[1:]
         # Spec §4 pair: dt = committed 0.2 ns and dt/2 = 0.1 ns, then each further halving.
         tests = []
-        for coarse, fine in zip(values, values[1:]):
-            tests.append({"delta_v": abs(fine - coarse),
-                          "half_remaining_margin_v": abs(limit - fine) / 2})
+        for i, (coarse, fine) in enumerate(zip(values, refined)):
+            delta = abs(fine - coarse)
+            half_margin = abs(limit - fine) / 2
+            tests.append({"coarse_ns": STEPS_NS[i], "fine_ns": STEPS_NS[i + 1],
+                          "delta_v": delta, "half_remaining_margin_v": half_margin,
+                          "within_half_margin": delta <= half_margin})
         case["pairs"] = tests
         case["refined_peak_exceeds_limit"] = max(refined) > limit
-        case["delta_within_half_margin"] = all(t["delta_v"] <= t["half_remaining_margin_v"] for t in tests)
+        case["delta_within_half_margin"] = all(t["within_half_margin"] for t in tests)
         case["exceedance_v"] = max(max(values) - limit, 0.0)
-        case["exceedance_is_solver_artifact"] = (case["refined_peak_exceeds_limit"] and
-                                                 max(values) - min(values) > max(values) - limit)
     return cases
 
 
-def collect(run_dir):
-    base = Path(run_dir)
+def collect_record(base, logs):
     report = load_deck_report(base)
     planned = {u["id"]: u for u in plan()}
     if [ran["id"] for ran in report["units"]] != list(planned):
         raise SystemExit("the report's units differ from the rendered plan")
-    LOGS.mkdir(parents=True, exist_ok=True)
     rows, engines = [], set()
     for ran in report["units"]:
         u = planned[ran["id"]]
@@ -157,7 +158,7 @@ def collect(run_dir):
             raise SystemExit(f"{ran['id']}: {ran['status']} {ran.get('diagnostics')}")
         if any(name not in ran.get("outputs", []) for name in u["outputs"]):
             raise SystemExit(f"{ran['id']}: declared outputs missing {ran.get('missing_outputs')}")
-        log = archive_unit_log(base, ran, LOGS)
+        log = archive_unit_log(base, ran, logs)
         row = u["parse"](base / ran["id"], log.decode())
         engines.add(int(ran["engine_version"]))
         rows.append({"id": u["id"], "case": u["case"], "step_ns": u["step_ns"],
@@ -165,7 +166,7 @@ def collect(run_dir):
                      "log_sha256": sha256(log).hexdigest(), "row": row})
     if len(engines) != 1:
         raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")
-    document = {
+    return {
         "purpose": "Halved-timestep convergence for the S6 peaks within 50 mV of a limit and the S8 "
                    "1 ns release peak (spec §4 'Timestep convergence'). Append-only; supersedes nothing.",
         "model_sha256": screen.MODEL_SHA,
@@ -177,20 +178,48 @@ def collect(run_dir):
         "summary": verdicts(rows),
         "records": rows,
     }
-    OUTPUT.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
-    return OUTPUT
+
+
+def collect(run_dir):
+    archive = RECORDS / "convergence"
+    archive.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".pending-", dir=archive) as scratch:
+        bundle = Path(scratch) / "bundle"
+        logs = bundle / "logs"
+        logs.mkdir(parents=True)
+        document = collect_record(Path(run_dir), logs)
+        data = (json.dumps(document, indent=2, allow_nan=False) + "\n").encode()
+        (bundle / "record.json").write_bytes(data)
+        destination = archive / sha256(data).hexdigest()
+        try:
+            bundle.rename(destination)
+        except OSError as exc:
+            if exc.errno not in (errno.EEXIST, errno.ENOTEMPTY):
+                raise
+            # A prior or concurrent collector published this identity. Check
+            # its record and every log before reporting a byte-identical replay.
+            for staged in [bundle / "record.json", *logs.iterdir()]:
+                published = destination / staged.relative_to(bundle)
+                if published.read_bytes() != staged.read_bytes():
+                    raise ValueError(f"published evidence differs at {published}") from exc
+        return destination / "record.json"
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("render", "collect"))
-    parser.add_argument("path", type=Path, help="render: output directory; collect: the klt sim run directory")
+    parser.add_argument("command", choices=("render", "collect", "grade"))
+    parser.add_argument("path", type=Path,
+                        help="render: output directory; collect: klt sim run directory; grade: record JSON")
     args = parser.parse_args(argv)
     if args.command == "render":
         request = render(args.path)
         print(f"{len(request['decks'])} decks in {Path(args.path) / 'decks'}")
-    else:
+    elif args.command == "collect":
         print(collect(args.path))
+    else:
+        source = args.path.read_bytes()
+        assessment = {"source_sha256": sha256(source).hexdigest(), "summary": verdicts(json.loads(source)["records"])}
+        print(json.dumps(assessment, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
