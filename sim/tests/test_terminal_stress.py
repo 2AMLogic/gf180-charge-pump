@@ -1,14 +1,15 @@
 """Unit-test the shared terminal-stress inventory and prove every screen binds it instead of a copy."""
 
 from pathlib import Path
-import runpy
 import sys
 import unittest
-from unittest.mock import patch
 
+ROOT = Path(__file__).resolve().parents[2]
 SIM = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
 from harness import terminal_stress  # noqa: E402
+from sim.tests.test_ngspice_screen import load_script  # noqa: E402
 
 ACTIVE = SIM / "active-regulation"
 TOPOLOGY = SIM / "topology-compare"
@@ -86,7 +87,7 @@ class ExtremaPairs(unittest.TestCase):
 
     def test_committed_netlists_differ_only_in_the_reverse_pnp_pairs(self):
         regulators = (ACTIVE / "regulators.spice").read_text()
-        integrated = runpy.run_path(str(ACTIVE / "screen.py"))["integrated"]()
+        integrated = load_script(ACTIVE / "screen.py")["integrated"]()
         forward = terminal_stress.TerminalPairs.of(regulators, integrated, reverse_pnp=False)
         both = terminal_stress.TerminalPairs.of(regulators, integrated, reverse_pnp=True)
         self.assertEqual((both.devices, both.caps, both.bipolar), (forward.devices, forward.caps, forward.bipolar))
@@ -184,22 +185,18 @@ class Binding(unittest.TestCase):
         for directory, name in SCREENS:
             with self.subTest(screen=name):
                 self.assertNotRegex((directory / name).read_text(), COPIES)
-                screen = runpy.run_path(str(directory / name))
+                screen = load_script(directory / name)
                 for helper in ("S6", "TerminalPairs", "score_stress"):
                     self.assertIs(screen[helper], getattr(terminal_stress, helper))
         for directory, runner in RUNNERS:
             with self.subTest(runner=runner):
-                with patch.object(sys, "path", [str(directory), *sys.path]), patch.dict(sys.modules):
-                    sys.modules.pop("screen", None)
-                    namespace = runpy.run_path(str(directory / runner))
+                namespace = load_script(directory / runner)
                 for helper in ("TerminalPairs", "voltage"):
                     self.assertIs(namespace[helper], getattr(terminal_stress, helper))
         for directory, producer in PRODUCERS:
             with self.subTest(producer=producer):
                 self.assertNotRegex((directory / producer).read_text(), COPIES)
-                with patch.object(sys, "path", [str(directory), *sys.path]), patch.dict(sys.modules):
-                    sys.modules.pop("screen", None)
-                    namespace = runpy.run_path(str(directory / producer))
+                namespace = load_script(directory / producer)
                 for helper in ("TERMINALS", "inventory"):
                     self.assertIs(namespace[helper], getattr(terminal_stress, helper))
         self.assertFalse(hasattr(terminal_stress.TerminalPairs, "stress"))

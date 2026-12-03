@@ -61,6 +61,7 @@ SIM = HERE.parent
 sys.path.insert(0, str(HERE))
 import screen
 from screen import MODEL_SHA, ORIGINAL, REGULATORS, replace_once
+from demo_variant import ASSUME
 
 sys.path.insert(0, str(SIM))
 from harness.ngspice_screen import (
@@ -601,9 +602,6 @@ def area_delta(variant=MEASURED):
     area is the same at the 10 mA baseline and at the demo. The 0.6 um PMOS lengths are costed
     at the model's 0.7 um finger pitch, the only entry between its 0.28 and 1.0 um rows.
     """
-    if str(HERE) not in sys.path:
-        sys.path.insert(0, str(HERE))
-    from demo_variant import ASSUME
     _, circuit = gated(variant)
     mos, _, _ = inventory(apply(REGULATORS.read_text(), regulator_edits(variant)), circuit)
     added_mos = (

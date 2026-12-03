@@ -4,8 +4,10 @@ Exercise measurement parsing, simulator invocation and deck-list handling
 directly, and verify that the screen scripts bind the shared helpers.
 """
 
+import contextlib
 import gzip
 import hashlib
+import importlib
 from itertools import product
 import json
 import os
@@ -68,12 +70,6 @@ def fake_pdk(folder, variant="gf180mcuD", version=PIN, files=MODEL_FILES):
                    model_lib_rel="libs.tech/ngspice/sm141064.ngspice")
 
 
-def fake_pinned(install):
-    """The PDK lookup answers ``install`` and the pin reads ``PIN``."""
-    return (patch.object(ngspice_screen.pdk, "find_pdk", return_value=install),
-            patch.object(ngspice_screen.toolchain, "load_pins", return_value={"pdk_version": PIN}))
-
-
 def fake_ngspice(folder, banner, mode="ok"):
     """A stand-in ``ngspice`` on ``PATH``: it prints ``banner`` for ``--version`` and, for ``-b``,
     records its arguments, working directory and deck beside itself before answering ``mode``."""
@@ -94,6 +90,32 @@ def fake_ngspice(folder, banner, mode="ok"):
     return folder
 
 
+@contextlib.contextmanager
+def script_context(path):
+    """Run the script at ``path`` as its CLI does: its own folder first on ``sys.path`` and no sibling cached.
+
+    The screen folders are hyphenated, so their runners are loaded with ``runpy.run_path`` instead of
+    imported, and both ``clock-cap-screen`` and ``active-regulation`` hold a ``screen.py`` their siblings
+    import by name. Dropping every sibling stem from ``sys.modules`` first makes each such import resolve
+    from ``path.parent``, whichever screen an earlier load left cached; ``patch`` then puts ``sys.path`` and
+    ``sys.modules`` back on exit, so nothing the load imported outlives the ``with``.
+    """
+    path = Path(path).resolve()
+    with (
+        patch.dict(sys.modules),
+        patch.object(sys, "path", [str(path.parent), *sys.path]),
+    ):
+        for stem in {p.stem for p in path.parent.glob("*.py")}:
+            sys.modules.pop(stem, None)
+        yield runpy.run_path(str(path))
+
+
+def load_script(path):
+    """The namespace of the script at ``path``, read out once :func:`script_context` has put the interpreter back."""
+    with script_context(path) as namespace:
+        return namespace
+
+
 def keys_read_today():
     """Every measurement key the two screens' decks ask ngspice for."""
     keys = {"full_t", "release_peak", "hold_min", "xunit_pf", "operating_v"}
@@ -105,8 +127,8 @@ def keys_read_today():
                 keys.update(name + "_pf" for name in row.get("capacitance_pf", {}))
                 for pair in row.get("terminal_extrema_v", {}):
                     keys.update(f"t_{pair.replace('-', '_')}_{op}" for op in ("lo", "hi"))
-    clock = runpy.run_path(str(CLOCKS / "screen.py"))
-    regulation = runpy.run_path(str(ACTIVE / "screen.py"))
+    clock = load_script(CLOCKS / "screen.py")
+    regulation = load_script(ACTIVE / "screen.py")
     keys.update(clock["measures"](True, 2.8))
     keys.update(clock["measures"](False, 2.8))
     keys.update(f"steady_{name}_{op}" for name in ("body1", "body2", "driver") for op in ("min", "max"))
@@ -125,29 +147,20 @@ class NgspiceScreen(unittest.TestCase):
         for name in ("preflight", "run_spice", "read_measurements"):
             for directory in (CLOCKS, ACTIVE):
                 with self.subTest(screen=directory.name, helper=name):
-                    screen = runpy.run_path(str(directory / "screen.py"))
+                    screen = load_script(directory / "screen.py")
                     self.assertIs(screen[name], getattr(ngspice_screen, name))
                     self.assertNotRegex((directory / "screen.py").read_text(), rf"(?m)^def {name}\(")
                     self.assertEqual(ngspice_screen.SIM, screen["HERE"].parent)
             for directory, runner in RUNNERS:
                 with self.subTest(runner=runner, helper=name):
-                    with (
-                        patch.object(sys, "path", [str(directory), *sys.path]),
-                        patch.dict(sys.modules),
-                    ):
-                        sys.modules.pop("screen", None)
-                        namespace = runpy.run_path(str(directory / runner))
+                    namespace = load_script(directory / runner)
                     bound = namespace[name] if name in namespace else getattr(namespace["screen"], name)
                     self.assertIs(bound, getattr(ngspice_screen, name))
 
     def test_topology_compare_and_demo_variant_bind_the_shared_helpers(self):
         for directory, runner, names in ((COMPARE, "compare.py", ("read_measurements", "run_spice", "digest")),
                                          (ACTIVE, "demo_variant.py", ("digest",))):
-            with (
-                patch.object(sys, "path", [str(directory), *sys.path]),
-                patch.dict(sys.modules),
-            ):
-                namespace = runpy.run_path(str(directory / runner))
+            namespace = load_script(directory / runner)
             for name in names:
                 with self.subTest(runner=runner, helper=name):
                     self.assertIs(namespace.get(name), getattr(ngspice_screen, name))
@@ -419,13 +432,10 @@ class CornerVocabulary(unittest.TestCase):
                          [f'.lib "{fleet}/sm141064.ngspice" {section}' for section in point.sections()])
 
     def test_screens_bind_the_shared_corner_vocabulary(self):
-        runners = {}
-        for runner in ("screen.py", "standby.py", "cold_start.py", "batch.py"):
-            with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
-                sys.modules.pop("screen", None)
-                runners[runner] = runpy.run_path(str(ACTIVE / runner))
-        compare = runpy.run_path(str(COMPARE / "compare.py"))
-        clock = runpy.run_path(str(CLOCKS / "screen.py"))
+        runners = {runner: load_script(ACTIVE / runner)
+                   for runner in ("screen.py", "standby.py", "cold_start.py", "batch.py")}
+        compare = load_script(COMPARE / "compare.py")
+        clock = load_script(CLOCKS / "screen.py")
         shared = ngspice_screen
         for name in ("MODEL_SHA", "MOS", "MIM", "TEMPS", "VINS", "Point", "corner_header"):
             self.assertIs(runners["screen.py"][name], getattr(shared, name), name)
@@ -443,21 +453,16 @@ class CornerVocabulary(unittest.TestCase):
         self.assertIs(cold["s9_points"], shared.s9_points)
 
     def test_the_two_former_point_classes_are_now_one_and_agree_on_the_committed_supplies(self):
-        with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
-            sys.modules.pop("screen", None)
-            regulation = runpy.run_path(str(ACTIVE / "screen.py"))
-        compare = runpy.run_path(str(COMPARE / "compare.py"))
+        regulation = load_script(ACTIVE / "screen.py")
+        compare = load_script(COMPARE / "compare.py")
         self.assertIs(regulation["Point"], compare["Point"])
         for vin in (2.97, 3.30, 3.63):
             self.assertEqual(regulation["Point"]("t", "t", "t", "t", 25, vin).key(),
                              compare["Point"]("t", "t", "t", "t", 25, vin).key())
 
     def test_the_pilot_and_the_standby_grid_derive_from_the_shared_tables(self):
-        with (patch.object(sys, "path", [str(ACTIVE), *sys.path]), patch.dict(sys.modules)):
-            sys.modules.pop("screen", None)
-            standby = runpy.run_path(str(ACTIVE / "standby.py"))
-            sys.modules.pop("screen", None)
-            cold = runpy.run_path(str(ACTIVE / "cold_start.py"))
+        standby = load_script(ACTIVE / "standby.py")
+        cold = load_script(ACTIVE / "cold_start.py")
         self.assertEqual(cold["PILOT"], tuple(ngspice_screen.SENTINEL_POINTS[name]
                                               for name in ("nominal", "low_line", "release")))
         self.assertEqual([p.key() for p in standby["points"]()], [p.key() for p in ngspice_screen.s9_points()])
@@ -676,8 +681,7 @@ class DeckList(unittest.TestCase):
     def test_batch_and_compare_bind_the_shared_deck_list_helpers(self):
         for runner, helpers in DECK_LIST_HELPERS.items():
             directory = ACTIVE if runner == "batch.py" else COMPARE
-            with (patch.object(sys, "path", [str(directory), *sys.path]), patch.dict(sys.modules)):
-                namespace = runpy.run_path(str(directory / runner))
+            namespace = load_script(directory / runner)
             for name in helpers:
                 with self.subTest(runner=runner, helper=name):
                     self.assertIs(namespace.get(name), getattr(ngspice_screen, name))
@@ -771,8 +775,7 @@ class DeckList(unittest.TestCase):
         self.assertEqual(engines, {46, 47})
 
     def test_topology_compare_collect_without_a_run_directory_reproduces_the_committed_record(self):
-        with (patch.object(sys, "path", [str(COMPARE), *sys.path]), patch.dict(sys.modules)):
-            compare = runpy.run_path(str(COMPARE / "compare.py"))
+        compare = load_script(COMPARE / "compare.py")
         collect = compare["collect"]
         committed = compare["RECORD"].read_text()
         with tempfile.TemporaryDirectory() as temp:
@@ -782,6 +785,35 @@ class DeckList(unittest.TestCase):
                 document = collect(None)
             self.assertEqual(record.read_text(), committed)
         self.assertEqual(document, json.loads(committed))
+
+
+class ScriptLoading(unittest.TestCase):
+    """The one loader every screen test binds: a sibling import resolves from the script's own folder, nothing leaks."""
+
+    SIBLINGS = (*RUNNERS, (ACTIVE, "standby.py"), (ACTIVE, "batch.py"))
+    OTHERS = ((COMPARE, "compare.py"), (ACTIVE, "check_coupon.py"), (ACTIVE, "demo_variant.py"))
+
+    def test_a_cached_screen_never_stands_in_for_the_one_beside_the_script(self):
+        for cached in (CLOCKS, ACTIVE):
+            with self.subTest(cached=cached.name), script_context(cached / "screen.py"):
+                importlib.import_module("screen")
+                for directory, runner in self.SIBLINGS:
+                    with self.subTest(runner=f"{directory.name}/{runner}"):
+                        with script_context(directory / runner):
+                            bound = Path(sys.modules["screen"].__file__).resolve()
+                        self.assertEqual(bound, directory / "screen.py", runner)
+                self.assertEqual(Path(sys.modules["screen"].__file__).resolve(), cached / "screen.py")
+
+    def test_loading_leaves_sys_path_and_sys_modules_as_it_found_them(self):
+        path, modules = sys.path, dict(sys.modules)
+        for directory, runner in (*self.SIBLINGS, *self.OTHERS):
+            with self.subTest(runner=f"{directory.name}/{runner}"):
+                load_script(directory / runner)
+                self.assertIs(sys.path, path)
+                self.assertEqual(sys.modules, modules)
+        load_script(ACTIVE / "standby.py")["area_delta"]()
+        self.assertIs(sys.path, path)
+        self.assertEqual(sys.modules, modules)
 
 
 if __name__ == "__main__":

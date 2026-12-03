@@ -7,18 +7,17 @@ import io
 import json
 from itertools import product
 from pathlib import Path
-import runpy
 import sys
 import tempfile
 from unittest.mock import patch
 import unittest
 
+ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parents[1] / "active-regulation"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE.parent))
 from harness import terminal_stress  # noqa: E402
-
-TOOLS_NGSPICE = "/tools/ngspice"
-BANNER_46 = "** ngspice-46 : Circuit level simulation program\n"
+from sim.tests.test_ngspice_screen import BANNER_46, TOOLS_NGSPICE, load_script  # noqa: E402
 
 
 def record(name):
@@ -58,8 +57,7 @@ PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version"}
 
 
 def batch():
-    with patch.object(sys, "path", [str(HERE), *sys.path]):
-        return runpy.run_path(str(HERE / "batch.py"))
+    return load_script(HERE / "batch.py")
 
 
 def unit_id(suite, position):
@@ -84,7 +82,7 @@ def echo_pairs(pairs, forward, reverse):
 
 class ActiveRegulation(unittest.TestCase):
     def test_grouped_stress_scores_the_reverse_emitter_base_junction(self):
-        producer = runpy.run_path(str(HERE / "screen.py"))
+        producer = load_script(HERE / "screen.py")
         pairs = producer["TerminalPairs"].of(
             producer["REGULATORS"].read_text(), producer["integrated"](), reverse_pnp=True
         )
@@ -109,7 +107,7 @@ class ActiveRegulation(unittest.TestCase):
             self.assertEqual(under[key], stress[key])
 
     def test_transient_records_failed_clock_periods_as_unset(self):
-        producer = runpy.run_path(str(HERE / "screen.py"))
+        producer = load_script(HERE / "screen.py")
         transient = producer["transient"]
         point = producer["Point"]("typical", "typical", "typical", "typical", 25, 3.3)
         periods = ("twenty_clk", "twenty_clkb")
@@ -134,7 +132,7 @@ class ActiveRegulation(unittest.TestCase):
         self.assertIn(f"Incomplete {point.key()} transient", str(failure.exception))
 
     def test_transient_deck_saves_and_prints_every_terminal_pair(self):
-        producer = runpy.run_path(str(HERE / "screen.py"))
+        producer = load_script(HERE / "screen.py")
         pairs = producer["TerminalPairs"].of(
             producer["REGULATORS"].read_text(), producer["integrated"](), reverse_pnp=True
         )
@@ -161,8 +159,7 @@ class ActiveRegulation(unittest.TestCase):
         self.assertEqual(set(row), set(committed) - PROVENANCE)
 
     def test_shunt_port_probes_parse_through_the_shared_reader(self):
-        with patch.object(sys, "path", [str(HERE), *sys.path]):
-            bench = runpy.run_path(str(HERE / "impedance.py"))
+        bench = load_script(HERE / "impedance.py")
         point = bench["screen"].Point(
             "typical", "typical", "typical", "typical", 25, 3.3
         )
@@ -177,8 +174,7 @@ class ActiveRegulation(unittest.TestCase):
         self.assertEqual(result["step"]["with_reservoir"]["end_time"], 1e-6)
 
     def test_host_pulse_record_matches_signed_measurements(self):
-        with patch.object(sys, "path", [str(HERE), *sys.path]):
-            bench = runpy.run_path(str(HERE / "host_pulses.py"))
+        bench = load_script(HERE / "host_pulses.py")
         data = record(LATER + "host-pulses")
         self.assertEqual(data["model_sha256"], bench["MODEL_SHA"])
         self.assertEqual(data["core_sha256"], digest(bench["ORIGINAL"]))
@@ -215,8 +211,7 @@ class ActiveRegulation(unittest.TestCase):
                 self.assertEqual(saved["end_time"], 119e-6)
 
     def test_host_pulse_decks_and_rows_carry_the_terminal_screen(self):
-        with patch.object(sys, "path", [str(HERE), *sys.path]):
-            bench = runpy.run_path(str(HERE / "host_pulses.py"))
+        bench = load_script(HERE / "host_pulses.py")
         data = record(LATER + "host-pulses")
         pairs = bench["TerminalPairs"].of(
             bench["REGULATORS"].read_text(), bench["integrated"](), reverse_pnp=True
@@ -251,7 +246,7 @@ class ActiveRegulation(unittest.TestCase):
                 )
 
     def test_complement_covers_every_named_mos_mim_temperature_and_rail(self):
-        screen = runpy.run_path(str(HERE / "screen.py"))
+        screen = load_script(HERE / "screen.py")
         baseline, added = record(LATER + "pvt"), record(LATER + "mim-cross")
         for key in ("ngspice", "model_sha256", "core_sha256", "regulator_sha256", "order"):
             self.assertEqual(baseline[key], added[key])
@@ -274,7 +269,7 @@ class ActiveRegulation(unittest.TestCase):
         )))
 
     def test_integrated_circuit_uses_local_feedback(self):
-        producer = runpy.run_path(str(HERE / "screen.py"))
+        producer = load_script(HERE / "screen.py")
         netlist = producer["integrated"]()
         self.assertNotIn("bshunt out", netlist)
         self.assertNotIn("vdriver vr 0", netlist)
@@ -303,7 +298,7 @@ class ActiveRegulation(unittest.TestCase):
         self.assertEqual(row["measurements"]["end_time"], 24e-6)
 
     def test_transient_records_match_circuit_and_cover_points(self):
-        producer = runpy.run_path(str(HERE / "screen.py"))
+        producer = load_script(HERE / "screen.py")
         pinned = {
             "controls": (
                 ("point", "step_ns", "supply_ramp"),
@@ -391,8 +386,7 @@ class ActiveRegulation(unittest.TestCase):
                 self.assertEqual(committed["ngspice"], 46)
                 self.assertNotIn("supersedes", committed)
                 self.assertTrue(all("max_pnp_be_v" not in row for row in committed["records"]))
-        with patch.object(sys, "path", [str(HERE), *sys.path]):
-            bench = runpy.run_path(str(HERE / "host_pulses.py"))
+        bench = load_script(HERE / "host_pulses.py")
         for row in record("host-pulses")["records"]:
             with self.subTest(committed_log=row["point"]):
                 name = row["point"].replace("/", "_") + ".log.gz"
@@ -495,15 +489,14 @@ class ActiveRegulation(unittest.TestCase):
         )
 
     def test_runners_reject_bad_arguments_before_looking_up_the_pdk(self):
-        pdk = runpy.run_path(str(HERE / "screen.py"))["pdk"]
+        pdk = load_script(HERE / "screen.py")["pdk"]
         for runner, arguments in (
             ("screen.py", ["smoke", "--jobs", "0"]),
             ("host_pulses.py", ["--jobs", "0"]),
             ("impedance.py", ["--jobs", "0"]),
         ):
             with self.subTest(runner=runner):
-                with patch.object(sys, "path", [str(HERE), *sys.path]):
-                    main = runpy.run_path(str(HERE / runner))["main"]
+                main = load_script(HERE / runner)["main"]
                 usage = io.StringIO()
                 with (
                     patch("shutil.which", return_value=TOOLS_NGSPICE),
