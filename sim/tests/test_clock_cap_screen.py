@@ -8,37 +8,27 @@ import itertools
 import json
 import os
 from pathlib import Path
-import runpy
 import sys
 import tempfile
 from unittest.mock import patch
 import unittest
 
 
+ROOT = Path(__file__).resolve().parents[2]
 SCREEN = Path(__file__).resolve().parents[1] / "clock-cap-screen"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SCREEN.parent))
 from harness import pdk  # noqa: E402
+from sim.tests.test_ngspice_screen import (  # noqa: E402
+    BANNER_46, BANNER_47, fake_ngspice, load_script, script_context,
+)
 
 PAIRS = ("ds", "gs", "db", "gb", "gd", "sb")
-BANNER_46 = "** ngspice-46 : Circuit level simulation program"
-BANNER_47 = "** ngspice-47 : Circuit level simulation program"
 PF = {"xca_pf": "5.600000e+01", "xcb_pf": "5.600000e+01", "xco_pf": "1.090000e+02"}
 
 
 def record(suite):
     return json.loads((SCREEN / "records" / f"{suite}.json").read_text())
-
-
-def fake_ngspice(folder, banner):
-    folder.mkdir()
-    (folder / "ngspice").write_text(
-        "#!/bin/sh\n"
-        'case "$1" in\n'
-        f"  --version) printf '%s\\n' '{banner}';;\n"
-        "esac\n"
-    )
-    (folder / "ngspice").chmod(0o755)
-    return folder
 
 
 def echo_spice(deck, folder, ngspice, label=None, omit=(), backwards=False, **values):
@@ -85,7 +75,7 @@ class ClockCapScreenTest(unittest.TestCase):
             self.assertEqual({(r["mos"], r["mim"], r["temp_c"], r["vin_v"]) for r in rows}, grid)
 
     def test_flying_and_reservoir_terminal_stresses_are_distinct(self):
-        measures = runpy.run_path(str(SCREEN / "screen.py"))["measures"](True, 2.8)
+        measures = load_script(SCREEN / "screen.py")["measures"](True, 2.8)
         for op in ("min", "max"):
             self.assertEqual(measures[f"fly_a_{op}"], f"{op} par('v(a)-v(clk)')")
             self.assertEqual(measures[f"fly_b_{op}"], f"{op} par('v(b)-v(clkb)')")
@@ -130,12 +120,7 @@ class ClockCapScreenTest(unittest.TestCase):
             self.assertGreater(max(r["terminal_extrema_v"][p][1] for p in ("a-0", "b-0")), 6.0)
 
     def test_device_map_comes_from_the_shared_inventory(self):
-        with (
-            patch.object(sys, "path", [str(SCREEN), *sys.path]),
-            patch.dict(sys.modules),
-        ):
-            sys.modules.pop("screen", None)
-            stress = runpy.run_path(str(SCREEN / "terminal_stress.py"))
+        stress = load_script(SCREEN / "terminal_stress.py")
         differences = stress["differences"]
         text = (SCREEN / "candidate.spice").read_text()
         self.assertEqual(
@@ -189,21 +174,18 @@ class ClockCapScreenTest(unittest.TestCase):
                     usage = io.StringIO()
                     with (
                         patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}),
-                        patch.object(sys, "path", [str(SCREEN), *sys.path]),
-                        patch.dict(sys.modules),
                         patch.object(pdk, "find_pdk", side_effect=AssertionError("PDK looked up")),
                         patch.object(sys, "argv", [runner, *arguments]),
                         patch.object(sys, "stderr", usage),
                         self.assertRaises(SystemExit) as stop,
+                        script_context(SCREEN / runner) as namespace,
                     ):
-                        sys.modules.pop("screen", None)
-                        main = runpy.run_path(str(SCREEN / runner))["main"]
-                        main()
+                        namespace["main"]()
                     self.assertEqual(stop.exception.code, 2)
                     self.assertIn(f"{runner}: error: {message}", usage.getvalue())
 
     def test_runners_read_measurements_through_the_shared_helpers(self):
-        producer = runpy.run_path(str(SCREEN / "screen.py"))
+        producer = load_script(SCREEN / "screen.py")
         simulate, capacitance = producer["simulate"], producer["capacitance"]
         case = next(iter(producer["points"]()))
         shuffled = partial(echo_spice, backwards=True)
@@ -231,12 +213,7 @@ class ClockCapScreenTest(unittest.TestCase):
             [list(bank["capacitance_pf"]) for bank in banks],
             [list(bank["capacitance_pf"]) for bank in record("capacitance")["records"]],
         )
-        with (
-            patch.object(sys, "path", [str(SCREEN), *sys.path]),
-            patch.dict(sys.modules),
-        ):
-            sys.modules.pop("screen", None)
-            stress = runpy.run_path(str(SCREEN / "terminal_stress.py"))
+        stress = load_script(SCREEN / "terminal_stress.py")
         observe = stress["observe"]
         devices = stress["differences"]((SCREEN / "candidate.spice").read_text())
         job = ("grid", case, False, 1)

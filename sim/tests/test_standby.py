@@ -5,14 +5,16 @@ import gzip
 import io
 import json
 import math
-import runpy
 import sys
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import patch
 
+ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = Path(__file__).resolve().parents[1] / "active-regulation"
+sys.path.insert(0, str(ROOT))
+from sim.tests.test_ngspice_screen import load_script  # noqa: E402
+
 RECORD = ACTIVE / "records" / "standby.json"
 LOGS = ACTIVE / "records" / "standby-logs"
 COMPARISON = ACTIVE.parent / "topology-compare/records/comparison.json"
@@ -21,8 +23,7 @@ GATED_RAILS = {"vbg", "bgref", "bgdrv", "bgsh"}
 
 
 def bench():
-    with patch.object(sys, "path", [str(ACTIVE), *sys.path]):
-        return runpy.run_path(str(ACTIVE / "standby.py"))
+    return load_script(ACTIVE / "standby.py")
 
 
 def record():
