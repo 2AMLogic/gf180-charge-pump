@@ -10,6 +10,10 @@ _None yet._
 
 ### 2026-12-03
 
+- **Issue #203** (closed): Consolidate duplicated screen-script loading and stand-in ngspice helpers across sim/tests/
+- **PR #206**: refactor: share one isolated script loader across screen tests
+- **Issue #61** (closed): Check supply continuity and all well ties on the delivered pump geometry
+- **PR #200**: feat(layout): verify routed supply islands and well ties for signoff
 - **Issue #56** (closed): Compare the extracted pump connectivity against its design netlist
 - **Issue #202** (closed): Make the DRC runner test pass with TMPDIR inside the checkout
 - **PR #204**: test(drc): record fixture paths via run_drc.rel for any TMPDIR

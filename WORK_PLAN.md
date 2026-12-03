@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T07:12:13Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T10:25:35Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -25,9 +25,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 `loom:important`; taken before unlabelled work.
 
-- **#61**: Check supply continuity and all well ties on the delivered pump geometry
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
-- **#182**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(held)*
 
 ## Ready
 
@@ -46,16 +44,13 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#1**: Ratify the target spec
-- **#61**: Check supply continuity and all well ties on the delivered pump geometry
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
-- **#203**: Consolidate duplicated screen-script loading and stand-in ngspice helpers across sim/tests/
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#200**: feat(layout): verify routed supply islands and well ties for signoff
-- **#206**: refactor: share one isolated script loader across screen tests
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -69,7 +64,6 @@ Issues carrying `loom:curated`.
 
 - **#1**: Ratify the target spec *(curated)*
 - **#57**: Verify the selected pump against each ratified spec row across PVT *(curated)* *(held)*
-- **#61**: Check supply continuity and all well ties on the delivered pump geometry *(curated)*
 - **#62**: Correct the MIM voltage comparison in the capacitor-model producer *(curated)* *(held)*
 - **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)* *(held)*
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
@@ -89,13 +83,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 2 |
-| Important | 3 |
+| Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 6 |
-| PRs awaiting review | 2 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 7 |
+| Curated | 6 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
