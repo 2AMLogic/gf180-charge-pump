@@ -58,6 +58,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterable
+from functools import partial
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -492,27 +493,29 @@ VERDICT_FIELDS = ("status", "counts", "mismatch_count", "error_count", "category
                   "body_verification", "power_connectivity", "net_correspondence", "top", "reference_top")
 
 
-def supply_pin_label(layout, name: str):
+def supply_pin_label(layout, name: str, top_cell: str = TOP_CELL, label_layer: tuple[int, int] = LABEL_LAYER):
     """The one top-cell label that makes ``name`` an interface pin."""
-    top = layout.cell(TOP_CELL)
-    label = layout.layer(*LABEL_LAYER)
+    top = layout.cell(top_cell)
+    label = layout.layer(*label_layer)
     texts = [s for s in top.shapes(label).each() if s.is_text() and s.text.string == name]
     if len(texts) != 1:
-        raise LvsError(f"expected one {name!r} label on {TOP_CELL}, found {len(texts)}")
+        raise LvsError(f"expected one {name!r} label on {top_cell}, found {len(texts)}")
     return top, label, texts[0]
 
 
-def cut_supply_pin(layout, name: str = CUT_PIN) -> None:
+def cut_supply_pin(layout, name: str = CUT_PIN, *, top_cell: str = TOP_CELL,
+                   label_layer: tuple[int, int] = LABEL_LAYER) -> None:
     """Take one supply pin's label off its pad: the pad keeps its metal and loses its name."""
-    top, label, text = supply_pin_label(layout, name)
+    top, label, text = supply_pin_label(layout, name, top_cell, label_layer)
     top.shapes(label).erase(text)
 
 
-def rename_supply_pin(layout, name: str = CUT_PIN) -> None:
+def rename_supply_pin(layout, name: str = CUT_PIN, *, top_cell: str = TOP_CELL,
+                      label_layer: tuple[int, int] = LABEL_LAYER) -> None:
     """Relabel one supply pin, so a pin still sits on the pad but no longer under its name."""
     import klayout.db as db  # noqa: PLC0415
 
-    top, label, text = supply_pin_label(layout, name)
+    top, label, text = supply_pin_label(layout, name, top_cell, label_layer)
     x, y = text.text.x, text.text.y
     top.shapes(label).erase(text)
     top.shapes(label).insert(db.Text(f"{name}_cut", x, y))
@@ -543,9 +546,8 @@ def observed(report: dict) -> dict:
     ``anchored`` is the set of interface pins the compare asserted by name
     (reference spelling, upper case); ``rejected`` those whose layout net is not
     the reference net of that name; ``pin_pairs`` the ``[layout, reference]``
-    names of the pins the comparer paired; ``exact_pin_pairs`` those pairs whose
-    layout pin carries the reference pin's exact name (so a renamed pin paired
-    only by topology, such as ``vdd|vdd_cut`` -> ``VDD``, is excluded).
+    names of the pins the comparer paired. ``exact_pin_pairs`` keeps the pairs
+    whose layout name, folded to reference case, equals the reference name.
     """
     anchored: set[str] = set()
     rejected: set[str] = set()
@@ -554,7 +556,8 @@ def observed(report: dict) -> dict:
             anchored = set(entry["details"]["pins"])
         elif entry["category"] == "hints.rejected":
             rejected.add(entry["details"]["anchored_top_level_pin"])
-    pin_pairs = sorted([net["layout"], net["reference"]] for net in report.get("net_correspondence") or [] if net.get("pin"))
+    pin_pairs = sorted([net["layout"], net["reference"]]
+                       for net in report.get("net_correspondence") or [] if net.get("pin"))
     return {
         "status": report["status"],
         "devices": report["counts"]["devices"]["layout"],
@@ -568,63 +571,60 @@ def observed(report: dict) -> dict:
     }
 
 
-CONTROLS = (
-    ("cut_supply_pin", cut_supply_pin, "the vdd label is taken off its pad: the pad is no longer a pin"),
-    ("rename_supply_pin", rename_supply_pin, "the vdd label is renamed: a pin sits on the pad, but not under its name"),
-    ("rewire_device", rewire_device, "one device's terminals are shorted together"),
-)
+def control_predictions(base: dict, shorted_nets: set[str], cut_pins: int) -> dict[str, dict]:
+    """Expected fields for each edit, given the distinct design nets under the strap and the cut's measured pin count."""
+    pin = CUT_PIN.upper()
+    supply = {
+        "devices": base["devices"],
+        "anchored": [name for name in base["anchored"] if name != pin],
+        "rejected": [name for name in base["rejected"] if name != pin],
+        "exact_pin_pairs": [pair for pair in base["exact_pin_pairs"] if pair[1] != pin],
+    }
+    shorted_labels = {net.upper() for net in shorted_nets} | {generate_layout.label_of(net).upper() for net in shorted_nets}
+    merged = len(shorted_nets) - 1
+    return {
+        "cut_supply_pin": {**supply, "status": "mismatch", "pin_count_error": True,
+                           "pin_pairs": [pair for pair in base["pin_pairs"] if pair[1] != pin]},
+        "rename_supply_pin": {**supply, "status": base["status"], "pins": cut_pins + 1,
+                              "nets": base["nets"], "pin_count_error": base["pin_count_error"]},
+        "rewire_device": {"status": "mismatch", "devices": base["devices"], "nets": base["nets"] - merged,
+                          "anchored": [name for name in base["anchored"] if name not in shorted_labels],
+                          "pin_count_error": base["pin_count_error"]},
+    }
 
 
-def without(pins: list[str], name: str) -> list[str]:
-    return sorted(set(pins) - {name.upper()})
+def run_controls(klt: tuple[str, ...] = toolchain_pin.KLT, *, cell: str | None = None) -> list[dict]:
+    """Compare scratch edits against the committed whole-stream or subcircuit report.
 
-
-def run_controls(klt: tuple[str, ...] = toolchain_pin.KLT) -> list[dict]:
-    """The negative controls on scratch copies; each row says whether the compare saw the corruption.
-
-    A control is detected when the compare's verdict-bearing fields match its
-    prediction on every asserted field. Each control asserts what is intrinsic
-    to its corruption and relative to the committed report:
-    - ``cut_supply_pin`` drops the ``vdd`` pad's top-cell label, so the layout
-      loses that pin (``pin_count_error: True``), reports ``mismatch``, and
-      loses ``VDD`` from ``anchored``, ``pin_pairs`` and ``exact_pin_pairs``.
-    - ``rename_supply_pin`` relabels the ``vdd`` pad to ``vdd_cut``: the layout
-      keeps one pin more than the cut control, and ``VDD`` leaves ``anchored``
-      and ``exact_pin_pairs``; under klt 0.9.2 on a clean stream the comparer
-      still pairs the renamed boundary net by topology (``vdd|vdd_cut`` ->
-      ``VDD``) with ``status`` equal to the base report's, so detection is
-      verified on ``anchored`` and ``exact_pin_pairs``.
-    - ``rewire_device`` shorts the drain, source and bulk tie of one unit,
-      merging the distinct nets those terminals are on (``nets - merged``),
-      reporting ``mismatch``, and dropping any anchored pin among the shorted
-      nets (``VSS`` on the clean routed stream).
+    Both routed CHARGE_PUMP and XCORE match their references. Cutting VDD
+    produces a pin-count mismatch. Renaming it keeps the pin count and klt
+    0.9.2 still reports a match, but VDD loses its anchor and exact-name pair.
+    Shorting the device merges two nets and removes the VSS anchor.
     """
-    base = observed(load_report(REPORT))
-    unpaired = [pair for pair in base["pin_pairs"] if pair[1] != CUT_PIN.upper()]
-    exact_unpaired = [pair for pair in base["exact_pin_pairs"] if pair[1] != CUT_PIN.upper()]
+    if cell is None:
+        base = observed(load_report(REPORT))
+        top_cell, label_layer = TOP_CELL, LABEL_LAYER
+        request = canonical_request(reference_file=str(REFERENCE))
+    else:
+        base = observed(load_report(CELL_REPORTS / f"{cell}.report.json"))
+        top_cell, label_layer = cell, generate_layout.PIN_LABEL_LAYER
+        request = cell_request(cell, reference_file=str(CELL_REFERENCE))
+
     devices = [d for d in generate_layout.flatten(NETLIST.read_text())[1]
                if f"{d.model.upper()}_W{generate_layout.fmt(d.width)}_L{generate_layout.fmt(d.length)}" == REWIRE_UNIT]
     if len(devices) != 1:
         raise LvsError(f"no device drawn from unit cell {REWIRE_UNIT}; the rewire control needs exactly one")
     terminals = devices[0].nets
-    shorted = {terminals[0], terminals[2], terminals[3]}
-    merged = len(shorted) - 1
-    shorted_pins = {net.upper() for net in shorted} | {generate_layout.label_of(net).upper() for net in shorted}
-    predictions = {
-        "cut_supply_pin": {"status": "mismatch", "devices": base["devices"],
-                           "anchored": without(base["anchored"], CUT_PIN), "rejected": without(base["rejected"], CUT_PIN),
-                           "pin_count_error": True, "pin_pairs": unpaired, "exact_pin_pairs": exact_unpaired},
-        "rename_supply_pin": {"status": base["status"], "devices": base["devices"], "nets": base["nets"],
-                              "anchored": without(base["anchored"], CUT_PIN), "rejected": without(base["rejected"], CUT_PIN),
-                              "pin_count_error": base["pin_count_error"], "exact_pin_pairs": exact_unpaired},
-        "rewire_device": {"status": "mismatch", "devices": base["devices"], "nets": base["nets"] - merged,
-                          "anchored": [pin for pin in base["anchored"] if pin not in shorted_pins],
-                          "pin_count_error": base["pin_count_error"]},
-    }
-    results = []
+    shorted_nets = {terminals[0], terminals[2], terminals[3]}  # drain, source and bulk tie
+    edits = (
+        ("cut_supply_pin", partial(cut_supply_pin, top_cell=top_cell, label_layer=label_layer), "the vdd label is removed"),
+        ("rename_supply_pin", partial(rename_supply_pin, top_cell=top_cell, label_layer=label_layer), "the vdd label is renamed"),
+        ("rewire_device", rewire_device, "one device's terminals are shorted together"),
+    )
+    observations = {}
     with tempfile.TemporaryDirectory() as temp:
         scratch = Path(temp)
-        for name, edit, what in CONTROLS:
+        for name, edit, _ in edits:
             import klayout.db as db  # noqa: PLC0415
 
             layout = db.Layout()
@@ -632,20 +632,22 @@ def run_controls(klt: tuple[str, ...] = toolchain_pin.KLT) -> list[dict]:
             edit(layout)
             stream = scratch / f"{name}.gds"
             layout.write(str(stream))
-            request = scratch / f"{name}.json"
-            request.write_bytes((json.dumps(canonical_request(str(stream), str(REFERENCE)), indent=2) + "\n").encode())
-            report = klt_lvs(request, scratch / f"{name}.report.json", klt)
-            seen = observed(report)
-            if name == "rename_supply_pin":
-                # A renamed pad still carries a pin: one more than the cut pad's compare counted.
-                predictions[name]["pins"] = results[0]["observed"]["pins"] + 1
-            results.append({
-                "control": name,
-                "what": what,
-                "predicted": predictions[name],
-                "observed": seen,
-                "detected": all(seen[key] == value for key, value in predictions[name].items()),
-            })
+            request["layout"]["file"] = str(stream)
+            request_path = scratch / f"{name}.json"
+            request_path.write_text(json.dumps(request, indent=2) + "\n")
+            observations[name] = observed(klt_lvs(request_path, scratch / f"{name}.report.json", klt))
+
+    predictions = control_predictions(base, shorted_nets, observations["cut_supply_pin"]["pins"])
+    results = []
+    for name, _, what in edits:
+        predicted, seen = predictions[name], observations[name]
+        results.append({
+            "control": name,
+            "what": what,
+            "predicted": predicted,
+            "observed": seen,
+            "detected": all(seen[key] == value for key, value in predicted.items()),
+        })
     return results
 
 

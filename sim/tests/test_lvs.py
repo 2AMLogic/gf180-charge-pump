@@ -238,15 +238,18 @@ class CellReference(unittest.TestCase):
         self.assertEqual(run_lvs.fresh_files()[CELL_REFERENCE], CELL_REFERENCE.read_bytes())
         self.assertEqual(load(CELLS)["reference"]["sha256"], digest(CELL_REFERENCE.read_bytes()))
 
-    def test_one_circuit_per_subcircuit_cell_named_like_the_layout_cell(self):
+    def test_one_circuit_per_design_subcircuit_cell(self):
         self.assertEqual([header.split()[1] for header in self.headers], list(self.summaries))
         self.assertEqual(len(self.headers), 66)
-        self.assertTrue(set(self.summaries) <= stream_cell_names() - {generate_layout.TOP_CELL})
         self.assertNotIn(generate_layout.TOP_CELL, self.summaries)
         self.assertTrue(all(line.startswith(("*", ".subckt", ".ends")) or line[0] in "xMQR" for line in self.text.splitlines()),
                         self.text[:200])
         self.assertNotIn(".", "".join(token for line in self.text.splitlines() if line[0] in "xMQR" and not line.startswith(".")
                                       for token in line.split()[:1]))
+
+    @simgate.requires_layout()
+    def test_every_reference_cell_exists_below_the_stream_top(self):
+        self.assertTrue(set(self.summaries) <= stream_cell_names() - {generate_layout.TOP_CELL})
 
     def test_every_cell_states_its_ports_devices_and_subcircuit(self):
         self.assertEqual(self.summaries["XCORE_XREF_XCTL_XN1"], {
@@ -411,6 +414,58 @@ class Signoff(unittest.TestCase):
         self.assertEqual(item2["citation"]["content_hash"], stream_hash)
         self.assertEqual(grade["build"]["git_commit"], COMMIT)
 
+
+class ControlPredictions(unittest.TestCase):
+    def test_topology_can_pair_a_renamed_pin_without_an_exact_name_match(self):
+        for renamed in ("vdd|vdd_cut", "vdd_cut"):
+            with self.subTest(renamed=renamed):
+                report = load(CELL_REPORTS / "XCORE.report.json")
+                report["net_correspondence"] = [
+                    {"layout": renamed, "reference": "VDD", "pin": True},
+                    {"layout": "internal", "reference": "INTERNAL", "pin": False},
+                    {"layout": "vss", "reference": "VSS", "pin": True},
+                ]
+                seen = run_lvs.observed(report)
+                self.assertEqual(seen["pin_pairs"], [[renamed, "VDD"], ["vss", "VSS"]])
+                self.assertEqual(seen["exact_pin_pairs"], [["vss", "VSS"]])
+
+    def test_predictions_on_whole_stream_and_xcore_reports(self):
+        for path, cut_pins in ((REPORT, 4), (CELL_REPORTS / "XCORE.report.json", 8)):
+            with self.subTest(report=path.name):
+                base = run_lvs.observed(load(path))
+                predictions = run_lvs.control_predictions(base, {"xcore.xref.gate", "vss"}, cut_pins)
+                supply = {
+                    "devices": base["devices"],
+                    "anchored": [pin for pin in base["anchored"] if pin != "VDD"],
+                    "rejected": [],
+                    "exact_pin_pairs": [pair for pair in base["exact_pin_pairs"] if pair[1] != "VDD"],
+                }
+                self.assertEqual(predictions["cut_supply_pin"], {
+                    **supply, "status": "mismatch", "pin_count_error": True,
+                    "pin_pairs": [pair for pair in base["pin_pairs"] if pair[1] != "VDD"],
+                })
+                self.assertEqual(predictions["rename_supply_pin"], {
+                    **supply, "status": base["status"], "pins": cut_pins + 1,
+                    "nets": base["nets"], "pin_count_error": base["pin_count_error"],
+                })
+                self.assertEqual(predictions["rewire_device"], {
+                    "status": "mismatch", "devices": base["devices"], "nets": base["nets"] - 1,
+                    "anchored": [pin for pin in base["anchored"] if pin != "VSS"],
+                    "pin_count_error": base["pin_count_error"],
+                })
+
+    def test_predictions_on_a_mismatched_base_preserve_unaffected_pins(self):
+        base = run_lvs.observed(load(REPORT))
+        base.update(status="mismatch", pin_count_error=True, anchored=["EN", "XCORE.XREF.GATE", "XCORE_XREF_GATE"],
+                    rejected=["VDD", "VSS"])
+        predictions = run_lvs.control_predictions(base, {"xcore.xref.gate", "vss"}, 10)
+        for control in ("cut_supply_pin", "rename_supply_pin"):
+            self.assertEqual(predictions[control]["rejected"], ["VSS"])
+        rename = predictions["rename_supply_pin"]
+        self.assertEqual((rename["status"], rename["pins"], rename["pin_count_error"]), ("mismatch", 11, True))
+        self.assertEqual(predictions["rewire_device"]["anchored"], ["EN"])
+
+
 class Check(unittest.TestCase):
     @simgate.requires_layout()
     def test_check_passes_on_the_committed_report(self):
@@ -465,8 +520,31 @@ class Check(unittest.TestCase):
         self.assertEqual(rows["rewire_device"][2]["nets"], base["nets"] - 1)
         self.assertEqual(rows["rewire_device"][2]["devices"], 564)
         self.assertEqual(rows["rewire_device"][2]["anchored"], ["EN", "PGOOD", "VDD", "VOUT"])
-        self.assertEqual(STREAM.read_bytes(), (ROOT / "layout/charge_pump.gds").read_bytes())
+        self.assertEqual(digest(STREAM.read_bytes()), load(RECORD)["stream"]["sha256"])
         self.assertEqual(run_lvs.fresh_files()[REFERENCE], REFERENCE.read_bytes())
+
+    @simgate.requires_layout()
+    def test_controls_on_clean_xcore(self):
+        base = run_lvs.observed(load(CELL_REPORTS / "XCORE.report.json"))
+        self.assertEqual(base["status"], "match")
+        self.assertIn(["vdd", "VDD"], base["exact_pin_pairs"])
+        self.assertIn("VDD", base["anchored"])
+        self.assertIn("VSS", base["anchored"])
+
+        rows = {row["control"]: row for row in run_lvs.run_controls(cell="XCORE")}
+        self.assertEqual(set(rows), {"cut_supply_pin", "rename_supply_pin", "rewire_device"})
+        for row in rows.values():
+            self.assertTrue(row["detected"], row)
+        cut = rows["cut_supply_pin"]["observed"]
+        self.assertEqual((cut["status"], cut["pins"], cut["pin_count_error"]), ("mismatch", 8, True))
+        rename = rows["rename_supply_pin"]["observed"]
+        self.assertEqual((rename["status"], rename["pins"], rename["pin_count_error"]), ("match", 9, False))
+        self.assertIn(["vdd|vdd_cut", "VDD"], rename["pin_pairs"])
+        self.assertNotIn("VDD", rename["anchored"])
+        self.assertNotIn("VDD", [reference for _, reference in rename["exact_pin_pairs"]])
+        rewire = rows["rewire_device"]["observed"]
+        self.assertEqual((rewire["status"], rewire["nets"]), ("mismatch", 38))
+        self.assertNotIn("VSS", rewire["anchored"])
 
     @simgate.requires_layout()
     def test_check_fails_on_a_stale_stream(self):
