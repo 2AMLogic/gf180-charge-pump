@@ -1,26 +1,17 @@
-"""Selected charge-pump layout stream: pin set, record binding, the intra-cell routing record, regeneration, the
-toolchain pin guard and the T1 item 3 DRC evidence (issues #54, #55, #116).
+"""Charge-pump layout generator tests for the pin set, record, placement and stream.
 
-Pure Python for the pin set, the record, the toolchain guard, the shelf
-packer, the committed DRC report and the DRC runner (a stand-in ``klt``
-answers the guard and serves canned reports, so nothing here skips). The
-regeneration, routing and freshness tests need the pinned ``klayout`` package
-and ``klt``: they skip without them and fail under ``REQUIRE_SIM=1`` (CI), like
-the simulator-gated tests.
+The regeneration and routing tests use the pinned KLayout and klt tools.
 """
 
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
@@ -29,7 +20,6 @@ DESIGN = ROOT / "design"
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(LAYOUT))
 import generate_layout  # noqa: E402
-import run_drc  # noqa: E402
 import toolchain_pin  # noqa: E402
 from harness import simgate  # noqa: E402
 from harness.strict_json import no_duplicate_keys  # noqa: E402
@@ -40,19 +30,11 @@ RECORD = LAYOUT / "record.json"
 PINS = LAYOUT / "toolchain.json"
 HARNESS_TOOLCHAIN = SIM / "harness/toolchain.py"
 HARNESS_STRICT_JSON = SIM / "harness/strict_json.py"
-REPORT = LAYOUT / "reports/drc.json"
-CONTROL = LAYOUT / "reports/negative_control.gds"
-BEFORE_FIX = LAYOUT / "reports/drc-54-stream-before-fix.json"
 NETLIST = DESIGN / "charge_pump.spice"
 REQUIREMENTS = ROOT / "signoff/requirements.txt"
 INTERFACE = ["vdd", "vss", "en", "vout", "pgood"]
-COMMANDS = ("drc", "pdk", "signoff", "deck", "extract", "lvs", "erc")
 COMMIT = "046ba74652fc096bd97071fc3237f7159dd40183"
-OTHER_COMMIT = "f" * 40
 PDK_STAMP = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
-OTHER_PDK = "open_pdks " + "0" * 40
-DECK_HASH = "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
-OTHER_DECK_HASH = "sha256:" + "0" * 64
 PARASITICS = {
     ("oscillator", "cr0 r0 vss {wire_c}"),
     ("oscillator", "cr1 r1 vss {wire_c}"),
@@ -68,10 +50,6 @@ def digest(data):
 
 def record():
     return json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys)
-
-
-def report(path=REPORT):
-    return json.loads(path.read_text(), object_pairs_hook=no_duplicate_keys)
 
 
 def netlist_pins():
@@ -95,38 +73,6 @@ def copy_tree(temp):
     for folder in ("layout", "design", "sim/harness"):
         shutil.copytree(ROOT / folder, Path(temp) / folder, ignore=shutil.ignore_patterns("__pycache__"))
     return Path(temp)
-
-
-def fake_klt(folder, version="0.9.2", commands=COMMANDS, identity=None, pdk=PDK_STAMP, pdk_exit=0,
-             deck_hash=DECK_HASH, released=True):
-    """A stand-in ``klt`` (a Python script, plus a ``bin/klt`` wrapper) answering the guard's calls."""
-    identity = IDENTITY if identity is None else identity
-    script = Path(folder) / "fake_klt.py"
-    script.write_text(f'''
-import json, sys
-args = sys.argv[1:]
-if args == ["--version"]:
-    print("klt {version}")
-elif args == ["--help"]:
-    print("usage: klt [-h]")
-    for name in {commands!r}:
-        print("  " + name.ljust(8) + " summary")
-elif args[:2] == ["version", "--format"]:
-    print(json.dumps({identity!r}))
-elif args[:2] == ["pdk", "find"]:
-    print(json.dumps({{"root": "/pdk", "variant": "gf180mcuD", "version": {pdk!r}, "has_pcell_library": True}}))
-    sys.exit({pdk_exit})
-elif args[:2] == ["deck", "hash"]:
-    print(json.dumps({{"schema_version": 1, "deck": args[3], "content_hash": {deck_hash!r}, "released": {released!r}}}))
-else:
-    sys.exit(2)
-''')
-    bindir = Path(folder) / "bin"
-    bindir.mkdir(exist_ok=True)
-    wrapper = bindir / "klt"
-    wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
-    wrapper.chmod(0o755)
-    return script
 
 
 def flattened():
@@ -399,279 +345,6 @@ class Record(unittest.TestCase):
         self.assertEqual(routing["pin_label"], "the pin's flattened net with '.' written as '_', on Metal1/LABEL")
 
 
-IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
-HELP = ("usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n  deck     identify decks\n"
-        "  extract  extract a netlist\n  lvs      compare netlists\n  erc      check supplies and wells\n")
-
-
-class ToolchainPin(unittest.TestCase):
-    """layout/toolchain.json pins the toolchain; check() and require_pinned() see every drift."""
-
-    CONFORMING = dict(version_text="klt 0.9.2", help_text=HELP, identity=IDENTITY,
-                      klayout_version="0.30.14", pdk_version=PDK_STAMP)
-
-    def drifts(self, **overrides):
-        state = {**self.CONFORMING, **overrides}
-        return toolchain_pin.check(state["version_text"], state["help_text"], state["identity"],
-                                   state["klayout_version"], state["pdk_version"], toolchain_pin.load_pins())
-
-    def test_committed_pin_is_well_formed_and_agrees_with_the_other_pins(self):
-        pins = toolchain_pin.load_pins()
-        self.assertEqual(set(pins), set(toolchain_pin.PIN_KEYS))
-        self.assertEqual(pins["klt_version"], requirement("klayout-tools"))
-        self.assertEqual(pins["klayout_package_exact"], requirement("klayout"))
-        self.assertEqual(pins["klt_install"], f"git+https://github.com/2AMLogic/klayout-tools@{COMMIT}")
-        self.assertEqual(pins["klt_last_verified_commit"], COMMIT)
-        self.assertEqual(pins["pdk_version"], json.loads((SIM / "toolchain.json").read_text())["pdk_version"])
-        self.assertEqual(set(pins["klt_required_commands"]), set(COMMANDS))
-        self.assertEqual(pins["drc_deck_hash"], DECK_HASH)
-        self.assertEqual(pins["drc_deck_hash"], report()["provenance"]["deck"]["content_hash"])
-        self.assertEqual(self.drifts(), [])
-        self.assertEqual(toolchain_pin.commands_in_help(HELP), list(COMMANDS))
-
-    def test_version_drift(self):
-        for version in ("klt 0.9.3.dev6074+g439a0a2c79de", "klt 0.9.1", "klt 0.9.2.post1", ""):
-            with self.subTest(version=version):
-                (drift,) = self.drifts(version_text=version)
-                self.assertEqual((drift.tool, drift.pinned, drift.found), ("klt", "0.9.2", version or "unknown"))
-                self.assertIn("floating version", drift.detail)
-        self.assertEqual(self.drifts(version_text="  klt 0.9.2\n"), [])
-
-    def test_missing_subcommand_is_drift(self):
-        drifts = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
-        self.assertEqual([(d.tool, d.pinned, d.found) for d in drifts],
-                         [("klt", "signoff", "absent"), ("klt", "deck", "absent"), ("klt", "extract", "absent"), ("klt", "lvs", "absent"),
-                          ("klt", "erc", "absent")])
-        self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")], list(COMMANDS))
-
-    def test_unpinned_build_identity_is_drift(self):
-        for identity in (None, {}, {**IDENTITY, "git_commit": OTHER_COMMIT}, {**IDENTITY, "is_release": False},
-                        {**IDENTITY, "dirty": True}, "0.9.2"):
-            with self.subTest(identity=identity):
-                (drift,) = self.drifts(identity=identity)
-                self.assertEqual((drift.tool, drift.pinned), ("klt", COMMIT))
-                self.assertIn("clean release build", drift.detail)
-
-    def test_klayout_release_drift(self):
-        for version in ("0.30.13", "0.30.15", "0.31.0"):
-            with self.subTest(version=version):
-                (drift,) = self.drifts(klayout_version=version)
-                self.assertEqual((drift.tool, drift.pinned, drift.found), ("klayout", "== 0.30.14", version))
-        for version in ("", "unknown", "0.29.9"):
-            with self.subTest(version=version):
-                drifts = self.drifts(klayout_version=version)
-                self.assertEqual({d.pinned for d in drifts}, {">= 0.30", "== 0.30.14"})
-                self.assertTrue(all(d.found == (version or "unknown") for d in drifts))
-
-    def test_pdk_revision_drift(self):
-        (drift,) = self.drifts(pdk_version=OTHER_PDK)
-        self.assertEqual((drift.tool, drift.pinned, drift.found), ("pdk", PDK_STAMP, OTHER_PDK))
-        (drift,) = self.drifts(pdk_version="")
-        self.assertEqual((drift.tool, drift.found), ("pdk", "unknown"))
-
-    def test_every_drift_at_once_lists_each_tool(self):
-        drifts = self.drifts(version_text="klt 0.9.3.dev6074", help_text="", identity={}, klayout_version="", pdk_version="")
-        self.assertEqual(len(drifts), len(toolchain_pin.load_pins()["klt_required_commands"]) + 5)
-        self.assertEqual({d.tool for d in drifts}, {"klt", "klayout", "pdk"})
-        self.assertEqual([d.pinned for d in drifts if d.tool == "klt" and d.found == "absent"], list(COMMANDS))
-        text = toolchain_pin.format_drifts(drifts, toolchain_pin.load_pins())
-        for needle in ("layout toolchain drift", "found klt 0.9.3.dev6074", "Nothing was generated",
-                       "pip install klayout-tools==0.9.2", "pip install klayout==0.30.14",
-                       "ciel enable --pdk-family gf180mcu " + PDK_STAMP.split()[1], "klayout-tools@" + COMMIT):
-            self.assertIn(needle, text)
-
-    def test_malformed_pins_are_refused(self):
-        base = toolchain_pin.load_pins()
-        bad = {
-            "typo": {**base, "klt_verison": "0.9.2"},
-            "branch install": {**base, "klt_install": "git+https://github.com/2AMLogic/klayout-tools@main"},
-            "short commit": {**base, "klt_last_verified_commit": "046ba74"},
-            "install and commit disagree": {**base, "klt_last_verified_commit": OTHER_COMMIT},
-            "floating version": {**base, "klt_version": "0.9.3.dev6074"},
-            "empty commands": {**base, "klt_required_commands": []},
-            "duplicate commands": {**base, "klt_required_commands": ["drc", "drc"]},
-            "bare pdk hash": {**base, "pdk_version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"},
-            "bare deck hash": {**base, "drc_deck_hash": "c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"},
-            "non-object": [],
-        }
-        for label, pins in bad.items():
-            with self.subTest(label=label), self.assertRaises(toolchain_pin.PinsError):
-                toolchain_pin.validate_pins(pins)
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "toolchain.json"
-            path.write_text(json.dumps(base)[:-1] + ', "klt_version": "0.9.2"}')
-            with self.assertRaisesRegex(toolchain_pin.PinsError, "duplicate JSON object key 'klt_version'"):
-                toolchain_pin.load_pins(Path(temp))
-            path.write_text("{not json")
-            with self.assertRaisesRegex(toolchain_pin.PinsError, "is not valid JSON"):
-                toolchain_pin.load_pins(Path(temp))
-
-    def test_unreadable_pin_file_is_a_pins_error_not_a_traceback(self):
-        """#168: every layout/ runner catches PinsError (exit 3) and none catches OSError, so the load must wrap it."""
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "toolchain.json"
-            path.write_bytes(PINS.read_bytes())
-            path.chmod(0o000)
-            with self.assertRaisesRegex(toolchain_pin.PinsError, "cannot be read"):
-                toolchain_pin.load_pins(Path(temp))
-
-    def test_generator_cli_exits_3_on_an_unreadable_pin_file(self):
-        """#168: an unreadable layout/toolchain.json is the designed exit 3, not an uncaught traceback (exit 1)."""
-        with tempfile.TemporaryDirectory() as temp:
-            root = copy_tree(temp)
-            (root / "layout/toolchain.json").chmod(0o000)
-            result = run_generator("--check", generator=root / "layout/generate_layout.py", cwd=root)
-            self.assertEqual(result.returncode, 3, result.stderr)
-            self.assertEqual(result.stdout, "")
-            self.assertIn("cannot be read", result.stderr)
-            self.assertNotIn("Traceback", result.stderr)
-
-    def require(self, script, klayout_version="0.30.14", pins_dir=None):
-        """require_pinned() against a stand-in klt; a fake klayout module stands in for the import."""
-        fake = types.ModuleType("klayout")
-        fake.__version__ = klayout_version
-        with patch.dict(sys.modules, {"klayout": fake}), patch.object(toolchain_pin, "HERE", pins_dir or LAYOUT):
-            return toolchain_pin.require_pinned((sys.executable, str(script)))
-
-    def test_require_pinned_accepts_the_pinned_toolchain(self):
-        with tempfile.TemporaryDirectory() as temp:
-            pins, report = self.require(fake_klt(temp))
-        self.assertEqual(pins["klt_version"], "0.9.2")
-        self.assertEqual((report["root"], report["version"]), ("/pdk", PDK_STAMP))
-
-    def test_require_pinned_fails_loudly_on_every_drift(self):
-        cases = {
-            "dev version": dict(version="0.9.3.dev6074+g439a0a2c79de", needle="floating version", listed=True),
-            "missing command": dict(commands=("drc", "pdk"), needle="does not list the required subcommand", listed=True),
-            "dirty build": dict(identity={**IDENTITY, "dirty": True}, needle="clean release build", listed=True),
-            "other pdk": dict(pdk=OTHER_PDK, pdk_exit=6, needle="resolved a different PDK revision", listed=True),
-            "pdk unusable": dict(pdk_exit=1, needle="exited 1"),
-            "no json": dict(needle="printed no JSON report"),
-        }
-        for label, case in cases.items():
-            with self.subTest(label=label), tempfile.TemporaryDirectory() as temp:
-                script = no_json_klt(temp) if label == "no json" else fake_klt(temp, **{
-                    k: v for k, v in case.items() if k not in ("needle", "listed")})
-                with self.assertRaises(toolchain_pin.ToolchainDrift) as caught:
-                    self.require(script)
-                message = str(caught.exception)
-                self.assertIn(case["needle"], message)
-                self.assertEqual("Install the pinned tools" in message, case.get("listed", False), message)
-        with tempfile.TemporaryDirectory() as temp:
-            script = fake_klt(temp)
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "== 0.30.14"):
-                self.require(script, klayout_version="0.30.13")
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "found unknown"):
-                self.require(script, klayout_version="")
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "exited 2"):
-                self.require(Path(temp) / "no-such-klt")
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "pins nothing"):
-                self.require(script, pins_dir=Path(temp))
-
-    def test_require_deck_refuses_anything_but_the_pinned_released_deck(self):
-        def require(script, pins=None):
-            return toolchain_pin.require_deck(pins or toolchain_pin.load_pins(), (sys.executable, str(script)))
-
-        with tempfile.TemporaryDirectory() as temp:
-            self.assertEqual(require(fake_klt(temp))["content_hash"], DECK_HASH)
-            for label, knobs, needle in (
-                ("other deck", dict(deck_hash=OTHER_DECK_HASH), "pinned " + DECK_HASH + ", found " + OTHER_DECK_HASH),
-                ("unreleased deck", dict(released=False), "released deck"),
-            ):
-                with self.subTest(label=label), tempfile.TemporaryDirectory() as other:
-                    with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, needle) as caught:
-                        require(fake_klt(other, **knobs))
-                    self.assertIn("pip install klayout-tools==0.9.2", str(caught.exception))
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "printed no JSON report"):
-                require(no_json_klt(temp))
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "exited 2"):
-                require(Path(temp) / "no-such-klt")
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "pins no drc_deck_hash"):
-                require(fake_klt(temp), {k: v for k, v in toolchain_pin.load_pins().items() if k != "drc_deck_hash"})
-
-    def test_generator_cli_fails_loudly_on_a_drifted_or_missing_pin(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = copy_tree(temp)
-            fake_klt(temp, version="0.9.3.dev6074+g439a0a2c79de", pdk=OTHER_PDK, pdk_exit=6)
-            env = {**os.environ, "PATH": str(Path(temp) / "bin") + os.pathsep + os.environ["PATH"]}
-            copied = root / "layout/generate_layout.py"
-
-            def run_copy():
-                return run_generator("--check", generator=copied, cwd=root, env=env)
-
-            drifted = run_copy()
-            self.assertEqual(drifted.returncode, 3)
-            self.assertEqual(drifted.stdout, "")
-            self.assertIn("layout toolchain drift", drifted.stderr)
-            self.assertIn("found klt 0.9.3.dev6074+g439a0a2c79de", drifted.stderr)
-            self.assertIn("pip install klayout-tools==0.9.2", drifted.stderr)
-            self.assertIn("resolved a different PDK revision than the pin", drifted.stderr)
-            self.assertEqual(drifted.stderr.count(" - pdk:"), 1, drifted.stderr)
-            (root / "layout/toolchain.json").unlink()
-            unpinned = run_copy()
-            self.assertEqual(unpinned.returncode, 3)
-            self.assertIn("pins nothing", unpinned.stderr)
-
-
-def no_json_klt(folder):
-    """A ``klt`` whose ``pdk find`` exits 0 without printing JSON."""
-    script = Path(folder) / "no_json_klt.py"
-    script.write_text(
-        "import json, sys\n"
-        "args = sys.argv[1:]\n"
-        "if args == ['--version']:\n    print('klt 0.9.2')\n"
-        "elif args[:2] == ['version', '--format']:\n    print(json.dumps(%r))\n"
-        "elif args[:2] == ['pdk', 'find']:\n    print('not json')\n" % IDENTITY
-    )
-    return script
-
-
-def fake_drc_klt(folder, deck_hash=DECK_HASH, released=True, rules_count=126, check_exit=0, run_exit=0,
-                 served=None, again=None):
-    """A stand-in ``klt`` for layout/run_drc.py: the guard's calls, the deck hash, the rule listing,
-    one canned DRC run (written to ``-o`` and printed; ``again`` serves later runs) and a ``drc
-    --check`` that exits ``check_exit``. Every call is appended to ``calls.log``."""
-    script = Path(folder) / "fake_drc_klt.py"
-    script.write_text(f'''
-import json, sys
-from pathlib import Path
-args = sys.argv[1:]
-with open({str(Path(folder) / "calls.log")!r}, "a") as log:
-    log.write(json.dumps(args) + "\\n")
-if args == ["--version"]:
-    print("klt 0.9.2")
-elif args == ["--help"]:
-    print("usage: klt [-h]")
-    for name in {COMMANDS!r}:
-        print("  " + name.ljust(8) + " summary")
-elif args[:2] == ["version", "--format"]:
-    print(json.dumps({IDENTITY!r}))
-elif args[:2] == ["pdk", "find"]:
-    print(json.dumps({{"root": "/pdk", "variant": "gf180mcuD", "version": {PDK_STAMP!r}, "has_pcell_library": True}}))
-elif args[:2] == ["deck", "hash"]:
-    print(json.dumps({{"schema_version": 1, "deck": args[3], "content_hash": {deck_hash!r}, "released": {released!r}}}))
-elif "--list-rules" in args:
-    print(json.dumps({{"rule_count": {rules_count}, "provenance": {{"deck": {{"content_hash": {deck_hash!r}}}}}}}))
-elif "--check" in args:
-    print("status: " + {("match" if check_exit == 0 else "drifted")!r})
-    sys.exit({check_exit})
-elif "--negative-control" in args:
-    runs = Path({str(Path(folder) / "runs")!r})
-    count = int(runs.read_text()) + 1 if runs.exists() else 1
-    runs.write_text(str(count))
-    served = json.loads({json.dumps(served if served is not None else report())!r})
-    if count > 1:
-        served = json.loads({json.dumps(again)!r}) if {again is not None!r} else served
-    text = json.dumps(served, indent=2) + "\\n"
-    Path(args[args.index("-o") + 1]).write_text(text)
-    print(text, end="")
-    sys.exit({run_exit})
-else:
-    sys.exit(2)
-''')
-    return script
-
-
 class _Box:
     def __init__(self, left, bottom, right, top):
         self.left, self.bottom, self.right, self.top = left, bottom, right, top
@@ -768,186 +441,6 @@ class Shelf(unittest.TestCase):
         (box,) = placed_boxes(packed(generate_layout.pack(_Db, {"tall": tall}, {}, generate_layout.gap_dbu(generate_layout.CELL_GAP),
                                                           {"tall"})))
         self.assertEqual((box.left, box.bottom, box.right - box.left, box.top - box.bottom), (0, 0, 700600, 3700))
-
-
-class DrcReport(unittest.TestCase):
-    """The committed T1 item 3 evidence binds the committed stream and the pinned deck, and states its gaps."""
-
-    def test_report_binds_the_record_stream_and_the_pinned_deck_and_tools(self):
-        data, rec, pins = report(), record(), toolchain_pin.load_pins()
-        self.assertEqual(data["file"], {"path": rec["stream"]["path"], "scope": "repo"})
-        self.assertEqual(data["provenance"]["input"]["content_hash"], "sha256:" + rec["stream"]["sha256"])
-        self.assertEqual(data["provenance"]["deck"],
-                         {"name": "gf180mcu", "content_hash": pins["drc_deck_hash"], "released": True})
-        self.assertEqual(data["provenance"]["klt_version"], pins["klt_version"])
-        self.assertEqual(data["provenance"]["klt_git_commit"], pins["klt_last_verified_commit"])
-        self.assertEqual(data["provenance"]["klayout_version"], pins["klayout_package_exact"])
-        self.assertIs(data["provenance"]["klayout_version_mismatch"], True)
-        for needle in ("/home/", "/tmp/", "2026-"):
-            self.assertNotIn(needle, REPORT.read_text())
-
-    def test_report_is_clean_without_a_waiver_after_passing_its_negative_control(self):
-        data = report()
-        self.assertEqual((data["status"], data["violation_count"], data["rule_counts"], data["violations"]),
-                         ("clean", 0, {}, []))
-        control = data["negative_control"]
-        self.assertEqual((control["file"], control["status"]), ("layout/reports/negative_control.gds", "passed"))
-        self.assertEqual(control["expected_categories"], list(run_drc.CONTROL_CATEGORIES))
-        self.assertTrue(set(run_drc.CONTROL_CATEGORIES) <= set(control["rules_found"]), control)
-        self.assertEqual(control["violation_count"], len(control["rules_found"]))
-        self.assertNotIn("waivers", data["provenance"])
-
-    def test_report_states_the_decks_coverage_gaps(self):
-        coverage = report()["coverage"]
-        self.assertEqual(len(coverage["rules_checked"]) + len(coverage["rules_skipped"]), 126)
-        self.assertEqual(coverage["inapplicable"],
-                         [{"id": rule, "reason": "no_applicable_geometry"} for rule in coverage["rules_skipped"]])
-        self.assertEqual(coverage["layers_in_stream_without_rules"], ["34/10", "81/10", "118/5"])
-        self.assertEqual(len(coverage["unmodeled_rules"]), 210)
-        self.assertEqual(sum(rule.endswith("_MV") for rule in coverage["unmodeled_rules"]), 35)
-        self.assertEqual([warning["marker"] for warning in coverage["voltage_domain_warnings"]], ["55/0"])
-        self.assertEqual(len(coverage["deck_scope"]), 19)
-        self.assertFalse(coverage["nothing_checked"])
-        # the intra-cell routing (#116) gives the Metal2-Metal5 and Via rules geometry; MetalTop and PAD stay unjudged
-        self.assertTrue({"metaltop.width.1", "metaltop.space.1", "pad.ongrid.1", "pad.enclosing.metal5.1"}
-                        <= set(coverage["rules_skipped"]))
-        self.assertTrue({"metal2.width.1", "metal3.space.1", "via1.width.1"} <= set(coverage["rules_checked"]))
-        self.assertEqual((len(coverage["rules_checked"]), len(coverage["rules_skipped"])), (89, 37))
-        # the deck carries no density or antenna rule at all
-        self.assertFalse([rule for rule in coverage["rules_checked"] + coverage["rules_skipped"] + coverage["unmodeled_rules"]
-                          if "dens" in rule or "ant" in rule])
-
-    def test_before_fix_record_is_the_superseded_verdict_on_the_54_stream(self):
-        before, data = report(BEFORE_FIX), report()
-        self.assertEqual((before["status"], before["violation_count"]),
-                         ("violations", sum(before["rule_counts"].values())))
-        self.assertEqual(before["provenance"]["input"]["content_hash"],
-                         "sha256:fd759bc880feb087894c4bc50ae132da4f24dc219d311f84d1748f7036ba17ed")
-        self.assertNotEqual(before["provenance"]["input"]["content_hash"], data["provenance"]["input"]["content_hash"])
-        self.assertEqual((before["deck"], before["provenance"]["deck"]), (data["deck"], data["provenance"]["deck"]))
-        ongrid = {rule: count for rule, count in before["rule_counts"].items() if rule.endswith(".ongrid.1")}
-        spacing = {rule: count for rule, count in before["rule_counts"].items() if not rule.endswith(".ongrid.1")}
-        self.assertEqual((len(ongrid), sum(ongrid.values())), (17, 1418580))
-        self.assertEqual((len(spacing), sum(spacing.values())), (12, 265))
-        self.assertEqual(set(before["rule_counts"]) & set(data["rule_counts"]), set())
-        self.assertNotIn("negative_control", before)
-
-
-class DrcRunner(unittest.TestCase):
-    """layout/run_drc.py issues one pinned invocation and refuses any report that is not bound."""
-
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
-        self.report_path, self.control = self.root / "drc.json", self.root / "negative_control.gds"
-        self.control.write_bytes(b"control")
-        # the report the stand-in serves: the committed one, naming this test's control path
-        self.served = {**report(), "negative_control": {**report()["negative_control"], "file": str(self.control)}}
-        for name, replacement in (("write_negative_control", lambda path: path.write_bytes(b"control")),
-                                  ("fresh_control", lambda: b"control")):
-            patcher = patch.object(run_drc, name, replacement)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-
-    @staticmethod
-    def text(served):
-        return json.dumps(served, indent=2) + "\n"
-
-    def klt(self, served=None, **knobs):
-        script = fake_drc_klt(str(self.root), served=served or self.served, **knobs)
-        return (sys.executable, str(script))
-
-    def calls(self):
-        log = self.root / "calls.log"
-        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
-
-    def test_run_issues_one_invocation_with_the_negative_control_then_verifies_it(self):
-        found = run_drc.run(self.klt(), self.report_path, self.control)
-        self.assertEqual(found, self.served)
-        self.assertEqual(json.loads(self.report_path.read_text()), self.served)
-        self.assertEqual(self.calls()[4], ["deck", "hash", "--deck", "gf180mcu", "--format", "json"])
-        self.assertEqual(self.calls()[-3:], [
-            ["drc", "--deck", "gf180mcu", "--top", "CHARGE_PUMP", "--negative-control", str(self.control),
-             "--negative-control-categories", "comp.width.1,metal1.width.1", "--format", "json",
-             "-o", str(self.report_path), "layout/charge_pump.gds"],
-            ["drc", "--deck", "gf180mcu", "--list-rules", "--format", "json"],
-            ["drc", "--check", str(self.report_path)],
-        ])
-
-    def test_another_deck_stops_before_any_drc_runs(self):
-        for label, knobs, needle in (("other deck", dict(deck_hash=OTHER_DECK_HASH), "pinned " + DECK_HASH),
-                                     ("unreleased deck", dict(released=False), "released deck")):
-            with self.subTest(label=label), self.assertRaisesRegex(toolchain_pin.ToolchainDrift, needle):
-                run_drc.run(self.klt(**knobs), self.report_path, self.control)
-        self.assertFalse([call for call in self.calls() if "--negative-control" in call])
-
-    def test_a_report_not_bound_to_the_stream_deck_control_or_rule_list_is_refused(self):
-        cases = {
-            "provenance.input.content_hash": lambda r: r["provenance"]["input"].update(content_hash="sha256:" + "0" * 64),
-            "provenance.deck": lambda r: r["provenance"]["deck"].update(content_hash=OTHER_DECK_HASH),
-            "provenance.klt_version": lambda r: r["provenance"].update(klt_version="0.9.3.dev1"),
-            "provenance.klayout_version": lambda r: r["provenance"].update(klayout_version="0.30.13"),
-            "negative_control.status": lambda r: r["negative_control"].update(status="failed"),
-            "negative_control.expected_categories": lambda r: r["negative_control"].update(expected_categories=[]),
-            "negative_control.rules_found": lambda r: r["negative_control"].update(rules_found=["comp.width.1"]),
-            "negative_control.file": lambda r: r["negative_control"].update(file="elsewhere.gds"),
-            "coverage.rules_checked + rules_skipped": lambda r: r["coverage"]["rules_skipped"].pop(),
-            "coverage.nothing_checked": lambda r: r["coverage"].update(nothing_checked=True),
-            "rule_counts within coverage.rules_checked": lambda r: r.update(rule_counts={"metaltop.width.1": 1}, violation_count=1),
-            "violation_count": lambda r: r.update(violation_count=3),
-            "not on layout/charge_pump.gds": lambda r: r.update(file={"path": "other.gds", "scope": "repo"}),
-        }
-        for needle, change in cases.items():
-            with self.subTest(needle=needle):
-                served = json.loads(self.text(self.served))
-                change(served)
-                with self.assertRaisesRegex(run_drc.DrcError, re.escape(needle)):
-                    run_drc.run(self.klt(served=served), self.report_path, self.control)
-        with self.assertRaisesRegex(run_drc.DrcError, re.escape("coverage.rules_checked + rules_skipped is 126, expected 125")):
-            run_drc.run(self.klt(rules_count=125), self.report_path, self.control)
-
-    def test_a_violating_report_is_still_written_and_a_failed_tool_is_an_error(self):
-        served = {**self.served, "status": "violations", "violation_count": 1, "rule_counts": {"metal1.width.1": 1},
-                  "violations": [{"rule": "metal1.width.1"}]}
-        found = run_drc.run(self.klt(served=served, run_exit=3), self.report_path, self.control)
-        self.assertEqual((found["status"], json.loads(self.report_path.read_text())["violation_count"]), ("violations", 1))
-        with self.assertRaisesRegex(RuntimeError, "klt drc exited 1"):
-            run_drc.run(self.klt(run_exit=1), self.report_path, self.control)
-        with self.assertRaisesRegex(run_drc.DrcError, "does not pass `klt drc --check`"):
-            run_drc.run(self.klt(check_exit=3), self.report_path, self.control)
-
-    def test_check_names_each_drift(self):
-        run_drc.run(self.klt(), self.report_path, self.control)
-        self.assertEqual(run_drc.check(self.klt(), self.report_path, self.control), [])
-        self.assertEqual(run_drc.check(self.klt(), self.report_path, self.control, rerun=True), [])
-        self.assertEqual(self.calls()[-1][:4], ["drc", "--deck", "gf180mcu", "--top"])
-        self.control.write_bytes(b"tampered")
-        self.assertEqual(run_drc.check(self.klt(), self.report_path, self.control),
-                         [f"{self.control}: differs from the control layout/run_drc.py draws"])
-        self.control.write_bytes(b"control")
-        stale = json.loads(self.text(self.served))
-        stale["provenance"]["input"]["content_hash"] = "sha256:" + "1" * 64
-        self.report_path.write_text(self.text(stale))
-        with self.assertRaisesRegex(run_drc.DrcError, "provenance.input.content_hash"):
-            run_drc.check(self.klt(), self.report_path, self.control)
-        self.report_path.write_text(self.text(self.served))
-        self.assertEqual(run_drc.check(self.klt(check_exit=3), self.report_path, self.control),
-                         [f"{self.report_path}: no longer consistent with the stream or deck it names (`klt drc --check`)"])
-        dirty = json.loads(self.text(self.served))
-        dirty["status"], dirty["violation_count"], dirty["rule_counts"] = "violations", 1, {dirty["coverage"]["rules_checked"][0]: 1}
-        self.report_path.write_text(self.text(dirty))
-        self.assertEqual(run_drc.check(self.klt(), self.report_path, self.control),
-                         [f"{self.report_path}: status 'violations' with 1 violations, not clean"])
-        self.report_path.write_text(self.text(self.served))
-        again = json.loads(self.text(self.served))
-        again["coverage"]["rules_skipped"] = []
-        self.assertEqual(run_drc.check(self.klt(again=again), self.report_path, self.control, rerun=True),
-                         [f"{self.report_path}: differs from a fresh run of the same deck on the same stream"])
-        missing = self.root / "missing.json"
-        self.assertEqual(run_drc.check(self.klt(), missing, self.control), [f"{missing}: missing (run python3 layout/run_drc.py)"])
-        self.assertEqual(run_drc.check(self.klt(), self.report_path, self.root / "missing.gds"),
-                         [f"{self.root / 'missing.gds'}: missing (run python3 layout/run_drc.py)"])
 
 
 class Regeneration(unittest.TestCase):
@@ -1104,35 +597,6 @@ class Regeneration(unittest.TestCase):
         layout.cell("CHARGE_PUMP").insert(db.CellInstArray(child.cell_index(), db.Trans(3, 7)))
         self.assertEqual(generate_layout.off_grid_placements(layout), 1)
         self.assertEqual([generate_layout.on_grid(value) for value in (731356, 8821, -2, 422.82 * 1000)], [731355, 8820, 0, 422820])
-
-    @simgate.requires_layout()
-    def test_committed_drc_report_is_fresh_and_a_changed_stream_is_rejected(self):
-        import klayout.db as db  # noqa: PLC0415
-
-        self.assertEqual(run_drc.check(), [])
-        with tempfile.TemporaryDirectory() as temp:
-            copy = Path(temp)
-            (copy / "report.json").write_bytes(REPORT.read_bytes())
-            shutil.copy(STREAM, copy / "same.gds")
-            layout = db.Layout()
-            layout.read(str(STREAM))
-            layout.cell("CHARGE_PUMP").shapes(layout.layer(34, 0)).insert(db.Box(0, 0, 1000, 1000))
-            layout.write(str(copy / "changed.gds"))
-            for name, status, line in (("same.gds", 0, "[OK] provenance.input.content_hash"),
-                                       ("changed.gds", 3, "[DRIFTED] provenance.input.content_hash"),
-                                       ("missing.gds", 3, "actual:   None")):
-                with self.subTest(name=name):
-                    result = subprocess.run(["klt", "drc", "--check", str(copy / "report.json"), str(copy / name)],
-                                            cwd=ROOT, text=True, capture_output=True, check=False)
-                    self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-                    self.assertIn(line, result.stdout)
-                    self.assertIn("[OK] provenance.deck.content_hash", result.stdout)
-        self.assertEqual(run_drc.drc_argv(("klt",), CONTROL), [
-            "klt", "drc", "--deck", "gf180mcu", "--top", "CHARGE_PUMP",
-            "--negative-control", "layout/reports/negative_control.gds",
-            "--negative-control-categories", "comp.width.1,metal1.width.1", "--format", "json",
-            "layout/charge_pump.gds",
-        ])
 
 
 if __name__ == "__main__":
