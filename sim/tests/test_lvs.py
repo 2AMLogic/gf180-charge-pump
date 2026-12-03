@@ -770,7 +770,7 @@ class RunnerPlumbing(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.temp = Path(temp.name)
-        # The toolchain guard has its own tests (sim/tests/test_layout.py); the stand-in speaks `lvs` only.
+        # The toolchain guard has its own tests (sim/tests/test_layout_toolchain.py); the stand-in speaks `lvs` only.
         guard = patch.object(run_lvs.toolchain_pin, "require_pinned", return_value=({}, {}))
         guard.start()
         self.addCleanup(guard.stop)
