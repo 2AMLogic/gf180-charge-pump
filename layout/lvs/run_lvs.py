@@ -155,7 +155,9 @@ def reference_netlist(text: str) -> tuple[str, list[str]]:
         f"* Omitted ({len(omitted)}): assumed parasitic capacitors, not drawn devices (layout/record.json undrawn):",
         *[f"*   {line}" for line in omitted],
     ]
-    body = [f".subckt {TOP_SUBCKT} {' '.join(ports)}", *(device_card(device) for device in devices), f".ends {TOP_SUBCKT}"]
+    cards = [bjt_card(device_card(device), label=lambda net: net) if generate_layout.MODELS[device.model][0] == "pnp"
+             else device_card(device) for device in devices]
+    body = [f".subckt {TOP_SUBCKT} {' '.join(ports)}", *cards, f".ends {TOP_SUBCKT}"]
     return "\n".join([*header, *body]) + "\n", omitted
 
 
@@ -163,7 +165,7 @@ def reference_netlist(text: str) -> tuple[str, list[str]]:
 _BJT_CELL = re.compile(r"pnp_(\d+)p(\d+)x(\d+)p(\d+)$")
 
 
-def bjt_card(card: str) -> str:
+def bjt_card(card: str, *, label=generate_layout.label_of) -> str:
     """A ``pnp_*`` device card as the plain-element ``Q`` card the layout's ``bjt`` class compares against.
 
     The deck's curated reference table has no emitter area for the gf180mcu
@@ -180,8 +182,8 @@ def bjt_card(card: str) -> str:
     if match is None:
         raise generate_layout.DesignError(f"not a bipolar device card with its emitter geometry in the cell name: {card!r}")
     width, length = ((int(match.group(i)) + int(match.group(i + 1)) / 100) for i in (1, 3))
-    terminals = [generate_layout.label_of(net) for net in tokens[1:1 + len(generate_layout.TERMINALS["pnp"])]]
-    return f"Q{generate_layout.label_of(tokens[0][1:])} {' '.join(terminals)} bjt AE={width * length:g}p PE={2 * (width + length):g}u"
+    terminals = [label(net) for net in tokens[1:1 + len(generate_layout.TERMINALS["pnp"])]]
+    return f"Q{label(tokens[0][1:])} {' '.join(terminals)} bjt AE={width * length:g}p PE={2 * (width + length):g}u"
 
 
 def cell_netlist(text: str) -> tuple[str, dict[str, dict]]:
@@ -578,7 +580,7 @@ def control_predictions(base: dict, shorted_nets: set[str], cut_pins: int) -> di
         "rejected": [name for name in base["rejected"] if name != pin],
         "exact_pin_pairs": [pair for pair in base["exact_pin_pairs"] if pair[1] != pin],
     }
-    shorted_labels = {generate_layout.label_of(net).upper() for net in shorted_nets}
+    shorted_labels = {net.upper() for net in shorted_nets} | {generate_layout.label_of(net).upper() for net in shorted_nets}
     merged = len(shorted_nets) - 1
     return {
         "cut_supply_pin": {**supply, "status": "mismatch", "pin_count_error": True,
@@ -594,10 +596,10 @@ def control_predictions(base: dict, shorted_nets: set[str], cut_pins: int) -> di
 def run_controls(klt: tuple[str, ...] = toolchain_pin.KLT, *, cell: str | None = None) -> list[dict]:
     """Compare scratch edits against the committed whole-stream or subcircuit report.
 
-    The predictions have been checked on mismatched CHARGE_PUMP and clean XCORE.
-    On XCORE, klt 0.9.2 pairs a renamed supply pin by topology and returns match.
-    The rename is visible in the loss of VDD from anchored and exact_pin_pairs.
-    signoff/check.sh reruns the controls on the whole stream when #117 connects the pads.
+    Both routed CHARGE_PUMP and XCORE match their references. Cutting VDD
+    produces a pin-count mismatch. Renaming it keeps the pin count and klt
+    0.9.2 still reports a match, but VDD loses its anchor and exact-name pair.
+    Shorting the device merges two nets and removes the VSS anchor.
     """
     if cell is None:
         base = observed(load_report(REPORT))

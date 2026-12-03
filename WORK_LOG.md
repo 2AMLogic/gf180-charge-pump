@@ -8,8 +8,18 @@ _None yet._
 
 ## Entries
 
+### 2026-12-03
+
+- **Issue #182** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
+- **PR #193**: ci: render the layout preview without text labels
+
 ### 2026-12-02
 
+- **PR #192**: feat: publish a rolling charge pump layout preview
+- **Issue #163** (closed): Simplify markdown table lint: drop unused GFM container modelling (~400 LOC)
+- **PR #189**: refactor(sim): drop GFM container modelling from the markdown table lint
+- **Issue #187** (closed): Consolidate duplicated terminal-stress scoring into harness/terminal_stress and drop standby.py cross-experiment import
+- **PR #191**: refactor(sim): share one terminal-stress scorer across screens
 - **PR #184**: sim(standby): measure gated-rail excursions; record a clamp attempt that leaves S6 failed
 - **PR #186**: refactor(lvs): consolidate report verification and error plumbing in run_lvs.py
 - **Issue #155** (closed): Contain ring/undershoot on the gated rail of the EN-low bias cut (S6 exceedances)

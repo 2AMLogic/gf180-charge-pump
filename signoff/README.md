@@ -19,18 +19,16 @@ reports (`klt lvs --check`, a fresh compare reproducing the whole-stream report 
 largest subcircuit cell, and the whole-stream negative controls).
 CI also runs the entire simulation suite with the PDK and ngspice required.
 The attestations cover the design sources (1), the committed layout stream
-(2), reproducible testbenches (9) and repository hygiene (10); DRC (3) is
-graded from the `klt drc` report itself. The stream
-places every device and routes every cell inside itself (#116); nothing is
-routed between its four tiles or to its interface pads yet (#117): its DRC
-verdict is bounded by the deck's coverage
-([layout/README.md](../layout/README.md)), full-PVT performance evidence
-remains open, no area claim is made from it, and
-its whole-stream LVS report is cited for item 4 and grades `unmet`
-(`check_failed`): the tiles are not connected to each other or to the pads,
-so the compare against the design netlist matches the core's devices but no
-tile. Every subcircuit cell matches its own subcircuit
-([layout/lvs/README.md](../layout/lvs/README.md)).
+(2), reproducible testbenches (9) and repository hygiene (10); DRC (3) and LVS
+(4) are graded directly from the `klt drc` and `klt lvs` reports. The stream
+places every device, routes every cell inside itself (#116), and routes all
+inter-tile nets and interface pads at the top cell (#117): its DRC verdict is
+`clean` bounded by the deck's coverage ([layout/README.md](../layout/README.md)),
+its whole-stream LVS report (`layout/lvs/report.json`) reports `status: match`
+and grades item 4 `met` alongside all 66 matching subcircuit cells
+([layout/lvs/README.md](../layout/lvs/README.md)), while taps, guard rings and
+dedicated supply rails (#115), ERC/continuity (#61), extraction (#59), full-PVT
+performance evidence and area claims remain open.
 
 `klt signoff --attest` runs its declared checks with its own virtualenv's
 `bin` removed from `PATH`, so the bare `python3` they invoke is whatever the

@@ -1,4 +1,4 @@
-"""Generate layout/charge_pump.gds, the placed and intra-cell routed layout of the selected charge pump (#54, #116).
+"""Generate layout/charge_pump.gds, the placed and routed layout of the selected charge pump (#54, #116, #117).
 
 Reads design/charge_pump.spice (the #53 design), flattens its on-die
 ``charge_pump`` subcircuit to the devices that are drawn, and places one pinned
@@ -7,7 +7,8 @@ subcircuit instance is a cell (``CHARGE_PUMP`` -> ``XCORE`` -> ``XCORE_XREF``
 -> ``XCORE_XREF_XCTL`` ...), every device instance is a cell of ``m`` unit
 PCells, and one unit geometry is shared by every device of the same model and
 size. The top cell carries the five interface pins as MET5 pads with labels on
-the PDK's Metal5/LABEL layer.
+the PDK's Metal5/LABEL layer, wired down through continuous metal and vias to
+the top-cell routing.
 
     python3 layout/generate_layout.py            rewrite layout/charge_pump.gds and layout/record.json
     python3 layout/generate_layout.py --check    exit 0 only when both committed files are
@@ -32,9 +33,10 @@ What the stream is, and is not (layout/record.json records the same):
   draws each net of its subcircuit between the pins of its children and exposes
   its ports as labelled pins on its own boundary (``Builder.route``). Each pin
   is labelled with the design's flattened net it connects to, so a net carries
-  one name at every level. Nothing is routed between the four cells of
-  ``CHARGE_PUMP`` or to its interface pads (#117); no supply rail, well tap,
-  guard ring or fill is drawn (#115).
+  one name at every level. ``CHARGE_PUMP`` routes the inter-tile nets between
+  ``XCORE``, ``XCA``, ``XCB`` and ``XCO`` and connects the five interface nets
+  up to their labelled Metal5 pads (``Builder.route_pads``, #117); no dedicated
+  supply rail, well tap, guard ring or fill is drawn (#115).
 - every placement origin sits on the 0.005 um manufacturing grid and the
   cells are spaced by ``UNIT_GAP``/``CELL_GAP``/``BLOCK_GAP`` (um, converted
   to database units); the generator refuses a stream with an off-grid vertex
@@ -487,6 +489,7 @@ class Builder:
         self.unit_pins: dict[str, dict[str, tuple[int, int]]] = {}  # unit cell -> terminal -> where a via lands (dbu)
         self.cell_pins: dict[str, list[Pin]] = {}  # every routed cell's boundary pins, in port order
         self.cell_nets: dict[str, list[str]] = {}
+        self.top_pins: list[Pin] = []  # top cell's routed interface spines, wired to the Metal5 pads
         self.rotated: set[str] = set()  # cells built with their pins on the right edge, placed turned 90 degrees
         self.pin_boxes: list = []
 
@@ -698,16 +701,14 @@ class Builder:
         self.pin_pads(self.cell(TOP_CELL), pins)
 
     def node_cell(self, node: Node) -> str:
-        """A subcircuit instance: its child cells shelf-packed and its nets routed between their pins.
-
-        The top cell is only packed: the nets between the four tiles and the interface pads are #117's.
-        """
+        """A subcircuit instance: its child cells shelf-packed and its nets routed between their pins."""
         children = {sub.cell_name: self.cell(self.node_cell(sub)) for sub in node.subs}
         children.update({d.cell_name: self.cell(self.device_cell(d)) for d in node.devices})
         top = not node.path
         nets = {pin.net for name in children for pin in self.cell_pins[name]} | set(node.nets)
         # BLOCK_GAP/CELL_GAP are um: a gap read as database units left the cells 0.005-0.02 um apart (#55).
-        gap = gap_dbu(BLOCK_GAP) if top else (gap_dbu(CELL_GAP)[0], channel(len(nets)))
+        block_x, block_y = gap_dbu(BLOCK_GAP)
+        gap = (block_x, max(block_y, channel(len(nets)))) if top else (gap_dbu(CELL_GAP)[0], channel(len(nets)))
         rows = pack(self.db, children, self.cell_pins, gap, self.rotated, top)
         ports = list(zip(self.ports[node.model], node.nets, node.nets, strict=True))
 
@@ -716,14 +717,18 @@ class Builder:
             for row in rows:
                 for item in row.items:
                     cell.insert(self.db.CellInstArray(item.cell.cell_index(), item.trans))
-            if not top:
-                self.cell_pins[cell.name] = self.route(cell, rows, ports, edge)
-                self.cell_nets[cell.name] = sorted(nets)
+            pins = self.route(cell, rows, ports, edge, label_pins=not top)
+            self.cell_nets[cell.name] = sorted(nets)
+            if top:
+                self.top_pins = pins
+            else:
+                self.cell_pins[cell.name] = pins
             return cell.name
 
         return build("top") if top else self.oriented(node.cell_name, build)
 
-    def route(self, cell, rows: list[Row], ports: list[tuple[str, str, str]], edge: str = "top") -> list[Pin]:
+    def route(self, cell, rows: list[Row], ports: list[tuple[str, str, str]], edge: str = "top", *,
+              label_pins: bool = True) -> list[Pin]:
         """Draw every net between the pins of the placed children and expose ``ports`` as boundary pins.
 
         Each child's pins sit on its top edge. Above every row of children lies a
@@ -740,7 +745,9 @@ class Builder:
         the right end of each port's trunk in the top channel ("right", for a
         cell that will be placed turned). A device cell routes one net per
         terminal and labels the pins with the flattened nets its terminals
-        bind to, which may coincide.
+        bind to, which may coincide. With ``label_pins=False`` (the top cell,
+        whose external pins are the labelled Metal5 pads of ``pin_pads``), the
+        spines are still routed and returned without Metal1 pads or labels.
         """
         db = self.db
         nets = sorted({net for row in rows for item in row.items for net, _, _ in item.pins} | {net for _, net, _ in ports})
@@ -759,9 +766,10 @@ class Builder:
             return bottom + to_dbu(MARGIN) + k * to_dbu(PITCH) + to_dbu(PITCH) // 2
 
         def pad(x: int, y: int, name: str, net: str) -> Pin:
-            self._put(cell, METAL1, db.Box(x - pin // 2, y - pin // 2, x + pin // 2, y + pin // 2))
-            self._via(cell, VIA1, x, y)
-            cell.shapes(self.layer(PIN_LABEL_LAYER)).insert(db.Text(label_of(net), x, y))
+            if label_pins:
+                self._put(cell, METAL1, db.Box(x - pin // 2, y - pin // 2, x + pin // 2, y + pin // 2))
+                self._via(cell, VIA1, x, y)
+                cell.shapes(self.layer(PIN_LABEL_LAYER)).insert(db.Text(label_of(net), x, y))
             return Pin(name, net, x, y)
 
         spans: dict[str, tuple[int, int]] = {}
@@ -805,8 +813,9 @@ class Builder:
         return pins
 
     def pin_pads(self, top, pins: tuple[str, ...]) -> None:
-        """One MET5 pad per interface pin along the top edge, labelled on Metal5/LABEL."""
-        y0 = on_grid(top.bbox().top) + to_dbu(BLOCK_GAP[1]) if top.child_instances() else 0
+        """One MET5 pad per interface pin along the top edge, labelled on Metal5/LABEL and wired to the top cell's nets."""
+        gap_y = max(to_dbu(BLOCK_GAP[1]), channel(len(pins)))
+        y0 = on_grid(top.bbox().top) + gap_y if top.child_instances() else 0
         size = (to_dbu(PAD[0]), to_dbu(PAD[1]))
         metal, label = self.layout.layer(*PAD_LAYER), self.layout.layer(*LABEL_LAYER)
         self.pin_boxes = []
@@ -816,6 +825,30 @@ class Builder:
             top.shapes(metal).insert(box)
             top.shapes(label).insert(self.db.Text(name, box.center().x, box.center().y))
             self.pin_boxes.append((name, box))
+        self.route_pads(top)
+
+    def route_pads(self, top) -> None:
+        """Connect each top-cell interface spine to its Metal5 pad through Metal2 -> Via2 -> Metal3 -> Via3 -> Metal4 -> Via4."""
+        if not self.top_pins:
+            return
+        db = self.db
+        wire = to_dbu(WIRE)
+        half = wire // 2
+        via4_pad = 300  # 0.6 um Metal4 pad under Via4 inside the 20 x 20 um Metal5 pad
+        by_name = {pin.name: pin for pin in self.top_pins}
+        base_y = max(pin.y for pin in self.top_pins)
+        for index, (name, box) in enumerate(self.pin_boxes):
+            pin = by_name[name]
+            px, py = pin.x, pin.y
+            cx, cy = box.center().x, box.center().y
+            ty = on_grid(base_y + to_dbu(MARGIN) + index * to_dbu(PITCH) + to_dbu(PITCH) // 2)
+            self._put(top, METAL2, db.Box(px - half, py - half, px + half, ty + half))
+            self._via(top, VIA2, px, ty)
+            self._put(top, METAL3, db.Box(min(px, cx) - half, ty - half, max(px, cx) + half, ty + half))
+            self._via(top, VIA3, cx, ty)
+            self._put(top, METAL4, db.Box(cx - half, ty - half, cx + half, cy + via4_pad))
+            self._put(top, METAL4, db.Box(cx - via4_pad, cy - via4_pad, cx + via4_pad, cy + via4_pad))
+            self._via(top, VIA4, cx, cy)
 
 
 def off_grid_vertices(layout) -> int:
@@ -952,12 +985,20 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
             "drawn_shapes": sum(row["shapes"] for row in layers),
         },
         "routing": {
-            "scope": "intra-cell (#116): every cell below the top; nothing between the cells of CHARGE_PUMP (#117)",
+            "scope": "intra-cell (#116) and top-cell inter-tile and interface-pad routing (#117): every cell below the top "
+                     "routes its own nets, and CHARGE_PUMP routes every inter-tile net and connects each interface net to its "
+                     "labelled Metal5 pad",
             "stack": {"stub": list(METAL2), "trunk": list(METAL3), "spine": list(METAL2), "via1": list(VIA1), "via2": list(VIA2),
-                      "pin": list(METAL1), "pin_label": list(PIN_LABEL_LAYER)},
+                      "via3": list(VIA3), "riser": list(METAL4), "via4": list(VIA4), "pin": list(METAL1),
+                      "pin_label": list(PIN_LABEL_LAYER), "pad": list(PAD_LAYER), "pad_label": list(LABEL_LAYER)},
             "wire_um": WIRE, "pitch_um": PITCH, "via_um": VIA, "pin_um": PIN,
             "pin_label": "the pin's flattened net with '.' written as '_', on Metal1/LABEL",
             "pins_on": "each cell's pins lie on its top edge; a cell with pins_on 'right' is placed turned 90 degrees",
+            "top": {
+                "cell": TOP_CELL,
+                "nets": builder.cell_nets[TOP_CELL],
+                "pads": [[name, um(box.center().x), um(box.center().y)] for name, box in builder.pin_boxes],
+            },
             "cells": [
                 {"cell": name, "pins_on": "right" if name in builder.rotated else "top", "nets": builder.cell_nets[name],
                  "pins": [[pin.name, pin.net, pin.label, um(pin.x), um(pin.y)] for pin in cell_pins]}
@@ -1003,17 +1044,20 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
             },
         },
         "claims": {
-            "area": "none: no area or density claim is made until DRC (#55) and LVS (#56) evidence exists on this stream",
-            "connectivity": "intra-cell only (#116): every cell below the top routes its own nets -- the m units of each "
-                            "device in parallel, and every net of every subcircuit between the pins of its children, with "
-                            "each port a labelled Metal1 pin on the cell boundary (record.json routing); nothing is routed "
-                            "between the cells of CHARGE_PUMP or to its interface pads (#117), and no supply rail, well "
-                            "tap, guard ring or fill is drawn (#115)",
+            "area": "none: no area or density claim is made until taps, guard rings, supply rails (#115) and full DRC (#55) "
+                    "and LVS (#56) signoff are complete on this stream",
+            "connectivity": "whole-block signal and interface routing (#116, #117): every cell below the top routes its own "
+                            "nets -- the m units of each device in parallel, and every net of every subcircuit between the "
+                            "pins of its children, with each port a labelled Metal1 pin on the cell boundary (record.json "
+                            "routing.cells); CHARGE_PUMP routes every inter-tile net between XCORE, XCA, XCB and XCO "
+                            "(including cfa, cfa_clk, cfb and cfb_clk) and connects each interface net (vdd, vss, en, vout, "
+                            "pgood) through continuous metal and vias to its labelled Metal5 pad (record.json routing.top); "
+                            "no dedicated supply rail, well tap, guard ring or fill is drawn (#115)",
             "drc": "see layout/reports/drc.json (#55): the T1 item 3 evidence, bound to this stream by sha256 and "
                    "to the pinned deck by content hash; the claim is that report's status and coverage, never this text",
-            "lvs": "mismatch on this stream (#56): the cells of CHARGE_PUMP are not connected to each other or to the "
-                   "interface pads (#117), so the whole-stream compare (layout/lvs/report.json) matches no top-level "
-                   "net; the intra-cell routing is compared cell by cell (layout/lvs/cells.json)",
+            "lvs": "see layout/lvs/report.json (#56, #117): the T1 item 4 evidence on this stream, bound by sha256 to this "
+                   "stream, layout/lvs/reference.spice and the pinned deck; the intra-cell routing is also compared cell by "
+                   "cell (layout/lvs/cells.json)",
             "refused_pcells": {name: "not used; needs a decision record (CLAUDE.md)" for name in REFUSED_MODELS},
         },
     }
