@@ -18,6 +18,7 @@ SIM = ROOT / "sim"
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "topology-compare"))
 import compare
+import pulse_energy
 from harness.simgate import requires_sim
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import inventory
@@ -204,11 +205,74 @@ class ComparisonRecord(unittest.TestCase):
         del row["poly_substrate"]
         self.assertIsNone(compare.derive(row, compare.FULL_TIMELINE)["s6_pass"])
 
+    @requires_sim()
+    def test_well_to_substrate_controls_grade_both_polarities(self):
+        # All PMOS terminals and the PNP emitter/base follow the well. Only
+        # the ordinary well and PNP collector junction can exceed a limit.
+        dut = ("xm w w w w pfet_03v3 w=2u l=0.5u\n"
+               "xhv w w w w pfet_06v0 w=2u l=0.7u\n"
+               "xq sub w w pnp_05p00x05p00")
+        point = compare.Point(*compare.SENTINELS["nominal"])
+        models = compare.verify_pdk(compare.MODEL_SHA).model_lib.parent
+        pairs = compare.TerminalPairs.of(dut, reverse_pnp=True, measure_wells=True)
+        row = next(r for r in record()["records"] if r["id"] == "dickson1-high_cold")
+        for bias, collector, expected in (
+                (4.0, 0.0, {("xm", "well_reverse"), ("xq", "well_reverse")}),
+                (-0.35, 0.0, {(n, "well_forward") for n in ("xm", "xhv", "xq")}),
+                (0.0, 0.35, {("xq", "well_forward")}),
+                (3.63, 0.0, set())):
+            with self.subTest(bias=bias, collector=collector), tempfile.TemporaryDirectory() as tmp:
+                # The PNP substrate is its collector pin, which has its own source.
+                lines = [*compare.corner_header("* well control", point, models), dut,
+                         f"vbias w 0 {bias}", f"vsub sub 0 {collector}", ".control", "tran 0.1n 1n",
+                         *pairs.lines, "quit", ".endc", ".end"]
+                log = compare.run_spice("\n".join(lines), Path(tmp), "ngspice")
+                scored = compare.stress(pairs, compare.read_measurements(log, pairs.keys), point.vin)
+                self.assertEqual({(e["instance"], e["metric"]) for e in scored["exceedances"]}, expected)
+                self.assertEqual(compare.derive({**row, **scored}, compare.FULL_TIMELINE)["s6_pass"], not expected)
+
+        # Same circuit with the legacy pair inventory has no w/sub or w/0
+        # measurement. Zero MOS/PNP terminal differences cannot verify either well.
+        legacy = compare.TerminalPairs.of(dut, reverse_pnp=True)
+        scored = compare.stress(legacy, dict.fromkeys(legacy.keys, 0.0), point.vin)
+        self.assertEqual(scored["well_substrate"]["pfet_03v3"]["missing"], ["xm"])
+        self.assertEqual(scored["well_substrate"]["pnp_05p00x05p00"]["missing"], ["xq"])
+        self.assertIsNone(compare.derive({**row, **scored}, compare.FULL_TIMELINE)["s6_pass"])
+
+    @requires_sim()
+    def test_s8_rejects_peak_only_on_the_falling_load_edge(self):
+        point = compare.Point(*compare.SENTINELS["nominal"])
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        keys = {"all_max", "release_max", "post_max"}
+        comparison, *_ = compare.build_deck("cross_coupled", point)
+        for source, start in [(comparison, 20e-6), (pulse_energy.deck(), 20.001e-6)]:
+            measures = [line for line in source.splitlines() if
+                        any(line.startswith(f"meas tran {k} ") for k in keys)]
+            stimulus = f"vrail out 0 pwl(0 5 {start:g} 5 {start+0.5e-9:g} 5.6 {start+1e-9:g} 5)"
+            deck = "\n".join(["* falling-edge control", stimulus, ".control", "tran 0.2n 24u",
+                               *measures, "quit", ".endc", ".end"])
+            with self.subTest(start=start), tempfile.TemporaryDirectory() as tmp:
+                log = compare.run_spice(deck, Path(tmp), "ngspice")
+                peaks = compare.read_measurements(log, keys)
+                self.assertEqual(peaks, {"all_max": 5.6, "release_max": 5.6, "post_max": 5.0})
+                timeline = {**compare.FULL_TIMELINE, "load_off_s": start}
+                measured = {**row, "release_window_s": [start, 21e-6],
+                            "measurements": {**row["measurements"], **peaks}}
+                self.assertIs(compare.derive(measured, timeline)["checks"]["s8_release"], False)
+
+        # With a late probe, a high whole-run peak alone cannot place the
+        # excursion during release. Both a proved pass and a proved fail survive replay.
+        for whole, late, expected in [(5.6, 5.0, None), (5.5, 5.0, True), (5.6, 5.6, False)]:
+            m = dict(row["measurements"], all_max=whole, release_max=late, post_max=5.0)
+            self.assertIs(compare.derive({**row, "measurements": m}, compare.FULL_TIMELINE)["checks"]["s8_release"],
+                          expected)
+
     def test_record_binds_the_committed_inputs(self):
         data = record()
         self.assertEqual(data["inputs"]["design_netlist_sha256"], digest(NETLIST.read_bytes()))
         self.assertEqual(data["inputs"]["compare_sha256"], digest(Path(compare.__file__).read_bytes()))
         self.assertEqual(data["inputs"]["model_sha256"], compare.MODEL_SHA)
+        self.assertEqual(data["inputs"]["terminal_stress_sha256"], digest((SIM / "harness/terminal_stress.py").read_bytes()))
         self.assertEqual(data["spec"]["s6_bounds_v"], compare.S6)
         selected = [r["poly_substrate"] for r in data["records"]
                     if r["candidate"] == "cross_coupled" and r["variant"] == "shunt"]
@@ -229,12 +293,13 @@ class ComparisonRecord(unittest.TestCase):
             self.assertEqual((row["candidate"], row["sentinel"], row["variant"]),
                              (candidate, sentinel, variant))
             deck, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant,
-                                          measure_poly=False)
+                                          compare.ARCHIVED_TIMELINE, measure_poly=False, measure_wells=False)
             self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
-            self.assertEqual(set(row), {"id", "candidate", "sentinel", "variant", "point", "deck_sha256",
+            windows = {"release_window_s"} if "release_max" in row["measurements"] else set()
+            self.assertEqual(set(row), windows | {"id", "candidate", "sentinel", "variant", "point", "deck_sha256",
                                         "measurements", "mos_v", "max_mim_v", "max_pnp_eb_v", "max_pnp_be_v",
-                                        "poly_substrate", "exceedances", "derived", "log_sha256", "fleet_engine_version"})
+                                        "poly_substrate", "well_substrate", "exceedances", "derived", "log_sha256", "fleet_engine_version"})
 
     def test_open_shunt_decks_have_zero_shunt_instances(self):
         open_shunt_units = []

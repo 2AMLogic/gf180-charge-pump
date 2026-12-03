@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-  "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. A null load indication grade means VOUT left the band or never entered it. Poly resistor peaks use both ends relative to substrate; missing lists name unmeasured ends.",
+  "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. A null load indication grade means VOUT left the band or never entered it. S6 requires complete poly and well measurements. Per-row release_window_s records the actual probe window. An omitted release edge is bounded by the whole-run maximum. A null S8 grade means the available extrema cannot locate the overshoot.",
   "spec": {
     "source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
     "pgood_logic_v": 1.5,
@@ -20,7 +20,10 @@
       "mim": 6.0,
       "pnp_reverse": 3.63,
       "ppolyf_u_1k": 3.63,
-      "ppolyf_u_1k_6p0": 6.0
+      "ppolyf_u_1k_6p0": 6.0,
+      "pfet_03v3_well": 3.63,
+      "pfet_06v0_well": 6.0,
+      "pnp_05p00x05p00_well": 3.63
     }
   },
   "environment": {
@@ -113,7 +116,8 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "95c0527f8a0c86ffc0efc36df9e26b20cca330dc9d504ebe5b584a4bbf0c4fb1",
+    "compare_sha256": "462ae6bc4846a18b66ba8a877a7f6147c61458572ce1a2561d251a1bed30dca9",
+    "terminal_stress_sha256": "8ab2c1da787e92cb53d1aea5ab5ea89f9fcc56a29d50c7b1a800e732d933ffad",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -310,6 +314,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.3,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            3.0912429596,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -318,6 +361,10 @@
         "eta_pct": 25.85618252454031,
         "fclk_mhz": 214.20156367141482,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          3.43836,
+          3.43838
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -472,6 +519,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            2.9679513248,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -480,6 +566,10 @@
         "eta_pct": 24.114423474122447,
         "fclk_mhz": 141.49575159005852,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          3.09471,
+          3.09478
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -634,6 +724,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            2.9665069289,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -642,6 +771,10 @@
         "eta_pct": 25.37436261694875,
         "fclk_mhz": 148.42631004771906,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          2.98461,
+          2.98469
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -788,6 +921,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            3.0903195072,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -796,6 +968,10 @@
         "eta_pct": 24.278447652114437,
         "fclk_mhz": 343.6804047180446,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          3.79464,
+          3.79464
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -942,6 +1118,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            3.0935875873,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -950,6 +1165,10 @@
         "eta_pct": 23.898473700993293,
         "fclk_mhz": 165.25784355039949,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          3.58901,
+          3.58906
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -1104,6 +1323,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            2.9667731826,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1112,6 +1370,10 @@
         "eta_pct": 25.488589302504938,
         "fclk_mhz": 148.4483436876053,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          3.0974,
+          3.12498
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -1258,6 +1520,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            3.0162859977,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1266,6 +1567,10 @@
         "eta_pct": 24.456435219418676,
         "fclk_mhz": 343.6839482411974,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          3.92595,
+          3.93318
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -1462,6 +1767,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.3,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            3.0576503623,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.750185,
         "preload_in_band_us": null,
@@ -1470,6 +1814,10 @@
         "eta_pct": 20.114586003011997,
         "fclk_mhz": 213.9959790155543,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          4.59294,
+          4.59308
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -1624,6 +1972,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            2.9668642929,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1632,6 +2019,10 @@
         "eta_pct": 14.59064148557165,
         "fclk_mhz": 138.4083044982699,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          4.16571,
+          4.16623
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -1786,6 +2177,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            2.9637477751,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1794,6 +2224,10 @@
         "eta_pct": 17.617460966483627,
         "fclk_mhz": 145.75028603493635,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          4.05386,
+          4.05454
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -1983,6 +2417,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            3.0660321778,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.17070599999999997,
         "preload_in_band_us": null,
@@ -1991,6 +2464,10 @@
         "eta_pct": 20.68313375260513,
         "fclk_mhz": 343.7258854808468,
         "pgood_threshold_v": 4.71313,
+        "release_peak_bounds_v": [
+          4.85613,
+          4.85613
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -2187,6 +2664,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            3.0842824392,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.8928149999999999,
         "preload_in_band_us": null,
@@ -2195,6 +2711,10 @@
         "eta_pct": 16.251445635269604,
         "fclk_mhz": 165.18277474025007,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          4.62235,
+          4.62304
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -2349,6 +2869,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            2.9648214793,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -2357,6 +2916,10 @@
         "eta_pct": 17.716516195061438,
         "fclk_mhz": 145.73541734980145,
         "pgood_threshold_v": null,
+        "release_peak_bounds_v": [
+          4.21931,
+          4.27293
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -2546,6 +3109,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            2.9978298926,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.16645999999999997,
         "preload_in_band_us": null,
@@ -2554,6 +3156,10 @@
         "eta_pct": 20.90953028807085,
         "fclk_mhz": 343.72824844677797,
         "pgood_threshold_v": 4.70966,
+        "release_peak_bounds_v": [
+          5.20857,
+          5.22967
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -2736,6 +3342,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.3,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            5.0900955775,
+            "xdut.xcore.xp1.xm"
+          ],
+          "forward": [
+            0.0001171885721,
+            "xdut.xcore.xp1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.123183,
         "preload_in_band_us": 9.775817,
@@ -2744,6 +3389,10 @@
         "eta_pct": 33.90304337492843,
         "fclk_mhz": 214.17197366969756,
         "pgood_threshold_v": 4.96558,
+        "release_peak_bounds_v": [
+          5.0901,
+          5.0901
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": true,
@@ -2926,6 +3575,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            5.3520109715,
+            "xdut.xcore.xp1.xm"
+          ],
+          "forward": [
+            0.0001313239501,
+            "xdut.xcore.xp1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.13714199999999996,
         "preload_in_band_us": 9.761858,
@@ -2934,6 +3622,10 @@
         "eta_pct": 56.03871683892942,
         "fclk_mhz": 140.99897775741124,
         "pgood_threshold_v": 5.08896,
+        "release_peak_bounds_v": [
+          5.35201,
+          5.35201
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": true,
@@ -3116,6 +3808,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            5.3628890319,
+            "xdut.xcore.xp1.xm"
+          ],
+          "forward": [
+            0.0001204869141,
+            "xdut.xcore.xp1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.186445,
         "preload_in_band_us": 9.712555000000002,
@@ -3124,6 +3855,10 @@
         "eta_pct": 59.503618882204805,
         "fclk_mhz": 147.84479253679487,
         "pgood_threshold_v": 4.99155,
+        "release_peak_bounds_v": [
+          5.36289,
+          5.36289
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": true,
@@ -3299,6 +4034,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            4.9181733055,
+            "xdut.xcore.xp1.xm"
+          ],
+          "forward": [
+            0.000133663143,
+            "xdut.xcore.xp1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.09261,
         "preload_in_band_us": 9.80639,
@@ -3307,6 +4081,10 @@
         "eta_pct": 19.106701570331218,
         "fclk_mhz": 343.8842760634192,
         "pgood_threshold_v": 4.86452,
+        "release_peak_bounds_v": [
+          4.91817,
+          4.91817
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": true,
@@ -3489,6 +4267,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            5.1549668194,
+            "xdut.xcore.xp1.xm"
+          ],
+          "forward": [
+            6.908321267e-05,
+            "xdut.xcore.xp1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.14898799999999995,
         "preload_in_band_us": 9.750012000000002,
@@ -3497,6 +4314,10 @@
         "eta_pct": 37.68537125535105,
         "fclk_mhz": 165.25511258004545,
         "pgood_threshold_v": 4.98305,
+        "release_peak_bounds_v": [
+          5.15497,
+          5.15497
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": true,
@@ -3679,6 +4500,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            5.7557965321,
+            "xdut.xcore.xp1.xm"
+          ],
+          "forward": [
+            0.0001189894062,
+            "xdut.xcore.xp1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.12419499999999999,
         "preload_in_band_us": null,
@@ -3687,6 +4547,10 @@
         "eta_pct": 60.35200617740227,
         "fclk_mhz": 147.92461761486345,
         "pgood_threshold_v": 5.39556,
+        "release_peak_bounds_v": [
+          5.7558,
+          5.7558
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -3890,6 +4754,20 @@
           "metric": "t1_sub",
           "value_v": 6.2755993014,
           "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xcore.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "well_reverse",
+          "value_v": 6.2755993014,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xcore.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "well_reverse",
+          "value_v": 6.2755993014,
+          "bound_v": 6.0
         }
       ],
       "poly_substrate": {
@@ -3904,6 +4782,45 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            6.2755993014,
+            "xdut.xcore.xp1.xm"
+          ],
+          "forward": [
+            0.000131535655,
+            "xdut.xcore.xp1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.058279000000000004,
         "preload_in_band_us": null,
@@ -3912,6 +4829,10 @@
         "eta_pct": 40.5624934617138,
         "fclk_mhz": 344.04991476163366,
         "pgood_threshold_v": 5.50596,
+        "release_peak_bounds_v": [
+          6.27557,
+          6.2756
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": false,
@@ -4033,6 +4954,41 @@
         "ppolyf_u_1k_6p0": {
           "max_v": 2.8963354271,
           "at": "xdut.xcore.xdrv.xtop.xr:1",
+          "missing": []
+        }
+      },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.3,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pfet_06v0": {
+          "reverse": [
+            2.8963354271,
+            "xdut.xcore.xosc.xpand1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xosc.xpand1.xm"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
           "missing": []
         }
       },
@@ -4197,6 +5153,57 @@
           "missing": []
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.3,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xctl.xp1.xt"
+          ],
+          "missing": [
+            "xdut.xcore.xosc.xsense.xp",
+            "xdut.xcore.xosc.xtrue.xp",
+            "xdut.xcore.xosc.xtrueout.xp",
+            "xdut.xcore.xosc.xcomp.xp",
+            "xdut.xcore.xosc.xcomp2.xp",
+            "xdut.xcore.xosc.xcompout.xp"
+          ]
+        },
+        "pfet_06v0": {
+          "reverse": [
+            5.2202299722,
+            "xdut.xcore.xp1.xm"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xp1.xm"
+          ],
+          "missing": [
+            "xdut.xcore.xosc.xpand1.xm",
+            "xdut.xcore.xosc.xpand2.xm",
+            "xdut.xcore.xosc.xring1.xp.xm",
+            "xdut.xcore.xosc.xring2.xp.xm"
+          ]
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xdut.xcore.xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
+      "release_window_s": [
+        2.0001e-05,
+        2.1e-05
+      ],
       "derived": {
         "band_entry_us": 0.772316,
         "preload_in_band_us": 9.126684000000001,
@@ -4205,6 +5212,10 @@
         "eta_pct": null,
         "fclk_mhz": 214.6694359023898,
         "pgood_threshold_v": 5.15744,
+        "release_peak_bounds_v": [
+          5.08343,
+          5.22023
+        ],
         "checks": {
           "s4_entry_and_hold": false,
           "s2_loaded_band": true,
@@ -4293,6 +5304,30 @@
           "missing": [
             "xpg.xhi.xr:1"
           ]
+        }
+      },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.3,
+            "xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "missing": []
         }
       },
       "derived": {
@@ -4385,6 +5420,30 @@
           ]
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
       "derived": {
         "pgood_rise_v": 4.74902,
         "pgood_fall_v": 4.74445,
@@ -4473,6 +5532,30 @@
           "missing": [
             "xpg.xhi.xr:1"
           ]
+        }
+      },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            2.97,
+            "xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "missing": []
         }
       },
       "derived": {
@@ -4565,6 +5648,30 @@
           ]
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
       "derived": {
         "pgood_rise_v": 4.55727,
         "pgood_fall_v": 4.55485,
@@ -4655,6 +5762,30 @@
           ]
         }
       },
+      "well_substrate": {
+        "pfet_03v3": {
+          "reverse": [
+            3.63,
+            "xref.xctl.xp1.xt"
+          ],
+          "forward": [
+            0.0,
+            "xref.xctl.xp1.xt"
+          ],
+          "missing": []
+        },
+        "pnp_05p00x05p00": {
+          "reverse": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "forward": [
+            0.0,
+            "xref.xsmall"
+          ],
+          "missing": []
+        }
+      },
       "derived": {
         "pgood_rise_v": 4.6551,
         "pgood_fall_v": 4.65138,
@@ -4677,6 +5808,7 @@
       "hold_min_v": 1.84079,
       "ripple_max_v": 0.0185362,
       "release_peak_v": 3.79257,
+      "release_peak_upper_v": 3.79464,
       "band_entry_max_us": null,
       "s6_exceedances": 3,
       "thin_oxide_max_v": 3.1964478055,
@@ -4692,6 +5824,7 @@
       "hold_min_v": 1.53122,
       "ripple_max_v": 0.019087,
       "release_peak_v": 4.85613,
+      "release_peak_upper_v": 4.85613,
       "band_entry_max_us": 0.8928149999999999,
       "s6_exceedances": 22,
       "thin_oxide_max_v": 3.1964631201,
@@ -4707,6 +5840,7 @@
       "hold_min_v": 4.61908,
       "ripple_max_v": 0.0337241,
       "release_peak_v": 5.36289,
+      "release_peak_upper_v": 5.36289,
       "band_entry_max_us": 0.186445,
       "s6_exceedances": 24,
       "thin_oxide_max_v": 3.196463094,

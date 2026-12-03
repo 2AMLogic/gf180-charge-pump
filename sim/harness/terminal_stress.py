@@ -37,7 +37,10 @@ MIM_MODEL = "cap_mim_2f0_m4m5_noshield"
 #: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
 MOS_MIM_PNP_BOUNDS = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
 POLY_BOUNDS_V = {"ppolyf_u_1k": 3.63, "ppolyf_u_1k_6p0": 6.0}
-S6 = {**MOS_MIM_PNP_BOUNDS, **POLY_BOUNDS_V}
+# An ordinary well uses the reverse limit of its device's voltage class.
+WELL_CLASS = {"pfet_03v3": "03v3", "pfet_06v0": "06v0", "pnp_05p00x05p00": "03v3"}
+S6 = {**MOS_MIM_PNP_BOUNDS, **POLY_BOUNDS_V,
+      **{model + "_well": MOS_MIM_PNP_BOUNDS[family] for model, family in WELL_CLASS.items()}}
 FORWARD_METRICS = ("db_forward", "sb_forward")
 
 
@@ -127,6 +130,17 @@ def extrema_pairs(devices, caps, bipolar, *, reverse_pnp):
     return tuple(sorted((a, b) for a, b in pairs if a != b))
 
 
+def well_junctions(devices, bipolar):
+    """Ordinary PMOS wells share the grounded P-substrate in this bench.
+    The vertical PNP explicitly exposes its substrate collector and N-well base.
+    """
+    for instance, (model, nets) in devices.items():
+        if model.startswith("pfet"):
+            yield instance, model, nets[3], "0"
+    for instance, (collector, base, _) in bipolar.items():
+        yield instance, "pnp_05p00x05p00", base, collector
+
+
 @dataclass(frozen=True)
 class TerminalPairs:
     """The terminal pairs of one deck and how a run reports their extrema."""
@@ -138,7 +152,7 @@ class TerminalPairs:
     resistors: dict
 
     @classmethod
-    def of(cls, *texts, reverse_pnp, measure_poly=False):
+    def of(cls, *texts, reverse_pnp, measure_poly=False, measure_wells=False):
         """Inventory ``texts`` (see :func:`inventory`) and derive their pairs."""
         resistors = {}
         devices, caps, bipolar = inventory(*texts, resistors=resistors)
@@ -147,6 +161,9 @@ class TerminalPairs:
             ends = {(end, sub) for _, (a, b, sub) in resistors.values() for end in (a, b) if end != sub}
             # Append new measurements to keep historical pair indices stable.
             pairs += tuple(sorted(ends.difference(pairs)))
+        if measure_wells:
+            wells = {(well, sub) for _, _, well, sub in well_junctions(devices, bipolar) if well != sub}
+            pairs += tuple(sorted(wells.difference(pairs)))
         return cls(devices, caps, bipolar, pairs, resistors)
 
     @property
@@ -212,22 +229,25 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
     mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
     pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
             for name, nets in pairs.bipolar.items()}
-    max_mim = max((v, k) for k, v in mims.items())
-    max_pnp = max((v[0], k) for k, v in pnps.items())
-    max_pnp_rev = max((v[1], k) for k, v in pnps.items())
+    max_mim = max(((v, k) for k, v in mims.items()), default=(None, None))
+    max_pnp = max(((v[0], k) for k, v in pnps.items()), default=(None, None))
+    max_pnp_rev = max(((v[1], k) for k, v in pnps.items()), default=(None, None))
     if "mim" in bounds:
         for name, value in mims.items():
             if value > bounds["mim"]:
                 exceedances.append({"instance": name, "model": MIM_MODEL, "metric": "plate",
                                     "value_v": value, "bound_v": bounds["mim"]})
-    if "pnp_reverse" in bounds and max_pnp_rev[0] > bounds["pnp_reverse"]:
+    if pnps and "pnp_reverse" in bounds and max_pnp_rev[0] > bounds["pnp_reverse"]:
         exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
                             "metric": "eb_reverse", "value_v": max_pnp_rev[0],
                             "bound_v": bounds["pnp_reverse"]})
 
-    def resistor_span(end, sub):
+    def substrate_span(end, sub):
         if end == sub or (end, sub) in extrema:
             return span(end, sub)
+        if (sub, end) in extrema:
+            lo, hi = span(sub, end)
+            return -hi, -lo
         # Older decks also recorded signed differences to the fixed DC supply.
         # Translating both extrema by a constant preserves their times and sign.
         if dc_rails and sub in dc_rails:
@@ -248,7 +268,7 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
         group = poly.setdefault(model, {"max_v": None, "at": None, "missing": []})
         for pin, end in enumerate((a, b), start=1):
             terminal = f"{instance}:{pin}"
-            limits = resistor_span(end, sub)
+            limits = substrate_span(end, sub)
             if limits is None:
                 group["missing"].append(terminal)
                 continue
@@ -262,4 +282,23 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
               "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}
     if POLY_BOUNDS_V.keys() & bounds.keys():
         scored["poly_substrate"] = poly
+    if any(model + "_well" in bounds for model in WELL_CLASS):
+        wells = {}
+        for instance, model, well, sub in well_junctions(pairs.devices, pairs.bipolar):
+            if model + "_well" not in bounds:
+                continue
+            group = wells.setdefault(model, {"reverse": None, "forward": None, "missing": []})
+            limits = substrate_span(well, sub)
+            if limits is None:
+                group["missing"].append(instance)
+                continue
+            lo, hi = limits
+            for metric, value, bound in (("reverse", max(0.0, hi), bounds[model + "_well"]),
+                                         ("forward", max(0.0, -lo), bounds["forward"])):
+                if group[metric] is None or value > group[metric][0]:
+                    group[metric] = [value, instance]
+                if value > bound:
+                    exceedances.append({"instance": instance, "model": model, "metric": "well_" + metric,
+                                        "value_v": value, "bound_v": bound})
+        scored["well_substrate"] = wells
     return scored

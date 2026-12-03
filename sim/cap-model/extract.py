@@ -3,7 +3,7 @@
 Method: for each candidate device, an AC small-signal run at 1 kHz with a
 1 V-amplitude source gives C = Im(i)/(2 pi f v) at DC bias points; MIM is
 characterised by area (two sizes, so area and perimeter terms separate),
-MOS cap (cap_nmos_06v0) at several biases. Bottom-plate parasitic is reported
+inversion and accumulation MOS caps at several biases. Bottom-plate parasitic is reported
 as what the PDK model contains (the MIM subckt has no substrate terminal).
 
 Prints Markdown to stdout; ``--write`` saves it as a NEW append-only record
@@ -74,9 +74,12 @@ def main():
                      f"{capsw*1e15:.3f} fF/um perimeter",
                      "AC 1 kHz at 0 V, 20x20 and 40x40 um",
                      f"<= {rating:g} V between plates (PDK model header)"))
-    for bias in (0.0, 1.0, 3.3, 5.0):
-        c = measure(p, f"xc a 0 cap_nmos_06v0 c_length=10u c_width=10u", bias)
-        rows.append((f"MOS cap cap_nmos_06v0, 10x10 um, terminal-1 bias {bias:g} V", f"{c/100*1e15:.4f} fF/um2", "ac 1 kHz at DC bias", "6 V device (name-plate; no separate cap rating in the PDK)"))
+    for cell in ("cap_nmos_06v0", "cap_nmos_06v0_b"):
+        for bias in (0.0, 1.0, 3.3, 5.0):
+            c = measure(p, f"xc a 0 {cell} c_length=10u c_width=10u", bias)
+            rows.append((f"MOS cap {cell}, 10x10 um, terminal-1 bias {bias:g} V",
+                         f"{c/100*1e15:.4f} fF/um2", "ac 1 kHz at DC bias",
+                         "6 V device (name-plate; no separate cap rating in the PDK)"))
     when = dt.datetime.now(dt.timezone.utc)
     md = [f"# Flying-capacitor model extraction -- {when:%Y-%m-%d %H:%M}Z", "",
           f"PDK: {p.variant}@{p.version}; ngspice: {ngspice_version()}",

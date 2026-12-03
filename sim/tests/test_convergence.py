@@ -66,6 +66,38 @@ class ConvergenceTest(unittest.TestCase):
                          {"end_time": row["measurements"]["end_time"], "thin_ds_v": peak, "instance": where})
         self.assertIn(f"{peak:.8f} V", (ACTIVE.parents[1] / "spec/0001-target-spec.md").read_text())
 
+    def test_thin_ds_resolution_during_startup(self):
+        records = ACTIVE / "records"
+        evidence = json.loads((records / "thin-ds-startup.json").read_bytes())
+        archive = records / evidence["archive"]
+        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), evidence["archive_sha256"])
+        units = {u["id"]: u for u in CONVERGENCE["plan"]()}
+        peaks = []
+        with zipfile.ZipFile(archive) as bundle:
+            for run in evidence["runs"]:
+                base = units[run["base_unit"]]["text"]
+                self.assertEqual(hashlib.sha256(base.encode()).hexdigest(), run["base_deck_sha256"])
+                prefix = run["directory"] + "/"
+                deck = bundle.read(prefix + "bench.cir").decode()
+                circuit, control = deck.split(".control\n")
+                self.assertEqual(circuit, base.split(".control\n")[0].replace(
+                    "maxord=2", f"maxord=2 reltol={run['reltol']} vntol={run['vntol']}"))
+                pairs = CONVERGENCE["screen"].TerminalPairs.of(circuit, reverse_pnp=True)
+                _, (drain, _, source, _) = pairs.devices[evidence["instance"]]
+                self.assertIn(f"let thin_ds_v = vecmax(abs(v({drain})-v({source})))", control.splitlines())
+                step = run["step_ns"]
+                self.assertIn(f"tran {step}n 0.5u 0 {step}n", control.splitlines())
+                values = CONVERGENCE["screen"].read_measurements(
+                    bundle.read(prefix + "output.log").decode(), {"end_time", "thin_ds_v"})
+                self.assertEqual(values, run["measurements"])
+                self.assertEqual(values["end_time"], 0.5e-6)
+                peaks.append(values["thin_ds_v"])
+        self.assertEqual([(r["step_ns"], r["reltol"], r["vntol"]) for r in evidence["runs"]],
+                         [(0.1, "1e-6", "1e-8"), (0.1, "1e-7", "1e-9"), (0.05, "1e-7", "1e-9")])
+        floor = max(abs(peaks[2] - peaks[1]), abs(peaks[1] - peaks[0]), 1e-9 + 1e-7 * 3.63, 1e-10)
+        self.assertGreater(min(peaks) - 3.63, floor)
+        self.assertIn(f"{peaks[2]:.8f} V", (ACTIVE.parents[1] / "spec/0001-target-spec.md").read_text())
+
     def test_collection_failure_retry_and_changed_evidence(self):
         planned = [u for u in CONVERGENCE["plan"]() if u["case"] == "thin_ds"]
         with tempfile.TemporaryDirectory() as tmp:

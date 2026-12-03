@@ -80,7 +80,7 @@ before this run.
 
 The zero-load column covers 2–10 µs. Loaded hold covers the flat top from
 10.001 to 20.000 µs. Settled voltage, ripple and efficiency use 18–20 µs.
-Release peak covers the first microsecond after the load reaches zero. Entry
+The archived release column covers 20.001–21 µs, starting at the end of the falling edge. The S8 regrade uses the whole-run maximum to bound that edge and the measured post-release maximum through 24 µs. New decks start the release probe at 20.000 µs. Entry
 time starts at the EN half-supply crossing. Clock frequency uses 20 rising
 edges at 10 mA. The final column gives mean input current at zero load.
 
@@ -113,7 +113,7 @@ An em dash means the output never reached 4.5 V.
 | release, 2.97 V | `cross_coupled` | 5.723–5.747 | 5.756 | 5.002–5.029 | 5 |
 | high_cold, 3.63 V | `dickson1` | 3.902–3.933 | 3.933 | 2.996–3.005 | 0 |
 | high_cold, 3.63 V | `dickson2` | 5.155–5.230 | 5.230 | 3.331–3.339 | 6 |
-| high_cold, 3.63 V | `cross_coupled` | 6.246–6.276 | 6.276 | 5.859–5.889 | 9 |
+| high_cold, 3.63 V | `cross_coupled` | 6.246–6.276 | 6.276 | 5.859–5.889 | 12 |
 
 The 1-stage Dickson reaches 3.12–3.93 V unloaded and cannot reach 4.5 V at
 any input, loaded or not. The 2-stage Dickson reaches 4.27–5.23 V unloaded
@@ -124,7 +124,7 @@ gate-body and drain-body: 6.763–6.787 V). The cross-coupled doubler reaches
 5.76 V at low line and 6.28 V at high line unloaded, so it needs the shunt at
 every input; without it the high-line output exceeds the 5.5 V ceiling and
 drives the reservoir MIM to 6.276 V and the pump NMOS gate-body and
-drain-body to 6.382 V, above the 6.0 V class bound.
+drain-body to 6.382 V. Both VOUT-tied PMOS wells reach 6.27560 V reverse to substrate, also above 6.0 V. The upper PGOOD divider end exceeds its 6.0 V poly limit.
 
 ### Device-terminal excursions, proposed S6
 
@@ -182,7 +182,7 @@ window after the release stays ≤ 5.089 V. The committed baseline at the
 `release` sentinel peaked at 5.50468 V with the 32-square divider; the
 31.5-square trim removes 142 mV at that corner and 40 mV at `low_line`
 (committed cold-start records, discharged start).
-Both Dickson candidates release below 4.86 V because their output is low.
+The whole-run maxima equal the archived release peaks for all five selected pilots at the recorded precision. Across the five shunt-enabled Dickson pilots, the corresponding whole-run bounds are 3.79464 V (one stage) and 4.85613 V (two stages).
 
 ### Startup, proposed S4
 
@@ -373,6 +373,7 @@ dickson1.thick_oxide_max_v = 5.29844
 dickson1.forward_junction_max_v = 0.38193
 dickson1.s2_pass_sentinels = 0
 dickson1.s8_release_pass_sentinels = 5
+dickson1.release_peak_upper_v = 3.79464
 dickson2.loaded_min_v = 1.53122
 dickson2.loaded_max_v = 3.32848
 dickson2.hold_min_v = 1.53122
@@ -385,6 +386,7 @@ dickson2.thick_oxide_max_v = 6.51648
 dickson2.forward_junction_max_v = 0.45251
 dickson2.s2_pass_sentinels = 0
 dickson2.s8_release_pass_sentinels = 5
+dickson2.release_peak_upper_v = 4.85613
 cross_coupled.loaded_min_v = 4.61908
 cross_coupled.loaded_max_v = 5.01867
 cross_coupled.hold_min_v = 4.61908
@@ -397,4 +399,5 @@ cross_coupled.thick_oxide_max_v = 5.57438
 cross_coupled.forward_junction_max_v = 0.97568
 cross_coupled.s2_pass_sentinels = 5
 cross_coupled.s8_release_pass_sentinels = 5
+cross_coupled.release_peak_upper_v = 5.36289
 ```

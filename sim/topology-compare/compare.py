@@ -6,8 +6,9 @@ interleaved phases each) against the selected cross-coupled design
 (bandgap, driver-rail LDO, output shunt, PGOOD, oscillator), the same
 capacitor budget (221 MIM units), the same switch area and the same load
 (10 mA, 1 ns edges, 1 ns release). Every run measures the signed extrema of
-all six MOS terminal pairs on every instance, every MIM plate differential
-both PNP emitter-base polarities and both ends of each poly resistor against the proposed S6 bounds.
+all six MOS terminal pairs on every instance, every MIM plate differential,
+PMOS and PNP wells against the substrate, both PNP emitter-base polarities,
+and both ends of each poly resistor against the proposed S6 bounds.
 
 Controls: the shunt removed (S8 negative control, and each topology's
 unregulated headroom), EN held low (S11 standby), a ramped clock rail
@@ -78,9 +79,11 @@ FULL_TIMELINE = {
     "tstop_s": 24e-6,
     "idle_window_s": (2e-6, 10e-6),
     "settle_window_s": (18e-6, 20e-6),
-    "release_window_s": (20.001e-6, 21e-6),
+    "release_window_s": (20e-6, 21e-6),
     "post_window_s": (21e-6, 24e-6),
 }
+# Hash-checked replay of the earlier decks whose release probe omitted the falling edge.
+ARCHIVED_TIMELINE = {**FULL_TIMELINE, "release_window_s": (20.001e-6, 21e-6)}
 #: The same circuit shortened for a probe (CI): startup, then 2 us at 10 mA.
 SHORT_TIMELINE = {
     "en_edge_s": (100e-9, 102e-9),
@@ -220,10 +223,11 @@ def header(candidate, point, variant):
             '.include "charge_pump.spice"']
 
 
-def build_pgood_deck(point, *, measure_poly=True):
+def build_pgood_deck(point, *, measure_poly=True, measure_wells=True):
     """The PGOOD comparator under a slow VOUT ramp: rising and falling DC thresholds."""
     dut = ["xref vdd ref 0 bandgap", "xdrv vdd ref vr 0 regdriver", "xpg ref vr out pgood 0 pgood"]
-    pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut), reverse_pnp=True, measure_poly=measure_poly)
+    pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut), reverse_pnp=True,
+                             measure_poly=measure_poly, measure_wells=measure_wells)
     t = PGOOD_TIMELINE
     up0, up1, down0, down1 = t["ramp_s"]
     stimulus = [f"vinput vdd 0 {point.vin:g}",
@@ -241,14 +245,14 @@ def build_pgood_deck(point, *, measure_poly=True):
     return deck, pairs, required, []
 
 
-def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True):
+def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
     if candidate == "pgood_dc":
         if variant != "dc":
             raise ValueError(f"unsupported variant {variant!r} for pgood_dc")
-        return build_pgood_deck(point, measure_poly=measure_poly)
+        return build_pgood_deck(point, measure_poly=measure_poly, measure_wells=measure_wells)
     timeline = timeline or FULL_TIMELINE
     design = DESIGN_NETLIST.read_text()
     extra = {"open_shunt": no_shunt_netlist, "soft_start": soft_start_netlist}.get(variant)
@@ -269,7 +273,8 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
             core = [line for line in core if line != SHUNT_LINE]
     soft = " vsoft" if variant == "soft_start" else ""
     dut = core + [f"xdut vdd 0 en out pgood{soft} {top}"]
-    pairs = TerminalPairs.of(design, "\n".join(extra + dut), reverse_pnp=True, measure_poly=measure_poly)
+    pairs = TerminalPairs.of(design, "\n".join(extra + dut), reverse_pnp=True,
+                             measure_poly=measure_poly, measure_wells=measure_wells)
     vdd = f"{point.vin:g}"
     if variant == "en_low":
         stimulus = [f"vinput vdd 0 {vdd}", "ven en 0 0", "iload out 0 0"]
@@ -416,14 +421,28 @@ def derive(record, timeline):
         "pgood_high_during_in_band_load": m["hold_pgood_min"] >= PGOOD_LOGIC_V if load_in_band else None,
     }
     if "release_max" in m:
-        checks["s8_release"] = bool(m["release_max"] <= BAND[1] and m["post_max"] <= BAND[1])
+        measured_peak = max(m["release_max"], m["post_max"])
+        # The original probe started 1 ns late. Its whole-run maximum bounds
+        # the missing edge, but cannot place an overshoot on that edge.
+        window = record.get("release_window_s")
+        covers_release = (window is not None and window[0] <= timeline["load_off_s"]
+                          and window[1] >= timeline["post_window_s"][0]
+                          and timeline["post_window_s"][1] >= timeline["tstop_s"])
+        upper = measured_peak if covers_release else m["all_max"]
+        out["release_peak_bounds_v"] = [measured_peak, upper]
+        if measured_peak > BAND[1]:
+            checks["s8_release"] = False
+        elif upper <= BAND[1]:
+            checks["s8_release"] = True
+        else:
+            checks["s8_release"] = None
     out["checks"] = checks
-    poly = record.get("poly_substrate")
-    poly_complete = poly is not None and all(not group["missing"] for group in poly.values())
     if record["exceedances"]:
         out["s6_pass"] = False
     else:
-        out["s6_pass"] = True if poly_complete else None
+        groups = [record.get("poly_substrate"), record.get("well_substrate")]
+        complete = all(group is not None and all(not g["missing"] for g in group.values()) for group in groups)
+        out["s6_pass"] = True if complete else None
     return out
 
 
@@ -432,6 +451,8 @@ def make_record(unit_id, point, measurements, pairs, timeline, deck_sha256=None)
     record = {"id": unit_id, "candidate": candidate, "sentinel": sentinel, "variant": variant,
               "point": point.key(), "deck_sha256": deck_sha256,
               "measurements": measurements, **stress(pairs, measurements, point.vin)}
+    if "release_max" in measurements:
+        record["release_window_s"] = list(timeline["release_window_s"])
     record["derived"] = derive(record, timeline)
     return record
 
@@ -463,6 +484,8 @@ def summarize(records):
             "ripple_max_v": max(r["measurements"]["ripple_pp"] for r in shunt),
             "release_peak_v": max((r["measurements"]["release_max"] for r in shunt
                                    if "release_max" in r["measurements"]), default=None),
+            "release_peak_upper_v": max((r["derived"]["release_peak_bounds_v"][1] for r in shunt
+                                         if "release_peak_bounds_v" in r["derived"]), default=None),
             "band_entry_max_us": max((r["derived"]["band_entry_us"] for r in shunt
                                       if r["derived"]["band_entry_us"] is not None), default=None),
             "s6_exceedances": sum(len(r["exceedances"]) for r in shunt),
@@ -470,7 +493,7 @@ def summarize(records):
             "thick_oxide_max_v": _max_metric(shunt, "06v0", [t for t, _, _ in TERMINALS]),
             "forward_junction_max_v": max(forward),
             "s2_pass_sentinels": sum(r["derived"]["checks"]["s2_loaded_band"] for r in shunt),
-            "s8_release_pass_sentinels": sum(r["derived"]["checks"].get("s8_release", False) for r in shunt),
+            "s8_release_pass_sentinels": sum(r["derived"]["checks"].get("s8_release") is True for r in shunt),
         }
     open_rows = [r for r in records if r["variant"] == "open_shunt"]
     if open_rows:
@@ -547,15 +570,22 @@ def render(destination, only=None, timeline=None):
     return write_deck_request(destination, decks, timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
 
 
-def record_from_log(unit_id, log, timeline=None, *, deck_sha256=None):
+def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
+    """Bind the measurement windows and terminal-pair indices to the as-run deck."""
     candidate, sentinel, variant = parse_unit(unit_id)
     point = Point(*SENTINELS[sentinel])
     timeline = timeline or (PGOOD_TIMELINE if candidate == "pgood_dc" else FULL_TIMELINE)
     deck, pairs, required, optional = build_deck(candidate, point, variant, timeline)
-    if deck_sha256 is not None and hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
+    if hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
         # Replay the original measurement layout only when the submitted hash proves it.
-        deck, pairs, required, optional = build_deck(candidate, point, variant, timeline, measure_poly=False)
-        if hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
+        if timeline == FULL_TIMELINE:
+            timeline = ARCHIVED_TIMELINE
+        for poly in (True, False):
+            deck, pairs, required, optional = build_deck(candidate, point, variant, timeline,
+                                                         measure_poly=poly, measure_wells=False)
+            if hashlib.sha256(deck.encode()).hexdigest() == deck_sha256:
+                break
+        else:
             raise ValueError(f"{unit_id}: deck_sha256 differs from rendered deck")
     measurements = read_measurements(log, set(required), set(optional))
     for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
@@ -579,7 +609,7 @@ def run_unit(unit_id, timeline=None):
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copyfile(DESIGN_NETLIST, Path(tmp) / "charge_pump.spice")
         log = run_spice(deck, Path(tmp), "ngspice", label=f"probe {unit_id}", env=env)
-    return record_from_log(unit_id, log, timeline), log
+    return record_from_log(unit_id, log, timeline, deck_sha256=hashlib.sha256(deck.encode()).hexdigest()), log
 
 
 def collect(run_dir=None):
@@ -622,24 +652,31 @@ def collect(run_dir=None):
         row["fleet_engine_version"] = engine
         records.append(row)
     environment = fleet_environment(report, MODEL_SHA, pdk_revision=PDK_REV, prior=prior_environment)
+    release_windows = {tuple(r["release_window_s"]) for r in records if "release_window_s" in r}
+    timeline = dict(FULL_TIMELINE)
+    # Mixed-generation collections retain the authoritative window on each row.
+    timeline["release_window_s"] = release_windows.pop() if len(release_windows) == 1 else None
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
         "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. "
                    "A null load indication grade means VOUT left the band or never entered it. "
-                   "Poly resistor peaks use both ends relative to substrate; missing lists name unmeasured ends.",
+                   "S6 requires complete poly and well measurements. Per-row release_window_s records the "
+                   "actual probe window. An omitted release edge is bounded by the whole-run maximum. "
+                   "A null S8 grade means the available extrema cannot locate the overshoot.",
         "spec": {"source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
                  "pgood_logic_v": PGOOD_LOGIC_V, "pgood_trip_target_v": BAND[0],
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
                  "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6},
         "environment": environment,
-        "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in FULL_TIMELINE.items()},
+        "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in timeline.items()},
         "pgood_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PGOOD_TIMELINE.items()},
         "load_ma": LOAD_A * 1e3, "step_ns": 0.2,
         "sentinels": {name: Point(*values).key() for name, values in SENTINELS.items()},
         "candidates": CANDIDATE_NOTES,
         "inputs": {"design_netlist_sha256": netlist_hash,
-                   "compare_sha256": digest(Path(__file__).resolve()), "model_sha256": MODEL_SHA},
+                   "compare_sha256": digest(Path(__file__).resolve()),
+                   "terminal_stress_sha256": digest(SIM / "harness/terminal_stress.py"), "model_sha256": MODEL_SHA},
         "baseline": baseline_figures(),
         "records": records,
         "summary": summarize(records),
@@ -666,6 +703,9 @@ def key_figures(document):
             value = figures[key]
             lines.append(f"{candidate}.{key} = {value:.5f}" if isinstance(value, float)
                          else f"{candidate}.{key} = {value}")
+        upper = figures.get("release_peak_upper_v")
+        if upper is not None:
+            lines.append(f"{candidate}.release_peak_upper_v = {upper:.5f}")
     return lines
 
 

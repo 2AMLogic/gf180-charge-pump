@@ -1,12 +1,17 @@
 """Render the selected schematic's nominal 10 µs pulse and enabled-dwell energy probe."""
 
+import argparse
+
 from compare import FULL_TIMELINE, SENTINELS, Point, build_deck
 
 
-def deck():
+def deck(*, archived=False):
     # Start the release after 10 full µs at 10 mA following the 1 ns rising edge.
-    timeline = {**FULL_TIMELINE, "load_off_s": 20.001e-6, "release_window_s": (20.002e-6, 21e-6)}
-    text, _, _, _ = build_deck("cross_coupled", Point(*SENTINELS["nominal"]), "shunt", timeline, measure_poly=False)
+    release = 20.001e-6
+    timeline = {**FULL_TIMELINE, "load_off_s": release,
+                "release_window_s": (20.002e-6 if archived else release, 21e-6)}
+    text, _, _, _ = build_deck("cross_coupled", Point(*SENTINELS["nominal"]), "shunt", timeline,
+                               measure_poly=not archived, measure_wells=not archived)
     # A series 0 V sense source gives delivered power on both edges too.
     measures = """let pin = -v(vdd)*i(vinput)
 let pout = v(out)*i(vload)
@@ -29,4 +34,6 @@ meas tran event_input_j integ pin from=0.1u to=24u"""
 
 
 if __name__ == "__main__":
-    print(deck(), end="")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archived", action="store_true", help="reconstruct the deck for nominal-pulse-energy.json")
+    print(deck(archived=parser.parse_args().archived), end="")

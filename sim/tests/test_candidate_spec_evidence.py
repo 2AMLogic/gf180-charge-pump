@@ -202,7 +202,7 @@ class CandidateSpecTest(unittest.TestCase):
         suite = ROOT / "sim/topology-compare"
         record = json.loads((suite / "records/nominal-pulse-energy.json").read_bytes())
         log = gzip.decompress((suite / "records/nominal-pulse-energy.log.gz").read_bytes())
-        deck = load_script(suite / "pulse_energy.py")["deck"]()
+        deck = load_script(suite / "pulse_energy.py")["deck"](archived=True)
         for data, key in [(log, "log_sha256"), (deck.encode(), "deck_sha256"),
                           ((ROOT / "design/charge_pump.spice").read_bytes(), "design_sha256")]:
             self.assertEqual(hashlib.sha256(data).hexdigest(), record[key])

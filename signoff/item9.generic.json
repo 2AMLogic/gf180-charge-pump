@@ -45,7 +45,7 @@
         "role": "testbench",
         "path": "sim/cap-model/extract.py",
         "passed": true,
-        "content_hash": "sha256:78bb54b0132fe47c3b46b12bdb42e666f16c13cb670789ddc82f1cbddc36f255"
+        "content_hash": "sha256:0eeebaa079209cc872c09655af7d89cca5af41fd4e7998a0f994cd100ca1cab4"
       },
       {
         "check": "present",
