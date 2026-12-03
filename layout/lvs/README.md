@@ -154,24 +154,28 @@ not the verdict.
 
 ## Negative controls
 
-Each control edits a scratch copy of the stream, never the committed one, and
-is detected when the compare's verdict-bearing fields match a prediction that
-is relative to the committed report, so the controls stay valid once the
-report is clean. `--controls` prints predicted and observed values.
+Each control edits a fresh scratch copy of the committed GDS. The runner calls
+a control `detected` when every predicted field agrees with the compare.
+`--controls` prints the predictions and observations for the whole stream.
+The same edits were verified on the clean `XCORE` cell against its own reference.
 
-| Control | Edit | Predicted and observed |
+| Control | Mismatched `CHARGE_PUMP` | Clean `XCORE` |
 |---|---|---|
-| `cut_supply_pin` | the `vdd` label is taken off its pad | the pad is no pin any more and neither is the core-side net its label named (12 → 10 pins, `pin.count` stays an error); `VDD` leaves the paired pins (`EN PGOOD` remain) and the anchor set |
-| `rename_supply_pin` | the label is renamed `vdd_cut` | a pin still sits on the pad: one more than the cut pad's compare counted (11); `VDD` leaves the paired pins the same way; nets and the pin-count verdict unchanged |
-| `rewire_device` | a Metal1 strap shorts the drain, source and bulk tie of the one device built from unit cell `NFET_03V3_W8_L1` | the two distinct nets those terminals are on (`xcore.xref.gate`, `vss`) become one: nets 50 → 49; devices and pins unchanged |
+| Remove the `vdd` label (`cut_supply_pin`) | 12 → 10 pins. Only `EN` and `PGOOD` remain paired. The pin-count error persists. | 9 → 8 pins. `VDD` leaves the anchored and paired pins. The pin-count error produces a mismatch. |
+| Rename the label to `vdd_cut` (`rename_supply_pin`) | 11 pins, one more than the cut. `VDD` loses its exact-name pair. The report still shows a mismatch. | 9 pins and a match. `VDD` loses its anchor and exact-name pair. |
+| Short the drain, source and bulk tie of `NFET_03V3_W8_L1` (`rewire_device`) | 50 → 49 nets and a mismatch. The anchored set stays empty. | 39 → 38 nets and a mismatch. `VSS` leaves the anchored pins. |
 
-On the unrouted stream the same three controls read 5 → 4 pins, 5 pins with
-`VDD` leaving the anchored set, and 1578 → 1576 nets; the predictions are
-relative to the committed report and to the design, so they hold for both.
+On `XCORE`, klt 0.9.2 pairs the renamed layout net `vdd|vdd_cut` with the
+reference `VDD` by topology. The runner records this in `pin_pairs`.
+`exact_pin_pairs` retains only boundary pairs whose layout name equals the
+reference name after conversion to upper case. The rewire prediction uses
+the distinct design nets under the strap (`xcore.xref.gate` and `vss`).
 
-The rewire control shorted three distinct nets on the unrouted stream and two
-on the routed one: the device's source and bulk tie are both `vss` once the
-design is routed, which the prediction reads from the netlist.
+The earlier unrouted stream measured 5 → 4 pins on the cut, 5 pins with
+`VDD` leaving the anchored set on the rename, and 1578 → 1576 nets on the
+short. A clean whole-stream verdict still needs its own control run.
+`signoff/check.sh` runs `--controls` on the delivered stream when #117
+connects the tiles and pads.
 
 ## What the whole-stream report says, and what it does not check
 
@@ -238,6 +242,12 @@ Disclosed, not implied clean:
 
 ## klt 0.9.2 limits the runner works around
 
+- `anchor_top_level_pins` anchors names shared by both sides.
+  `strict_top_level_pin_count` checks how many pins each side declares.
+  A renamed pin on clean `XCORE` satisfies the count and pairs by topology,
+  so klt returns `status: match`. The rename control checks the missing
+  name in `anchored` and `exact_pin_pairs`.
+  [Upstream pin-count and anchoring contract](https://github.com/2AMLogic/klayout-tools/issues/2845)
 - `klt lvs --check --rerun` cannot replay `layout.top_cell_pins` (klayout-tools
   #8203) and reports a pin-count drift (5 → 26) that is not one. The runner's
   `--check --rerun` replays the committed request instead and requires an
