@@ -159,6 +159,12 @@ values; measured on the clean whole-stream baseline (`status: match`, 39 nets,
 | `rename_supply_pin` | the `vdd` pad label is renamed `vdd_cut` | 5 pins (one more than the cut control), 39 nets, 564 devices, `pin_count_error: false`; `VDD` leaves `anchored` and `exact_pin_pairs` (`EN PGOOD VOUT VSS` remain). Under klt 0.9.2 the comparer still pairs the renamed boundary net by topology (`vdd\|vdd_cut` → `VDD`) and reports `status: match` |
 | `rewire_device` | a Metal1 strap shorts the drain, source and bulk tie of the one device built from unit cell `NFET_03V3_W8_L1` | `status: mismatch`, nets 39 → 38 (`xcore.xref.gate` merged into `vss`), 564 devices, 5 pins, `pin_count_error: false`; merging `vss` with `xcore_xref_gate` drops `VSS` from `anchored` (`EN PGOOD VDD VOUT` remain) |
 
+The same edits on the clean `XCORE` cell use its own reference. Cutting
+`vdd` reduces its pin count from 9 to 8 and produces a mismatch. Renaming
+it keeps all 9 pins and klt still reports a match, with `VDD` missing from
+`anchored` and `exact_pin_pairs`. The short reduces the net count from 39 to
+38, removes the `VSS` anchor and produces a mismatch.
+
 On the unrouted stream the same three controls read 5 → 4 pins, 5 pins with
 `VDD` leaving the anchored set, and 1578 → 1576 nets. On the intra-cell-only
 stream (#116) they read 12 → 10 pins, 11 pins with `VDD` leaving `pin_pairs`,
@@ -232,7 +238,8 @@ Disclosed, not implied clean:
   with 0 errors under klt 0.9.2: the renamed pin leaves the anchored set and
   is paired by topology (`vdd|vdd_cut` → `VDD`) with a warning only. The
   `rename_supply_pin` control therefore checks `anchored` and `exact_pin_pairs`
-  rather than `status`.
+  for the missing `VDD` name.
+  [Upstream pin-count and anchoring contract](https://github.com/2AMLogic/klayout-tools/issues/2845)
 - KLayout joins differently-named labels on one net (`A|B`), so pin labels are
   one name per net at every level. And `layout.top_cell_pins` keeps a
   below-top-named net internal by label *string*: a net named only by a label
