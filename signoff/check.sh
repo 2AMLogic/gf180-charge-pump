@@ -30,4 +30,14 @@ python3 layout/run_taps.py --check
 klt lvs --check layout/lvs/report.json
 python3 layout/lvs/run_lvs.py --check --rerun
 python3 layout/lvs/run_lvs.py --controls
+python3 layout/erc/run_erc.py --check
 klt signoff --manifest signoff/block-manifest.json --check signoff/block-manifest.signoff.json
+python3 - <<'PYTHON'
+import json
+from pathlib import Path
+
+items = json.loads(Path("signoff/block-manifest.signoff.json").read_text())["items"]
+row = next(item for item in items if item["id"] == 11)
+if row["status"] != "met":
+    raise SystemExit(f"item 11 supply and well connectivity: {row['status']} ({row['reason']})")
+PYTHON

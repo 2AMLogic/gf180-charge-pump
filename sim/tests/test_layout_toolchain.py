@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -16,14 +17,15 @@ import toolchain_pin  # noqa: E402
 from sim.harness.strict_json import no_duplicate_keys  # noqa: E402
 from sim.tests.test_layout import COMMIT, LAYOUT, PDK_STAMP, PINS, SIM, copy_tree, requirement, run_generator  # noqa: E402
 
-COMMANDS = ("drc", "pdk", "signoff", "deck", "extract", "lvs", "ring-check", "tap-distance")
+COMMANDS = ("drc", "pdk", "signoff", "deck", "extract", "lvs", "ring-check", "tap-distance", "erc")
 OTHER_COMMIT = "f" * 40
 OTHER_PDK = "open_pdks " + "0" * 40
 DECK_HASH = "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
 OTHER_DECK_HASH = "sha256:" + "0" * 64
 IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
 HELP = ("usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n  deck     identify decks\n"
-        "  extract  extract a netlist\n  lvs      compare netlists\n  ring-check  check rings\n  tap-distance  measure taps\n")
+        "  extract  extract a netlist\n  lvs      compare netlists\n  ring-check  check rings\n  tap-distance  measure taps\n"
+        "  erc      check supplies and wells\n")
 
 
 def fake_klt(folder, version="0.9.2", commands=COMMANDS, identity=None, pdk=PDK_STAMP, pdk_exit=0,
@@ -187,6 +189,25 @@ class ToolchainPin(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("cannot be read", result.stderr)
             self.assertNotIn("Traceback", result.stderr)
+
+    def test_erc_cli_exits_3_on_pin_failures(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = copy_tree(temp)
+            env = {**os.environ, "PATH": str(root / "empty-bin")}
+            for case, pin_text, diagnostic in (
+                ("missing klt", PINS.read_text(), "klt --version"),
+                ("malformed pin", "{", "toolchain.json is not valid JSON"),
+            ):
+                with self.subTest(case=case):
+                    (root / "layout/toolchain.json").write_text(pin_text)
+                    result = subprocess.run(
+                        [sys.executable, "layout/erc/run_erc.py", "--check"],
+                        cwd=root, env=env, capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(result.returncode, 3, result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
 
     def require(self, script, klayout_version="0.30.14", pins_dir=None):
         """require_pinned() against a stand-in klt; a fake klayout module stands in for the import."""

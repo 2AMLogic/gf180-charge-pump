@@ -202,7 +202,8 @@ Disclosed, not implied clean:
 - **`power_connectivity: unchecked`.** With a `subckt-call` reference the
   supplies take part in the ordinary compare, which is why they are asserted
   by name above. Guard-ring geometry and tap distances are measured in
-  [the taps report](../reports/taps.json). Supply continuity is tracked in #61.
+  [the taps report](../reports/taps.json). Item 11 pairs this LVS report with
+  the [supply and well-tie ERC](../erc/report.json) on the same stream.
 - **Parasitics.** Not extracted and not in the reference (above).
 - **One parser behind both inputs.** The reference side is written by
   `run_lvs.py` with the layout generator's own parser and model map

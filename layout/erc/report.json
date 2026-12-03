@@ -1,0 +1,488 @@
+{
+  "schema_version": 2,
+  "file": {
+    "path": "layout/charge_pump.gds",
+    "scope": "repo"
+  },
+  "spec": "layout/erc/supply-spec.json",
+  "pdk": null,
+  "findings_only": true,
+  "gate_role": "poly",
+  "gate_count": 25,
+  "antenna_tables_omitted": false,
+  "gates": [],
+  "nets": [
+    {
+      "name": "vdd",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "vss",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "vout",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "xcore_vr",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "cfa",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "cfb",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "cfa_clk",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "cfb_clk",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    }
+  ],
+  "erc_findings": [],
+  "erc_finding_count": 0,
+  "erc_status": "clean",
+  "status": "not_checked",
+  "coverage": {
+    "scope": "antenna",
+    "schema_version": 1,
+    "known": true,
+    "checked": [],
+    "skipped": [
+      {
+        "id": "antenna:[\"levels\"]",
+        "reason": "findings_only"
+      }
+    ],
+    "inapplicable": [
+      {
+        "id": "antenna:[\"gate_reference_levels\"]",
+        "reason": "gate_reference_level"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": true,
+    "nothing_checked_reasons": [
+      "findings_only",
+      "gate_reference_level"
+    ]
+  },
+  "erc_coverage": {
+    "scope": "connectivity",
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "erc.floating_gate:[]",
+      "erc.missing_tie:[\"bandgap_base\"]",
+      "erc.missing_tie:[\"driver_wells\"]",
+      "erc.missing_tie:[\"pump_wells\"]",
+      "erc.missing_tie:[\"substrate\"]",
+      "erc.missing_tie:[\"vdd_wells\"]",
+      "erc.net_connectivity:[\"cfa\"]",
+      "erc.net_connectivity:[\"cfa_clk\"]",
+      "erc.net_connectivity:[\"cfb\"]",
+      "erc.net_connectivity:[\"cfb_clk\"]",
+      "erc.net_connectivity:[\"vdd\"]",
+      "erc.net_connectivity:[\"vout\"]",
+      "erc.net_connectivity:[\"vss\"]",
+      "erc.net_connectivity:[\"xcore_vr\"]",
+      "erc.supply_short",
+      "erc.supply_short.substrate"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "missing_tie_checked": true,
+    "checked_by_assertion": [],
+    "checked_by_well_assertion": [
+      "erc.missing_tie:[\"driver_wells\"]",
+      "erc.missing_tie:[\"substrate\"]",
+      "erc.missing_tie:[\"vdd_wells\"]"
+    ],
+    "layers_in_stream_without_declaration": [],
+    "well_assertion_coverage": []
+  },
+  "ties_disclosure": null,
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "released": true
+    },
+    "input": {
+      "content_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+      "role": "layout"
+    },
+    "spec": {
+      "content_hash": "sha256:88e6de5d78b68c8ba6b67da294aaa8f53c5bec3d2da2c1a7b071dd7ab750b4cf"
+    },
+    "devices": [
+      {
+        "name": "ppolyf_u_1k",
+        "body_layer": "30/0",
+        "on": "poly",
+        "body_area_um2": 1274.55,
+        "source": "deck",
+        "superseded_by": null
+      },
+      {
+        "name": "cap_mim_2f0_m4m5_noshield",
+        "body_layer": "75/0",
+        "on": null,
+        "body_area_um2": 0.0,
+        "source": "deck",
+        "superseded_by": null
+      },
+      {
+        "name": "cap_mim_2f0_m4m5_noshield",
+        "body_layer": "41/0",
+        "on": "via4",
+        "body_area_um2": 44188.6328,
+        "source": "deck",
+        "superseded_by": null
+      }
+    ],
+    "net_exclusions": [],
+    "label_layers": [
+      {
+        "name": "metal1",
+        "label_layer": "34/10",
+        "label_text_count": 547
+      },
+      {
+        "name": "metal5",
+        "label_layer": "81/10",
+        "label_text_count": 5
+      }
+    ],
+    "substrate_bodies": [
+      {
+        "kind": "substrate",
+        "id": "vsubs",
+        "ties": [
+          "substrate"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "101000,337840,109460,402950",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "109630,444830,134740,452290",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "116730,263690,130030,270970",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "120640,10580,201480,101360",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "130190,223730,136930,248840",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "143920,444830,169030,452290",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "152110,245830,177220,268170",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "174130,281030,180870,306140",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "196050,245830,221160,268170",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "23480,444830,48590,451570",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "239990,263380,301330,314160",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "257420,327740,270530,336200",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "280510,327740,293620,336200",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "303600,327740,316710,336200",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "31950,57560,97060,65020",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "320560,263380,381900,314160",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "321000,444830,406300,492070",
+        "ties": [
+          "pump_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "326690,327740,339800,335200",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "32750,35020,97860,42480",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "371120,329600,377920,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "387250,329600,394050,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "403380,329600,410180,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "416280,444830,501580,492070",
+        "ties": [
+          "pump_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "419510,329600,426310,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "435640,329600,442440,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "451770,329600,458570,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "467900,329600,474700,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "478660,57110,543770,64570",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "479460,34570,544570,42030",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "484030,329600,490830,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "500160,329600,506960,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "516290,329600,523090,336400",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "52290,266700,59570,280000",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "52290,289980,59570,303280",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "74750,227800,88050,235080",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "76660,337840,85120,402950",
+        "ties": [
+          "vdd_wells"
+        ]
+      }
+    ]
+  },
+  "compact": {
+    "gate_count": 25,
+    "antenna_levels_skipped": 125,
+    "antenna_reference_levels": 25,
+    "floating_gate_checked": 25,
+    "skipped_reason": "findings_only"
+  }
+}
