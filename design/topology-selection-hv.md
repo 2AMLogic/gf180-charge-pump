@@ -4,10 +4,12 @@ Status: **selected for the variant**, proposed as spec rows in
 [`spec/hv-variant.md`](../spec/hv-variant.md) (issue #147). This record
 changes no row of the 5 V design (`design/topology-selection.md` is
 untouched, and `design/charge_pump.spice` is byte-identical to its last
-commit). Every number below is a committed simulation result at a stated
-load and corner from `sim/hv-variant/records/hv-variant.json`, which
-`sim/hv-variant/compare.py` reproduces from its committed raw logs. Nothing
-here was measured on silicon.
+commit).
+
+**Evidence status.** The committed fleet matrix and its logs describe the
+70:10 output divider at `dfb683c`. The current design uses 60:10. The nominal
+probes below exercise that revision. The load, transient and stress tables
+from the previous run remain historical pending the new 33-deck fleet run.
 
 Decision: build the variant as a **three-stage cascade of cross-coupled
 doublers on one clock**: the 5 V core's doubler (6 V devices) feeding two
@@ -23,7 +25,7 @@ this was sized. The two figures in circulation disagree: issue #147 quotes
 10 V from gf180-antifuse#599's plate-line-driven estimate, and #599's own
 body assumes `V_bd = 8.0 V` for its Candidate 1 cell, programming at 1.0–1.1
 times that, so 8.0–8.8 V. This record treats the target as a **parameter**
-(`HV['target_v']`, 8.5 V: the clamp set point at the nominal reference) and
+(`HV['target_v']`, 8.5 V nominal design target) and
 sizes the band as **8.0–9.0 V at 0.25 mA**, a quarter of the demo's estimated
 1 mA ballast current ("well under 1 mA", issue #147). The whole load line
 0.1–1.0 mA is recorded beside it so a changed #637 figure is a re-run, not a
@@ -98,11 +100,30 @@ The output shunt is a low-side **cascode of two `nfet_10v0_asym`** (40 µm
 × 4 each): the error amplifier on `vr` drives the low device, the high
 device's gate is the `v1` tap (a 6 V-class node already on the die), and a
 1 MΩ bleed holds the cascode node. With a single device the gate-drain pair
-held 8.41 V against the 6 V oxide class (a probe, not a record). The 70:10
-divider sets the clamp at 7.0 × ref, 8.5 V at the nominal reference; its
-compensation capacitor returns to `vss`, so no MIM unit sees VOUT.
+held 8.41 V against the 6 V oxide class (a probe, not a record). The high-side divider length is
+`round(lo × (target / nominal_ref − 1))` squares. At the 8.5 V target and
+1.20812 V nominal reference this gives 60 squares above 10, for an ideal
+feedback balance at `(60 + 10) / 10 = 7` times the reference. The
+compensation capacitor returns to `vss`.
 
-## Results
+| Sentinel | Reference from the PGOOD bench (V) | Ideal 60:10 balance, 7 × reference (V) |
+|---|---:|---:|
+| nominal | 1.20812 | 8.457 |
+| low_line | 1.23387 | 8.637 |
+| release | 1.22143 | 8.550 |
+| high_cold | 1.18551 | 8.299 |
+| high_hot | 1.20936 | 8.466 |
+
+The forced-output bench holds the cascode bias at 5.1 V and ramps VOUT to
+9.5 V independently of the pump. At nominal (typical, 25 °C, VIN 3.30 V),
+ngspice 47 measured feedback equal to the 1.20812 V reference at **8.376 V**
+and 0.5 mA drawn from VOUT at **8.350 V**, including divider current.
+Reproduce with `python3 sim/hv-variant/compare.py probe --unit clamp_dc-nominal`.
+The short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
+settled at **8.237–8.447 V at 0.25 mA** over 3–4 µs. The HV2 whole-hold
+margin and the HV3 release peak need the full timeline at every sentinel.
+
+## Historical 70:10 fleet results
 
 Sentinel corners as the 5 V record names them (`sim/harness/ngspice_screen.py`).
 Stimulus per unit (host-pulse shape): VIN and EN step at 0 and 100 ns with
@@ -157,9 +178,10 @@ stays above it through the 10 µs zero-load hold at every sentinel.
 With the clamp removed the chain's own impedance bounds the output: its
 open-circuit output is 8.5–9.2 V at these corners, so the clamp's authority
 at zero load is 70–80 mV and the unclamped peak still sits under the 10 V
-name-plate. The clamp is kept: it is the only element that bounds the
-no-load output if a later target or capacitor change raises the headroom,
-and it sets the DC level that the band is read against.
+name-plate. On that earlier circuit the
+8.914 V upper hold peak left just 86 mV to the HV2 band edge. Its divider
+balanced at eight times the reference, above the proposed ceiling at four of
+five sentinels.
 
 ### PGOOD
 
@@ -237,11 +259,12 @@ row because their 1.48 µm drain and 0.48 µm source extensions dominate the
 | MIM units | 94 in the pump stages (12 stage 1, 16 stage 2, 32 stacked stage 3, 8 stacked `v2`, 20 stacked output, 6 `v1`) + 26 periphery | 0.216411 mm² at pitch |
 | `pfet_10v0_asym` | 2560 µm | 14,336 µm² |
 | `nfet_10v0_asym` | 320 µm | 1,792 µm² |
-| `pfet_03v3` / `nfet_03v3` | 2892 µm / 674 µm | 9,620 µm² |
-| `nfet_06v0` / `pfet_06v0` | 1384 µm / 352 µm | 7,474 µm² |
-| poly | 20,193 squares in 27 resistors | 31,041 µm² |
-| active devices | | 70,964 µm² → **0.202753 mm²** at 35 % |
-| **Pump total** | | **0.419164 mm²** |
+| `pfet_03v3` / `nfet_03v3` | 2892 µm / 674 µm | 12,272 µm² |
+| `nfet_06v0` / `pfet_06v0` | 1384 µm / 352 µm | 7,465 µm² |
+| poly | 20,183 squares in 27 resistors | 31,084 µm² |
+| PNP | 10 devices | 4,000 µm² |
+| active devices | | 70,949 µm² → **0.202711 mm²** at 35 % |
+| **Pump total** | | **0.419122 mm²** |
 
 **It does not fit inside the antifuse demo core.** The core is 308 × 304 µm
 = 0.093632 mm² (gf180-antifuse#599, as of 2026-11-30); the variant is 4.48
@@ -254,10 +277,10 @@ devices (2,560 µm of them) and the stacks need eight 2.2 MΩ bleeds. The two
 dedicated pads it would save are 0.0728 mm². The levers, in order: a sourced
 MIM voltage rating above 7 V removes the stacks (−48 units, −8 bleeds);
 a smaller program current than 0.25 mA halves the banks; a thinner bleed poly
-(the 2.2 MΩ squares are 17,600 of the 20,193) cuts 0.076 mm² of active
+(the 2.2 MΩ squares are 17,600 of the 20,183) cuts 0.076 mm² of active
 block. None of these is assumed here.
 
-## Open gaps
+## Open gaps from the 70:10 screen
 
 1. **Forward body junction (0.30 V), fails at every unit**, as on the 5 V
    design, and 0.25 V deeper on the upper-stage input PMOS. Closing it needs
@@ -288,10 +311,10 @@ block. None of these is assumed here.
 
 | Target that moves | Redo |
 |---|---|
-| Program voltage within 8.0–9.0 V | `HV['shunt2_hi_squares']` (70:10 at 8.5 V) and `HV['pgood_hi_squares']` (520:100 at 7.5 V); re-render and re-collect the matrix |
+| Program voltage within 8.0–9.0 V | Set `HV['target_v']` to size the output divider. Check the independent PGOOD trip and repeat the matrix against HV2 and HV3 |
 | Program voltage above 9.0 V (the 10 V figure at line) | a fourth stage (the chain's open-circuit output is 8.5–9.2 V), so the `v2` reservoir and the stage-3 banks move up a class; the drain bound then has 0.5 V of headroom at 10 V, so the rating must be confirmed first |
 | Program current | the load line gives the output impedance (0.58–1.86 kΩ per sentinel); 1 mA needs about twice the upper-stage banks and a re-run |
-| The access device's rating (#637) | `HV['target_v']` below it with margin; the clamp's authority at zero load is 70–80 mV today, so a tighter bound needs a lower-impedance chain, not a lower divider |
+| The access device's rating (#637) | Set the clamp target below the confirmed rating with margin and measure the worst transient, including load release |
 | #144's gated standby | apply the bias cut to this netlist; its recovery re-check (S4) must include the 0.147–0.338 µs entry |
 | Any 10 V or MIM rating | the bounds in `sim/hv-variant/compare.py` (`S6`, `WELL_BOUND`) and the stacks |
 
@@ -310,7 +333,7 @@ python3 sim/hv-variant/compare.py area
 The committed raw ngspice logs are in `records/logs/`; the test suite
 re-parses each one and checks it against `records/hv-variant.json`.
 
-## Key figures
+## Historical 70:10 key figures
 
 Verbatim from `sim/hv-variant/compare.py figures`:
 

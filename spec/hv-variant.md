@@ -2,24 +2,24 @@
 
 Status: proposed
 
-Issue: #147. Classification: **adds spec rows** (the variant's own HV1–HV8) and
+Issue: #147. Classification: **adds spec rows** (the variant's own HV1–HV9) and
 changes none of the 5 V rows of
 [`0001-target-spec.md`](https://github.com/2AMLogic/gf180-charge-pump/blob/97586f443446fa9032fce63cb588ce45c51ef927/spec/0001-target-spec.md)
 (PR #6 head `97586f4`) or of `run3-demo-variant.md`; both the EE review and
 the market review apply (CLAUDE.md, Ratification). Design evidence:
 [`design/topology-selection-hv.md`](../design/topology-selection-hv.md).
-Every electrical figure below is a committed simulation result at a stated
-load and corner ([`hv-variant.json`](../sim/hv-variant/records/hv-variant.json),
-produced by [`compare.py`](../sim/hv-variant/compare.py) on the batch fleet,
-ngspice 47, open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`); the area
-figures are the first-order model of `run3-demo-variant.md`. Nothing here was
-measured on silicon.
+The 60:10 output divider has a nominal forced-output probe. Verification of
+HV2–HV8 at the specified loads and corners awaits its fleet matrix. The
+previous 70:10 matrix at `dfb683c` remains available with its raw logs and
+is identified below. Both use ngspice 47 and open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The area estimate uses the
+first-order model in `run3-demo-variant.md`.
 
 ## 1. What this record proposes
 
 A second pump beside the 5 V design, `design/charge_pump_hv.spice`, sharing
 its generator, bandgap, driver-rail LDO, error amplifier, oscillator and
-clock drivers, delivering **8.0–9.0 V at 0.25 mA** so the gf180-antifuse Run 3
+clock drivers, targeting **8.0–9.0 V at 0.25 mA** so the gf180-antifuse Run 3
 demo can generate its program voltage on die and drop the dedicated pads. The
 5 V netlist, its record and its rows are byte-unchanged.
 
@@ -29,12 +29,11 @@ The requirement (gf180-antifuse#637) had not landed when this was sized. The
 figures in circulation disagree: issue #147 quotes 10 V from gf180-antifuse#599's
 plate-line-driven estimate; #599's body assumes `V_bd = 8.0 V` and programs at
 1.0–1.1 times that, 8.0–8.8 V. This record **sizes to the 8 V figure with
-margin and parametrises the target** (`HV['target_v']`, 8.5 V: the clamp set
-point at the nominal reference): a changed figure is a re-run of the matrix,
+margin and parametrises the target** (`HV['target_v']`, 8.5 V, used to size the output divider at the nominal reference): a changed figure is a re-run of the matrix,
 not a redesign, inside 8.0–9.0 V. The 10 V figure at line needs a fourth stage
 (design record, "What must be redone if the target moves"). The antifuse access
 device's rating is an input this record does not guess: the clamp ceiling is
-proposed at 9.0 V and must be re-read against #637.
+proposed at 9.5 V and must be re-read against #637.
 
 The load is 0.25 mA, a quarter of the demo's estimated 1 mA ballast current
 ("well under 1 mA", issue #147); the whole 0.1–1.0 mA load line is recorded.
@@ -62,19 +61,23 @@ and the gate bound (6.0 V, from the oxide) are **name-plates, unconfirmed**, and
 
 ## 4. Proposed rows
 
+HV2–HV8 are the acceptance criteria for the new divider. The numerical results
+in §5 and §6 came from the earlier 70:10 design. The area in HV9 and §7 is
+calculated for the 60:10 design.
+
 | # | Parameter | Proposed target | Load / corner | Basis |
 |---|---|---|---|---|
 | HV1 | Input range | 2.97–3.63 V (the 5 V S1 range) | — | shared input, shared periphery with the 5 V design |
-| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; §5; passes 5 of 5 |
-| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; clamp at 7.0 × ref | the access device's rating is #637's to state; the variant's largest VOUT is 9.108 V (§5), inside the 10 V name-plate with 0.89 V to spare |
+| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 60:10 whole-hold measurements pending |
+| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | forced-output nominal probe draws 0.5 mA at 8.350 V; release peak and corner margin pending. The access-device rating comes from #637 |
 | HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; measured 0.147–0.338 µs |
 | HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.58–1.86 kΩ | five sentinels | §5 |
 | HV6 | Device stress | Zero exceedances of the reverse terminal, MIM-plate, well and PNP bounds on **every** instance, transients included; forward body junction **reported** (fails the 5 V 0.30 V bound, as the 5 V design does) | four loads × five sentinels | §6; the bounds and their sources in the design record |
 | HV7 | Ripple | **reported**, not gated | 0.25 mA, five sentinels | the program path has no ripple requirement until #637 |
 | HV8 | Off state | EN low: **VOUT discharged** (≤ 0.1 V over the hold) and standby current **reported** per corner; a gated bound is deferred to #144's cut | zero load, `nominal` | §5; measured ≤ 0.037 V and 0.609 mA (ungated bias) |
-| HV9 | Area | **reported**: the variant does not fit the antifuse demo core | first-order model of `run3-demo-variant.md` | §7: 0.419164 mm² against 0.093632 mm² |
+| HV9 | Area | **reported**: the variant does not fit the antifuse demo core | first-order model of `run3-demo-variant.md` | §7: 0.419122 mm² against 0.093632 mm² |
 
-## 5. Measurements
+## 5. Historical measurements with the 70:10 divider
 
 Stimulus per unit: VIN and EN step at 0 and 100 ns with every reservoir
 discharged, 10 µs at zero load, a 1 ns edge to the load, 10 µs hold, a 1 ns
@@ -101,10 +104,8 @@ clamp negative controls, one EN-low control, five PGOOD ramps.
 - **Clamp negative control.** With the output shunt removed the zero-load
   output rises by 70–80 mV at `release` and `high_cold` (8.834–9.043 V and
   8.271–8.478 V) and the peak reaches 9.171 V at `release`, still inside the
-  10 V name-plate and with zero reverse exceedances: the chain's own impedance
-  bounds the no-load output today, and the clamp is the element that will bound
-  it if a later target or capacitor change raises the headroom. Both controls
-  are committed units.
+  10 V name-plate and with zero reverse exceedances: the chain's own impedance bounded the no-load output in the 70:10 run. The
+  60:10 design requires its own closed-loop and open-clamp comparison.
 - **Load line.** The 8.0 V floor holds over the whole hold to 0.25 mA at every
   sentinel, to 0.5 mA at `nominal` and `release`, and to about 0.4 mA at the
   other three; at 1.0 mA the output is 6.90–7.80 V. A 1 mA program current
@@ -116,7 +117,7 @@ clamp negative controls, one EN-low control, five PGOOD ramps.
   cut is not yet in either netlist, and applying it here is a follow-up with
   its own S4 re-check.
 
-## 6. Device stress
+## 6. Historical device stress with the 70:10 divider
 
 Every terminal pair of every one of the 62 MOSFETs, every MIM plate, both PNP
 polarities and every PMOS well to substrate is screened over the whole transient
@@ -137,8 +138,8 @@ variant's 0.89 V of drain margin is against an unconfirmed rating.
 ## 7. Area against the antifuse demo core
 
 By the first-order model of `run3-demo-variant.md`: 94 pump MIM units plus 26
-periphery units at the 42.4 µm pitch, 0.216411 mm²; 70,964 µm² of active
-devices, 0.202753 mm² at 35 % utilization; **0.419164 mm² in all**. The
+periphery units at the 42.4 µm pitch, 0.216411 mm²; 70,949 µm² of active
+devices, 0.202711 mm² at 35 % utilization; **0.419122 mm² in all**. The
 antifuse demo core is 308 × 304 µm = 0.093632 mm² (gf180-antifuse#599, as of
 2026-11-30): **the variant does not fit, at 4.48 cores.** The two dedicated
 pads it would save are 0.0728 mm². The 6 V MIM bound forces the stage-3 and

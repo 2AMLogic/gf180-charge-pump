@@ -111,13 +111,13 @@ xclamp vout gate vss vss n6reg width=30u len=.7u copies=40
 xcomp gate vout cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
 .ends
 * Output shunt: two nfet_10v0_asym in cascode, divider
-* 70:10 squares (7.0 x ref, 8.5 V nominal).
+* 60:10 squares (7 x ref, 8.5 V target).
 * The amplifier runs on vr, so the low gate is a 3 V-class node; the
 * high gate is the v1 tap and a bleed holds the cascode node, so no
 * gate-drain pair exceeds the 6 V oxide class. The compensation
 * capacitor returns to vss so no MIM sees vout.
 .subckt regshunt2 ref vr v1 vout vss
-xhi vout fb vss hpoly2 units=70
+xhi vout fb vss hpoly2 units=60
 xlo fb vss vss hpoly units=10
 xerr fb ref gate vr vss otan tail=.8
 xclamp_lo cas gate vss vss n10 w=40u fingers=4

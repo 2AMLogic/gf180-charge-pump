@@ -285,7 +285,7 @@ def _top_level(d: dict) -> list[str]:
 
 #: The high-voltage variant (issue #147). The target is a parameter because the
 #: requirement it serves (gf180-antifuse#637) had not landed when this was
-#: sized: 8.5 V is the clamp set point at the nominal reference and covers the
+#: sized: 8.5 V is the nominal clamp target and covers the
 #: 8 V figure gf180-antifuse#599 assumes at its 1.0-1.1 x program ratio.
 #: Every other number here is the stage count, the capacitor budget and the
 #: divider squares; a changed target is a re-run, not a redesign.
@@ -322,8 +322,9 @@ HV = {
     # matched pair of high-voltage poly resistors fixes the midpoint at half
     # the differential.
     "stack_bleed_squares": 2200,
-    # Output shunt: 70:10 squares clamps vout at 7.0 x ref = 8.5 V nominal.
-    "shunt2_hi_squares": 70,
+    # Nominal bandgap from the PGOOD reference ramp. Size the output divider
+    # to the nearest whole high-side square for the requested target.
+    "nominal_ref_v": 1.20812,
     # The clamp is two nfet_10v0_asym in cascode: the amplifier drives the
     # low device, the high device's gate is the v1 tap (5.1 V) and a 1 MOhm
     # bleed holds the cascode node, so neither gate ever sees more than the
@@ -394,6 +395,11 @@ def _hv_regulators(d: dict) -> list[str]:
     drain holds the full VOUT. Its compensation capacitor returns to vss, not
     to vout, so no MIM unit sees VOUT.
     """
+    lo = d["shunt_lo_squares"]
+    hi = round(lo * (float(d["target_v"]) / d["nominal_ref_v"] - 1))
+    if hi <= 0:
+        raise ValueError("output clamp target requires a positive high-side resistor")
+    ratio = (hi + lo) / lo
     return [
         "* ---- HV shunts and PGOOD --------------------------------------------",
         "* Intermediate-node shunt: low-side 6 V NMOS, divider",
@@ -406,13 +412,13 @@ def _hv_regulators(d: dict) -> list[str]:
         f"xcomp gate vout {_mim(d['cap_unit_side'], 2)}",
         ".ends",
         "* Output shunt: two nfet_10v0_asym in cascode, divider",
-        f"* {d['shunt2_hi_squares']}:{d['shunt_lo_squares']} squares (7.0 x ref, {d['target_v']} V nominal).",
+        f"* {hi}:{lo} squares ({ratio:g} x ref, {d['target_v']} V target).",
         "* The amplifier runs on vr, so the low gate is a 3 V-class node; the",
         "* high gate is the v1 tap and a bleed holds the cascode node, so no",
         "* gate-drain pair exceeds the 6 V oxide class. The compensation",
         "* capacitor returns to vss so no MIM sees vout.",
         ".subckt regshunt2 ref vr v1 vout vss",
-        f"xhi vout fb vss hpoly2 units={d['shunt2_hi_squares']}",
+        f"xhi vout fb vss hpoly2 units={hi}",
         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
         "xerr fb ref gate vr vss otan tail=.8",
         f"xclamp_lo cas gate vss vss n10 w={d['clamp_w']} fingers={d['clamp_fingers']}",

@@ -13,7 +13,7 @@ the 5 V design, against the bounds that apply to its device classes:
   at 0 V) and the entry time into the band;
 - the output clamp: a negative control with the output shunt removed at
   ``release`` and ``high_cold`` (the chain's unregulated headroom);
-- the PGOOD comparator under a slow VOUT ramp (its DC thresholds);
+- forced-VOUT ramps for the PGOOD thresholds and output shunt feedback and sink current;
 - the EN-low state: standby current and the discharged output;
 - the signed extrema of all six MOS terminal pairs on every instance, every
   MIM plate, both PNP polarities and every PMOS well to substrate.
@@ -69,9 +69,9 @@ from harness.ngspice_screen import (
     load_deck_report,
     pdk_pin,
     read_measurements,
+    render_deck_request,
     run_spice,
     verify_pdk,
-    write_deck_request,
 )
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import TERMINALS, TerminalPairs
@@ -88,13 +88,12 @@ import generate_netlist  # after sys.path
 
 HV = generate_netlist.HV
 TARGET_V = float(HV["target_v"])
-#: The band the loaded output must hold: from the 8 V program figure of
-#: gf180-antifuse#599 to the clamp ceiling.
-BAND = (8.0, TARGET_V + 0.5)
+#: Proposed HV2 acceptance band at the sizing load, independent of divider tuning.
+BAND = (8.0, 9.0)
 #: The ceiling anywhere in the transient (the proposed HV3 bound); the 1 ns
 #: release peak is scored against it, as the 5 V S8 row is. The access
 #: device's own rating is gf180-antifuse#637's to state.
-CEILING_V = TARGET_V + 1.0
+CEILING_V = 9.5
 LOADS_A = (0.1e-3, 0.25e-3, 0.5e-3, 1.0e-3)
 #: The band is checked at a quarter of the demo's estimated 1 mA ballast current
 #: ("well under 1 mA"); the whole load line is reported beside it.
@@ -143,6 +142,7 @@ EN_LOW_TIMELINE = {
 #: PGOOD DC control: VOUT ramps 0 -> 11 V -> 0 at 1.3 mV/us into the comparator.
 PGOOD_TIMELINE = {"tstop_s": 18.4e-3, "ramp_s": (0.5e-3, 9.5e-3, 9.6e-3, 18.4e-3), "peak_v": 11.0,
                   "step_s": 0.5e-6}
+CLAMP_TIMELINE = {**PGOOD_TIMELINE, "peak_v": CEILING_V}
 OPEN_CLAMP_SENTINELS = ("release", "high_cold")
 
 
@@ -160,6 +160,7 @@ def unit_ids():
     yield "hv-nominal-en_low", "nominal", "en_low", 0.0
     for sentinel in SENTINELS:
         yield f"pgood_dc-{sentinel}", sentinel, "dc", 0.0
+        yield f"clamp_dc-{sentinel}", sentinel, "clamp_dc", 0.0
 
 
 def parse_unit(unit_id):
@@ -192,33 +193,46 @@ def well_pairs(pairs):
                          tuple(sorted(set(pairs.pairs) | extra)))
 
 
-def build_pgood_deck(point):
-    """The PGOOD comparator under a slow VOUT ramp: rising and falling DC thresholds."""
+def build_ramp_deck(point, variant):
+    """Drive VOUT independently of pump headroom to measure the selected feedback circuit."""
     design = DESIGN_NETLIST.read_text()
-    dut = ["xref vdd ref 0 bandgap", "xdrv vdd ref vr 0 regdriver", "xpg ref vr out pgood 0 pgood_hv"]
+    dut = ["xref vdd ref 0 bandgap", "xdrv vdd ref vr 0 regdriver"]
+    if variant == "clamp_dc":
+        # Bias the upper cascode gate at the intermediate tap's nominal 5.1 V.
+        # Only the output shunt draws from vramp. Its divider draws about
+        # 0.12 mA near balance, well below the 0.5 mA engagement criterion.
+        dut += ["xsh ref vr v1 out 0 regshunt2", "vtap v1 0 5.1"]
+        nodes = ["i(vramp)", "v(xsh.fb)"]
+        measures = {"clamp_balance_v": "FIND v(out) WHEN v(xsh.fb)=v(ref) RISE=1",
+                    "clamp_sink_v": "FIND v(out) WHEN i(vramp)=-0.5m FALL=1"}
+        t = CLAMP_TIMELINE
+    else:
+        dut.append("xpg ref vr out pgood 0 pgood_hv")
+        nodes = ["v(pgood)"]
+        measures = {"vout_pgood_rise": "FIND v(out) WHEN v(pgood)=1.5 RISE=1",
+                    "vout_pgood_fall": "FIND v(out) WHEN v(pgood)=1.5 FALL=1"}
+        t = PGOOD_TIMELINE
     pairs = well_pairs(TerminalPairs.of(design, "\n".join(dut), reverse_pnp=True))
-    t = PGOOD_TIMELINE
+    saved = sorted({f"v({n})" for n in pairs.nodes} | set(nodes) | {"v(out)", "v(ref)"})
     up0, up1, down0, down1 = t["ramp_s"]
     stimulus = [f"vinput vdd 0 {point.vin:g}",
                 f"vramp out 0 pwl(0 0 {up0:g} 0 {up1:g} {t['peak_v']:g} {down0:g} {t['peak_v']:g} {down1:g} 0)"]
-    commands = [".control", "set num_threads=1", "set numdgt=10",
-                "save " + " ".join([f"v({n})" for n in sorted(set(pairs.nodes) | {"out", "pgood"})]),
+    measures["ref_v"] = "AVG v(ref) from=1u to=4u"
+    commands = [".control", "set num_threads=1", "set numdgt=10", "save " + " ".join(saved),
                 f"tran {t['step_s']:g} {t['tstop_s']:g} 0 {t['step_s']:g}",
                 "let end_time = vecmax(time)", "print end_time",
-                "meas tran vout_pgood_rise FIND v(out) WHEN v(pgood)=1.5 RISE=1",
-                "meas tran vout_pgood_fall FIND v(out) WHEN v(pgood)=1.5 FALL=1",
-                "meas tran ref_v AVG v(ref) from=1u to=4u",
+                *(f"meas tran {name} {args}" for name, args in measures.items()),
                 *pairs.lines, "quit", ".endc", ".end", ""]
-    required = ["end_time", "vout_pgood_rise", "vout_pgood_fall", "ref_v", *sorted(pairs.keys)]
-    deck = "\n".join([*header(point, "dc"), f'.include "{DESIGN_NETLIST.name}"', *dut, *stimulus, *commands])
+    required = ["end_time", *measures, *sorted(pairs.keys)]
+    deck = "\n".join([*header(point, variant), f'.include "{DESIGN_NETLIST.name}"', *dut, *stimulus, *commands])
     return deck, pairs, required, []
 
 
 def build_deck(sentinel, variant, load_a, timeline=None, point=None):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     point = point or Point(*SENTINELS[sentinel])
-    if variant == "dc":
-        return build_pgood_deck(point)
+    if variant in ("dc", "clamp_dc"):
+        return build_ramp_deck(point, variant)
     design = DESIGN_NETLIST.read_text()
     top = "charge_pump_hv"
     extra = no_clamp_netlist(design) if variant == "open_clamp" else []
@@ -383,6 +397,8 @@ def derive(record):
     """Band entry, hold, efficiency, PGOOD threshold and the pass/fail checks."""
     m, out = record["measurements"], {}
     point = Point.parse(record["point"])
+    if "clamp_balance_v" in m:
+        return {"divider_ratio": m["clamp_balance_v"] / m["ref_v"]}
     if "vout_pgood_rise" in m:
         return {"pgood_rise_v": m["vout_pgood_rise"], "pgood_fall_v": m["vout_pgood_fall"],
                 "ref_v": m["ref_v"], "divider_ratio": (m["vout_pgood_rise"] + m["vout_pgood_fall"]) / 2 / m["ref_v"]}
@@ -643,13 +659,15 @@ def render(destination, only=None, timeline=None):
         deck, *_ = build_deck(sentinel, variant, amps, timeline)
         decks.append({"id": unit, "text": deck, "inputs": [f"decks/{DESIGN_NETLIST.name}"],
                       "outputs": [], "timeout_s": 3000})
-    return write_deck_request(destination, decks, timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
+    return render_deck_request(destination, decks, model_sha={**MODEL_SHA, **HV_MODEL_SHA},
+                               timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
 
 
 def record_from_log(unit_id, log, timeline=None):
     sentinel, variant, amps = parse_unit(unit_id)
     point = Point(*SENTINELS[sentinel])
-    timeline = timeline or (PGOOD_TIMELINE if variant == "dc" else EN_LOW_TIMELINE if variant == "en_low" else FULL_TIMELINE)
+    timeline = timeline or {"dc": PGOOD_TIMELINE, "clamp_dc": CLAMP_TIMELINE,
+                            "en_low": EN_LOW_TIMELINE}.get(variant, FULL_TIMELINE)
     deck, pairs, required, optional = build_deck(sentinel, variant, amps, timeline)
     measurements = read_measurements(log, set(required), set(optional))
     for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
@@ -681,12 +699,20 @@ def collect(run_dir=None):
     fresh = {}
     LOGS.mkdir(parents=True, exist_ok=True)
     report = {}
+    expected = [uid for uid, *_ in unit_ids()]
     if run_dir is not None:
         base = Path(run_dir)
         report = load_deck_report(base)
+    received = {unit["id"] for unit in report.get("units", [])}
+    # A deck includes the pump by filename. Matching deck text alone cannot
+    # establish that an old log simulated the same divider.
+    if set(expected) - received and (
+        prior is None or prior["inputs"]["design_netlist_sha256"] != digest(DESIGN_NETLIST)
+    ):
+        raise SystemExit("collect requires a complete fleet run for the current netlist")
+    if run_dir is not None:
         for unit in report["units"]:
             fresh[unit["id"]] = (archive_unit_log(base, unit, LOGS), unit.get("engine_version"))
-    expected = [uid for uid, *_ in unit_ids()]
     records = []
     for uid in expected:
         if uid in fresh:
@@ -713,6 +739,7 @@ def collect(run_dir=None):
         "environment": environment,
         "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in FULL_TIMELINE.items()},
         "en_low_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in EN_LOW_TIMELINE.items()},
+        "clamp_timeline": CLAMP_TIMELINE,
         "pgood_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PGOOD_TIMELINE.items()},
         "loads_a": list(LOADS_A), "sizing_load_a": SIZING_LOAD_A, "step_ns": 0.2,
         "sentinels": {name: Point(*values).key() for name, values in SENTINELS.items()},

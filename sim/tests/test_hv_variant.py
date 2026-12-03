@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
@@ -94,6 +95,14 @@ class Regeneration(unittest.TestCase):
             self.assertEqual(module["hv_netlist"](), NETLIST.read_text())
             # the 5 V generation is untouched by the HV mode
             self.assertEqual(module["netlist"](), NETLIST_5V.read_text())
+
+    def test_target_sets_the_physical_output_divider(self):
+        for target, hi in ((8.5, 60), (8.0, 56)):
+            with self.subTest(target=target), patch.dict(compare.HV, target_v=target):
+                text = compare.generate_netlist.hv_netlist()
+                shunt = text.split(".subckt regshunt2 ", 1)[1].split(".ends", 1)[0]
+                self.assertIn(f"xhi vout fb vss hpoly2 units={hi}\n", shunt)
+                self.assertIn("xlo fb vss vss hpoly units=10\n", shunt)
 
     def test_netlist_has_no_timestamp_or_host_path(self):
         text = NETLIST.read_text()
@@ -216,6 +225,13 @@ class SentinelSimulation(unittest.TestCase):
         self.assertLessEqual(row["max_mim_v"][0], compare.S6["mim"])
 
     @requires_sim(_can_simulate)
+    def test_forced_nominal_output_engages_the_shunt(self):
+        row, _ = compare.run_unit("clamp_dc-nominal")
+        self.assertAlmostEqual(row["derived"]["divider_ratio"], 7.0, delta=0.15)
+        self.assertAlmostEqual(row["measurements"]["clamp_sink_v"], compare.TARGET_V, delta=0.25)
+        self.assertEqual(row["exceedances"], [])
+
+    @requires_sim(_can_simulate)
     def test_pgood_comparator_trips_above_the_program_floor(self):
         row, _ = compare.run_unit("pgood_dc-nominal")
         self.assertGreaterEqual(row["derived"]["pgood_fall_v"], compare.BAND[0] - 0.6)
@@ -224,6 +240,16 @@ class SentinelSimulation(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
+    def test_forced_clamp_measurements_at_every_sentinel(self):
+        rows = {r["sentinel"]: r for r in record()["records"] if r["variant"] == "clamp_dc"}
+        self.assertEqual(set(rows), set(compare.SENTINELS))
+        for sentinel, row in rows.items():
+            with self.subTest(sentinel=sentinel):
+                m = row["measurements"]
+                self.assertAlmostEqual(row["derived"]["divider_ratio"], 7.0, delta=0.15)
+                self.assertTrue(compare.BAND[0] < m["clamp_sink_v"] < compare.CEILING_V)
+                self.assertLess(abs(m["clamp_balance_v"] - m["clamp_sink_v"]), 0.25)
+
     def test_record_binds_the_committed_inputs(self):
         data = record()
         self.assertEqual(data["inputs"]["design_netlist_sha256"], digest(NETLIST.read_bytes()))
@@ -299,8 +325,8 @@ class Record(unittest.TestCase):
         self.assertGreater(area["pump_total_mm2"], 4 * area["antifuse_core_mm2"])
         self.assertEqual(area["mim_units_by_bank"]["c3aa"], compare.HV["stage3_flying_units"])
         self.assertEqual(area["mos_width_um"]["pfet_10v0_asym"], 8 * 40 * compare.HV["hv_fingers"])  # 8 switches
-        self.assertIn("0.419164 mm²", RECORD_SPEC.read_text())
-        self.assertIn("9.108 V", RECORD_SPEC.read_text())
+        self.assertIn(f"{area['pump_total_mm2']:.6f} mm²", RECORD_SPEC.read_text())
+        self.assertIn(f"{summary['all_max_v']:.3f} V", RECORD_SPEC.read_text())
 
     def test_key_figures_are_quoted_in_the_selection_record(self):
         text = SELECTION.read_text()

@@ -17,7 +17,7 @@
         "role": "source",
         "path": "design/generate_netlist.py",
         "passed": true,
-        "content_hash": "sha256:4136f0f9e076b2ce104b13746b6441b72a051c8e2d612dcdb4eeeeb280887df2"
+        "content_hash": "sha256:a97f51a468667bd4296f4891eaa1381f1a7067272026c70b2d0071d9ffd8e77a"
       },
       {
         "check": "present",
@@ -61,7 +61,7 @@
             "path": "design/generate_netlist.py",
             "scope": "repo"
           },
-          "content_hash": "sha256:4136f0f9e076b2ce104b13746b6441b72a051c8e2d612dcdb4eeeeb280887df2"
+          "content_hash": "sha256:a97f51a468667bd4296f4891eaa1381f1a7067272026c70b2d0071d9ffd8e77a"
         },
         {
           "path": {
@@ -71,7 +71,7 @@
           "content_hash": "sha256:723c5d0689035e2d16e38d0f5d634843a50225f2c673bc511e86c1c66a6b1ee5"
         }
       ],
-      "content_hash": "sha256:a3af8e20cb3fdfd69facf50a891dc9db63babbe662ebf935c23f45cc31243f86"
+      "content_hash": "sha256:41be10dd0e455e923942a498bbf468e99ee2c53403652ccb9cbec369f497b6ac"
     }
   }
 }

@@ -28,9 +28,9 @@ emits, beside and independent of the 5 V one: a three-stage cascade of
 cross-coupled doublers (the 5 V core, then two all-PMOS stages on
 `pfet_10v0_asym`) with a shunt on the intermediate node and a cascoded,
 10 V-class shunt on the output. It shares the 5 V file's device wrappers,
-bandgap, driver-rail LDO, error amplifier and oscillator subcircuits; its
-target is the `target_v` entry of `HV`, so a changed program voltage is a
-re-run:
+bandgap, driver-rail LDO, error amplifier and oscillator subcircuits; the
+generator sizes the output divider from `HV['target_v']`. Regenerate the
+netlist and rerun the HV matrix after a target change.
 
     python3 design/generate_netlist.py --hv
     python3 design/generate_netlist.py --hv --check
