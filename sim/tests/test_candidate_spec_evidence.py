@@ -1,9 +1,15 @@
 """Check the specification's published device stresses and physical area against the retained records."""
 
+import gzip
 import hashlib
 import json
 from pathlib import Path
 import unittest
+
+from sim.tests.test_ngspice_screen import load_script
+from sim.harness.ngspice_screen import read_measurements
+from sim.harness.terminal_stress import TerminalPairs
+
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "sim/active-regulation/records"
@@ -71,6 +77,61 @@ class CandidateSpecTest(unittest.TestCase):
         self.assertTrue(all(v > 0.30 for v in thick_fwd))
         self.assertIn(f"{min(thick_fwd):.5f}–{max(thick_fwd):.5f} V", spec)
         self.assertIn("in **135 of 135** baseline cases", spec)
+
+    def test_well_to_substrate_peaks_from_signed_logs(self):
+        spec = (ROOT / "spec/0001-target-spec.md").read_text()
+        batch = load_script(ART.parent / "batch.py")
+        suites = ("pvt", "mim-cross", "cold-start", "isolation")
+        records = {s: rows("reverse-pnp/" + s) for s in suites}
+        grid = []
+        pilots = []
+        open_shunt = []
+        for unit in batch["plan"]():
+            suite = unit["suite"]
+            if suite not in records:
+                continue
+            row = records[suite][unit["position"]]
+            if suite == "isolation" and row["variant"] != "open_shunt":
+                continue
+            deck = unit["text"]
+            log = gzip.decompress((ART / "reverse-pnp/logs" / (unit["id"] + ".log.gz")).read_bytes())
+            with self.subTest(unit=unit["id"]):
+                self.assertEqual(hashlib.sha256(deck.encode()).hexdigest(), row["deck_sha256"])
+                self.assertEqual(hashlib.sha256(log).hexdigest(), row["log_sha256"])
+                pairs = TerminalPairs.of(deck, reverse_pnp=True)
+                wells = {(model, nets[3]) for model, nets in pairs.devices.values()
+                         if model.startswith("pfet")}
+                self.assertEqual(wells, {("pfet_03v3", "vin"), ("pfet_03v3", "vr"),
+                                         ("pfet_06v0", "vr"), ("pfet_06v0", "nw1"),
+                                         ("pfet_06v0", "nw2")})
+                self.assertEqual({tuple(nets[:2]) for nets in pairs.bipolar.values()}, {("0", "0")})
+                for tie in ("vbody1 nw1 out 0", "vbody2 nw2 out 0", "vdriver drv vr 0"):
+                    self.assertIn(tie, deck.splitlines())
+                spans = pairs.extrema(read_measurements(log.decode(), pairs.keys))
+                if suite == "cold-start":
+                    pilots.append(spans["out", "0"][1])
+                elif suite == "isolation":
+                    open_shunt.append(spans["out", "0"][1])
+                else:
+                    grid.append(spans)
+
+        self.assertEqual(len(grid), 135)
+        for node, label, limit in (
+            ("vin", "VIN, 3.3 V PMOS | 3.63 V", 3.63),
+            ("drv", "VR, 3.3 V and 6 V PMOS | 3.63 V and 6.0 V", 3.63),
+            ("out", "NW1 and NW2, 6 V pump PMOS | 6.0 V", 6.0),
+        ):
+            reverse = max(0.0, max(spans[node, "0"][1] for spans in grid))
+            forward = max(0.0, -min(spans[node, "0"][0] for spans in grid))
+            self.assertLessEqual(reverse, limit)
+            self.assertLessEqual(forward, 0.30)
+            self.assertIn(f"| {label} | {reverse:.5f} | {forward:.5f} |", spec)
+        self.assertIn("| Ground, PNP bases | 3.63 V | 0.00000 | 0.00000 |", spec)
+        self.assertEqual(len(pilots), 6)
+        self.assertIn(f"{max(pilots):.5f} V reverse", spec)
+        self.assertEqual(len(open_shunt), 1)
+        self.assertGreater(open_shunt[0], 6.0)
+        self.assertIn(f"{open_shunt[0]:.5f} V", spec)
 
     def test_cold_start_s8_release_and_reported_power_rows(self):
         spec = (ROOT / "spec/0001-target-spec.md").read_text()

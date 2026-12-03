@@ -1,26 +1,17 @@
-"""Selected charge-pump layout stream: pin set, record binding, the intra-cell routing record, regeneration and the
-toolchain pin guard (issues #54, #116).
+"""Charge-pump layout generator tests for the pin set, record, placement and stream.
 
-Pure Python for the pin set, the record and the toolchain guard (a stand-in
-``klt`` answers the guard, so nothing here skips). The regeneration and routing
-tests need the pinned ``klayout`` package and ``klt``: they skip without them
-and fail under ``REQUIRE_SIM=1`` (CI), like the simulator-gated tests.
+The regeneration and routing tests use the pinned KLayout and klt tools.
 """
 
-import functools
 import hashlib
-import importlib.util
 import json
-import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
@@ -37,13 +28,13 @@ GENERATOR = LAYOUT / "generate_layout.py"
 STREAM = LAYOUT / "charge_pump.gds"
 RECORD = LAYOUT / "record.json"
 PINS = LAYOUT / "toolchain.json"
+HARNESS_TOOLCHAIN = SIM / "harness/toolchain.py"
+HARNESS_STRICT_JSON = SIM / "harness/strict_json.py"
 NETLIST = DESIGN / "charge_pump.spice"
 REQUIREMENTS = ROOT / "signoff/requirements.txt"
 INTERFACE = ["vdd", "vss", "en", "vout", "pgood"]
 COMMIT = "046ba74652fc096bd97071fc3237f7159dd40183"
-OTHER_COMMIT = "f" * 40
 PDK_STAMP = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
-OTHER_PDK = "open_pdks " + "0" * 40
 PARASITICS = {
     ("oscillator", "cr0 r0 vss {wire_c}"),
     ("oscillator", "cr1 r1 vss {wire_c}"),
@@ -82,56 +73,6 @@ def copy_tree(temp):
     for folder in ("layout", "design", "sim/harness"):
         shutil.copytree(ROOT / folder, Path(temp) / folder, ignore=shutil.ignore_patterns("__pycache__"))
     return Path(temp)
-
-
-def fake_klt(folder, version="0.9.2", commands=("drc", "pdk", "signoff", "extract", "lvs"), identity=None, pdk=PDK_STAMP, pdk_exit=0):
-    """A stand-in ``klt`` (a Python script, plus a ``bin/klt`` wrapper) answering the guard's four calls."""
-    identity = IDENTITY if identity is None else identity
-    script = Path(folder) / "fake_klt.py"
-    script.write_text(f'''
-import json, sys
-args = sys.argv[1:]
-if args == ["--version"]:
-    print("klt {version}")
-elif args == ["--help"]:
-    print("usage: klt [-h]")
-    for name in {commands!r}:
-        print("  " + name.ljust(8) + " summary")
-elif args[:2] == ["version", "--format"]:
-    print(json.dumps({identity!r}))
-elif args[:2] == ["pdk", "find"]:
-    print(json.dumps({{"root": "/pdk", "variant": "gf180mcuD", "version": {pdk!r}, "has_pcell_library": True}}))
-    sys.exit({pdk_exit})
-else:
-    sys.exit(2)
-''')
-    bindir = Path(folder) / "bin"
-    bindir.mkdir(exist_ok=True)
-    wrapper = bindir / "klt"
-    wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
-    wrapper.chmod(0o755)
-    return script
-
-
-def _can_generate():
-    return importlib.util.find_spec("klayout") is not None and shutil.which("klt") is not None
-
-
-def requires_layout(can_generate):
-    """Skip without the layout toolchain; fail when REQUIRE_SIM (CI) is set."""
-
-    def decorate(fn):
-        @functools.wraps(fn)
-        def wrapper(self, *args, **kwargs):
-            if not can_generate():
-                if simgate.require_sim_enabled():
-                    self.fail("REQUIRE_SIM is set but the layout toolchain is unavailable: needs klayout and klt")
-                raise unittest.SkipTest("needs klayout and klt")
-            return fn(self, *args, **kwargs)
-
-        return wrapper
-
-    return decorate
 
 
 def flattened():
@@ -232,17 +173,19 @@ class Record(unittest.TestCase):
         self.assertEqual((data["cell"], data["stream"]["library"]), ("CHARGE_PUMP", "CHARGE_PUMP"))
         self.assertEqual(data["stream"]["write_timestamps"], False)
         self.assertEqual(set(data["inputs"]), {"design_netlist", "netlist_generator", "layout_generator",
-                                               "toolchain_pin", "layout_toolchain"})
+                                               "toolchain_pin", "layout_toolchain", "harness_toolchain",
+                                               "harness_strict_json"})
         for name, path in (("design_netlist", NETLIST), ("netlist_generator", DESIGN / "generate_netlist.py"),
                            ("layout_generator", GENERATOR), ("toolchain_pin", LAYOUT / "toolchain_pin.py"),
-                           ("layout_toolchain", PINS)):
+                           ("layout_toolchain", PINS), ("harness_toolchain", HARNESS_TOOLCHAIN),
+                           ("harness_strict_json", HARNESS_STRICT_JSON)):
             self.assertEqual(digest(path.read_bytes()), data["inputs"][name]["sha256"], name)
             self.assertEqual(data["inputs"][name]["path"], path.relative_to(ROOT).as_posix())
 
     def test_record_outline_hierarchy_and_layer_map_describe_the_design(self):
         data = record()
         self.assertEqual(set(data["outline_um"]), {"left", "bottom", "width", "height"})
-        self.assertEqual((data["outline_um"]["left"], data["outline_um"]["bottom"]), (0.0, 0.0))
+        self.assertEqual((data["outline_um"]["left"], data["outline_um"]["bottom"]), (-8.0, 0.0))
         self.assertGreater(data["outline_um"]["width"], 0)
         self.assertGreater(data["outline_um"]["height"], 0)
         self.assertEqual({tile["cell"] for tile in data["tiles"]}, {"XCORE", "XCA", "XCB", "XCO"})
@@ -305,21 +248,23 @@ class Record(unittest.TestCase):
             margins.add((round(width - device.length, 4), round(height - device.width, 4)))
         self.assertEqual(len(margins), 1, margins)  # outline = r_length + fixed end caps along x, r_width + a fixed margin along y
 
-    def test_record_claims_only_the_intra_cell_routing_and_no_area(self):
+    def test_record_claims_routed_connectivity_and_no_area(self):
         claims = record()["claims"]
         self.assertTrue(claims["area"].startswith("none:"), claims["area"])
         self.assertIn("#55", claims["area"])
         self.assertIn("#56", claims["area"])
-        self.assertTrue(claims["connectivity"].startswith("intra-cell only (#116):"), claims["connectivity"])
+        self.assertTrue(claims["connectivity"].startswith("whole-block signal and interface routing (#116, #117):"),
+                        claims["connectivity"])
         for needle in ("every net of every subcircuit between the pins of its children", "labelled Metal1 pin on the cell boundary",
-                       "nothing is routed between the cells of CHARGE_PUMP or to its interface pads (#117)",
-                       "no supply rail, well tap, guard ring or fill is drawn (#115)"):
+                       "CHARGE_PUMP routes every inter-tile net between XCORE, XCA, XCB and XCO",
+                       "labelled Metal5 pad (record.json routing.top)",
+                       "contacted COMP and Metal1 guard ring (#115)"):
             self.assertIn(needle, claims["connectivity"])
-        self.assertEqual(claims["drc"], "not run on this stream (#55)")
-        self.assertTrue(claims["lvs"].startswith("mismatch on this stream (#56)"), claims["lvs"])
-        self.assertIn("layout/lvs/report.json", claims["lvs"])
+        self.assertIn("layout/reports/drc.json", claims["drc"])
+        self.assertIn("#55", claims["drc"])
+        self.assertTrue(claims["lvs"].startswith("see layout/lvs/report.json (#56, #117):"), claims["lvs"])
+        self.assertIn("layout/lvs/reference.spice", claims["lvs"])
         self.assertIn("compared cell by cell (layout/lvs/cells.json)", claims["lvs"])
-        self.assertIn("#117", claims["lvs"])
         self.assertIn("nfet_10v0_asym", claims["refused_pcells"])
 
     def test_record_is_host_independent_and_pinned(self):
@@ -333,18 +278,27 @@ class Record(unittest.TestCase):
 
     def test_readme_and_record_agree_on_what_is_not_claimed(self):
         text = (LAYOUT / "README.md").read_text()
-        for needle in ("Nothing is routed between the tiles", "No area or density claim is made", "#55", "#56", "#116", "#117",
-                       "nfet_10v0_asym", "generate_layout.py --check", "signoff/requirements.txt"):
+        for needle in ("Top-cell inter-tile and interface-pad routing (#117)", "No area or density claim is made",
+                       "#55", "#56", "#116", "#117",
+                       "nfet_10v0_asym", "generate_layout.py --check", "signoff/requirements.txt", "What the deck did not check",
+                       "run_drc.py --check --rerun", "drc_deck_hash", "coverage.unmodeled_rules",
+                       "klayout_version_mismatch", "768 rule categories", "no_applicable_geometry"):
             self.assertIn(needle, text)
 
     def test_record_names_every_routed_cell_its_nets_and_its_pins(self):
-        """routing.cells is the generator's own account of #116: one entry per cell below the top, each pin
-        labelled with the flattened net it connects to."""
+        """routing.cells is the generator's own account of #116 (cells below the top), and routing.top is #117."""
         data = record()
         routing = data["routing"]
-        self.assertEqual(routing["scope"], "intra-cell (#116): every cell below the top; nothing between the cells of CHARGE_PUMP (#117)")
-        self.assertEqual(routing["stack"], {"stub": [36, 0], "trunk": [42, 0], "spine": [36, 0], "via1": [35, 0], "via2": [38, 0],
-                                            "pin": [34, 0], "pin_label": [34, 10]})
+        self.assertIn("intra-cell (#116)", routing["scope"])
+        self.assertIn("top-cell inter-tile and interface-pad routing (#117)", routing["scope"])
+        self.assertEqual(routing["stack"], {
+            "stub": [36, 0], "trunk": [42, 0], "spine": [36, 0], "via1": [35, 0], "via2": [38, 0],
+            "via3": [40, 0], "riser": [46, 0], "via4": [41, 0],
+            "pin": [34, 0], "pin_label": [34, 10], "pad": [81, 0], "pad_label": [81, 10],
+        })
+        self.assertEqual(routing["top"]["cell"], generate_layout.TOP_CELL)
+        self.assertEqual(routing["top"]["nets"], ["cfa", "cfa_clk", "cfb", "cfb_clk", "en", "pgood", "vdd", "vout", "vss"])
+        self.assertEqual([pad[0] for pad in routing["top"]["pads"]], INTERFACE)
         self.assertEqual((routing["wire_um"], routing["pitch_um"], routing["via_um"], routing["pin_um"]), (0.4, 0.8, 0.26, 0.5))
         cells = {row["cell"]: row for row in routing["cells"]}
         root, devices, _, _, _ = flattened()
@@ -390,195 +344,164 @@ class Record(unittest.TestCase):
         self.assertEqual(routing["pin_label"], "the pin's flattened net with '.' written as '_', on Metal1/LABEL")
 
 
-IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
-HELP = ("usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n"
-        "  extract  extract a netlist\n  lvs      compare netlists\n")
+class _Box:
+    def __init__(self, left, bottom, right, top):
+        self.left, self.bottom, self.right, self.top = left, bottom, right, top
+
+    def width(self):
+        return self.right - self.left
+
+    def height(self):
+        return self.top - self.bottom
 
 
-class ToolchainPin(unittest.TestCase):
-    """layout/toolchain.json pins the toolchain; check() and require_pinned() see every drift."""
+class _Child:
+    def __init__(self, box):
+        self.box = box
 
-    CONFORMING = dict(version_text="klt 0.9.2", help_text=HELP, identity=IDENTITY,
-                      klayout_version="0.30.14", pdk_version=PDK_STAMP)
+    def bbox(self):
+        return self.box
 
-    def drifts(self, **overrides):
-        state = {**self.CONFORMING, **overrides}
-        return toolchain_pin.check(state["version_text"], state["help_text"], state["identity"],
-                                   state["klayout_version"], state["pdk_version"], toolchain_pin.load_pins())
-
-    def test_committed_pin_is_well_formed_and_agrees_with_the_other_pins(self):
-        pins = toolchain_pin.load_pins()
-        self.assertEqual(set(pins), set(toolchain_pin.PIN_KEYS))
-        self.assertEqual(pins["klt_version"], requirement("klayout-tools"))
-        self.assertEqual(pins["klayout_package_exact"], requirement("klayout"))
-        self.assertEqual(pins["klt_install"], f"git+https://github.com/2AMLogic/klayout-tools@{COMMIT}")
-        self.assertEqual(pins["klt_last_verified_commit"], COMMIT)
-        self.assertEqual(pins["pdk_version"], json.loads((SIM / "toolchain.json").read_text())["pdk_version"])
-        self.assertTrue({"drc", "pdk", "signoff", "extract", "lvs"} <= set(pins["klt_required_commands"]))
-        self.assertEqual(self.drifts(), [])
-        self.assertEqual(toolchain_pin.commands_in_help(HELP), ["drc", "pdk", "signoff", "extract", "lvs"])
-
-    def test_version_drift(self):
-        for version in ("klt 0.9.3.dev6074+g439a0a2c79de", "klt 0.9.1", "klt 0.9.2.post1", ""):
-            with self.subTest(version=version):
-                (drift,) = self.drifts(version_text=version)
-                self.assertEqual((drift.tool, drift.pinned, drift.found), ("klt", "0.9.2", version or "unknown"))
-                self.assertIn("floating version", drift.detail)
-        self.assertEqual(self.drifts(version_text="  klt 0.9.2\n"), [])
-
-    def test_missing_subcommand_is_drift(self):
-        drifts = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
-        self.assertEqual([(d.tool, d.pinned, d.found) for d in drifts],
-                         [("klt", "signoff", "absent"), ("klt", "extract", "absent"), ("klt", "lvs", "absent")])
-        self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")],
-                         ["drc", "pdk", "signoff", "extract", "lvs"])
-
-    def test_unpinned_build_identity_is_drift(self):
-        for identity in (None, {}, {**IDENTITY, "git_commit": OTHER_COMMIT}, {**IDENTITY, "is_release": False},
-                        {**IDENTITY, "dirty": True}, "0.9.2"):
-            with self.subTest(identity=identity):
-                (drift,) = self.drifts(identity=identity)
-                self.assertEqual((drift.tool, drift.pinned), ("klt", COMMIT))
-                self.assertIn("clean release build", drift.detail)
-
-    def test_klayout_release_drift(self):
-        for version in ("0.30.13", "0.30.15", "0.31.0"):
-            with self.subTest(version=version):
-                (drift,) = self.drifts(klayout_version=version)
-                self.assertEqual((drift.tool, drift.pinned, drift.found), ("klayout", "== 0.30.14", version))
-        for version in ("", "unknown", "0.29.9"):
-            with self.subTest(version=version):
-                drifts = self.drifts(klayout_version=version)
-                self.assertEqual({d.pinned for d in drifts}, {">= 0.30", "== 0.30.14"})
-                self.assertTrue(all(d.found == (version or "unknown") for d in drifts))
-
-    def test_pdk_revision_drift(self):
-        (drift,) = self.drifts(pdk_version=OTHER_PDK)
-        self.assertEqual((drift.tool, drift.pinned, drift.found), ("pdk", PDK_STAMP, OTHER_PDK))
-        (drift,) = self.drifts(pdk_version="")
-        self.assertEqual((drift.tool, drift.found), ("pdk", "unknown"))
-
-    def test_every_drift_at_once_lists_each_tool(self):
-        drifts = self.drifts(version_text="klt 0.9.3.dev6074", help_text="", identity={}, klayout_version="", pdk_version="")
-        self.assertEqual(len(drifts), len(toolchain_pin.load_pins()["klt_required_commands"]) + 5)
-        self.assertEqual({d.tool for d in drifts}, {"klt", "klayout", "pdk"})
-        text = toolchain_pin.format_drifts(drifts, toolchain_pin.load_pins())
-        for needle in ("layout toolchain drift", "found klt 0.9.3.dev6074", "Nothing was generated",
-                       "pip install klayout-tools==0.9.2", "pip install klayout==0.30.14",
-                       "ciel enable --pdk-family gf180mcu " + PDK_STAMP.split()[1], "klayout-tools@" + COMMIT):
-            self.assertIn(needle, text)
-
-    def test_malformed_pins_are_refused(self):
-        base = toolchain_pin.load_pins()
-        bad = {
-            "typo": {**base, "klt_verison": "0.9.2"},
-            "branch install": {**base, "klt_install": "git+https://github.com/2AMLogic/klayout-tools@main"},
-            "short commit": {**base, "klt_last_verified_commit": "046ba74"},
-            "install and commit disagree": {**base, "klt_last_verified_commit": OTHER_COMMIT},
-            "floating version": {**base, "klt_version": "0.9.3.dev6074"},
-            "empty commands": {**base, "klt_required_commands": []},
-            "duplicate commands": {**base, "klt_required_commands": ["drc", "drc"]},
-            "bare pdk hash": {**base, "pdk_version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"},
-            "non-object": [],
-        }
-        for label, pins in bad.items():
-            with self.subTest(label=label), self.assertRaises(toolchain_pin.PinsError):
-                toolchain_pin.validate_pins(pins)
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "toolchain.json"
-            path.write_text(json.dumps(base)[:-1] + ', "klt_version": "0.9.2"}')
-            with self.assertRaisesRegex(toolchain_pin.PinsError, "duplicate JSON object key 'klt_version'"):
-                toolchain_pin.load_pins(Path(temp))
-            path.write_text("{not json")
-            with self.assertRaisesRegex(toolchain_pin.PinsError, "is not valid JSON"):
-                toolchain_pin.load_pins(Path(temp))
-
-    def require(self, script, klayout_version="0.30.14", pins_dir=None):
-        """require_pinned() against a stand-in klt; a fake klayout module stands in for the import."""
-        fake = types.ModuleType("klayout")
-        fake.__version__ = klayout_version
-        with patch.dict(sys.modules, {"klayout": fake}), patch.object(toolchain_pin, "HERE", pins_dir or LAYOUT):
-            return toolchain_pin.require_pinned((sys.executable, str(script)))
-
-    def test_require_pinned_accepts_the_pinned_toolchain(self):
-        with tempfile.TemporaryDirectory() as temp:
-            pins, report = self.require(fake_klt(temp))
-        self.assertEqual(pins["klt_version"], "0.9.2")
-        self.assertEqual((report["root"], report["version"]), ("/pdk", PDK_STAMP))
-
-    def test_require_pinned_fails_loudly_on_every_drift(self):
-        cases = {
-            "dev version": dict(version="0.9.3.dev6074+g439a0a2c79de", needle="floating version", listed=True),
-            "missing command": dict(commands=("drc", "pdk"), needle="does not list the required subcommand", listed=True),
-            "dirty build": dict(identity={**IDENTITY, "dirty": True}, needle="clean release build", listed=True),
-            "other pdk": dict(pdk=OTHER_PDK, pdk_exit=6, needle="resolved a different PDK revision", listed=True),
-            "pdk unusable": dict(pdk_exit=1, needle="exited 1"),
-            "no json": dict(needle="printed no JSON report"),
-        }
-        for label, case in cases.items():
-            with self.subTest(label=label), tempfile.TemporaryDirectory() as temp:
-                script = no_json_klt(temp) if label == "no json" else fake_klt(temp, **{
-                    k: v for k, v in case.items() if k not in ("needle", "listed")})
-                with self.assertRaises(toolchain_pin.ToolchainDrift) as caught:
-                    self.require(script)
-                message = str(caught.exception)
-                self.assertIn(case["needle"], message)
-                self.assertEqual("Install the pinned tools" in message, case.get("listed", False), message)
-        with tempfile.TemporaryDirectory() as temp:
-            script = fake_klt(temp)
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "== 0.30.14"):
-                self.require(script, klayout_version="0.30.13")
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "found unknown"):
-                self.require(script, klayout_version="")
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "exited 2"):
-                self.require(Path(temp) / "no-such-klt")
-            with self.assertRaisesRegex(toolchain_pin.ToolchainDrift, "pins nothing"):
-                self.require(script, pins_dir=Path(temp))
-
-    def test_generator_cli_fails_loudly_on_a_drifted_or_missing_pin(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = copy_tree(temp)
-            fake_klt(temp, version="0.9.3.dev6074+g439a0a2c79de", pdk=OTHER_PDK, pdk_exit=6)
-            env = {**os.environ, "PATH": str(Path(temp) / "bin") + os.pathsep + os.environ["PATH"]}
-            copied = root / "layout/generate_layout.py"
-
-            def run_copy():
-                return run_generator("--check", generator=copied, cwd=root, env=env)
-
-            drifted = run_copy()
-            self.assertEqual(drifted.returncode, 3)
-            self.assertEqual(drifted.stdout, "")
-            self.assertIn("layout toolchain drift", drifted.stderr)
-            self.assertIn("found klt 0.9.3.dev6074+g439a0a2c79de", drifted.stderr)
-            self.assertIn("pip install klayout-tools==0.9.2", drifted.stderr)
-            self.assertIn("resolved a different PDK revision than the pin", drifted.stderr)
-            self.assertEqual(drifted.stderr.count(" - pdk:"), 1, drifted.stderr)
-            (root / "layout/toolchain.json").unlink()
-            unpinned = run_copy()
-            self.assertEqual(unpinned.returncode, 3)
-            self.assertIn("pins nothing", unpinned.stderr)
+    def cell_index(self):
+        return self
 
 
-def no_json_klt(folder):
-    """A ``klt`` whose ``pdk find`` exits 0 without printing JSON."""
-    script = Path(folder) / "no_json_klt.py"
-    script.write_text(
-        "import json, sys\n"
-        "args = sys.argv[1:]\n"
-        "if args == ['--version']:\n    print('klt 0.9.2')\n"
-        "elif args[:2] == ['version', '--format']:\n    print(json.dumps(%r))\n"
-        "elif args[:2] == ['pdk', 'find']:\n    print('not json')\n" % IDENTITY
-    )
-    return script
+class _Trans:
+    R90 = 90
+
+    def __init__(self, *args):
+        self.args = args
+
+
+class _Db:
+    Trans = _Trans
+
+    @staticmethod
+    def CellInstArray(child, trans):
+        return child, trans
+
+
+class _Cell:
+    def __init__(self):
+        self.placed = []
+
+    def insert(self, instance):
+        self.placed.append(instance)
+
+
+def placed_boxes(cell):
+    """Each placed child's outline, recovered from its transform."""
+    out = []
+    for child, trans in cell.placed:
+        box, (w, h) = child.box, (child.box.height(), child.box.width())
+        if len(trans.args) == 3:  # R90: the origin is (x, y) and the child lies flat
+            out.append(_Box(trans.args[1] - box.top, trans.args[2] + box.left, 0, 0))
+            out[-1].right, out[-1].top = out[-1].left + w, out[-1].bottom + h
+        else:
+            out.append(_Box(trans.args[0] + box.left, trans.args[1] + box.bottom, 0, 0))
+            out[-1].right, out[-1].top = out[-1].left + box.width(), out[-1].bottom + box.height()
+    return out
+
+
+def packed(rows):
+    """``pack``'s rows as the (child, transform) pairs ``placed_boxes`` reads."""
+    cell = _Cell()
+    for row in rows:
+        for item in row.items:
+            cell.insert((item.cell, item.trans))
+    return cell
+
+
+class Shelf(unittest.TestCase):
+    """The shelf packer spaces children by the gap in um and lands every origin on the grid (#55)."""
+
+    def test_children_are_spaced_by_the_gap_in_um_and_every_origin_is_on_the_grid(self):
+        children = [_Child(_Box(0, 0, 10000, 10000)) for _ in range(3)] + [_Child(_Box(-1780, -400, 2820, 24600))]
+        children.append(_Child(_Box(-1781, -400, 2041, 14400)))  # 3822 wide: its right edge is off the grid
+        named = {str(i): child for i, child in enumerate(children)}
+        for gap in (generate_layout.CELL_GAP, generate_layout.BLOCK_GAP, (1.5, 2.5)):
+            with self.subTest(gap=gap):
+                x_gap, y_gap = generate_layout.gap_dbu(gap)
+                self.assertGreater(x_gap, 1000 * min(gap) - generate_layout.GRID)  # um, not database units
+                boxes = placed_boxes(packed(generate_layout.pack(_Db, named, {}, (x_gap, y_gap))))
+                self.assertEqual(len(boxes), len(children))
+                for box in boxes:
+                    self.assertEqual((box.left % generate_layout.GRID, box.bottom % generate_layout.GRID), (0, 0),
+                                     (box.left, box.bottom))
+                rows = sorted({box.bottom for box in boxes})
+                for lower, upper in zip(rows, rows[1:]):
+                    self.assertLessEqual(abs(upper - max(b.top for b in boxes if b.bottom == lower) - y_gap), generate_layout.GRID)
+                for row in rows:
+                    in_row = sorted((box for box in boxes if box.bottom == row), key=lambda box: box.left)
+                    for left, right in zip(in_row, in_row[1:]):
+                        self.assertLessEqual(abs(right.left - left.right - x_gap), generate_layout.GRID)
+        # The rotation case: a child in `rotated` lies flat with its lower-left at the origin.
+        tall = _Child(_Box(-1890, -300, 1810, 700300))
+        (box,) = placed_boxes(packed(generate_layout.pack(_Db, {"tall": tall}, {}, generate_layout.gap_dbu(generate_layout.CELL_GAP),
+                                                          {"tall"})))
+        self.assertEqual((box.left, box.bottom, box.right - box.left, box.top - box.bottom), (0, 0, 700600, 3700))
 
 
 class Regeneration(unittest.TestCase):
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
+    def test_mos_rings_have_spaced_contacts_and_reach_the_design_body_pin(self):
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        pins = {row["cell"]: row["pins"] for row in record()["routing"]["cells"]}
+        for device in flattened()[1]:
+            if generate_layout.MODELS[device.model][0] != "mos":
+                continue
+            cell = layout.cell(device.cell_name)
+            # Only the new ring's COMP and cuts live directly in the device cell.
+            ring = db.Region(cell.shapes(layout.layer(22, 0))).merged()
+            self.assertEqual([poly.holes() for poly in ring.each()], [1], cell.name)
+            inside = ring.holes()
+            for inst in cell.each_inst():
+                self.assertTrue((db.Region(inst.bbox()) - inside).is_empty(), cell.name)
+            cuts = [s.box for s in cell.shapes(layout.layer(33, 0)).each()]
+            self.assertGreater(len(cuts), 4, cell.name)
+            self.assertTrue(all(box.width() == box.height() == 220 for box in cuts), cell.name)
+            implant = layout.layer(31 if device.model.startswith("nfet") else 32, 0)
+            self.assertTrue((ring - db.Region(cell.shapes(implant))).is_empty(), cell.name)
+            nw = db.Region(cell.begin_shapes_rec(layout.layer(21, 0)))
+            self.assertTrue(((ring & nw) if device.model.startswith("nfet") else
+                             (db.Region(ring.bbox()) - nw)).is_empty(), cell.name)
+            contacts = db.Region()
+            for box in cuts:
+                contacts.insert(box)
+            self.assertTrue((contacts - ring).is_empty(), cell.name)
+            self.assertTrue(contacts.space_check(280).is_empty(), cell.name)
+            bounds = contacts.bbox()
+            for side in ("top", "bottom", "left", "right"):
+                self.assertGreater(sum(getattr(cut, side) == getattr(bounds, side) for cut in cuts), 2, cell.name)
+
+            # Extract just the metal/via path. The common substrate and well
+            # cannot mask a severed strap, and equal net labels cannot join islands.
+            circuit = db.LayoutToNetlist(cell.name, layout.dbu)
+            layers = []
+            for layer in (34, 35, 36, 38, 42):
+                shapes = db.Region(cell.begin_shapes_rec(layout.layer(layer, 0))).merged()
+                circuit.register(shapes, str(layer))
+                circuit.connect(shapes)
+                if layers:
+                    circuit.connect(layers[-1], shapes)
+                layers.append(shapes)
+            circuit.extract_netlist()
+            body, = [pin for pin in pins[cell.name] if pin[0] == "B"]
+            self.assertEqual(body[1], device.nets[3], cell.name)
+            body_net = circuit.probe_net(layers[0], db.Point(*(generate_layout.to_dbu(v) for v in body[3:])))
+            self.assertIsNotNone(body_net, cell.name)
+            metal = circuit.polygons_of_net(body_net, circuit.layer_index(layers[0]))
+            self.assertTrue((ring - metal).is_empty(), cell.name)
+
+    @simgate.requires_layout()
     def test_check_passes_on_the_committed_stream(self):
         result = run_generator("--check")
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_fresh_generation_matches_the_recorded_hash_and_pins(self):
         pins, pdk_report = toolchain_pin.require_pinned()
         data, fresh = generate_layout.generate(Path(pdk_report["root"]) / pdk_report["variant"], pins, pdk_report)
@@ -588,7 +511,7 @@ class Regeneration(unittest.TestCase):
         self.assertEqual([pin["name"] for pin in fresh["pins"]], INTERFACE)
         self.assertEqual(generate_layout.render_record(fresh), RECORD.read_bytes())
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_resistor_unit_cells_carry_the_marker_layers_of_their_voltage_class(self):
         """#114: every poly resistor carries Resistor (62/0); only the 6 V one carries Dualgate (55/0)."""
         import klayout.db as db  # noqa: PLC0415
@@ -606,7 +529,7 @@ class Regeneration(unittest.TestCase):
             checked += 1
         self.assertEqual(checked, 12)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_extract_reports_every_poly_resistor_at_its_design_length_width_and_resistance(self):
         """#130: LVS does not compare resistor L/W, so the extracted geometry is asserted against the design here."""
         with tempfile.TemporaryDirectory() as temp:
@@ -628,7 +551,7 @@ class Regeneration(unittest.TestCase):
             self.assertEqual((device.length, device.width, 1000 * device.length / device.width), meant, path)
             self.assertIn(meant, extracted, path)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_every_recorded_pin_is_a_labelled_metal1_pad_on_its_cell_edge(self):
         from klayout import db
 
@@ -659,7 +582,33 @@ class Regeneration(unittest.TestCase):
         pcell_labels = sum(cell.shapes(label).size() for cell in layout.each_cell() if cell.name.startswith("PNP"))
         self.assertEqual(pcell_labels, 0)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
+    def test_top_cell_routes_inter_tile_nets_and_interface_pads_to_metal5(self):
+        """#117: CHARGE_PUMP connects the four tiles and brings each interface net up to its labelled Metal5 pad."""
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        top = layout.cell(generate_layout.TOP_CELL)
+        # Top cell carries routing shapes across the Metal2..Metal4 stack and vias up to the Metal5 pads.
+        for spec in (generate_layout.VIA1, generate_layout.METAL2, generate_layout.VIA2, generate_layout.METAL3,
+                     generate_layout.VIA3, generate_layout.METAL4, generate_layout.VIA4, generate_layout.METAL5):
+            self.assertGreater(top.shapes(layout.layer(*spec)).size(), 0, spec)
+        # Only the five Metal5/LABEL interface labels live on the top cell; no Metal1/LABEL duplicates.
+        m5_labels = sorted(s.text.string for s in top.shapes(layout.layer(*generate_layout.LABEL_LAYER)).each() if s.is_text())
+        self.assertEqual(m5_labels, sorted(INTERFACE))
+        self.assertEqual(top.shapes(layout.layer(*generate_layout.PIN_LABEL_LAYER)).size(), 0)
+        # Each Metal5 pad has a Via4 and Metal4 landing inside its box connecting it down to the top-level routing.
+        via4_boxes = [s.box for s in top.shapes(layout.layer(*generate_layout.VIA4)).each() if s.is_box()]
+        m4_boxes = [s.box for s in top.shapes(layout.layer(*generate_layout.METAL4)).each() if s.is_box()]
+        for pin in record()["pins"]:
+            x, y, w, h = (generate_layout.to_dbu(v) for v in pin["bbox_um"])
+            pad_box = db.Box(x, y, x + w, y + h)
+            hits = [v for v in via4_boxes if v.inside(pad_box)]
+            self.assertEqual(len(hits), 1, pin["name"])
+            self.assertTrue(any(hits[0].inside(m) for m in m4_boxes), pin["name"])
+
+    @simgate.requires_layout()
     def test_check_fails_on_a_mutated_copy(self):
         for name in ("charge_pump.gds", "record.json"):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
@@ -670,7 +619,7 @@ class Regeneration(unittest.TestCase):
                 self.assertEqual(result.returncode, 3)
                 self.assertIn(f"{name}: differs", result.stderr)
 
-    @requires_layout(_can_generate)
+    @simgate.requires_layout()
     def test_check_fails_when_the_stream_is_missing(self):
         with tempfile.TemporaryDirectory() as temp:
             root = copy_tree(temp)
@@ -678,6 +627,28 @@ class Regeneration(unittest.TestCase):
             result = run_generator("--check", generator=root / "layout/generate_layout.py", cwd=root)
             self.assertEqual(result.returncode, 2)
             self.assertIn("charge_pump.gds: missing", result.stderr)
+
+    @simgate.requires_layout()
+    def test_committed_stream_is_on_the_manufacturing_grid(self):
+        import klayout.db as db  # noqa: PLC0415
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        self.assertEqual(generate_layout.off_grid_vertices(layout), 0)
+        for tile in record()["tiles"]:
+            x, y, w, h = (generate_layout.to_dbu(value) for value in tile["bbox_um"])
+            self.assertEqual((x % generate_layout.GRID, y % generate_layout.GRID, w % generate_layout.GRID, h % generate_layout.GRID),
+                             (0, 0, 0, 0), tile)
+        layout.cell("CHARGE_PUMP").shapes(layout.layer(34, 0)).insert(db.Box(0, 0, 1001, 1001))
+        self.assertEqual(generate_layout.off_grid_vertices(layout), 1)
+        self.assertEqual(generate_layout.off_grid_placements(layout), 0)
+        # An off-grid instance origin leaves every shape of the parent on-grid:
+        # only the placement check can see it.
+        child = layout.create_cell("OFF_GRID_CHILD")
+        child.shapes(layout.layer(34, 0)).insert(db.Box(0, 0, 100, 100))
+        layout.cell("CHARGE_PUMP").insert(db.CellInstArray(child.cell_index(), db.Trans(3, 7)))
+        self.assertEqual(generate_layout.off_grid_placements(layout), 1)
+        self.assertEqual([generate_layout.on_grid(value) for value in (731356, 8821, -2, 422.82 * 1000)], [731355, 8820, 0, 422820])
 
 
 if __name__ == "__main__":

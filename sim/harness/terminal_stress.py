@@ -6,9 +6,11 @@ hierarchical device-terminal inventory and the terminal-pair screen both used
 to carry. :func:`inventory` resolves the primitive terminals ngspice actually
 simulates through nested ``.subckt`` calls, :func:`extrema_pairs` derives the
 node pairs whose signed extrema a deck reports, and :class:`TerminalPairs`
-names, saves and prints them and reads their extrema back. Each screen keeps
-its own scoring of those extrema: the active-regulation grouping and the
-topology-compare S6 bounds.
+names, saves and prints them and reads their extrema back.
+:func:`score_stress` is the one scoring of those extrema (per-family peaks and
+exceedances against the proposed S6 bounds); each screen passes the bounds it
+scores and keeps its own result shape. :class:`TerminalPairs` itself stays
+free of scoring.
 
 The walk is the union of the two it replaced: it skips ``*`` comments, stops
 at ``.control`` and refuses a subcircuit defined twice. The PNP emitter-base
@@ -31,6 +33,10 @@ TERMINALS = (
     ("sb", 2, 3),
 )
 MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0")
+MIM_MODEL = "cap_mim_2f0_m4m5_noshield"
+#: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
+S6 = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
+FORWARD_METRICS = ("db_forward", "sb_forward")
 
 
 def inventory(*texts):
@@ -153,3 +159,56 @@ class TerminalPairs:
         """Remove the printed extrema from parsed ``result``, keyed by pair as ``(min, max)``."""
         return {pair: tuple(result.pop(f"pair{i}_{op}") for op in ("min", "max"))
                 for i, pair in enumerate(self.pairs)}
+
+
+def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
+    """Remove the printed extrema from ``result`` and score them against ``bounds``.
+
+    ``bounds`` uses the :data:`S6` keys; a metric whose key is absent is
+    grouped but not scored, so ``{"pnp_reverse": v}`` scores the reverse PNP
+    emitter-base junction alone. ``sort_devices`` walks the instances by name
+    (the tie-break among exactly equal peaks) rather than in netlist order, and
+    ``families`` names the MOS families (``03v3``/``06v0``) present in the
+    result even when no instance has them. Returns ``mos_v`` (family -> metric
+    -> ``[peak, instance]``), the ``(value, instance)`` tuples ``max_mim_v``,
+    ``max_pnp_eb_v`` and ``max_pnp_be_v``, and the ``exceedances`` list.
+    """
+    extrema = pairs.extrema(result)
+
+    def span(a, b):
+        return (0.0, 0.0) if a == b else extrema[a, b]
+
+    groups, exceedances = {family: {} for family in families}, []
+    devices = sorted(pairs.devices.items()) if sort_devices else pairs.devices.items()
+    for instance, (model, nets) in devices:
+        family = model[5:]
+        group = groups.setdefault(family, {})
+        for label, a, b in TERMINALS:
+            lo, hi = span(nets[a], nets[b])
+            metrics = {label: max(abs(lo), abs(hi))}
+            if label in ("db", "sb"):
+                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
+            for metric, value in metrics.items():
+                if metric not in group or value > group[metric][0]:
+                    group[metric] = [value, instance]
+                bound = bounds.get("forward" if metric in FORWARD_METRICS else family)
+                if bound is not None and value > bound:
+                    exceedances.append({"instance": instance, "model": model, "metric": metric,
+                                        "value_v": value, "bound_v": bound})
+    mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
+    pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
+            for name, nets in pairs.bipolar.items()}
+    max_mim = max((v, k) for k, v in mims.items())
+    max_pnp = max((v[0], k) for k, v in pnps.items())
+    max_pnp_rev = max((v[1], k) for k, v in pnps.items())
+    if "mim" in bounds:
+        for name, value in mims.items():
+            if value > bounds["mim"]:
+                exceedances.append({"instance": name, "model": MIM_MODEL, "metric": "plate",
+                                    "value_v": value, "bound_v": bounds["mim"]})
+    if "pnp_reverse" in bounds and max_pnp_rev[0] > bounds["pnp_reverse"]:
+        exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
+                            "metric": "eb_reverse", "value_v": max_pnp_rev[0],
+                            "bound_v": bounds["pnp_reverse"]})
+    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
+            "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}

@@ -19,6 +19,16 @@ and why each one is a hard refusal rather than a warning:
 - ``pdk_version`` -- the open_pdks stamp ``klt pdk find --expect-version``
   reports. The PCells the stream is built from are the PDK's, so a different
   revision is a different layout.
+- ``drc_deck_hash`` -- the ``provenance.deck.content_hash`` ``klt deck hash``
+  resolves for the curated gf180mcu deck (``klt drc`` has no expectation flag
+  of its own), checked by :func:`require_deck` before and against every DRC
+  report (issue #55).
+
+The generic pin-file skeleton -- :class:`PinsError`, :class:`Drift`,
+:func:`strip_pins`, :func:`version_tuple` and the reader behind
+:func:`load_pins` -- is imported from ``sim/harness/toolchain.py``, the core
+every pin file extends rather than re-derives (issue #168). Defined here is
+only what the layout lane adds on top of it.
 
 ``KLT`` is the command prefix every subprocess goes through; tests replace it.
 """
@@ -29,20 +39,22 @@ import json
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "sim"))
-from harness.strict_json import no_duplicate_keys  # noqa: E402
+from harness import toolchain as harness_toolchain  # noqa: E402
+from harness.toolchain import Drift, PinsError, strip_pins, version_tuple  # noqa: E402
 
 PINS_FILENAME = "toolchain.json"
 KLT = ("klt",)
 PDK_VARIANT = "gf180mcuD"
+DRC_DECK = "gf180mcu"
 
 #: What a `--pdk` resolve must report, derived from the pinned open_pdks stamp.
 _HEX40 = re.compile(r"[0-9a-f]{40}")
+_SHA256 = re.compile(r"sha256:[0-9a-f]{64}")
 _DOTTED = re.compile(r"[0-9]+(?:\.[0-9]+)*")
 _COMMAND = re.compile(r"(?m)^ {2,4}([a-z][a-z0-9-]*) {2,}\S")
 
@@ -54,31 +66,12 @@ PIN_KEYS = (
     "klayout_package_min",
     "klayout_package_exact",
     "pdk_version",
+    "drc_deck_hash",
 )
-
-
-class PinsError(RuntimeError):
-    """The pins file exists but cannot be used."""
 
 
 class ToolchainDrift(RuntimeError):
     """The installed tools do not satisfy the pin; nothing may be generated."""
-
-
-@dataclass(frozen=True)
-class Drift:
-    """One pinned tool whose installed state does not satisfy the pin."""
-
-    tool: str
-    pinned: str
-    found: str
-    detail: str
-
-    def as_dict(self) -> dict:
-        return {"tool": self.tool, "pinned": self.pinned, "found": self.found, "detail": self.detail}
-
-    def __str__(self) -> str:
-        return f"{self.tool}: {self.detail} (pinned {self.pinned}, found {self.found})"
 
 
 def _dotted(pins: dict, key: str, source: str) -> None:
@@ -88,25 +81,12 @@ def _dotted(pins: dict, key: str, source: str) -> None:
 
 
 def validate_pins(pins: object, source: str = "pins") -> dict:
-    """Validate a pin mapping and return it without ``_`` commentary keys.
+    """Validate a layout pin mapping and return it without ``_`` commentary keys.
 
     Absent keys are fine (nothing pinned for that tool); a present key must be
     well-formed, so a pin that is recorded is always a pin that is enforced.
     """
-    if not isinstance(pins, dict):
-        raise PinsError(f"{source} must contain a JSON object")
-    out: dict = {}
-    for key, value in pins.items():
-        if not isinstance(key, str):
-            raise PinsError(f"{source}: pin key {key!r} must be a string")
-        if key.startswith("_"):
-            continue
-        if key not in PIN_KEYS:
-            raise PinsError(
-                f"{source}: unknown pin key {key!r} (expected one of {', '.join(PIN_KEYS)}; "
-                "prefix a comment key with '_')"
-            )
-        out[key] = value
+    out = strip_pins(pins, source, PIN_KEYS)
 
     if "klt_install" in out:
         value = out["klt_install"]
@@ -140,28 +120,21 @@ def validate_pins(pins: object, source: str = "pins") -> dict:
         value = out["pdk_version"]
         if not isinstance(value, str) or not re.fullmatch(r"open_pdks [0-9a-f]{40}", value):
             raise PinsError(f"{source}: field 'pdk_version' must be an \"open_pdks <40-hex>\" SOURCES stamp, got {value!r}")
+    if "drc_deck_hash" in out:
+        value = out["drc_deck_hash"]
+        if not isinstance(value, str) or not _SHA256.fullmatch(value):
+            raise PinsError(f"{source}: field 'drc_deck_hash' must be a \"sha256:<64-hex>\" deck content hash, got {value!r}")
     return out
 
 
 def load_pins(layout_dir: Path | None = None) -> dict:
     """Read and validate ``layout/toolchain.json`` (duplicate keys are fatal)."""
-    path = (layout_dir or HERE) / PINS_FILENAME
-    if not path.is_file():
-        return {}
-    try:
-        pins = json.loads(path.read_text(), object_pairs_hook=no_duplicate_keys)
-    except ValueError as exc:
-        raise PinsError(f"{path} is not valid JSON: {exc}") from exc
-    return validate_pins(pins, str(path))
+    return harness_toolchain.load_pins(layout_dir or HERE, validate=validate_pins)
 
 
 def commands_in_help(text: str) -> list[str]:
     """The subcommand names `klt --help` lists (two-space indent, padded columns)."""
     return _COMMAND.findall(text)
-
-
-def _version_tuple(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in str(text).split("."))
 
 
 def check(
@@ -223,7 +196,7 @@ def check(
             found = klayout_version or "unknown"
             mismatch = (
                 not _DOTTED.fullmatch(found)
-                or (_version_tuple(found) < _version_tuple(pinned) if relation == ">=" else found != pinned)
+                or (version_tuple(found) < version_tuple(pinned) if relation == ">=" else found != pinned)
             )
             if mismatch:
                 drifts.append(
@@ -323,6 +296,34 @@ def resolve_pdk(pins: dict, klt: tuple[str, ...] = KLT) -> tuple[dict | None, li
         raise ToolchainDrift(f"`{' '.join(argv)}` printed no JSON report: {exc}\n{out}") from exc
     drifts = check("", "", None, "", report.get("version", ""), pins)
     return report, [d for d in drifts if d.tool == "pdk"]
+
+
+def require_deck(pins: dict, klt: tuple[str, ...] = KLT, deck: str = DRC_DECK) -> dict:
+    """Refuse (``ToolchainDrift``) unless ``klt deck hash`` resolves the pinned ``drc_deck_hash``.
+
+    Returns the ``klt deck hash`` report, whose ``content_hash`` is what a DRC
+    report's ``provenance.deck.content_hash`` must then carry.
+    """
+    pins = validate_pins(pins)
+    pinned = pins.get("drc_deck_hash")
+    if not pinned:
+        raise ToolchainDrift("layout/toolchain.json pins no drc_deck_hash, so the deck identity would go unchecked")
+    argv = [*klt, "deck", "hash", "--deck", deck, "--format", "json"]
+    code, out, err = _run(argv)
+    if code != 0:
+        raise ToolchainDrift(f"`{' '.join(argv)}` exited {code}:\n{out}\n{err}")
+    try:
+        report = json.loads(out)
+    except ValueError as exc:
+        raise ToolchainDrift(f"`{' '.join(argv)}` printed no JSON report: {exc}\n{out}") from exc
+    found = report.get("content_hash")
+    if found != pinned or report.get("released") is not True or report.get("deck") != deck:
+        raise ToolchainDrift(format_drifts(
+            [Drift(tool="klt deck", pinned=pinned, found=str(found or "unknown"),
+                   detail="`klt deck hash` does not resolve the pinned deck content hash as a released deck")],
+            pins,
+        ))
+    return report
 
 
 def require_pinned(klt: tuple[str, ...] = KLT) -> tuple[dict, dict]:

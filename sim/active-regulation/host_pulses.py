@@ -121,7 +121,7 @@ def measure(point, models, ngspice, log_dir):
     with tempfile.TemporaryDirectory() as work:
         output = run_spice(text, Path(work), ngspice)
     if log_dir is not None:
-        name = point.key().replace("/", "_") + ".log"
+        name = point.slug() + ".log"
         (log_dir / name).write_text(output)
     return parse(point, pairs, measurements, output)
 

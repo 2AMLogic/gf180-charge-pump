@@ -1,0 +1,28 @@
+name: Layout preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - layout/charge_pump.gds
+      - .github/workflows/layout-preview.yml
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: layout-preview-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: 2AMLogic/klayout-tools@52bef147ba29f56b859e99a2aa66b15a0eb76c5f
+        with:
+          layout: layout/charge_pump.gds
+          verbs: render
+          deck: gf180mcu
+          publish-release-tag: layout-latest

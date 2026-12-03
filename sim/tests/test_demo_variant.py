@@ -4,21 +4,24 @@ import contextlib
 import io
 import json
 from pathlib import Path
-import runpy
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
+ROOT = Path(__file__).resolve().parents[2]
 SIM = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
 
 from harness import pdk  # noqa: E402
+from harness.simgate import requires_pdk  # noqa: E402
+from sim.tests.test_ngspice_screen import load_script  # noqa: E402
 
 ACTIVE = SIM / "active-regulation"
 REPORT = ACTIVE / "records" / "demo-variant.json"
 SPEC = SIM.parent / "spec" / "run3-demo-variant.md"
-PRODUCER = runpy.run_path(str(ACTIVE / "demo_variant.py"))
+PRODUCER = load_script(ACTIVE / "demo_variant.py")
 build_report = PRODUCER["build_report"]
 verify_pdk = PRODUCER["verify_pdk"]
 ROWS = ("S2", "S4", "S5", "S8")
@@ -87,7 +90,7 @@ class DemoVariant(unittest.TestCase):
 
     def test_klayout_is_imported_only_when_the_coupon_is_read(self):
         with patch.dict(sys.modules, {"klayout": None, "klayout.db": None}):
-            module = runpy.run_path(str(ACTIVE / "demo_variant.py"))
+            module = load_script(ACTIVE / "demo_variant.py")
             self.assertEqual(sum(module["mim_units"]()["flying"].values()), 112)
             with self.assertRaises(ImportError):
                 module["gds_bbox"](ACTIVE / "records" / "capacitors.gds")
@@ -240,11 +243,9 @@ class DemoVariant(unittest.TestCase):
             self.assertIn(ruling, self.spec)
         self.assertIn("run3-demo-variant.md", (SIM.parent / "spec" / "README.md").read_text())
 
+    @requires_pdk()
     def test_embedded_pdk_constants_agree_with_an_installed_pdk(self):
-        try:
-            install = pdk.find_pdk(SIM)
-        except (pdk.PdkNotFound, pdk.PdkConfigError):
-            return
+        install = pdk.find_pdk(SIM)
         self.assertEqual(install.variant, "gf180mcuD")
         self.assertEqual(verify_pdk(install.path), [])
 
