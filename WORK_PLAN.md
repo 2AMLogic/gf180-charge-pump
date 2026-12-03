@@ -7,12 +7,12 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T18:54:53Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T23:39:30Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#6**: docs: propose target spec record with area/current sizing *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -26,6 +26,7 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
+- **#212**: Collect the 60:10 HV shunt matrix for PR #173 on a batch submit worker *(held)*
 
 ## Ready
 
@@ -56,7 +57,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#6**: docs: propose target spec record with area/current sizing — closes #1 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -82,14 +83,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 2 |
-| Important | 1 |
+| Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 8 |
+| Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 7 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |

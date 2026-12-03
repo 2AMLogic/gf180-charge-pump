@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-03
 
+- **Issue #214** (closed): Run the existing strict simulation check from GitHub Actions
+- **PR #216**: refactor(ci): run the sim-tests job through npm run check:ci
 - **Issue #203** (closed): Consolidate duplicated screen-script loading and stand-in ngspice helpers across sim/tests/
 - **PR #206**: refactor: share one isolated script loader across screen tests
 - **Issue #61** (closed): Check supply continuity and all well ties on the delivered pump geometry
