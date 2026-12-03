@@ -14,12 +14,10 @@ antifuses can be programmed without an external high-voltage pin, which a
 
 ```
 Area (measured, post-layout): not yet measured
-Design stage: schematic-sim
+Design stage: layout-DRC-LVS-clean
 ```
 
-<!-- The two fields above are correct as they stand for a repo where nothing is
-     built yet, so there is nothing to fill in here — only to keep current. They
-     are a fixed-location summary a chip-level integrator reads without parsing
+<!-- The two fields above are a fixed-location summary a chip-level integrator reads without parsing
      the prose below, so the keys, their spelling, and their order do not change.
 
      Area (measured, post-layout): the as-built area of a DRC-clean,
@@ -33,7 +31,12 @@ Design stage: schematic-sim
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Topology selected, schematic simulated.** The target spec is still in
+**The routed layout matches the schematic.** Whole-block LVS pairs all 564
+devices, 39 nets and five interface pins. The curated gf180mcu DRC deck reports
+zero violations on the same GDS. The native PDK deck and extracted-parasitic
+verification are still pending. [Layout verification records](layout/README.md)
+
+The target spec is still in
 ratification; the [topology decision record](design/topology-selection.md)
 selects the cross-coupled doubler against its proposed rows with simulated
 evidence, and [the design netlist](design/charge_pump.spice) is generated
