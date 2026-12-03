@@ -3,9 +3,9 @@
 Two compares of the #54 stream against the #53 design, both `klt lvs` with
 the pinned klt's gf180mcu deck:
 
-- the **whole stream** against `.subckt charge_pump` (issue #56), cited as T1
-  item 4: **`status: mismatch`**, because the four tiles of `CHARGE_PUMP` are
-  not connected to each other or to the interface pads yet (#117);
+- the **whole stream** against `.subckt charge_pump` (issues #56, #117), cited
+  as T1 item 4: **`status: match`** (564 of 564 devices, 39 of 39 nets, 5 of 5
+  interface pins paired by name, `body_verification: verified`, 0 errors);
 - every **subcircuit cell** below the top against its own subcircuit (issue
   #116): **66 of 66 `status: match`**, nets, devices and pins by name.
 
@@ -13,8 +13,8 @@ the pinned klt's gf180mcu deck:
 |---|---|
 | `run_lvs.py` | the runner: flattens the design to the LVS references, writes the requests, runs and checks both compares, runs the negative controls |
 | `request.json` | the whole-stream `klt lvs` request (generated): inline extraction of `../charge_pump.gds` with the gf180mcu deck against `reference.spice` |
-| `reference.spice` | the whole-stream reference (generated, never edited): `.subckt charge_pump` expanded to 83 literal-geometry device cards, 564 unit devices |
-| `report.json` | the committed whole-stream `klt lvs --format json` report (343 mismatch entries) |
+| `reference.spice` | the whole-stream reference (generated, never edited): `.subckt charge_pump` expanded to 83 literal-geometry device cards (73 subcircuit calls and 10 plain-element `Q` cards carrying emitter geometry), 564 unit devices |
+| `report.json` | the committed whole-stream `klt lvs --format json` report (`status: match`, 0 errors, 5 warning entries) |
 | `cells.spice` | the cell-level reference (generated, never edited): one `.subckt` per subcircuit instance below the top, named like the layout cell |
 | `cells.json` | the committed cell-level summary: for each of the 66 cells its subcircuit, its ports and nets, and the verdict-bearing fields of its report |
 | `cells/XCORE_XDRV_XBOT.report.json`, `cells/XCORE.report.json` | the full cell-level reports of the smallest and the largest subcircuit cell |
@@ -81,7 +81,8 @@ with 10, 40 and 60 parallel units.
 
 What the cell-level compare does not check: that two ports a call site binds
 to one net are kept apart inside the wrapper (they share a pad there; the
-flattened netlist is the same), and anything between cells, which is #117's.
+flattened netlist is the same), and anything between tiles, which the
+whole-stream compare checks (#117).
 
 ## Pins
 
@@ -91,18 +92,10 @@ on die. `layout.top_cell_pins` keeps nets named only by a label inside an
 instanced sub-cell internal, so the labels on every cell's pins (`routing` in
 `layout/record.json`) name nets without promoting them.
 
-On the routed stream the layout's top circuit declares **12 pins**, not 5:
-the five pads, and one core-side net per interface name whose label the core's
-own pin pads carry (`vdd` on `XCORE`'s `vdd` pin and on the pad). KLayout
-promotes every net whose name a top-cell label spells, and does not demote a
-second net of the same name (two islands under one label may be a genuine
-split rail). Until #117 connects the tiles to the pads, `strict_top_level_pin_count`
-reports 12 against 5 and no pin is anchored: the compare pairs `EN`, `PGOOD`
-and `VDD` with the pads' islands and reports each interface net as split
-across the pad and the tile side (`net.split`) and the supplies as fragmented
-(`net.supply_fragmented`: VDD 2 nets, VSS 3). Once the tiles are connected the
-pads' nets are the tiles' nets, the count is 5 and the five names are anchored
-again, as they were on the unrouted stream.
+With the four tiles routed together and each interface net wired up to its
+labelled Metal5 pad (#117), the layout's top circuit declares **5 pins**
+against 5 reference pins (`strict_top_level_pin_count` clean), and all five
+names (`EN`, `PGOOD`, `VDD`, `VOUT`, `VSS`) are anchored and paired by name.
 
 ## Reproduce and check
 
@@ -136,8 +129,8 @@ Hashes (exit 3 from `klt lvs --check` names the one that moved):
 
 | What | Value |
 |---|---|
-| stream `layout/charge_pump.gds` | `aa4d5c08775719d1b8398836747f01f71865f993e3b5462b334289a33047ec3e` |
-| reference `reference.spice` | `62c4fcaf520f09d33f427c129626d853cebe09664c978adfb817504aa1b2877d` |
+| stream `layout/charge_pump.gds` | `9cbe922e1d725e36156ef915580f1f76b623196950a1a5ca046951e2c1471486` |
+| reference `reference.spice` | `e542775dc29bbe98cc4f1b7a90ce68f9ecc684382fd77655788281b34db88517` |
 | cell reference `cells.spice` | `188ddd44a215498ba59852699ed6f1de35a3a6d71615e0fe1a2917bbce7a2bc9` |
 | deck | gf180mcu, `sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1`, default options (`metal_top=9K`, `mim_cap=cap_mim_2f0_m4m5_noshield`, `poly_res=1k`), options hash `sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05` |
 | engine | `klayout` 0.30.14 (`NetlistComparer`, in-process) |
@@ -155,50 +148,37 @@ not the verdict.
 ## Negative controls
 
 Each control edits a scratch copy of the stream, never the committed one, and
-is detected when the compare's verdict-bearing fields match a prediction that
-is relative to the committed report, so the controls stay valid once the
-report is clean. `--controls` prints predicted and observed values.
+is detected when the compare's verdict-bearing fields match its prediction
+relative to the committed report. `--controls` prints predicted and observed
+values; measured on the clean whole-stream baseline (`status: match`, 39 nets,
+564 devices, 5 anchored pins):
 
-| Control | Edit | Predicted and observed |
+| Control | Edit | Predicted and observed (clean stream, #122) |
 |---|---|---|
-| `cut_supply_pin` | the `vdd` label is taken off its pad | the pad is no pin any more and neither is the core-side net its label named (12 → 10 pins, `pin.count` stays an error); `VDD` leaves the paired pins (`EN PGOOD` remain) and the anchor set |
-| `rename_supply_pin` | the label is renamed `vdd_cut` | a pin still sits on the pad: one more than the cut pad's compare counted (11); `VDD` leaves the paired pins the same way; nets and the pin-count verdict unchanged |
-| `rewire_device` | a Metal1 strap shorts the drain, source and bulk tie of the one device built from unit cell `NFET_03V3_W8_L1` | the two distinct nets those terminals are on (`xcore.xref.gate`, `vss`) become one: nets 50 → 49; devices and pins unchanged |
+| `cut_supply_pin` | the `vdd` label is taken off its Metal5 pad | `status: mismatch`, 5 → 4 pins, `pin_count_error: true`, 39 nets, 564 devices; `VDD` leaves `anchored`, `pin_pairs` and `exact_pin_pairs` (`EN PGOOD VOUT VSS` remain) |
+| `rename_supply_pin` | the `vdd` pad label is renamed `vdd_cut` | 5 pins (one more than the cut control), 39 nets, 564 devices, `pin_count_error: false`; `VDD` leaves `anchored` and `exact_pin_pairs` (`EN PGOOD VOUT VSS` remain). Under klt 0.9.2 the comparer still pairs the renamed boundary net by topology (`vdd\|vdd_cut` → `VDD`) and reports `status: match` |
+| `rewire_device` | a Metal1 strap shorts the drain, source and bulk tie of the one device built from unit cell `NFET_03V3_W8_L1` | `status: mismatch`, nets 39 → 38 (`xcore.xref.gate` merged into `vss`), 564 devices, 5 pins, `pin_count_error: false`; merging `vss` with `xcore_xref_gate` drops `VSS` from `anchored` (`EN PGOOD VDD VOUT` remain) |
 
 On the unrouted stream the same three controls read 5 → 4 pins, 5 pins with
-`VDD` leaving the anchored set, and 1578 → 1576 nets; the predictions are
-relative to the committed report and to the design, so they hold for both.
-
-The rewire control shorted three distinct nets on the unrouted stream and two
-on the routed one: the device's source and bulk tie are both `vss` once the
-design is routed, which the prediction reads from the netlist.
+`VDD` leaving the anchored set, and 1578 → 1576 nets. On the intra-cell-only
+stream (#116) they read 12 → 10 pins, 11 pins with `VDD` leaving `pin_pairs`,
+and 50 → 49 nets.
 
 ## What the whole-stream report says, and what it does not check
 
-`status: mismatch`, 343 mismatches (337 errors): 261 `device.unmatched` on
-the reference side, 13 `net.split` on the layout side, 2 `net.merged` on the
-reference side, 60 `device.property` and 1 `pin.count`.
-Counts: nets 50 layout / 39 reference / 30 matched; devices 564 / 564 / 293;
-pins 12 / 5 / 12.
-
-Every layout device pairs with a reference device. What does not match is
-what crosses a tile: the 221 units of the three MIM tiles (`XCA`, `XCB`,
-`XCO`), the 40 pump units whose terminals are the flying-capacitor nets, the
-nets that reach the tiles or the pads (`cfa`, `cfa_clk`, `cfb`, `cfb_clk`,
-`en`, `pgood`, `vdd`, `vout`, `vss`), and `CFA`/`CFB`, each of which the
-reference splits between a flying plate and a clock-driven plate that the
-layout does not tell apart yet. The 293 matched devices are the core's: the
-whole core matches as a cell (`XCORE` in `cells.json`).
+`status: match`, 5 warning/info entries (0 errors): 2 `device.geometry_not_compared`,
+2 `device.placeholder_value`, and 1 `topology.top_level_pins_anchored`
+confirming all five interface pins (`EN`, `PGOOD`, `VDD`, `VOUT`, `VSS`).
+Counts: nets 39 layout / 39 reference / 39 matched; devices 564 / 564 / 564;
+pins 5 / 5 / 5.
 
 Disclosed, not implied clean:
 
-- **Bipolar emitter area.** 60 `device.property` errors on the 10 BJTs
-  (`ae`, `pe` and the secondary `ab`, `pb`, `ac`, `pc`, reference 0 against
-  the drawn emitter): the whole-stream reference's `subckt-call` BJT cards
-  cannot state the emitter area (above). The cell-level reference states it
-  and those compares match, so the drawn emitter is verified there; #117
-  should give the whole-stream reference the same plain-element BJT cards
-  before it reaches `status: match`.
+- **Bipolar emitter area.** The 10 bandgap PNPs are written in `reference.spice`
+  as plain-element `Q` cards carrying the emitter geometry of the PDK cell name
+  (`AE=25p PE=20u`, `bjt_card`, #117), matching the cell-level reference so the
+  drawn emitter area and perimeter are compared and verified on both levels
+  (0 `device.property` errors).
 - **Bodies.** `body_verification.status: verified`: with every PMOS body tied
   to its cell's pin, no body sits on an anonymous well net (the unrouted
   stream reported 149). The NMOS bodies and the PNP collectors resolve to the
@@ -215,7 +195,7 @@ Disclosed, not implied clean:
   could not see).
 - **`power_connectivity: unchecked`.** With a `subckt-call` reference the
   supplies take part in the ordinary compare, which is why they are asserted
-  by name above; this is not a rail or well-tie continuity check (#61, #113).
+  by name above; this is not a rail or well-tie continuity check (#61, #115).
 - **Parasitics.** Not extracted and not in the reference (above).
 - **One parser behind both inputs.** The reference side is written by
   `run_lvs.py` with the layout generator's own parser and model map
@@ -230,11 +210,10 @@ Disclosed, not implied clean:
   this compare. `sim/` runs the same netlist through ngspice, an independent
   parser: that is the partial mitigation, the simulation harness's coverage
   and not this LVS's.
-- **Routing rule compliance.** The intra-cell wires are 0.4 um wide on a
-  0.8 um pitch with 0.26 um via cuts, above the deck's 0.28 um Metal2..Metal5
-  width and space and the deck's 0.26 um via; nothing has been checked with
-  `klt drc` (#55), and the gate landings and the MIM via stacks are
-  generator-drawn geometry to review under DRC first.
+- **Routing rule compliance.** Both the intra-cell (#116) and top-cell (#117)
+  wires are 0.4 um wide on a 0.8 um pitch with 0.26 um via cuts, clean under
+  the curated `klt drc` deck (`layout/reports/drc.json`, bounded by the deck's
+  89/126 rule coverage; see [layout/README.md](../README.md)).
 
 ## klt 0.9.2 limits the runner works around
 
@@ -246,15 +225,19 @@ Disclosed, not implied clean:
   back (the klayout-tools #5717/#7415 family, fixed after 0.9.2), so the
   committed reports are plain JSON.
 - A `device_map` bipolar cannot state its emitter area (klayout-tools #8242;
-  the curated table can, for the bipolar cells it lists): the cell-level
-  reference writes those cards as plain elements instead.
+  the curated table can, for the bipolar cells it lists): both the whole-stream
+  and cell-level references write those cards as plain elements instead.
+- With `anchor_top_level_pins: true` and `strict_top_level_pin_count: true`,
+  renaming a top-level pin on a clean circuit still returns `status: match`
+  with 0 errors under klt 0.9.2: the renamed pin leaves the anchored set and
+  is paired by topology (`vdd|vdd_cut` → `VDD`) with a warning only. The
+  `rename_supply_pin` control therefore checks `anchored` and `exact_pin_pairs`
+  rather than `status`.
 - KLayout joins differently-named labels on one net (`A|B`), so pin labels are
   one name per net at every level. And `layout.top_cell_pins` keeps a
   below-top-named net internal by label *string*: a net named only by a label
   inside an instanced cell is still promoted to a duplicate pin when a
-  top-cell label spells the same name on another net (klayout-tools #8236),
-  which is why the whole-stream pin count is 12 until the tiles are connected
-  (above).
+  top-cell label spells the same name on another net (klayout-tools #8236).
 
 After a design or layout change, regenerate the netlist, the layout and these
 reports (`python3 layout/lvs/run_lvs.py`, then `python3 layout/lvs/run_lvs.py

@@ -19,16 +19,16 @@ xxcore.xref.xstart.xr xcore.xref.gate vss vss ppolyf_u_1k r_width=1u r_length=70
 xxcore.xref.xp1.xt xcore.xref.small xcore.xref.gate vdd vdd pfet_03v3 w=8u l=2u m=1
 xxcore.xref.xp2.xt xcore.xref.ptat xcore.xref.gate vdd vdd pfet_03v3 w=8u l=2u m=1
 xxcore.xref.xp3.xt xcore.ref xcore.xref.gate vdd vdd pfet_03v3 w=8u l=2u m=1
-xxcore.xref.xsmall vss vss xcore.xref.small pnp_05p00x05p00
-xxcore.xref.xlarge0 vss vss xcore.xref.big pnp_05p00x05p00
-xxcore.xref.xlarge1 vss vss xcore.xref.big pnp_05p00x05p00
-xxcore.xref.xlarge2 vss vss xcore.xref.big pnp_05p00x05p00
-xxcore.xref.xlarge3 vss vss xcore.xref.big pnp_05p00x05p00
-xxcore.xref.xlarge4 vss vss xcore.xref.big pnp_05p00x05p00
-xxcore.xref.xlarge5 vss vss xcore.xref.big pnp_05p00x05p00
-xxcore.xref.xlarge6 vss vss xcore.xref.big pnp_05p00x05p00
-xxcore.xref.xlarge7 vss vss xcore.xref.big pnp_05p00x05p00
-xxcore.xref.xout vss vss xcore.xref.vf pnp_05p00x05p00
+Qxcore.xref.xsmall vss vss xcore.xref.small bjt AE=25p PE=20u
+Qxcore.xref.xlarge0 vss vss xcore.xref.big bjt AE=25p PE=20u
+Qxcore.xref.xlarge1 vss vss xcore.xref.big bjt AE=25p PE=20u
+Qxcore.xref.xlarge2 vss vss xcore.xref.big bjt AE=25p PE=20u
+Qxcore.xref.xlarge3 vss vss xcore.xref.big bjt AE=25p PE=20u
+Qxcore.xref.xlarge4 vss vss xcore.xref.big bjt AE=25p PE=20u
+Qxcore.xref.xlarge5 vss vss xcore.xref.big bjt AE=25p PE=20u
+Qxcore.xref.xlarge6 vss vss xcore.xref.big bjt AE=25p PE=20u
+Qxcore.xref.xlarge7 vss vss xcore.xref.big bjt AE=25p PE=20u
+Qxcore.xref.xout vss vss xcore.xref.vf bjt AE=25p PE=20u
 xxcore.xref.xr1.xr xcore.xref.ptat xcore.xref.big vss ppolyf_u_1k r_width=1u r_length=5u
 xxcore.xref.xr2.xr xcore.ref xcore.xref.vf vss ppolyf_u_1k r_width=1u r_length=48u
 xxcore.xref.xcomp xcore.xref.err xcore.xref.gate cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2

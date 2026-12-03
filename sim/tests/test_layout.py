@@ -239,7 +239,7 @@ class Record(unittest.TestCase):
     def test_record_outline_hierarchy_and_layer_map_describe_the_design(self):
         data = record()
         self.assertEqual(set(data["outline_um"]), {"left", "bottom", "width", "height"})
-        self.assertEqual((data["outline_um"]["left"], data["outline_um"]["bottom"]), (0.0, 0.0))
+        self.assertEqual((data["outline_um"]["left"], data["outline_um"]["bottom"]), (-8.0, 0.0))
         self.assertGreater(data["outline_um"]["width"], 0)
         self.assertGreater(data["outline_um"]["height"], 0)
         self.assertEqual({tile["cell"] for tile in data["tiles"]}, {"XCORE", "XCA", "XCB", "XCO"})
@@ -302,22 +302,24 @@ class Record(unittest.TestCase):
             margins.add((round(width - device.length, 4), round(height - device.width, 4)))
         self.assertEqual(len(margins), 1, margins)  # outline = r_length + fixed end caps along x, r_width + a fixed margin along y
 
-    def test_record_claims_only_the_intra_cell_routing_and_no_area(self):
+    def test_record_claims_routed_connectivity_and_no_area(self):
         claims = record()["claims"]
         self.assertTrue(claims["area"].startswith("none:"), claims["area"])
         self.assertIn("#55", claims["area"])
         self.assertIn("#56", claims["area"])
-        self.assertTrue(claims["connectivity"].startswith("intra-cell only (#116):"), claims["connectivity"])
+        self.assertIn("#115", claims["area"])
+        self.assertTrue(claims["connectivity"].startswith("whole-block signal and interface routing (#116, #117):"),
+                        claims["connectivity"])
         for needle in ("every net of every subcircuit between the pins of its children", "labelled Metal1 pin on the cell boundary",
-                       "nothing is routed between the cells of CHARGE_PUMP or to its interface pads (#117)",
-                       "no supply rail, well tap, guard ring or fill is drawn (#115)"):
+                       "CHARGE_PUMP routes every inter-tile net between XCORE, XCA, XCB and XCO",
+                       "labelled Metal5 pad (record.json routing.top)",
+                       "no dedicated supply rail, well tap, guard ring or fill is drawn (#115)"):
             self.assertIn(needle, claims["connectivity"])
         self.assertIn("layout/reports/drc.json", claims["drc"])
         self.assertIn("#55", claims["drc"])
-        self.assertTrue(claims["lvs"].startswith("mismatch on this stream (#56)"), claims["lvs"])
-        self.assertIn("layout/lvs/report.json", claims["lvs"])
+        self.assertTrue(claims["lvs"].startswith("see layout/lvs/report.json (#56, #117):"), claims["lvs"])
+        self.assertIn("layout/lvs/reference.spice", claims["lvs"])
         self.assertIn("compared cell by cell (layout/lvs/cells.json)", claims["lvs"])
-        self.assertIn("#117", claims["lvs"])
         self.assertIn("nfet_10v0_asym", claims["refused_pcells"])
 
     def test_record_is_host_independent_and_pinned(self):
@@ -331,20 +333,27 @@ class Record(unittest.TestCase):
 
     def test_readme_and_record_agree_on_what_is_not_claimed(self):
         text = (LAYOUT / "README.md").read_text()
-        for needle in ("Nothing is routed between the tiles", "No area or density claim is made", "#55", "#56", "#116", "#117",
+        for needle in ("Top-cell inter-tile and interface-pad routing (#117)", "No area or density claim is made",
+                       "#55", "#56", "#116", "#117",
                        "nfet_10v0_asym", "generate_layout.py --check", "signoff/requirements.txt", "What the deck did not check",
                        "run_drc.py --check --rerun", "drc_deck_hash", "coverage.unmodeled_rules",
                        "klayout_version_mismatch", "768 rule categories", "no_applicable_geometry"):
             self.assertIn(needle, text)
 
     def test_record_names_every_routed_cell_its_nets_and_its_pins(self):
-        """routing.cells is the generator's own account of #116: one entry per cell below the top, each pin
-        labelled with the flattened net it connects to."""
+        """routing.cells is the generator's own account of #116 (cells below the top), and routing.top is #117."""
         data = record()
         routing = data["routing"]
-        self.assertEqual(routing["scope"], "intra-cell (#116): every cell below the top; nothing between the cells of CHARGE_PUMP (#117)")
-        self.assertEqual(routing["stack"], {"stub": [36, 0], "trunk": [42, 0], "spine": [36, 0], "via1": [35, 0], "via2": [38, 0],
-                                            "pin": [34, 0], "pin_label": [34, 10]})
+        self.assertIn("intra-cell (#116)", routing["scope"])
+        self.assertIn("top-cell inter-tile and interface-pad routing (#117)", routing["scope"])
+        self.assertEqual(routing["stack"], {
+            "stub": [36, 0], "trunk": [42, 0], "spine": [36, 0], "via1": [35, 0], "via2": [38, 0],
+            "via3": [40, 0], "riser": [46, 0], "via4": [41, 0],
+            "pin": [34, 0], "pin_label": [34, 10], "pad": [81, 0], "pad_label": [81, 10],
+        })
+        self.assertEqual(routing["top"]["cell"], generate_layout.TOP_CELL)
+        self.assertEqual(routing["top"]["nets"], ["cfa", "cfa_clk", "cfb", "cfb_clk", "en", "pgood", "vdd", "vout", "vss"])
+        self.assertEqual([pad[0] for pad in routing["top"]["pads"]], INTERFACE)
         self.assertEqual((routing["wire_um"], routing["pitch_um"], routing["via_um"], routing["pin_um"]), (0.4, 0.8, 0.26, 0.5))
         cells = {row["cell"]: row for row in routing["cells"]}
         root, devices, _, _, _ = flattened()
@@ -1026,6 +1035,32 @@ class Regeneration(unittest.TestCase):
             self.assertTrue(any(cell.shapes(layout.layer(*layer)).size() for cell in layout.each_cell()), layer)
         pcell_labels = sum(cell.shapes(label).size() for cell in layout.each_cell() if cell.name.startswith("PNP"))
         self.assertEqual(pcell_labels, 0)
+
+    @simgate.requires_layout()
+    def test_top_cell_routes_inter_tile_nets_and_interface_pads_to_metal5(self):
+        """#117: CHARGE_PUMP connects the four tiles and brings each interface net up to its labelled Metal5 pad."""
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        top = layout.cell(generate_layout.TOP_CELL)
+        # Top cell carries routing shapes across the Metal2..Metal4 stack and vias up to the Metal5 pads.
+        for spec in (generate_layout.VIA1, generate_layout.METAL2, generate_layout.VIA2, generate_layout.METAL3,
+                     generate_layout.VIA3, generate_layout.METAL4, generate_layout.VIA4, generate_layout.METAL5):
+            self.assertGreater(top.shapes(layout.layer(*spec)).size(), 0, spec)
+        # Only the five Metal5/LABEL interface labels live on the top cell; no Metal1/LABEL duplicates.
+        m5_labels = sorted(s.text.string for s in top.shapes(layout.layer(*generate_layout.LABEL_LAYER)).each() if s.is_text())
+        self.assertEqual(m5_labels, sorted(INTERFACE))
+        self.assertEqual(top.shapes(layout.layer(*generate_layout.PIN_LABEL_LAYER)).size(), 0)
+        # Each Metal5 pad has a Via4 and Metal4 landing inside its box connecting it down to the top-level routing.
+        via4_boxes = [s.box for s in top.shapes(layout.layer(*generate_layout.VIA4)).each() if s.is_box()]
+        m4_boxes = [s.box for s in top.shapes(layout.layer(*generate_layout.METAL4)).each() if s.is_box()]
+        for pin in record()["pins"]:
+            x, y, w, h = (generate_layout.to_dbu(v) for v in pin["bbox_um"])
+            pad_box = db.Box(x, y, x + w, y + h)
+            hits = [v for v in via4_boxes if v.inside(pad_box)]
+            self.assertEqual(len(hits), 1, pin["name"])
+            self.assertTrue(any(hits[0].inside(m) for m in m4_boxes), pin["name"])
 
     @simgate.requires_layout()
     def test_check_fails_on_a_mutated_copy(self):
