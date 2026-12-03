@@ -35,11 +35,13 @@ TERMINALS = (
 MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0")
 MIM_MODEL = "cap_mim_2f0_m4m5_noshield"
 #: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
-S6 = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
+MOS_MIM_PNP_BOUNDS = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
+POLY_BOUNDS_V = {"ppolyf_u_1k": 3.63, "ppolyf_u_1k_6p0": 6.0}
+S6 = {**MOS_MIM_PNP_BOUNDS, **POLY_BOUNDS_V}
 FORWARD_METRICS = ("db_forward", "sb_forward")
 
 
-def inventory(*texts):
+def inventory(*texts, resistors=None):
     """Resolve every hierarchical primitive terminal that ngspice simulates.
 
     ``texts`` are netlist fragments read in order as one deck. Only ``x``
@@ -50,7 +52,7 @@ def inventory(*texts):
     ``ValueError`` naming it. Returns ``(mos, caps, bipolar)``: the MOSFET
     instances as ``name -> (model, nets)``, the MIM and PNP instances as
     ``name -> nets``, with hierarchical names and nets resolved to the top
-    level.
+    level. If supplied, populate ``resistors`` with model and all three nets.
     """
     blocks, ports = {"": []}, {}
     current = ""
@@ -88,7 +90,12 @@ def inventory(*texts):
                 caps[instance] = actual
             elif model.startswith("pnp_"):
                 bipolar[instance] = actual
-            elif not model.startswith("ppolyf_"):
+            elif model in POLY_BOUNDS_V:
+                if len(actual) != 3:
+                    raise ValueError(f"Expected two resistor ends and a substrate on {instance}")
+                if resistors is not None:
+                    resistors[instance] = (model, actual)
+            else:
                 raise ValueError(f"Unclassified device {model} on {instance}")
 
     walk("", "", {})
@@ -128,12 +135,19 @@ class TerminalPairs:
     caps: dict
     bipolar: dict
     pairs: tuple
+    resistors: dict
 
     @classmethod
-    def of(cls, *texts, reverse_pnp):
+    def of(cls, *texts, reverse_pnp, measure_poly=False):
         """Inventory ``texts`` (see :func:`inventory`) and derive their pairs."""
-        devices, caps, bipolar = inventory(*texts)
-        return cls(devices, caps, bipolar, extrema_pairs(devices, caps, bipolar, reverse_pnp=reverse_pnp))
+        resistors = {}
+        devices, caps, bipolar = inventory(*texts, resistors=resistors)
+        pairs = extrema_pairs(devices, caps, bipolar, reverse_pnp=reverse_pnp)
+        if measure_poly:
+            ends = {(end, sub) for _, (a, b, sub) in resistors.values() for end in (a, b) if end != sub}
+            # Append new measurements to keep historical pair indices stable.
+            pairs += tuple(sorted(ends.difference(pairs)))
+        return cls(devices, caps, bipolar, pairs, resistors)
 
     @property
     def keys(self):
@@ -161,7 +175,7 @@ class TerminalPairs:
                 for i, pair in enumerate(self.pairs)}
 
 
-def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
+def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_rails=None):
     """Remove the printed extrema from ``result`` and score them against ``bounds``.
 
     ``bounds`` uses the :data:`S6` keys; a metric whose key is absent is
@@ -210,5 +224,42 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
         exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
                             "metric": "eb_reverse", "value_v": max_pnp_rev[0],
                             "bound_v": bounds["pnp_reverse"]})
-    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
-            "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}
+
+    def resistor_span(end, sub):
+        if end == sub or (end, sub) in extrema:
+            return span(end, sub)
+        # Older decks also recorded signed differences to the fixed DC supply.
+        # Translating both extrema by a constant preserves their times and sign.
+        if dc_rails and sub in dc_rails:
+            if end in dc_rails:
+                value = dc_rails[end] - dc_rails[sub]
+                return value, value
+            for rail, voltage in dc_rails.items():
+                if (end, rail) in extrema:
+                    offset = voltage - dc_rails[sub]
+                    lo, hi = span(end, rail)
+                    return lo + offset, hi + offset
+        return None
+
+    poly = {}
+    for instance, (model, (a, b, sub)) in pairs.resistors.items():
+        if model not in bounds:
+            continue
+        group = poly.setdefault(model, {"max_v": None, "at": None, "missing": []})
+        for pin, end in enumerate((a, b), start=1):
+            terminal = f"{instance}:{pin}"
+            limits = resistor_span(end, sub)
+            if limits is None:
+                group["missing"].append(terminal)
+                continue
+            value = max(abs(v) for v in limits)
+            if group["max_v"] is None or value > group["max_v"]:
+                group.update(max_v=value, at=terminal)
+            if value > bounds[model]:
+                exceedances.append({"instance": instance, "model": model, "metric": f"t{pin}_sub",
+                                    "value_v": value, "bound_v": bounds[model]})
+    scored = {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
+              "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}
+    if POLY_BOUNDS_V.keys() & bounds.keys():
+        scored["poly_substrate"] = poly
+    return scored

@@ -7,7 +7,7 @@ interleaved phases each) against the selected cross-coupled design
 capacitor budget (221 MIM units), the same switch area and the same load
 (10 mA, 1 ns edges, 1 ns release). Every run measures the signed extrema of
 all six MOS terminal pairs on every instance, every MIM plate differential
-and both PNP emitter-base polarities against the proposed S6 bounds.
+both PNP emitter-base polarities and both ends of each poly resistor against the proposed S6 bounds.
 
 Controls: the shunt removed (S8 negative control, and each topology's
 unregulated headroom), EN held low (S11 standby), a ramped clock rail
@@ -220,10 +220,10 @@ def header(candidate, point, variant):
             '.include "charge_pump.spice"']
 
 
-def build_pgood_deck(point):
+def build_pgood_deck(point, *, measure_poly=True):
     """The PGOOD comparator under a slow VOUT ramp: rising and falling DC thresholds."""
     dut = ["xref vdd ref 0 bandgap", "xdrv vdd ref vr 0 regdriver", "xpg ref vr out pgood 0 pgood"]
-    pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut), reverse_pnp=True)
+    pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut), reverse_pnp=True, measure_poly=measure_poly)
     t = PGOOD_TIMELINE
     up0, up1, down0, down1 = t["ramp_s"]
     stimulus = [f"vinput vdd 0 {point.vin:g}",
@@ -241,14 +241,14 @@ def build_pgood_deck(point):
     return deck, pairs, required, []
 
 
-def build_deck(candidate, point, variant=None, timeline=None):
+def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
     if candidate == "pgood_dc":
         if variant != "dc":
             raise ValueError(f"unsupported variant {variant!r} for pgood_dc")
-        return build_pgood_deck(point)
+        return build_pgood_deck(point, measure_poly=measure_poly)
     timeline = timeline or FULL_TIMELINE
     design = DESIGN_NETLIST.read_text()
     extra = {"open_shunt": no_shunt_netlist, "soft_start": soft_start_netlist}.get(variant)
@@ -269,7 +269,7 @@ def build_deck(candidate, point, variant=None, timeline=None):
             core = [line for line in core if line != SHUNT_LINE]
     soft = " vsoft" if variant == "soft_start" else ""
     dut = core + [f"xdut vdd 0 en out pgood{soft} {top}"]
-    pairs = TerminalPairs.of(design, "\n".join(extra + dut), reverse_pnp=True)
+    pairs = TerminalPairs.of(design, "\n".join(extra + dut), reverse_pnp=True, measure_poly=measure_poly)
     vdd = f"{point.vin:g}"
     if variant == "en_low":
         stimulus = [f"vinput vdd 0 {vdd}", "ven en 0 0", "iload out 0 0"]
@@ -342,9 +342,9 @@ def build_deck(candidate, point, variant=None, timeline=None):
 # --------------------------------------------------------------- stress screen
 
 
-def stress(pairs, result):
+def stress(pairs, result, vin):
     """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
-    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"))
+    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"), dc_rails={"0": 0.0, "vdd": vin})
     return {**scored, **{k: list(scored[k]) for k in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v")}}
 
 
@@ -418,7 +418,12 @@ def derive(record, timeline):
     if "release_max" in m:
         checks["s8_release"] = bool(m["release_max"] <= BAND[1] and m["post_max"] <= BAND[1])
     out["checks"] = checks
-    out["s6_pass"] = not record["exceedances"]
+    poly = record.get("poly_substrate")
+    poly_complete = poly is not None and all(not group["missing"] for group in poly.values())
+    if record["exceedances"]:
+        out["s6_pass"] = False
+    else:
+        out["s6_pass"] = True if poly_complete else None
     return out
 
 
@@ -426,7 +431,7 @@ def make_record(unit_id, point, measurements, pairs, timeline, deck_sha256=None)
     candidate, sentinel, variant = parse_unit(unit_id)
     record = {"id": unit_id, "candidate": candidate, "sentinel": sentinel, "variant": variant,
               "point": point.key(), "deck_sha256": deck_sha256,
-              "measurements": measurements, **stress(pairs, measurements)}
+              "measurements": measurements, **stress(pairs, measurements, point.vin)}
     record["derived"] = derive(record, timeline)
     return record
 
@@ -542,11 +547,16 @@ def render(destination, only=None, timeline=None):
     return write_deck_request(destination, decks, timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
 
 
-def record_from_log(unit_id, log, timeline=None):
+def record_from_log(unit_id, log, timeline=None, *, deck_sha256=None):
     candidate, sentinel, variant = parse_unit(unit_id)
     point = Point(*SENTINELS[sentinel])
     timeline = timeline or (PGOOD_TIMELINE if candidate == "pgood_dc" else FULL_TIMELINE)
     deck, pairs, required, optional = build_deck(candidate, point, variant, timeline)
+    if deck_sha256 is not None and hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
+        # Replay the original measurement layout only when the submitted hash proves it.
+        deck, pairs, required, optional = build_deck(candidate, point, variant, timeline, measure_poly=False)
+        if hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
+            raise ValueError(f"{unit_id}: deck_sha256 differs from rendered deck")
     measurements = read_measurements(log, set(required), set(optional))
     for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
         if key in measurements:
@@ -603,7 +613,7 @@ def collect(run_dir=None):
             with gzip.open(LOGS / f"{uid}.log.gz", "rb") as handle:
                 log = handle.read()
             engine = unit["fleet_engine_version"]
-        row = record_from_log(uid, log.decode())
+        row = record_from_log(uid, log.decode(), deck_sha256=unit["deck_sha256"])
         row["log_sha256"] = hashlib.sha256(log).hexdigest()
         if row["deck_sha256"] != unit.get("deck_sha256"):
             raise ValueError(f"{uid}: deck_sha256 differs from rendered deck")
@@ -616,7 +626,8 @@ def collect(run_dir=None):
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
         "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. "
-                   "A null load indication grade means VOUT left the band or never entered it.",
+                   "A null load indication grade means VOUT left the band or never entered it. "
+                   "Poly resistor peaks use both ends relative to substrate; missing lists name unmeasured ends.",
         "spec": {"source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
                  "pgood_logic_v": PGOOD_LOGIC_V, "pgood_trip_target_v": BAND[0],
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,

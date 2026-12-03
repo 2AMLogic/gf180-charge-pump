@@ -129,6 +129,7 @@ class SentinelSimulation(unittest.TestCase):
     @requires_sim()
     def test_selected_design_simulates_at_nominal(self):
         row, _ = compare.run_unit("cross_coupled-nominal", compare.SHORT_TIMELINE)
+        self.assertTrue(all(not group["missing"] for group in row["poly_substrate"].values()))
         m = row["measurements"]
         self.assertAlmostEqual(m["end_time"], compare.SHORT_TIMELINE["tstop_s"])
         self.assertTrue(all(compare.math.isfinite(v) for v in m.values() if v is not None))
@@ -194,12 +195,27 @@ class ComparisonRecord(unittest.TestCase):
         m["t_fall_last"] = last + 9.5e-6
         self.assertFalse(compare.derive(row, timeline)["checks"]["s4_entry_and_hold"])
 
+    def test_unmeasured_resistor_terminals_preclude_an_s6_pass(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        row = {**row, "exceedances": []}
+        self.assertTrue(compare.derive(row, compare.FULL_TIMELINE)["s6_pass"])
+        row["poly_substrate"] = {"ppolyf_u_1k": {"missing": ["xr:2"]}}
+        self.assertIsNone(compare.derive(row, compare.FULL_TIMELINE)["s6_pass"])
+        del row["poly_substrate"]
+        self.assertIsNone(compare.derive(row, compare.FULL_TIMELINE)["s6_pass"])
+
     def test_record_binds_the_committed_inputs(self):
         data = record()
         self.assertEqual(data["inputs"]["design_netlist_sha256"], digest(NETLIST.read_bytes()))
         self.assertEqual(data["inputs"]["compare_sha256"], digest(Path(compare.__file__).read_bytes()))
         self.assertEqual(data["inputs"]["model_sha256"], compare.MODEL_SHA)
         self.assertEqual(data["spec"]["s6_bounds_v"], compare.S6)
+        selected = [r["poly_substrate"] for r in data["records"]
+                    if r["candidate"] == "cross_coupled" and r["variant"] == "shunt"]
+        self.assertEqual(len(selected), 5)
+        self.assertTrue(all(not g["missing"] for row in selected for g in row.values()))
+        self.assertEqual(max(row["ppolyf_u_1k"]["max_v"] for row in selected), 3.63)
+        self.assertAlmostEqual(max(row["ppolyf_u_1k_6p0"]["max_v"] for row in selected), 5.36289, places=5)
         self.assertEqual(data["sentinels"], {k: compare.Point(*v).key() for k, v in compare.SENTINELS.items()})
 
     def test_every_unit_has_a_record_and_the_deck_hash_matches_the_renderer(self):
@@ -212,12 +228,13 @@ class ComparisonRecord(unittest.TestCase):
             candidate, sentinel, variant = compare.parse_unit(row["id"])
             self.assertEqual((row["candidate"], row["sentinel"], row["variant"]),
                              (candidate, sentinel, variant))
-            deck, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant)
+            deck, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant,
+                                          measure_poly=False)
             self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
             self.assertEqual(set(row), {"id", "candidate", "sentinel", "variant", "point", "deck_sha256",
                                         "measurements", "mos_v", "max_mim_v", "max_pnp_eb_v", "max_pnp_be_v",
-                                        "exceedances", "derived", "log_sha256", "fleet_engine_version"})
+                                        "poly_substrate", "exceedances", "derived", "log_sha256", "fleet_engine_version"})
 
     def test_open_shunt_decks_have_zero_shunt_instances(self):
         open_shunt_units = []
@@ -243,7 +260,7 @@ class ComparisonRecord(unittest.TestCase):
                 with gzip.open(SIM / f"topology-compare/records/logs/{row['id']}.log.gz", "rb") as log:
                     raw = log.read()
                 self.assertEqual(row["log_sha256"], digest(raw))
-                replayed = compare.record_from_log(row["id"], raw.decode())
+                replayed = compare.record_from_log(row["id"], raw.decode(), deck_sha256=row["deck_sha256"])
                 committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256")}
                 self.assertEqual(replayed, committed)
 
@@ -252,7 +269,8 @@ class ComparisonRecord(unittest.TestCase):
             corrupted, replaced = re.subn(r"(?m)^(hold_min\s*=\s*)\S+", r"\g<1>1e400", log.read())
         self.assertEqual(replaced, 1)
         with self.assertRaises(ValueError) as failure:
-            compare.record_from_log("cross_coupled-nominal", corrupted)
+            compare.record_from_log("cross_coupled-nominal", corrupted, deck_sha256=next(
+                row["deck_sha256"] for row in record()["records"] if row["id"] == "cross_coupled-nominal"))
         self.assertIn("Missing or non-finite ngspice measurements ['hold_min']", str(failure.exception))
 
     def stage_unit(self, run, row, netlist_hash):

@@ -81,7 +81,9 @@ from harness.ngspice_screen import (
     single_fleet_engine,
     verify_pdk,
 )
-from harness.terminal_stress import FORWARD_METRICS, S6, TerminalPairs, inventory, score_stress, voltage
+from harness.terminal_stress import (
+    FORWARD_METRICS, MOS_MIM_PNP_BOUNDS as S6, TerminalPairs, inventory, score_stress, voltage,
+)
 
 RECORDS = HERE / "records"
 OUTPUT = RECORDS / "standby.json"

@@ -1,9 +1,6 @@
 # Topology selection: cross-coupled voltage doubler
 
-Status: **selected** (T1 checklist item 1, issue #53, part of #3). Scored
-against the *proposed* rows of PR #6 (`spec/0001-target-spec.md` @
-`06ee017`): the operator ruling of 2026-11-29 (`r21-ws8`) waived the
-ratification of #1 as a prerequisite. S7 (core area) is open and takes its
+Status: **selected** (T1 checklist item 1, issue #53, part of #3). The original selection used the proposed rows at `06ee017`. The operator waived #1 ratification as a prerequisite for selection on 2026-11-29 (`r21-ws8`). This revision regrades the archived logs against the current target specification. [Proposed targets and verification conditions](../spec/0001-target-spec.md) S7 (core area) is open and takes its
 number from #86. This record changes no spec row.
 
 Decision: build the **cross-coupled (latched) two-phase doubler** on
@@ -213,7 +210,7 @@ Each passes the early-assertion check. Four keep PGOOD at or above 1.5 V
 throughout the in-band 10 mA flat top. At `low_line`, VOUT spans
 4.61908–5.06233 V over that flat top and settles to 4.61908–4.65055 V.
 PGOOD falls to −0.00245 V, failing the loaded indication. The threshold
-tracks the bandgap. The measured up/down separation is less than 5 mV at
+tracks 3.84 times the bandgap voltage before offset. At low line this predicts 4.73806 V, about 11 mV below the measured rising trip. The measured up/down separation is less than 5 mV at
 each sentinel. [PGOOD interface and acceptance checks](../spec/0001-target-spec.md#6-interface)
 
 ### Reported, proposed S10 / S11
@@ -314,14 +311,16 @@ variant. Assessment, not simulated in this record:
    of any limit (3.3 V MOS peak 3.197 V, 6 V MOS 5.574 V). The driver-LDO
    amplifier on VDD is the instance to watch. Full-grid signoff is #57.
 3. **S8 release margin** at `release` is 137 mV at five sentinels; the
-   135-corner 1 ns-release run of the trimmed divider is recorded in the
-   issue thread (≤ 5.461 V) and not in this repo.
+   135-corner 1 ns-release experiment in #53 reported 5.461189 V on a
+   predecessor with the 31.5-square shunt divider and VDD-powered amplifier.
+   Selected-netlist grid, supplemental corners and mismatch remain open.
+   [Predecessor grid and archive digest](https://github.com/2AMLogic/gf180-charge-pump/issues/53#issuecomment-7249841042)
 4. **S11 standby**: 2.0 mW with EN low at `nominal` because the regulators
    stay biased. Gating them needs a cold-start re-check of S4, since the
    bandgap then settles after EN instead of before it.
 5. **PGOOD** deasserts during the in-band load pulse at `low_line`. All five
    ramp controls miss the required rising and falling thresholds. Comparator
-   correction and mismatch qualification remain open.
+   offset, reference spread and resistor-ratio error all enter the trip budget. Host allocation and mismatch qualification remain open. [PGOOD disposition](https://github.com/2AMLogic/gf180-charge-pump/issues/215)
 6. **Not modelled**: extracted routing, well and plate parasitics, junction
    current (the committed baseline measured tens of mA of transient well
    current), electromigration and the t = 0 supply step.

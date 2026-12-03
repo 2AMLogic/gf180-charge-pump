@@ -52,6 +52,9 @@ class CandidateSpecTest(unittest.TestCase):
             for r in grid
         )
         self.assertIn(f"{ripple_mv:.2f} mV", spec)
+        settled = max((r["measurements"]["settled_out_max"] - r["measurements"]["settled_out_min"])
+                      * 1e3 for r in grid)
+        self.assertIn(f"{settled:.2f} mV", spec)
         intact = (
             grid
             + rows("controls")

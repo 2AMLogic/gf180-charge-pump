@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+from functools import partial
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -72,6 +73,10 @@ def cold_deck(point, fixture, step_ns):
     return text.replace(old, f"tran {step_ns}n 24u 0 {step_ns}n"), pairs
 
 
+def parse_release(folder, log, *, fixture, pairs, step_ns):
+    return cold_start.parse(S8_POINT, fixture, pairs, folder / TRACE, log, step_ns=step_ns)
+
+
 def plan():
     """Every unit: id, case, step, deck text, parser, outputs."""
     units = []
@@ -90,8 +95,7 @@ def plan():
             name = "s8_release_" + ("discharged" if fixture else "free")
             units.append({
                 "id": f"{name}-{step}ns", "case": name, "step_ns": step, "text": text, "outputs": [TRACE],
-                "parse": (lambda pt, fx, pairs: lambda folder, log: cold_start.parse(
-                    pt, fx, pairs, folder / TRACE, log))(S8_POINT, fixture, pairs),
+                "parse": partial(parse_release, fixture=fixture, pairs=pairs, step_ns=step),
             })
     return units
 
@@ -123,6 +127,8 @@ def verdicts(rows):
     limits = {name: limit for name, limit, _ in S6_CASES}
     cases = {}
     for r in rows:
+        if r["case"].startswith("s8_release"):
+            cold_start.check_recorded_step(r["row"]["max_recorded_step_ns"], r["step_ns"])
         value, where = peak(r["case"], r["row"])
         limit = limits.get(r["case"], S8_LIMIT_V)
         case = cases.setdefault(r["case"], {"limit_v": limit, "peaks": {}})

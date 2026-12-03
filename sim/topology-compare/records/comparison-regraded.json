@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-  "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. A null load indication grade means VOUT left the band or never entered it.",
+  "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. A null load indication grade means VOUT left the band or never entered it. Poly resistor peaks use both ends relative to substrate; missing lists name unmeasured ends.",
   "spec": {
     "source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
     "pgood_logic_v": 1.5,
@@ -18,7 +18,9 @@
       "06v0": 6.0,
       "forward": 0.3,
       "mim": 6.0,
-      "pnp_reverse": 3.63
+      "pnp_reverse": 3.63,
+      "ppolyf_u_1k": 3.63,
+      "ppolyf_u_1k_6p0": 6.0
     }
   },
   "environment": {
@@ -111,7 +113,7 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "e6a0080570a9cdaa817da9727509aa0a560e2cc83d809fc7f03a977e4fd893fb",
+    "compare_sha256": "95c0527f8a0c86ffc0efc36df9e26b20cca330dc9d504ebe5b584a4bbf0c4fb1",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -296,6 +298,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.3,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 3.438379458,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -446,6 +460,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 3.0947761643,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -596,6 +622,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 2.9846906307,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -738,6 +776,18 @@
         "xdut.xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 3.794637446,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -880,6 +930,18 @@
         "xdut.xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 3.589060228,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1030,6 +1092,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 3.1249767772,
+          "at": "xdut.xpg.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1172,6 +1246,18 @@
         "xdut.xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 3.9331817132,
+          "at": "xdut.xpg.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1364,6 +1450,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.3,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 4.5930833132,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.750185,
         "preload_in_band_us": null,
@@ -1514,6 +1612,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 4.1662274973,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1664,6 +1774,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 4.0545387059,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -1849,6 +1971,18 @@
           "bound_v": 6.0
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 4.8561265952,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.17070599999999997,
         "preload_in_band_us": null,
@@ -2041,6 +2175,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 4.6230436378,
+          "at": "xdut.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.8928149999999999,
         "preload_in_band_us": null,
@@ -2191,6 +2337,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 4.2729309562,
+          "at": "xdut.xpg.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": null,
         "preload_in_band_us": null,
@@ -2376,6 +2534,18 @@
           "bound_v": 6.0
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 5.2296738486,
+          "at": "xdut.xpg.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.16645999999999997,
         "preload_in_band_us": null,
@@ -2554,6 +2724,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.3,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 5.0900955775,
+          "at": "xdut.xcore.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.123183,
         "preload_in_band_us": 9.775817,
@@ -2732,6 +2914,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 5.3520109715,
+          "at": "xdut.xcore.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.13714199999999996,
         "preload_in_band_us": 9.761858,
@@ -2910,6 +3104,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 5.3628890319,
+          "at": "xdut.xcore.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.186445,
         "preload_in_band_us": 9.712555000000002,
@@ -3081,6 +3287,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 4.9181733055,
+          "at": "xdut.xcore.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.09261,
         "preload_in_band_us": 9.80639,
@@ -3259,6 +3477,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 5.1549668194,
+          "at": "xdut.xcore.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.14898799999999995,
         "preload_in_band_us": 9.750012000000002,
@@ -3437,6 +3667,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 5.7557965321,
+          "at": "xdut.xcore.xpg.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.12419499999999999,
         "preload_in_band_us": null,
@@ -3641,8 +3883,27 @@
           "metric": "plate",
           "value_v": 6.2755993014,
           "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xcore.xpg.xhi.xr",
+          "model": "ppolyf_u_1k_6p0",
+          "metric": "t1_sub",
+          "value_v": 6.2755993014,
+          "bound_v": 6.0
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 6.2755993014,
+          "at": "xdut.xcore.xpg.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.058279000000000004,
         "preload_in_band_us": null,
@@ -3763,6 +4024,18 @@
         "xdut.xcore.xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.3,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 2.8963354271,
+          "at": "xdut.xcore.xdrv.xtop.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "idle_power_w": 0.0020066673
       },
@@ -3912,6 +4185,18 @@
           "bound_v": 0.3
         }
       ],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.3,
+          "at": "xdut.xcore.xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 5.2202299722,
+          "at": "xdut.xcore.xsh.xhi.xr:1",
+          "missing": []
+        }
+      },
       "derived": {
         "band_entry_us": 0.772316,
         "preload_in_band_us": 9.126684000000001,
@@ -3996,6 +4281,20 @@
         "xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.3,
+          "at": "xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 2.8964043937,
+          "at": "xdrv.xtop.xr:1",
+          "missing": [
+            "xpg.xhi.xr:1"
+          ]
+        }
+      },
       "derived": {
         "pgood_rise_v": 4.64779,
         "pgood_fall_v": 4.64436,
@@ -4072,6 +4371,20 @@
         "xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 2.9610715792,
+          "at": "xdrv.xtop.xr:1",
+          "missing": [
+            "xpg.xhi.xr:1"
+          ]
+        }
+      },
       "derived": {
         "pgood_rise_v": 4.74902,
         "pgood_fall_v": 4.74445,
@@ -4148,6 +4461,20 @@
         "xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 2.97,
+          "at": "xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 2.9285817533,
+          "at": "xdrv.xtop.xr:1",
+          "missing": [
+            "xpg.xhi.xr:1"
+          ]
+        }
+      },
       "derived": {
         "pgood_rise_v": 4.69904,
         "pgood_fall_v": 4.69428,
@@ -4224,6 +4551,20 @@
         "xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 2.8343534431,
+          "at": "xdrv.xtop.xr:1",
+          "missing": [
+            "xpg.xhi.xr:1"
+          ]
+        }
+      },
       "derived": {
         "pgood_rise_v": 4.55727,
         "pgood_fall_v": 4.55485,
@@ -4300,6 +4641,20 @@
         "xref.xlarge7"
       ],
       "exceedances": [],
+      "poly_substrate": {
+        "ppolyf_u_1k": {
+          "max_v": 3.63,
+          "at": "xref.xctl.xtail.xr:1",
+          "missing": []
+        },
+        "ppolyf_u_1k_6p0": {
+          "max_v": 2.9068500781,
+          "at": "xdrv.xtop.xr:1",
+          "missing": [
+            "xpg.xhi.xr:1"
+          ]
+        }
+      },
       "derived": {
         "pgood_rise_v": 4.6551,
         "pgood_fall_v": 4.65138,

@@ -27,7 +27,7 @@ class ConvergenceTest(unittest.TestCase):
         ):
             with self.subTest(values=values):
                 steps = CONVERGENCE["STEPS_NS"]
-                rows = [{"case": "s8_release_free", "step_ns": dt, "row": {"release_peak_v": v}}
+                rows = [{"case": "s8_release_free", "step_ns": dt, "row": {"release_peak_v": v, "max_recorded_step_ns": dt}}
                         for dt, v in zip(steps, values)]
                 result = CONVERGENCE["verdicts"](rows)["s8_release_free"]
                 self.assertEqual([result["peaks"][str(s)]["exceeds_limit"] for s in steps], above)
@@ -132,20 +132,33 @@ class ConvergenceTest(unittest.TestCase):
                         self.assertEqual(hashlib.sha256(gzip.decompress(log.read_bytes())).hexdigest(),
                                          row["log_sha256"])
 
+    def test_each_release_fixture_refuses_a_coarse_trace_and_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for fixture, case in ((True, "s8_release_discharged"), (False, "s8_release_free")):
+                unit = next(u for u in CONVERGENCE["plan"]() if u["case"] == case and u["step_ns"] == 0.1)
+                folder = Path(tmp)
+                write_trace(folder, fixture, 5.51, vin=CONVERGENCE["S8_POINT"].vin).replace(folder / "trace.txt")
+                with self.assertRaisesRegex(ValueError, "requested 0.1 ns"):
+                    unit["parse"](folder, "")
+                row = {"release_peak_v": 5.51, "max_recorded_step_ns": 0.2}
+                with self.assertRaisesRegex(ValueError, "requested 0.1 ns"):
+                    CONVERGENCE["verdicts"]([{"case": case, "step_ns": 0.1, "row": row}])
+
     def test_s8_peak_replays_from_verified_waveforms_after_the_run_is_removed(self):
         planned = [u for u in CONVERGENCE["plan"]() if u["case"] == "s8_release_free"]
         with tempfile.TemporaryDirectory() as tmp:
             records = Path(tmp) / "records"
             run = Path(tmp) / "run"
             run.mkdir()
-            source = write_trace(run, False, 5.51, vin=CONVERGENCE["S8_POINT"].vin)
-            trace_hash = hashlib.sha256(source.read_bytes()).hexdigest()
             units = []
             for deck in planned:
                 uid = deck["id"]
                 folder = run / uid
                 folder.mkdir()
-                (folder / "trace.txt").hardlink_to(source)
+                source = write_trace(folder, False, 5.51, vin=CONVERGENCE["S8_POINT"].vin,
+                                     step_ns=deck["step_ns"])
+                source.rename(folder / "trace.txt")
+                trace_hash = hashlib.sha256((folder / "trace.txt").read_bytes()).hexdigest()
                 archived = ACTIVE / f"records/convergence-logs/{uid}.log.gz"
                 (folder / "stdout").write_bytes(gzip.decompress(archived.read_bytes()))
                 (folder / "stderr").touch()
@@ -162,7 +175,7 @@ class ConvergenceTest(unittest.TestCase):
             with patch.dict(CONVERGENCE["collect"].__globals__, RECORDS=records, plan=lambda: planned):
                 record = CONVERGENCE["collect"](run)
                 self.assertEqual(record, CONVERGENCE["collect"](run))
-                with source.open("ab") as stream:
+                with (folder / "trace.txt").open("ab") as stream:
                     stream.write(b"\n")
                 with self.assertRaisesRegex(ValueError, "trace.txt.*output_sha256"):
                     CONVERGENCE["collect"](run)

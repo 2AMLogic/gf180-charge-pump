@@ -42,7 +42,17 @@ def crossing(previous, row, index, threshold):
     return previous[0] + fraction * (row[0] - previous[0])
 
 
-def summarize(point, fixture, trace):
+# wrdata with numdgt=10 prints 1e-15 s ticks near the 24 µs endpoint.
+# Two rounded timestamps can move an interval by one tick.
+def check_recorded_step(measured_ns, requested_ns):
+    # Include float subtraction error at the 24 µs time scale.
+    tolerance_ns = 1e-6 + 2 * math.ulp(24e-6) * 1e9
+    if not 0 < measured_ns <= requested_ns + tolerance_ns:
+        raise ValueError(f"Recorded timestep {measured_ns:g} ns exceeds or is invalid for "
+                         f"the requested {requested_ns:g} ns step")
+
+
+def summarize(point, fixture, trace, *, step_ns=0.2):
     previous = None
     edge = entry = preceding = None
     phase = [None, None]
@@ -85,8 +95,7 @@ def summarize(point, fixture, trace):
             previous = row
     if previous is None or abs(previous[0] - 24e-6) > 1e-12 or edge is None or not math.isfinite(load_floor):
         raise ValueError("Truncated transient, missing enable edge or missing 10 mA hold")
-    if max_step > 0.201e-9:
-        raise ValueError("Recorded timestep exceeds the 0.2 ns limit plus printing tolerance")
+    check_recorded_step(max_step * 1e9, step_ns)
 
     def after_us(value):
         return (value - edge) * 1e6 if value is not None else None
@@ -101,9 +110,9 @@ def summarize(point, fixture, trace):
             "release_peak_v": release_peak}
 
 
-def parse(point, fixture, pairs, trace, log):
+def parse(point, fixture, pairs, trace, log, *, step_ns=0.2):
     """Parse one run's trace and log into its record row."""
-    return {**summarize(point, fixture, trace),
+    return {**summarize(point, fixture, trace, step_ns=step_ns),
             **grouped_stress(pairs, read_measurements(log, pairs.keys))}
 
 

@@ -33,7 +33,7 @@ xtop a en 0 switch
 xc a 0 cap_mim_2f0_m4m5_noshield c_length=1u
 xq 0 0 a pnp_05p00x05p00 m=1
 xq2 0 b b pnp_05p00x05p00
-xr a 0 ppolyf_u rs=l=1u
+xr a 0 0 ppolyf_u_1k r_length=1u
 * xghost a b c d n6
 """
 
@@ -119,6 +119,19 @@ class TerminalPairs(unittest.TestCase):
         ])
         self.assertEqual(terminal_stress.TerminalPairs.of(DECK, reverse_pnp=True).pairs,
                          (("0", "a"), ("a", "0"), ("en", "0"), ("en", "a")))
+
+    def test_poly_limits_use_both_ends_and_the_actual_substrate(self):
+        deck = DECK + "xhi bias x well ppolyf_u_1k_6p0\nxlo bias x well ppolyf_u_1k\n"
+        pairs = terminal_stress.TerminalPairs.of(deck, reverse_pnp=True, measure_poly=True)
+        measured = dict.fromkeys(pairs.keys, 0.0)
+        measured[f"pair{pairs.pairs.index(('bias', 'well'))}_min"] = -6.0
+        measured[f"pair{pairs.pairs.index(('x', 'well'))}_max"] = 6.01
+        result = terminal_stress.score_stress(pairs, measured, terminal_stress.POLY_BOUNDS_V)
+        self.assertEqual({(x["instance"], x["metric"]) for x in result["exceedances"]},
+                         {("xlo", "t1_sub"), ("xlo", "t2_sub"), ("xhi", "t2_sub")})
+        for grade in result["poly_substrate"].values():
+            self.assertEqual(grade["missing"], [])
+            self.assertEqual(grade["max_v"], 6.01)
 
     def test_extrema_removes_the_pair_keys_and_leaves_the_other_measurements(self):
         pairs = terminal_stress.TerminalPairs.of(DECK, reverse_pnp=False)
