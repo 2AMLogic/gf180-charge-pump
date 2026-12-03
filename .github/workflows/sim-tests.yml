@@ -42,12 +42,5 @@ jobs:
           python3 -m pip install ciel==3.3.0 -r signoff/requirements.txt
           ciel enable --pdk-family gf180mcu "$OPEN_PDKS_REV"
           ls "$PDK_ROOT"
-      - name: Run sim tests
-        run: |
-          set -o pipefail
-          python3 -m unittest discover -s sim/tests -t . -v 2>&1 | tee test.log
-      - name: Fail on skipped tests
-        run: |
-          if grep -Eq '^(OK|FAILED) .*skipped=' test.log; then echo "tests were skipped"; exit 1; fi
-      - name: Reproduce T1 evidence and grade
-        run: bash signoff/check.sh
+      - name: Run sim tests, fail on skips, reproduce T1 evidence and grade
+        run: npm run check:ci
