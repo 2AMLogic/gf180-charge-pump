@@ -129,7 +129,7 @@ Hashes (exit 3 from `klt lvs --check` names the one that moved):
 
 | What | Value |
 |---|---|
-| stream `layout/charge_pump.gds` | `9cbe922e1d725e36156ef915580f1f76b623196950a1a5ca046951e2c1471486` |
+| stream `layout/charge_pump.gds` | `de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108` |
 | reference `reference.spice` | `e542775dc29bbe98cc4f1b7a90ce68f9ecc684382fd77655788281b34db88517` |
 | cell reference `cells.spice` | `188ddd44a215498ba59852699ed6f1de35a3a6d71615e0fe1a2917bbce7a2bc9` |
 | deck | gf180mcu, `sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1`, default options (`metal_top=9K`, `mim_cap=cap_mim_2f0_m4m5_noshield`, `poly_res=1k`), options hash `sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05` |
@@ -201,7 +201,9 @@ Disclosed, not implied clean:
   could not see).
 - **`power_connectivity: unchecked`.** With a `subckt-call` reference the
   supplies take part in the ordinary compare, which is why they are asserted
-  by name above; this is not a rail or well-tie continuity check (#61, #115).
+  by name above. Guard-ring geometry and tap distances are measured in
+  [the taps report](../reports/taps.json). Item 11 pairs this LVS report with
+  the [supply and well-tie ERC](../erc/report.json) on the same stream.
 - **Parasitics.** Not extracted and not in the reference (above).
 - **One parser behind both inputs.** The reference side is written by
   `run_lvs.py` with the layout generator's own parser and model map

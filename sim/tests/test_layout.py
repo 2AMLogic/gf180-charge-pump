@@ -253,13 +253,12 @@ class Record(unittest.TestCase):
         self.assertTrue(claims["area"].startswith("none:"), claims["area"])
         self.assertIn("#55", claims["area"])
         self.assertIn("#56", claims["area"])
-        self.assertIn("#115", claims["area"])
         self.assertTrue(claims["connectivity"].startswith("whole-block signal and interface routing (#116, #117):"),
                         claims["connectivity"])
         for needle in ("every net of every subcircuit between the pins of its children", "labelled Metal1 pin on the cell boundary",
                        "CHARGE_PUMP routes every inter-tile net between XCORE, XCA, XCB and XCO",
                        "labelled Metal5 pad (record.json routing.top)",
-                       "no dedicated supply rail, well tap, guard ring or fill is drawn (#115)"):
+                       "contacted COMP and Metal1 guard ring (#115)"):
             self.assertIn(needle, claims["connectivity"])
         self.assertIn("layout/reports/drc.json", claims["drc"])
         self.assertIn("#55", claims["drc"])
@@ -444,6 +443,59 @@ class Shelf(unittest.TestCase):
 
 
 class Regeneration(unittest.TestCase):
+    @simgate.requires_layout()
+    def test_mos_rings_have_spaced_contacts_and_reach_the_design_body_pin(self):
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        pins = {row["cell"]: row["pins"] for row in record()["routing"]["cells"]}
+        for device in flattened()[1]:
+            if generate_layout.MODELS[device.model][0] != "mos":
+                continue
+            cell = layout.cell(device.cell_name)
+            # Only the new ring's COMP and cuts live directly in the device cell.
+            ring = db.Region(cell.shapes(layout.layer(22, 0))).merged()
+            self.assertEqual([poly.holes() for poly in ring.each()], [1], cell.name)
+            inside = ring.holes()
+            for inst in cell.each_inst():
+                self.assertTrue((db.Region(inst.bbox()) - inside).is_empty(), cell.name)
+            cuts = [s.box for s in cell.shapes(layout.layer(33, 0)).each()]
+            self.assertGreater(len(cuts), 4, cell.name)
+            self.assertTrue(all(box.width() == box.height() == 220 for box in cuts), cell.name)
+            implant = layout.layer(31 if device.model.startswith("nfet") else 32, 0)
+            self.assertTrue((ring - db.Region(cell.shapes(implant))).is_empty(), cell.name)
+            nw = db.Region(cell.begin_shapes_rec(layout.layer(21, 0)))
+            self.assertTrue(((ring & nw) if device.model.startswith("nfet") else
+                             (db.Region(ring.bbox()) - nw)).is_empty(), cell.name)
+            contacts = db.Region()
+            for box in cuts:
+                contacts.insert(box)
+            self.assertTrue((contacts - ring).is_empty(), cell.name)
+            self.assertTrue(contacts.space_check(280).is_empty(), cell.name)
+            bounds = contacts.bbox()
+            for side in ("top", "bottom", "left", "right"):
+                self.assertGreater(sum(getattr(cut, side) == getattr(bounds, side) for cut in cuts), 2, cell.name)
+
+            # Extract just the metal/via path. The common substrate and well
+            # cannot mask a severed strap, and equal net labels cannot join islands.
+            circuit = db.LayoutToNetlist(cell.name, layout.dbu)
+            layers = []
+            for layer in (34, 35, 36, 38, 42):
+                shapes = db.Region(cell.begin_shapes_rec(layout.layer(layer, 0))).merged()
+                circuit.register(shapes, str(layer))
+                circuit.connect(shapes)
+                if layers:
+                    circuit.connect(layers[-1], shapes)
+                layers.append(shapes)
+            circuit.extract_netlist()
+            body, = [pin for pin in pins[cell.name] if pin[0] == "B"]
+            self.assertEqual(body[1], device.nets[3], cell.name)
+            body_net = circuit.probe_net(layers[0], db.Point(*(generate_layout.to_dbu(v) for v in body[3:])))
+            self.assertIsNotNone(body_net, cell.name)
+            metal = circuit.polygons_of_net(body_net, circuit.layer_index(layers[0]))
+            self.assertTrue((ring - metal).is_empty(), cell.name)
+
     @simgate.requires_layout()
     def test_check_passes_on_the_committed_stream(self):
         result = run_generator("--check")

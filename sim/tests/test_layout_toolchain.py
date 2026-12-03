@@ -17,14 +17,15 @@ import toolchain_pin  # noqa: E402
 from sim.harness.strict_json import no_duplicate_keys  # noqa: E402
 from sim.tests.test_layout import COMMIT, LAYOUT, PDK_STAMP, PINS, SIM, copy_tree, requirement, run_generator  # noqa: E402
 
-COMMANDS = ("drc", "pdk", "signoff", "deck", "extract", "lvs", "erc")
+COMMANDS = ("drc", "pdk", "signoff", "deck", "extract", "lvs", "ring-check", "tap-distance", "erc")
 OTHER_COMMIT = "f" * 40
 OTHER_PDK = "open_pdks " + "0" * 40
 DECK_HASH = "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
 OTHER_DECK_HASH = "sha256:" + "0" * 64
 IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
 HELP = ("usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n  deck     identify decks\n"
-        "  extract  extract a netlist\n  lvs      compare netlists\n  erc      check supplies and wells\n")
+        "  extract  extract a netlist\n  lvs      compare netlists\n  ring-check  check rings\n  tap-distance  measure taps\n"
+        "  erc      check supplies and wells\n")
 
 
 def fake_klt(folder, version="0.9.2", commands=COMMANDS, identity=None, pdk=PDK_STAMP, pdk_exit=0,
@@ -47,7 +48,7 @@ elif args == ["--version"]:
 elif args == ["--help"]:
     print("usage: klt [-h]")
     for name in {commands!r}:
-        print("  " + name.ljust(8) + " summary")
+        print("  " + name + "  summary")
 elif args[:2] == ["version", "--format"]:
     print(json.dumps({identity!r}))
 elif args[:2] == ["pdk", "find"]:
@@ -104,8 +105,7 @@ class ToolchainPin(unittest.TestCase):
     def test_missing_subcommand_is_drift(self):
         drifts = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
         self.assertEqual([(d.tool, d.pinned, d.found) for d in drifts],
-                         [("klt", "signoff", "absent"), ("klt", "deck", "absent"), ("klt", "extract", "absent"), ("klt", "lvs", "absent"),
-                          ("klt", "erc", "absent")])
+                         [("klt", name, "absent") for name in COMMANDS[2:]])
         self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")], list(COMMANDS))
 
     def test_unpinned_build_identity_is_drift(self):

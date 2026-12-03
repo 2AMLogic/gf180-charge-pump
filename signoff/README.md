@@ -26,9 +26,13 @@ inter-tile nets and interface pads at the top cell (#117): its DRC verdict is
 `clean` bounded by the deck's coverage ([layout/README.md](../layout/README.md)),
 its whole-stream LVS report (`layout/lvs/report.json`) reports `status: match`
 and grades item 4 `met` alongside all 66 matching subcircuit cells
-([layout/lvs/README.md](../layout/lvs/README.md)), while taps, guard rings and
-dedicated supply rails (#115), ERC/continuity (#61), extraction (#59), full-PVT
-performance evidence and area claims remain open.
+([layout/lvs/README.md](../layout/lvs/README.md)). The signoff check also
+reproduces the #115 guard-ring and tap-distance report. Item 11 binds the
+clean supply and well-tie ERC to the matching item 4 LVS on that stream.
+The replay also checks that opening the VDD pad via splits the rail.
+[Supply and well-tie evidence](../layout/README.md#supply-continuity-and-well-ties-t1-item-11)
+
+Extraction (#59), full-PVT performance evidence and area claims remain open.
 
 `klt signoff --attest` runs its declared checks with its own virtualenv's
 `bin` removed from `PATH`, so the bare `python3` they invoke is whatever the
@@ -64,9 +68,10 @@ claim is bounded by what that deck checked, which
     python3 layout/run_drc.py                  re-run the deck; rewrite layout/reports/drc.json
     python3 layout/run_drc.py --check --rerun  refuse a stale report, a changed stream or another deck
 
-After a stream change, regenerate the layout, re-attest item 2, re-run the
-DRC, then set the manifest's item 2 and item 3 `content_hash` to the new
-stream hash together.
+After a stream change, regenerate the layout, run `python3 layout/run_taps.py`,
+re-attest item 2 and rerun DRC and LVS. Then run `python3 layout/erc/run_erc.py`
+to regenerate the ERC report and its control. Set the manifest's `content_hash`
+for items 2, 3, 4 and both item 11 citations to the new stream hash.
 
 Use the printed manifest entry for that item in block-manifest.json. To update
 the report, run the following and inspect its exit code. Exit 3 with the

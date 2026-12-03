@@ -1,0 +1,14 @@
+{
+  "stackup": [
+    {"name": "cut", "layer": "33/0"},
+    {"name": "metal1", "layer": "34/0", "label_layer": "34/10"},
+    {"name": "metal2", "layer": "36/0"},
+    {"name": "metal3", "layer": "42/0"}
+  ],
+  "vias": [
+    {"name": "contact", "layer": "33/0", "between": ["cut", "metal1"]},
+    {"name": "via1", "layer": "35/0", "between": ["metal1", "metal2"]},
+    {"name": "via2", "layer": "38/0", "between": ["metal2", "metal3"]}
+  ],
+  "tap_connect_to": "cut"
+}
