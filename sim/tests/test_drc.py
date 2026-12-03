@@ -124,14 +124,16 @@ class DrcReport(unittest.TestCase):
 class DrcRunner(unittest.TestCase):
     """layout/run_drc.py issues one pinned invocation and refuses any report that is not bound."""
 
+    tempdir = None
+
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
+        temp = tempfile.TemporaryDirectory(dir=self.tempdir)
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.report_path, self.control = self.root / "drc.json", self.root / "negative_control.gds"
         self.control.write_bytes(b"control")
         # the report the stand-in serves: the committed one, naming this test's control path
-        self.served = {**report(), "negative_control": {**report()["negative_control"], "file": str(self.control)}}
+        self.served = {**report(), "negative_control": {**report()["negative_control"], "file": run_drc.rel(self.control)}}
         for name, replacement in (("write_negative_control", lambda path: path.write_bytes(b"control")),
                                   ("fresh_control", lambda: b"control")):
             patcher = patch.object(run_drc, name, replacement)
@@ -173,11 +175,11 @@ elif "--negative-control" in args:
         self.assertEqual(json.loads(self.report_path.read_text()), self.served)
         self.assertEqual(self.calls()[4], ["deck", "hash", "--deck", "gf180mcu", "--format", "json"])
         self.assertEqual(self.calls()[-3:], [
-            ["drc", "--deck", "gf180mcu", "--top", "CHARGE_PUMP", "--negative-control", str(self.control),
+            ["drc", "--deck", "gf180mcu", "--top", "CHARGE_PUMP", "--negative-control", run_drc.rel(self.control),
              "--negative-control-categories", "comp.width.1,metal1.width.1", "--format", "json",
-             "-o", str(self.report_path), "layout/charge_pump.gds"],
+             "-o", run_drc.rel(self.report_path), "layout/charge_pump.gds"],
             ["drc", "--deck", "gf180mcu", "--list-rules", "--format", "json"],
-            ["drc", "--check", str(self.report_path)],
+            ["drc", "--check", run_drc.rel(self.report_path)],
         ])
 
     def test_another_deck_stops_before_any_drc_runs(self):
@@ -253,6 +255,12 @@ elif "--negative-control" in args:
         self.assertEqual(run_drc.check(self.klt(), missing, self.control), [f"{missing}: missing (run python3 layout/run_drc.py)"])
         self.assertEqual(run_drc.check(self.klt(), self.report_path, self.root / "missing.gds"),
                          [f"{self.root / 'missing.gds'}: missing (run python3 layout/run_drc.py)"])
+
+
+class DrcRunnerInCheckout(DrcRunner):
+    """The same runner from a temporary directory inside the checkout, where the control and the report are named repo-relative."""
+
+    tempdir = ROOT
 
 
 if __name__ == "__main__":
