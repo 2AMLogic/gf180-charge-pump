@@ -1,6 +1,6 @@
 {
-  "loom_version": "0.20.77",
-  "loom_commit": "062327fc764b751e80eae828e5e76cc44cb0a164",
+  "loom_version": "0.20.78",
+  "loom_commit": "c3a2e87b79f4993fb669247f887add4288b1a875",
   "requires_daemon": "0.20.62",
   "install_date": "2026-11-24",
   "loom_source_remote": "git@github.com:2AMLogic/loom.git",
@@ -856,7 +856,13 @@
     ".agents/skills/loom-curator-estimate/SKILL.md",
     ".agents/skills/loom-hermit-patterns/SKILL.md",
     ".agents/skills/loom-judge-reference/SKILL.md",
-    ".agents/skills/loom-loom/SKILL.md"
+    ".agents/skills/loom-loom/SKILL.md",
+    ".loom/scripts/tests/test-resync-installed-linked-dirs.sh",
+    ".loom/scripts/tests/test-spawn-claude-pinned-seat.sh",
+    ".loom/scripts/tests/test-verify-install-scope-tmpfail.sh",
+    ".loom/hooks/guard-readonly-dirs.sh.template",
+    ".loom/hooks/hook-wiring.sh",
+    ".loom/hooks/tests/test-hook-wiring.sh"
   ],
   "last_resync": "2026-12-03"
 }
