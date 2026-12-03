@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-03
 
+- **PR #196**: feat(layout): route top-cell tiles and Metal5 pads for LVS match
+- **Issue #117** (closed): Route inter-tile nets and interface pads; reach LVS match on the charge-pump stream
 - **Issue #182** (closed): README: show the layout, regenerated as it changes (commit and DRC state stated)
 - **PR #193**: ci: render the layout preview without text labels
 
