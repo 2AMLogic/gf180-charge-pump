@@ -396,7 +396,10 @@ class Signoff(unittest.TestCase):
     def test_grade_reads_the_report_for_item_4_and_records_the_verdict(self):
         grade = load(GRADE)
         stream_hash = "sha256:" + load(RECORD)["stream"]["sha256"]
-        self.assertEqual(grade["t1_met_count"], 6)
+        expected_met = {1, 2, 3, 4, 9, 10, 11}
+        actual_met = {row["id"] for row in grade["items"] if row["tier"] == "T1" and row["status"] == "met"}
+        self.assertEqual(actual_met, expected_met)
+        self.assertEqual(grade["t1_met_count"], len(expected_met))
         item = next(row for row in grade["items"] if row["id"] == 4)
         self.assertEqual((item["status"], item["reason"]), ("met", None))
         self.assertEqual(item["citation"]["file"], "layout/lvs/report.json")
@@ -404,8 +407,6 @@ class Signoff(unittest.TestCase):
         self.assertEqual(item["citation"]["content_hash"], stream_hash)
         self.assertTrue(item["citation"]["input_verified"])
         self.assertTrue(item["graded_by_build"])
-        for met in (1, 2, 3, 4, 9, 10):
-            self.assertEqual(next(row for row in grade["items"] if row["id"] == met)["status"], "met")
         item2 = next(row for row in grade["items"] if row["id"] == 2)
         self.assertEqual(item2["citation"]["content_hash"], stream_hash)
         self.assertEqual(grade["build"]["git_commit"], COMMIT)
