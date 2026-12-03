@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/sim-tests.yml",
         "passed": true,
-        "content_hash": "sha256:ac77f1514e5e4418d8897918435ad5f99a3a2fc97998aa75afcff0547a288b58"
+        "content_hash": "sha256:10d910ce80ae294acdc9922a23bd66e4e55dc2914b948a5251d152ea929041a8"
       },
       {
         "check": "present",
