@@ -3,11 +3,14 @@
 import gzip
 import hashlib
 import json
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
+from sim.tests.test_enable_start import write_trace
 from sim.tests.test_ngspice_screen import load_script
 
 
@@ -128,3 +131,49 @@ class ConvergenceTest(unittest.TestCase):
                         log = record.parent / "logs" / (row["id"] + ".log.gz")
                         self.assertEqual(hashlib.sha256(gzip.decompress(log.read_bytes())).hexdigest(),
                                          row["log_sha256"])
+
+    def test_s8_peak_replays_from_verified_waveforms_after_the_run_is_removed(self):
+        planned = [u for u in CONVERGENCE["plan"]() if u["case"] == "s8_release_free"]
+        with tempfile.TemporaryDirectory() as tmp:
+            records = Path(tmp) / "records"
+            run = Path(tmp) / "run"
+            run.mkdir()
+            source = write_trace(run, False, 5.51, vin=CONVERGENCE["S8_POINT"].vin)
+            trace_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+            units = []
+            for deck in planned:
+                uid = deck["id"]
+                folder = run / uid
+                folder.mkdir()
+                (folder / "trace.txt").hardlink_to(source)
+                archived = ACTIVE / f"records/convergence-logs/{uid}.log.gz"
+                (folder / "stdout").write_bytes(gzip.decompress(archived.read_bytes()))
+                (folder / "stderr").touch()
+                unit = {"id": uid, "status": "pass", "engine_version": 47,
+                        "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr", "outputs": ["trace.txt"],
+                        "deck_sha256": hashlib.sha256(deck["text"].encode()).hexdigest()}
+                (folder / "unit.json").write_text(json.dumps({
+                    "key": {"deck_sha256": unit["deck_sha256"]}, "result": unit,
+                    "output_sha256": {"trace.txt": trace_hash},
+                }))
+                units.append(unit)
+            (run / "report.json").write_text(json.dumps({"mode": "decks", "units": units}))
+
+            with patch.dict(CONVERGENCE["collect"].__globals__, RECORDS=records, plan=lambda: planned):
+                record = CONVERGENCE["collect"](run)
+                self.assertEqual(record, CONVERGENCE["collect"](run))
+                with source.open("ab") as stream:
+                    stream.write(b"\n")
+                with self.assertRaisesRegex(ValueError, "trace.txt.*output_sha256"):
+                    CONVERGENCE["collect"](run)
+            self.assertEqual(list(record.parent.parent.iterdir()), [record.parent])
+            shutil.rmtree(run)
+            for deck, unit in zip(planned, json.loads(record.read_bytes())["records"], strict=True):
+                log_path = record.parent / "logs" / (unit["id"] + ".log.gz")
+                log = gzip.decompress(log_path.read_bytes())
+                self.assertEqual(hashlib.sha256(log).hexdigest(), unit["log_sha256"])
+                with zipfile.ZipFile(record.parent / unit["trace_archive"]) as saved:
+                    self.assertEqual(hashlib.sha256(saved.read("trace.txt")).hexdigest(), unit["trace_sha256"])
+                    replayed = deck["parse"](zipfile.Path(saved), log.decode())
+                self.assertEqual(json.loads(json.dumps(replayed)), unit["row"])
+                self.assertEqual(replayed["release_peak_v"], 5.51)

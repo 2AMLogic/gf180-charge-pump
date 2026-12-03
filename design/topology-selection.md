@@ -350,8 +350,10 @@ python3 sim/topology-compare/compare.py figures /tmp/pump-compare/run/comparison
 
 For an offline replay, run `python3 sim/topology-compare/compare.py collect`
 without a run directory. It reads the original logs and writes
-`records/comparison-regraded.json`. Collection of a fresh fleet run writes
-`comparison.json` beside that run’s logs.
+`records/comparison-regraded.json`. For a fresh fleet run, keep each unit’s
+`unit.json` with its logs. The collector checks KLT’s submitted
+`charge_pump.spice` digest for each fresh unit, including partial reruns,
+before writing `comparison.json` beside the run’s logs.
 
 ## Key figures
 

@@ -283,6 +283,23 @@ def load_deck_report(run_dir):
     return report
 
 
+def load_unit_completion(base, unit):
+    """Read KLT's per-unit input and output hashes for this reported result."""
+    uid = unit["id"]
+    try:
+        record = json.loads((base / uid / "unit.json").read_bytes(), object_pairs_hook=no_duplicate_keys)
+        result = record["result"]
+        deck_hash = record["key"]["deck_sha256"]
+        # KLT can add shard or resume metadata to the aggregate report.
+        matches = (result["id"] == uid and result["deck_sha256"] == deck_hash
+                   and all(unit[k] == v for k, v in result.items()))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"{uid}: invalid or missing KLT unit.json: {exc}") from exc
+    if not matches:
+        raise ValueError(f"{uid}: unit.json does not match the reported result and deck_sha256")
+    return record
+
+
 def read_unit_log(base, unit):
     """Read a successful fleet unit's stdout and stderr in archive order."""
     if unit["status"] != "pass":

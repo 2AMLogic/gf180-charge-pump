@@ -45,7 +45,7 @@ SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
 from harness.ngspice_screen import (
-    MODEL_SHA, SENTINELS, Point, corner_header, digest, fleet_environment, load_deck_report,
+    MODEL_SHA, SENTINELS, Point, corner_header, digest, fleet_environment, load_deck_report, load_unit_completion,
     pdk_pin, read_measurements, read_unit_log, run_spice, verify_pdk, write_deck_request,
 )
 from harness.strict_json import no_duplicate_keys
@@ -571,11 +571,12 @@ def collect(run_dir=None):
     expected = [uid for uid, *_ in unit_ids()]
     if len(fresh) != len(report.get("units", [])) or fresh.keys() - set(expected):
         raise ValueError("unexpected or duplicate comparison unit in the fleet report")
+    netlist_hash = digest(DESIGN_NETLIST)
     prior_environment, prior_rows = None, {}
     if set(fresh) != set(expected):
         # Regrade from the as-run record even if the regraded file is absent.
         prior = json.loads((LOGS.parent / "comparison.json").read_text(), object_pairs_hook=no_duplicate_keys)
-        if prior["inputs"]["design_netlist_sha256"] != digest(DESIGN_NETLIST):
+        if prior["inputs"]["design_netlist_sha256"] != netlist_hash:
             raise ValueError("archived comparison used a different design netlist")
         prior_environment = prior["environment"]
         prior_rows = {row["id"]: row for row in prior["records"]}
@@ -584,6 +585,10 @@ def collect(run_dir=None):
         if uid in fresh:
             unit = fresh[uid]
             log = read_unit_log(base, unit)
+            key = load_unit_completion(base, unit)["key"]
+            for field in ("inputs", "includes"):
+                if key.get(field, {}).get("charge_pump.spice") != netlist_hash:
+                    raise ValueError(f"{uid}: submitted {field} digest for charge_pump.spice differs from the design")
             engine = unit["engine_version"]
         else:
             unit = prior_rows[uid]
@@ -612,7 +617,7 @@ def collect(run_dir=None):
         "load_ma": LOAD_A * 1e3, "step_ns": 0.2,
         "sentinels": {name: Point(*values).key() for name, values in SENTINELS.items()},
         "candidates": CANDIDATE_NOTES,
-        "inputs": {"design_netlist_sha256": digest(DESIGN_NETLIST),
+        "inputs": {"design_netlist_sha256": netlist_hash,
                    "compare_sha256": digest(Path(__file__).resolve()), "model_sha256": MODEL_SHA},
         "baseline": baseline_figures(),
         "records": records,

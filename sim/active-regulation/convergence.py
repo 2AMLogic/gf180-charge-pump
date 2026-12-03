@@ -4,7 +4,7 @@ Spec §4 requires any peak within ``50 mV`` of its S6 limit to be re-simulated
 at a halved maximum timestep, and S6 fails if the refined peak exceeds the
 limit or if ``|V(dt/2) - V(dt)|`` exceeds half the remaining margin. The same
 refinement tests the sensitivity of the S8 release peak to timestep. Collect
-publishes the complete record and its logs together under
+publishes the complete record, logs and S8 waveforms together under
 ``records/convergence/<record SHA-256>/``. Grade recomputes the per-step
 assessment from any record, including the original fleet run:
 
@@ -30,6 +30,7 @@ import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
@@ -39,7 +40,7 @@ import screen  # noqa: E402
 from screen import Point  # noqa: E402
 sys.path.insert(0, str(SIM))
 from harness.ngspice_screen import (  # noqa: E402
-    NGSPICE_LIB, PDK_VARIANT, archive_unit_log, fleet_environment, load_deck_report, pdk_pin,
+    NGSPICE_LIB, PDK_VARIANT, archive_unit_log, fleet_environment, load_deck_report, load_unit_completion, pdk_pin,
     verify_pdk, write_deck_request,
 )
 
@@ -146,6 +147,20 @@ def verdicts(rows):
     return cases
 
 
+def archive_trace(source, destination, expected_hash):
+    """Store the exact KLT output as trace.txt inside a reproducible ZIP."""
+    wave_hash = sha256()
+    member = zipfile.ZipInfo(TRACE, date_time=(1980, 1, 1, 0, 0, 0))
+    member.compress_type = zipfile.ZIP_DEFLATED
+    with zipfile.ZipFile(destination, "w") as archive:
+        with source.open("rb") as stream, archive.open(member, "w") as saved:
+            while chunk := stream.read(1024 * 1024):
+                saved.write(chunk)
+                wave_hash.update(chunk)
+    if wave_hash.hexdigest() != expected_hash:
+        raise ValueError(f"{source}: waveform differs from KLT output_sha256 {expected_hash!r}")
+
+
 def collect_record(base, logs):
     report = load_deck_report(base)
     planned = {u["id"]: u for u in plan()}
@@ -165,11 +180,21 @@ def collect_record(base, logs):
         if any(name not in ran.get("outputs", []) for name in u["outputs"]):
             raise SystemExit(f"{ran['id']}: declared outputs missing {ran.get('missing_outputs')}")
         log = archive_unit_log(base, ran, logs)
-        row = u["parse"](base / ran["id"], log.decode())
+        folder = base / ran["id"]
+        waveform = {}
+        if TRACE in u["outputs"]:
+            trace_hash = load_unit_completion(base, ran).get("output_sha256", {}).get(TRACE)
+            trace_archive = logs / (ran["id"] + ".trace.zip")
+            archive_trace(folder / TRACE, trace_archive, trace_hash)
+            with zipfile.ZipFile(trace_archive) as archive:
+                row = u["parse"](zipfile.Path(archive), log.decode())
+            waveform = {"trace_archive": f"logs/{trace_archive.name}", "trace_sha256": trace_hash}
+        else:
+            row = u["parse"](folder, log.decode())
         engines.add(int(ran["engine_version"]))
         rows.append({"id": u["id"], "case": u["case"], "step_ns": u["step_ns"],
                      "deck_sha256": submitted_hash,
-                     "log_sha256": sha256(log).hexdigest(), "row": row})
+                     "log_sha256": sha256(log).hexdigest(), **waveform, "row": row})
     if len(engines) != 1:
         raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")
     return {
@@ -203,7 +228,7 @@ def collect(run_dir):
             if exc.errno not in (errno.EEXIST, errno.ENOTEMPTY):
                 raise
             # A prior or concurrent collector published this identity. Check
-            # its record and every log before reporting a byte-identical replay.
+            # its record, logs and waveforms before reporting a byte-identical replay.
             for staged in [bundle / "record.json", *logs.iterdir()]:
                 published = destination / staged.relative_to(bundle)
                 if published.read_bytes() != staged.read_bytes():

@@ -25,19 +25,19 @@ def load(path):
     return json.loads(path.read_text())
 
 
-def write_trace(folder, fixture, release_peak, rows=120001):
+def write_trace(folder, fixture, release_peak, rows=120001, vin=3.3):
     """A 0.2 ns trace: EN at 1 µs, 5.0 V by 1.2 µs, 10 mA from 22.001 µs, released at 23 µs."""
     lines = []
     for k in range(rows):
         t = k * 0.2e-9
-        en = 3.3 * min(max((t - 1e-6) / 0.002e-6, 0.0), 1.0)
+        en = vin * min(max((t - 1e-6) / 0.002e-6, 0.0), 1.0)
         out = 0.0 if t < 1.001e-6 else 4.0 if t < 1.2e-6 else 5.0
         if 22.001e-6 <= t <= 23e-6:
             out = 4.81 if t < 22.1e-6 else 4.8
         if 23.1e-6 <= t < 23.2e-6:
             out = release_peak
-        clocks = 3.3 if t >= 1.01e-6 else 0.0
-        row = [t, en, 3.3, out, 1.2, clocks, clocks]
+        clocks = vin if t >= 1.01e-6 else 0.0
+        row = [t, en, vin, out, 1.2, clocks, clocks]
         if fixture:
             row.append(1e-6 if t < 1.001e-6 else 0.0)
         lines.append(" ".join(f"{value:.12e}" for value in row))

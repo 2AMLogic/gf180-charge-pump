@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
@@ -231,16 +232,28 @@ class ComparisonRecord(unittest.TestCase):
             compare.record_from_log("cross_coupled-nominal", corrupted)
         self.assertIn("Missing or non-finite ngspice measurements ['hold_min']", str(failure.exception))
 
+    def stage_unit(self, run, row, netlist_hash):
+        uid = row["id"]
+        folder = run / uid
+        folder.mkdir()
+        raw_log = gzip.decompress((compare.LOGS / f"{uid}.log.gz").read_bytes())
+        (folder / "stdout").write_bytes(raw_log + b"\n")
+        (folder / "stderr").touch()
+        unit = {"id": uid, "status": "pass", "engine_version": 47, "deck_sha256": row["deck_sha256"],
+                "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"}
+        hashes = {"charge_pump.spice": netlist_hash}
+        completion = {"result": unit, "key": {"deck_sha256": row["deck_sha256"], "inputs": hashes, "includes": hashes}}
+        (folder / "unit.json").write_text(json.dumps(completion))
+        return unit
+
     def test_partial_fleet_run_is_bound_to_its_deck_and_keeps_the_archive(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         log = compare.LOGS / (row["id"] + ".log.gz")
         archived = log.read_bytes()
+        netlist_hash = digest(NETLIST.read_bytes())
         with tempfile.TemporaryDirectory() as tmp:
             run = Path(tmp)
-            (run / "stdout").write_bytes(gzip.decompress(archived) + b"\n")
-            (run / "stderr").touch()
-            unit = {"id": row["id"], "status": "pass", "engine_version": 47,
-                    "deck_sha256": row["deck_sha256"], "stdout": "stdout", "stderr": "stderr"}
+            unit = self.stage_unit(run, row, netlist_hash)
             report = run / "report.json"
             report.write_text(json.dumps({"mode": "decks", "units": [unit]}))
             result = compare.collect(run)
@@ -248,13 +261,49 @@ class ComparisonRecord(unittest.TestCase):
             published = output.read_bytes()
             self.assertEqual(result, json.loads(published))
             actual = next(r for r in result["records"] if r["id"] == row["id"])
-            self.assertEqual(actual["log_sha256"], digest((run / "stdout").read_bytes()))
+            self.assertEqual(actual["log_sha256"], digest((run / unit["stdout"]).read_bytes()))
+
+            sidecar = run / unit["id"] / "unit.json"
+            completion = json.loads(sidecar.read_bytes())
+            for field in ("inputs", "includes"):
+                with self.subTest(field=field):
+                    completion["key"][field]["charge_pump.spice"] = digest(NETLIST.read_bytes().replace(
+                        b"units=284", b"units=260"))
+                    sidecar.write_text(json.dumps(completion))
+                    with self.assertRaisesRegex(ValueError, row["id"] + ".*charge_pump.spice"):
+                        compare.collect(run)
+                    completion["key"][field]["charge_pump.spice"] = netlist_hash
+                    self.assertEqual(output.read_bytes(), published)
+            sidecar.unlink()
+            with self.assertRaisesRegex(ValueError, row["id"] + ".*unit.json"):
+                compare.collect(run)
+
             unit["deck_sha256"] = "0" * 64
+            completion["key"]["deck_sha256"] = unit["deck_sha256"]
+            completion["result"] = unit
+            sidecar.write_text(json.dumps(completion))
             report.write_text(json.dumps({"mode": "decks", "units": [unit]}))
             with self.assertRaisesRegex(ValueError, row["id"] + ".*deck_sha256"):
                 compare.collect(run)
             self.assertEqual(output.read_bytes(), published)
             self.assertEqual(log.read_bytes(), archived)
+
+    def test_full_run_rejects_a_changed_collector_divider(self):
+        original = NETLIST.read_bytes()
+        self.assertEqual(original.count(b"units=284"), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            units = [self.stage_unit(run, row, digest(original)) for row in record()["records"]]
+            (run / "report.json").write_text(json.dumps({"mode": "decks", "units": units}))
+            result = compare.collect(run)
+            self.assertEqual(result["inputs"]["design_netlist_sha256"], digest(original))
+            published = (run / "comparison.json").read_bytes()
+            changed = run / "charge_pump.spice"
+            changed.write_bytes(original.replace(b"units=284", b"units=260"))
+            with patch.object(compare, "DESIGN_NETLIST", changed):
+                with self.assertRaisesRegex(ValueError, "submitted .*charge_pump.spice"):
+                    compare.collect(run)
+            self.assertEqual((run / "comparison.json").read_bytes(), published)
 
     def test_summary_key_figures_are_quoted_in_the_selection_record(self):
         text = SELECTION.read_text()
