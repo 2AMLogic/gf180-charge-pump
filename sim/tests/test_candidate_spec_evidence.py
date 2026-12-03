@@ -37,6 +37,16 @@ class CandidateSpecTest(unittest.TestCase):
         lo_load = min(r["measurements"]["load_out_min"] for r in grid)
         hi_load = max(r["measurements"]["load_out_max"] for r in grid)
         self.assertIn(f"{lo_load:.5f}–{hi_load:.5f} V", spec)
+        grid_points = {r["point"] for r in grid}
+        controls = [r for r in rows("controls") if r["point"] not in grid_points]
+        self.assertEqual({r["point"] for r in controls},
+                         {"ss/ff/ff/ff/125C/2.97V", "ff/ss/ss/ss/-40C/3.63V"})
+        for row in controls:
+            mos, mim, resistor, bjt, temp, vin = row["point"].split("/")
+            temp = temp.removesuffix("C").replace("-", "−")
+            minimum = row["measurements"]["load_out_min"]
+            self.assertIn(f"| {mos} | {mim} | {temp} °C | {vin.removesuffix('V')} V | "
+                          f"{resistor}/{bjt} | {minimum:.5f} V |", spec)
         ripple_mv = max(
             (r["measurements"]["load_out_max"] - r["measurements"]["load_out_min"]) * 1e3
             for r in grid

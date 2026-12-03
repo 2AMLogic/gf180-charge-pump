@@ -59,6 +59,7 @@ MIM = "cap_mim_2f0_m4m5_noshield"
 
 #: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
 BAND = (4.5, 5.5)
+PGOOD_LOGIC_V = 1.5  # Bench crossing used to read the comparator output.
 RIPPLE_MAX_V = 0.100
 STARTUP_MAX_S = 10e-6
 ZERO_LOAD_HOLD_MIN_S = 10e-6
@@ -89,8 +90,7 @@ SHORT_TIMELINE = {
     "idle_window_s": (1e-6, 2e-6),
     "settle_window_s": (3e-6, 4e-6),
 }
-#: PGOOD DC control: VOUT ramps 0 -> 6 V -> 0 at 1.3 mV/us into the
-#: comparator, slow enough that its delay moves the trip points by < 5 mV.
+#: PGOOD DC control: VOUT ramps 0 -> 6 V -> 0 at 3 mV/us on each slope.
 PGOOD_TIMELINE = {"tstop_s": 4.6e-3, "ramp_s": (0.5e-3, 2.5e-3, 2.6e-3, 4.6e-3), "peak_v": 6.0,
                   "step_s": 0.5e-6}
 CURRENT_KEYS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a")
@@ -232,8 +232,8 @@ def build_pgood_deck(point):
                 "save " + " ".join([f"v({n})" for n in sorted(set(pairs.nodes) | {"out", "pgood"})]),
                 f"tran {t['step_s']:g} {t['tstop_s']:g} 0 {t['step_s']:g}",
                 "let end_time = vecmax(time)", "print end_time",
-                "meas tran vout_pgood_rise FIND v(out) WHEN v(pgood)=1.5 RISE=1",
-                "meas tran vout_pgood_fall FIND v(out) WHEN v(pgood)=1.5 FALL=1",
+                f"meas tran vout_pgood_rise FIND v(out) WHEN v(pgood)={PGOOD_LOGIC_V:g} RISE=1",
+                f"meas tran vout_pgood_fall FIND v(out) WHEN v(pgood)={PGOOD_LOGIC_V:g} FALL=1",
                 "meas tran ref_v AVG v(ref) from=1u to=4u",
                 *pairs.lines, "quit", ".endc", ".end", ""]
     required = ["end_time", "vout_pgood_rise", "vout_pgood_fall", "ref_v", *sorted(pairs.keys)]
@@ -310,8 +310,8 @@ def build_deck(candidate, point, variant=None, timeline=None):
         meas("t_rise_last", "WHEN v(out)=4.5 RISE=LAST", True)
         meas("t_fall_last", "WHEN v(out)=4.5 FALL=LAST", True)
         meas("t_above_5v5", "WHEN v(out)=5.5 RISE=1", True)
-        meas("t_pgood", "WHEN v(pgood)=1.5 RISE=1", True)
-        meas("vout_at_pgood", "FIND v(out) WHEN v(pgood)=1.5 RISE=1", True)
+        meas("t_pgood", f"WHEN v(pgood)={PGOOD_LOGIC_V:g} RISE=1", True)
+        meas("vout_at_pgood", f"FIND v(out) WHEN v(pgood)={PGOOD_LOGIC_V:g} RISE=1", True)
         meas("idle_input_a", f"AVG i(vinput) from={(idle_lo + idle_hi) / 2:g} to={idle_hi:g}")
         meas("all_max", f"MAX v(out) from=0 to={tstop:g}")
         meas("hold_min", f"MIN v(out) from={load_on + LOAD_EDGE_S:g} to={load_off:g}")
@@ -375,8 +375,11 @@ def derive(record, timeline):
     m, out = record["measurements"], {}
     point = Point.parse(record["point"])
     if "vout_pgood_rise" in m:
-        return {"pgood_rise_v": m["vout_pgood_rise"], "pgood_fall_v": m["vout_pgood_fall"],
-                "ref_v": m["ref_v"], "divider_ratio": (m["vout_pgood_rise"] + m["vout_pgood_fall"]) / 2 / m["ref_v"]}
+        rise, fall = m["vout_pgood_rise"], m["vout_pgood_fall"]
+        return {"pgood_rise_v": rise, "pgood_fall_v": fall, "ref_v": m["ref_v"],
+                "divider_ratio": (rise + fall) / 2 / m["ref_v"],
+                "checks": {"pgood_rising_threshold": rise == BAND[0],
+                           "pgood_falling_threshold": fall == BAND[0]}}
     if "standby_input_a" in m:
         return {"idle_power_w": point.vin * m["standby_input_a"]}
     load_on = timeline["load_on_s"]
@@ -398,14 +401,19 @@ def derive(record, timeline):
     out["eta_pct"] = 100 * LOAD_A * (m["settled_min"] + m["settled_max"]) / 2 / power_in if power_in > 0 else None
     periods = [m[k] for k in ("twenty_clka", "twenty_clkb") if m.get(k)]
     out["fclk_mhz"] = 20 / max(periods) / 1e6 if periods else None
-    out["pgood_threshold_v"] = m["vout_at_pgood"]
+    first_assertion = m["vout_at_pgood"]
+    out["pgood_threshold_v"] = first_assertion
+    load_in_band = m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]
     checks = {
         "s4_entry_and_hold": continuous and entry - m["t_en_half"] <= STARTUP_MAX_S
                              and load_on >= entry + ZERO_LOAD_HOLD_MIN_S,
-        "s2_loaded_band": bool(m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]),
+        "s2_loaded_band": load_in_band,
         "s5_ripple": bool(m["ripple_pp"] <= RIPPLE_MAX_V),
-        "pgood_low_until_4v5": bool((m["vout_at_pgood"] is None and m["pgood_high"] < 1.5)
-                                    or m["vout_at_pgood"] >= BAND[0]),
+        "pgood_low_until_4v5": (m["pgood_high"] < PGOOD_LOGIC_V if first_assertion is None
+                                else first_assertion >= BAND[0]),
+        # The two hold extrema describe the same full-load window. If VOUT
+        # leaves the band, they cannot locate PGOOD in the in-band samples.
+        "pgood_high_during_in_band_load": m["hold_pgood_min"] >= PGOOD_LOGIC_V if load_in_band else None,
     }
     if "release_max" in m:
         checks["s8_release"] = bool(m["release_max"] <= BAND[1] and m["post_max"] <= BAND[1])
@@ -607,8 +615,10 @@ def collect(run_dir=None):
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-        "grading": "Supersedes the startup grading in comparison.json. S4 requires 10 us continuously in band after entry.",
-        "spec": {"source": "PR #6 spec/0001-target-spec.md @ 06ee017 (proposed rows)",
+        "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. "
+                   "A null load indication grade means VOUT left the band or never entered it.",
+        "spec": {"source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
+                 "pgood_logic_v": PGOOD_LOGIC_V, "pgood_trip_target_v": BAND[0],
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
                  "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6},
         "environment": environment,

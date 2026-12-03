@@ -158,6 +158,29 @@ class SentinelSimulation(unittest.TestCase):
 
 
 class ComparisonRecord(unittest.TestCase):
+    def test_pgood_reports_false_unready_during_an_in_band_pulse(self):
+        rows = {r["id"]: r for r in record()["records"]}
+        low = rows["cross_coupled-low_line"]
+        checks = compare.derive(low, compare.FULL_TIMELINE)["checks"]
+        self.assertTrue(checks["pgood_low_until_4v5"])
+        self.assertTrue(checks["s2_loaded_band"])
+        self.assertEqual(low["measurements"]["hold_min"], 4.61908)
+        self.assertEqual(low["measurements"]["hold_pgood_min"], -0.00245195)
+        self.assertIs(checks["pgood_high_during_in_band_load"], False)
+        for unit, expected in (("cross_coupled-nominal", True), ("dickson1-nominal", None)):
+            with self.subTest(unit=unit):
+                grade = compare.derive(rows[unit], compare.FULL_TIMELINE)["checks"]
+                self.assertIs(grade["pgood_high_during_in_band_load"], expected)
+
+    def test_pgood_grades_both_ramp_directions_at_the_host_floor(self):
+        row = next(r for r in record()["records"] if r["id"] == "pgood_dc-low_line")
+        for rise, fall in ((4.74902, 4.74445), (4.5, 4.5), (4.51, 4.5), (4.5, 4.49)):
+            with self.subTest(rise=rise, fall=fall):
+                m = dict(row["measurements"], vout_pgood_rise=rise, vout_pgood_fall=fall)
+                checks = compare.derive(dict(row, measurements=m), compare.PGOOD_TIMELINE)["checks"]
+                self.assertIs(checks["pgood_rising_threshold"], rise == 4.5)
+                self.assertIs(checks["pgood_falling_threshold"], fall == 4.5)
+
     def test_s4_requires_a_full_uninterrupted_hold_after_the_last_entry(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         m = row["measurements"].copy()

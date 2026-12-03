@@ -1,9 +1,11 @@
 {
   "schema_version": 1,
   "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-  "grading": "Supersedes the startup grading in comparison.json. S4 requires 10 us continuously in band after entry.",
+  "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. A null load indication grade means VOUT left the band or never entered it.",
   "spec": {
-    "source": "PR #6 spec/0001-target-spec.md @ 06ee017 (proposed rows)",
+    "source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
+    "pgood_logic_v": 1.5,
+    "pgood_trip_target_v": 4.5,
     "band_v": [
       4.5,
       5.5
@@ -109,7 +111,7 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "5d8d03890405c004229f7cf22e7b9052a7bd2e1fa7aa86aab719ab8846160c74",
+    "compare_sha256": "e6a0080570a9cdaa817da9727509aa0a560e2cc83d809fc7f03a977e4fd893fb",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -307,6 +309,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -456,6 +459,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -605,6 +609,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -746,6 +751,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": true
@@ -887,6 +893,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": true
@@ -1036,6 +1043,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -1177,6 +1185,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": true
@@ -1368,6 +1377,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -1517,6 +1527,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -1666,6 +1677,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -1850,6 +1862,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -2041,6 +2054,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -2190,6 +2204,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -2374,6 +2389,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -2551,6 +2567,7 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": true,
           "s8_release": true
         },
         "s6_pass": false
@@ -2728,6 +2745,7 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": false,
           "s8_release": true
         },
         "s6_pass": false
@@ -2905,6 +2923,7 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": true,
           "s8_release": true
         },
         "s6_pass": false
@@ -3075,6 +3094,7 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": true,
           "s8_release": true
         },
         "s6_pass": false
@@ -3252,6 +3272,7 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": true,
           "s8_release": true
         },
         "s6_pass": false
@@ -3429,6 +3450,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": false
         },
         "s6_pass": false
@@ -3634,6 +3656,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": false
         },
         "s6_pass": false
@@ -3902,6 +3925,7 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_load": true,
           "s8_release": true
         },
         "s6_pass": false
@@ -3976,7 +4000,11 @@
         "pgood_rise_v": 4.64779,
         "pgood_fall_v": 4.64436,
         "ref_v": 1.20812,
-        "divider_ratio": 3.845706552329238
+        "divider_ratio": 3.845706552329238,
+        "checks": {
+          "pgood_rising_threshold": false,
+          "pgood_falling_threshold": false
+        }
       },
       "log_sha256": "1122e75151da3893970cd344f6307084e1f2028818a3fab86b6e7382ce8c50b5",
       "fleet_engine_version": "47"
@@ -4048,7 +4076,11 @@
         "pgood_rise_v": 4.74902,
         "pgood_fall_v": 4.74445,
         "ref_v": 1.23387,
-        "divider_ratio": 3.84703007610202
+        "divider_ratio": 3.84703007610202,
+        "checks": {
+          "pgood_rising_threshold": false,
+          "pgood_falling_threshold": false
+        }
       },
       "log_sha256": "d83dc3ba3faac44b815546dd0ee1a2b1c75ec04555a61ecbe9b272a9d9416e0c",
       "fleet_engine_version": "47"
@@ -4120,7 +4152,11 @@
         "pgood_rise_v": 4.69904,
         "pgood_fall_v": 4.69428,
         "ref_v": 1.22143,
-        "divider_ratio": 3.8452142161237233
+        "divider_ratio": 3.8452142161237233,
+        "checks": {
+          "pgood_rising_threshold": false,
+          "pgood_falling_threshold": false
+        }
       },
       "log_sha256": "db058eec88239bad31a96c7340e3466532259d23a96cb21411bde47af37765e5",
       "fleet_engine_version": "47"
@@ -4192,7 +4228,11 @@
         "pgood_rise_v": 4.55727,
         "pgood_fall_v": 4.55485,
         "ref_v": 1.18551,
-        "divider_ratio": 3.8431223692756706
+        "divider_ratio": 3.8431223692756706,
+        "checks": {
+          "pgood_rising_threshold": false,
+          "pgood_falling_threshold": false
+        }
       },
       "log_sha256": "2eea07a2c761ea2b93c18d49a28a37efee6fbd742362719b96d8180bdcd96282",
       "fleet_engine_version": "47"
@@ -4264,7 +4304,11 @@
         "pgood_rise_v": 4.6551,
         "pgood_fall_v": 4.65138,
         "ref_v": 1.20936,
-        "divider_ratio": 3.847688033339949
+        "divider_ratio": 3.847688033339949,
+        "checks": {
+          "pgood_rising_threshold": false,
+          "pgood_falling_threshold": false
+        }
       },
       "log_sha256": "efeffcc3b33d0ef4e0986da4a5695cc18e28a75eb5f913702e6af37f093a2f81",
       "fleet_engine_version": "47"
