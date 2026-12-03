@@ -25,6 +25,16 @@
     "4": {
       "file": "layout/lvs/report.json",
       "content_hash": "sha256:9cbe922e1d725e36156ef915580f1f76b623196950a1a5ca046951e2c1471486"
-    }
+    },
+    "11": [
+      {
+        "file": "layout/erc/report.json",
+        "content_hash": "sha256:9cbe922e1d725e36156ef915580f1f76b623196950a1a5ca046951e2c1471486"
+      },
+      {
+        "file": "layout/lvs/report.json",
+        "content_hash": "sha256:9cbe922e1d725e36156ef915580f1f76b623196950a1a5ca046951e2c1471486"
+      }
+    ]
   }
 }

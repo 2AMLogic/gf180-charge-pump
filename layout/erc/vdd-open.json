@@ -1,0 +1,82 @@
+{
+  "top": "CHARGE_PUMP",
+  "removed": {
+    "net": "vdd",
+    "layer": "41/0",
+    "bbox_dbu": [
+      9870,
+      916470,
+      10130,
+      916730
+    ]
+  },
+  "source_sha256": "sha256:90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
+  "spec_sha256": "sha256:88e6de5d78b68c8ba6b67da294aaa8f53c5bec3d2da2c1a7b071dd7ab750b4cf",
+  "deck_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+  "intact": {
+    "stream_sha256": "sha256:9cbe922e1d725e36156ef915580f1f76b623196950a1a5ca046951e2c1471486",
+    "erc_status": "clean",
+    "islands": {
+      "vdd": 1,
+      "vss": 1,
+      "vout": 1,
+      "xcore_vr": 1,
+      "cfa": 1,
+      "cfb": 1,
+      "cfa_clk": 1,
+      "cfb_clk": 1
+    }
+  },
+  "open": {
+    "stream_sha256": "sha256:90f43ede848aa5dbc3d6be78505926f3f703748287487f222c16d43408d35bc7",
+    "erc_status": "violations",
+    "islands": {
+      "vdd": 2,
+      "vss": 1,
+      "vout": 1,
+      "xcore_vr": 1,
+      "cfa": 1,
+      "cfb": 1,
+      "cfa_clk": 1,
+      "cfb_clk": 1
+    },
+    "findings": [
+      {
+        "rule": "erc.unconnected_net",
+        "description": "declared net 'vdd' resolves to 2 disconnected electrical islands (expected exactly one)",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": null,
+        "bbox": {
+          "left": -3200,
+          "bottom": 0,
+          "right": 608350,
+          "top": 926600
+        },
+        "islands": [
+          {
+            "bbox": {
+              "left": -3200,
+              "bottom": 0,
+              "right": 608350,
+              "top": 916900
+            },
+            "layer": "metal1",
+            "shape_count": 373
+          },
+          {
+            "bbox": {
+              "left": 0,
+              "bottom": 906600,
+              "right": 20000,
+              "top": 926600
+            },
+            "layer": "metal5",
+            "shape_count": 1
+          }
+        ]
+      }
+    ]
+  }
+}

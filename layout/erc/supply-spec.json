@@ -1,0 +1,42 @@
+{
+  "_comment": "gf180mcuD 5 V charge pump. GDS pairs are from the pinned gf180mcu.lyp and gf180mcu extraction deck.",
+  "stackup": [
+    {"name": "poly", "layer": "30/0", "role": "gate", "active_layer": "22/0"},
+    {"name": "metal1", "layer": "34/0", "label_layer": "34/10"},
+    {"name": "metal2", "layer": "36/0"},
+    {"name": "metal3", "layer": "42/0"},
+    {"name": "metal4", "layer": "46/0"},
+    {"name": "metal5", "layer": "81/0", "label_layer": "81/10"}
+  ],
+  "vias": [
+    {"name": "contact", "layer": "33/0", "between": ["poly", "metal1"]},
+    {"name": "via1", "layer": "35/0", "between": ["metal1", "metal2"]},
+    {"name": "via2", "layer": "38/0", "between": ["metal2", "metal3"]},
+    {"name": "via3", "layer": "40/0", "between": ["metal3", "metal4"]},
+    {"name": "via4", "layer": "41/0", "between": ["metal4", "metal5"]}
+  ],
+  "nets": [
+    {"name": "vdd", "kind": "supply", "islands": 1},
+    {"name": "vss", "kind": "supply", "islands": 1},
+    {"name": "vout", "kind": "supply", "islands": 1},
+    {"name": "xcore_vr", "kind": "supply", "islands": 1},
+    {"name": "cfa", "kind": "signal"}, {"name": "cfb", "kind": "signal"},
+    {"name": "cfa_clk", "kind": "signal"}, {"name": "cfb_clk", "kind": "signal"}
+  ],
+  "ties": [
+    {"name": "substrate", "well_layer": null, "well_complement_of": "21/0",
+     "tap_layer": "22/0", "tap_requires": ["31/0", "33/0"], "connect_to": "metal1", "net": "vss"},
+    {"name": "bandgap_base", "well_layer": "21/0", "well_requires": ["118/5"],
+     "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vss"},
+    {"name": "pump_wells", "well_layer": "21/0", "well_requires_cells": ["PFET_06V0_W80_L0P7"],
+     "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vout"},
+    {"name": "vdd_wells", "well_layer": "21/0", "well_excludes": ["118/5"],
+     "_comment": "Bounds of the driver regulator and reference wells in top coordinates (um). Shared PMOS PCells also occur on xcore_vr. run_erc checks each classified island against its SPICE instance.",
+     "well_requires_boxes": [[16.35, 12.91, 180.08, 99.44], [73.53, 325.92, 506.29, 397.35]],
+     "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vdd"},
+    {"name": "driver_wells", "well_layer": "21/0", "well_excludes": ["118/5"],
+     "well_excludes_cells": ["PFET_06V0_W80_L0P7"],
+     "well_excludes_boxes": [[16.35, 12.91, 180.08, 99.44], [73.53, 325.92, 506.29, 397.35]],
+     "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "xcore_vr"}
+  ]
+}

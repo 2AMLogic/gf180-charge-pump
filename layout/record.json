@@ -6750,7 +6750,7 @@
     },
     "layout_toolchain": {
       "path": "layout/toolchain.json",
-      "sha256": "3439722053bb9d655fc5eef2df69a4e0ec0c93a89b8ba65b0950b8c2a8fea95b"
+      "sha256": "d259550f60569807a65231535cce26462cf79463f64e09e5bb75b0e4f4c10a81"
     },
     "harness_toolchain": {
       "path": "sim/harness/toolchain.py",

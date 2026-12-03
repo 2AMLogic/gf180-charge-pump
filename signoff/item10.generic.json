@@ -45,7 +45,7 @@
         "role": "hygiene",
         "path": "signoff/check.sh",
         "passed": true,
-        "content_hash": "sha256:80f569d5481046125a972e486ec9462da52b22ee6ac59a1f95859d7c47a6232e"
+        "content_hash": "sha256:6b00233e77ca27c93aed45a31445a6c7215dc353ff90f2971957f4eb514af51f"
       },
       {
         "check": "present",

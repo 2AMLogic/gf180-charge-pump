@@ -233,3 +233,71 @@ After a design change, regenerate the netlist first
 --cells`), then re-attest items 2 and 4 and update the manifest as described in
 [signoff/README.md](../signoff/README.md), and commit the stream, the record,
 the reports and the envelope together.
+
+## Supply continuity and well ties (T1 item 11)
+
+Run `python3 layout/erc/run_erc.py --check` from the repository root with the
+layout pins installed. It reruns the intact ERC and a physical VDD-pad open,
+compares both with the committed evidence, and checks the source body domains
+and full-block LVS pairs. Omit `--check` to regenerate the two reports. After
+a stream change, update the manifest's item 11 hashes along with item 4 and
+regenerate the grade. `bash signoff/check.sh` replays the evidence and
+requires item 11 to grade `met`.
+
+On the #117 stream (`9cbe922e1d725e36156ef915580f1f76b623196950a1a5ca046951e2c1471486`),
+VDD, VSS, VOUT and the regulated internal rail XCORE_VR each have one island.
+The ERC is clean. The item 4 LVS on those bytes pairs each rail to the
+same-named source net, including XCORE_VR as an internal net. Its subcircuit
+reference carries its own supply pins and bulk terminals. The ordinary
+compare checks them and reports verified bodies. The separate Verilog-only
+`power_connectivity` check is inapplicable. [ERC report](erc/report.json) ·
+[Full-block LVS](lvs/report.json) · [Signoff grade](../signoff/block-manifest.signoff.json)
+
+| Drawn body domain | Source terminal and intended net | Measured coverage |
+|---|---|---|
+| Native p substrate | All NMOS bulks (including XCORE.XN1/XN2), resistor substrate terminals and PNP collectors reach VSS | One substrate region, checked for contacted P+ COMP outside Nwell |
+| Reference and driver-regulator PMOS Nwells | Fourth MOS terminal reaches VDD, including the clock regulator pass transistor | 48 Nwell islands |
+| Oscillator, PGOOD and shunt-amplifier PMOS Nwells | Fourth MOS terminal reaches XCORE_VR | 81 Nwell islands |
+| Pump PMOS Nwells | XCORE.XP1 and XCORE.XP2 have both source and bulk on VOUT | 20 Nwell islands |
+| Bandgap vertical PNP Nwells | The ten PNP base terminals reach VSS | 10 Nwell islands selected by LVS_BJT (118/5) |
+
+The runner flattens `design/charge_pump.spice` with the LVS netlist reader and
+compares the placed devices' well islands and intended bulk nets with ERC's
+per-island results. CFA and CFB are the boosted MIM plates and cross-coupled
+pump drain/gate nodes. CFA_CLK and CFB_CLK are their clock plates. All four
+are signal nets with a one-island expectation. Switching or floating during
+a clock phase concerns circuit operation. ERC checks their drawn conductors.
+
+The pinned gf180mcuD layer map (`libs.tech/klayout/tech/gf180mcu.lyp`) and
+the PDK's `tech/lvs/rule_decks/{layers_definitions,mos_derivations,bjt_derivations}.lvs`
+define the process geometry. The corresponding tool deck identifies Nwell on
+21/0, N+ COMP inside Nwell as a well tap and P+ COMP outside Nwell as a
+substrate tap. Each ERC tap also requires a drawn 33/0 contact reaching
+Metal1. The generator selects `deepnwell=False` for these MOS devices. The
+checker verifies that DNwell (12/0) and LVPwell (204/0) are absent. The
+substrate region is asserted as the complement of drawn Nwell within the top
+cell. Two placement windows distinguish VDD from VR where the same PMOS
+PCell is used on both rails. Taps use drawn geometry throughout. [Pinned
+gf180mcu extraction deck](https://github.com/2AMLogic/klayout-tools/blob/046ba74652fc096bd97071fc3237f7159dd40183/src/klayout_tools/decks/gf180mcu.py)
+· [Supply spec and well selectors](erc/supply-spec.json)
+
+The spec spans Poly2, Contact, Metal1–Metal5 and Via1–Via4. Labels on 34/10
+and 81/10 name the islands. The deck excludes resistor bodies and capacitor
+vias from conducting paths. On this stream ERC reports zero undeclared
+drawn routing layers and zero skipped connectivity checks. The findings-only
+run skips antenna ratios. The tie check measures whether each well has a tap
+on its intended rail. Tap distance and guard-ring continuity have separate
+evidence under #115 and require a replay against its delivered stream.
+
+The control removes the single Via4 under the labelled VDD Metal5 pad on a
+scratch stream. VDD changes from one island to two, and the only finding is
+`erc.unconnected_net` on VDD. The spec, source and other island counts stay
+fixed. The receipt identifies the cut in DBU and binds both stream hashes.
+[Physical-open control](erc/vdd-open.json)
+
+For comparison, running the same spec and deck on the pre-#117 stream at
+`92a39c5` (`ea256bdf3599833ff55c191f84eae201ff90cc1d41809dc51dce72508f7dabe8`)
+measured two VDD islands, three VSS, three VOUT, one VR and two on each
+flying or clock plate. This reproduces the VDD and VSS fragmentation in the
+then-mismatching full-block LVS. ERC groups labelled conductor islands.
+Device-aware LVS also compares source terminals, devices and named pins.

@@ -46,7 +46,7 @@ BEFORE_FIX = LAYOUT / "reports/drc-54-stream-before-fix.json"
 NETLIST = DESIGN / "charge_pump.spice"
 REQUIREMENTS = ROOT / "signoff/requirements.txt"
 INTERFACE = ["vdd", "vss", "en", "vout", "pgood"]
-COMMANDS = ("drc", "pdk", "signoff", "deck", "extract", "lvs")
+COMMANDS = ("drc", "pdk", "signoff", "deck", "extract", "lvs", "erc")
 COMMIT = "046ba74652fc096bd97071fc3237f7159dd40183"
 OTHER_COMMIT = "f" * 40
 PDK_STAMP = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
@@ -401,7 +401,7 @@ class Record(unittest.TestCase):
 
 IDENTITY = {"git_commit": COMMIT, "is_release": True, "dirty": False}
 HELP = ("usage: klt [-h]\n\n  drc      run DRC\n  pdk      find the PDK\n  signoff  grade evidence\n  deck     identify decks\n"
-        "  extract  extract a netlist\n  lvs      compare netlists\n")
+        "  extract  extract a netlist\n  lvs      compare netlists\n  erc      check supplies and wells\n")
 
 
 class ToolchainPin(unittest.TestCase):
@@ -440,7 +440,8 @@ class ToolchainPin(unittest.TestCase):
     def test_missing_subcommand_is_drift(self):
         drifts = self.drifts(help_text="usage: klt\n  drc      run DRC\n  pdk      find the PDK\n")
         self.assertEqual([(d.tool, d.pinned, d.found) for d in drifts],
-                         [("klt", "signoff", "absent"), ("klt", "deck", "absent"), ("klt", "extract", "absent"), ("klt", "lvs", "absent")])
+                         [("klt", "signoff", "absent"), ("klt", "deck", "absent"), ("klt", "extract", "absent"), ("klt", "lvs", "absent"),
+                          ("klt", "erc", "absent")])
         self.assertEqual([d.pinned for d in self.drifts(help_text="usage: klt\n")], list(COMMANDS))
 
     def test_unpinned_build_identity_is_drift(self):
