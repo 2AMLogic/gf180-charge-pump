@@ -33,7 +33,7 @@ At **250 µA** the output stays inside the proposed 8.0–9.0 V band at all five
 
 The worst forward junction at every corner is the drain-body junction of `xdut.xm254`, an `nfet_06v0`. The eight reverse or terminal exceedances reach 6.05415 V at `high_cold` and 6.00882 V at `high_hot` against the 6.0 V limit. The reference layout shows the same class of exceedance, up to 0.98541 V forward and 6.12108 V. Compacting the layout does not resolve the stress gap tracked in #147.
 
-After a charged output is disabled, all five corners fall to 0.1 V within 31.13 µs and stay below it over the final 50 µs of the run. With EN low and 10 V applied externally at the nominal corner, the pump sinks **42.42 mA** against the antifuse fallback budget of 50 µA.
+After a charged output is disabled, all five corners fall to 0.1 V within 31.13 µs and stay below it over the final 50 µs of the run. With EN low and 10 V applied externally at the nominal corner, the pump sinks **42.42 mA** against the antifuse fallback budget of 50 µA. The external-supply log does not print the simulator version; the binary used reports ngspice 47. Device stress during shutdown and external drive remains unmeasured.
 
 [Raw logs and measurements](results) · [Decks and replay](simulate.py) · [Reference results](../../probes/routed-corners/results)
 
