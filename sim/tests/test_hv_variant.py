@@ -282,9 +282,20 @@ class Record(unittest.TestCase):
                 committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256")}
                 self.assertEqual(replayed, committed)
 
+    def test_hv2_whole_hold_at_every_sentinel(self):
+        for row in record()["records"]:
+            if row["variant"] == "load" and row["load_a"] == compare.SIZING_LOAD_A:
+                with self.subTest(sentinel=row["sentinel"]):
+                    self.assertGreaterEqual(row["measurements"]["hold_min"], compare.BAND[0])
+                    self.assertLessEqual(row["measurements"]["hold_max"], compare.BAND[1])
+
     def test_summary_conclusions(self):
         summary = record()["summary"]
-        self.assertEqual(summary["sizing_band_pass_sentinels"], len(compare.SENTINELS))
+        holds = [r["measurements"] for r in record()["records"]
+                 if r["variant"] == "load" and r["load_a"] == compare.SIZING_LOAD_A]
+        within_band = sum(m["hold_min"] >= compare.BAND[0] and m["hold_max"] <= compare.BAND[1] for m in holds)
+        self.assertEqual(len(holds), len(compare.SENTINELS))
+        self.assertEqual(summary["sizing_band_pass_sentinels"], within_band)
         self.assertGreaterEqual(summary["loaded_min_v"], compare.BAND[0])
         self.assertLessEqual(summary["loaded_max_v"], compare.BAND[1])
         self.assertLessEqual(summary["zero_load_max_v"], compare.BAND[1])
@@ -308,7 +319,7 @@ class Record(unittest.TestCase):
             self.assertEqual(line, sorted(line, reverse=True), sentinel)
             self.assertGreaterEqual(line[1], compare.BAND[0], sentinel)
             self.assertLess(line[3], compare.BAND[0], sentinel)  # a 1 mA program current needs more bank
-            self.assertGreater(summary["output_impedance_kohm"][sentinel], 0.5)
+            self.assertAlmostEqual(summary["output_impedance_kohm"][sentinel], (line[0] - line[3]) / 0.9, places=3)
             self.assertLess(summary["output_impedance_kohm"][sentinel], 2.0)
         self.assertLess(summary["pgood_dc"]["fall_v"][0], compare.BAND[0])
         self.assertGreater(summary["pgood_dc"]["fall_v"][0], compare.BAND[0] - 1.0)

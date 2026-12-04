@@ -657,7 +657,8 @@ def render(destination, only=None, timeline=None):
         if only and unit not in only:
             continue
         deck, *_ = build_deck(sentinel, variant, amps, timeline)
-        decks.append({"id": unit, "text": deck, "inputs": [f"decks/{DESIGN_NETLIST.name}"],
+        # klt stages the local .include closure beside the deck on each worker.
+        decks.append({"id": unit, "text": deck, "inputs": [],
                       "outputs": [], "timeout_s": 3000})
     return render_deck_request(destination, decks, model_sha={**MODEL_SHA, **HV_MODEL_SHA},
                                timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
@@ -693,26 +694,43 @@ def run_unit(unit_id, timeline=None):
     return record_from_log(unit_id, log, timeline), log
 
 
-def collect(run_dir=None):
+def collect(run_dir=None, retry_dir=None):
     prior = json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys) if RECORD.exists() else None
     prior_rows = {row["id"]: row for row in prior["records"]} if prior else {}
     fresh = {}
     LOGS.mkdir(parents=True, exist_ok=True)
-    report = {}
     expected = [uid for uid, *_ in unit_ids()]
-    if run_dir is not None:
-        base = Path(run_dir)
+    reports = []
+    by_id = {}
+    for directory in (run_dir, retry_dir):
+        if directory is None:
+            continue
+        base = Path(directory)
         report = load_deck_report(base)
-    received = {unit["id"] for unit in report.get("units", [])}
-    # A deck includes the pump by filename. Matching deck text alone cannot
-    # establish that an old log simulated the same divider.
-    if set(expected) - received and (
+        if report.get("backend") != "batch":
+            raise SystemExit(f"{base}: expected a fleet run")
+        reports.append(report)
+        for unit in report["units"]:
+            uid = unit["id"]
+            if uid not in expected:
+                raise SystemExit(f"{base}: unexpected unit {uid}")
+            if uid not in by_id or by_id[uid][1]["status"] != "pass":
+                by_id[uid] = base, unit
+    if set(expected) - set(by_id) and (
         prior is None or prior["inputs"]["design_netlist_sha256"] != digest(DESIGN_NETLIST)
     ):
         raise SystemExit("collect requires a complete fleet run for the current netlist")
-    if run_dir is not None:
-        for unit in report["units"]:
-            fresh[unit["id"]] = (archive_unit_log(base, unit, LOGS), unit.get("engine_version"))
+    for uid, (base, unit) in by_id.items():
+        if unit["status"] != "pass":
+            raise SystemExit(f"{uid}: fleet status {unit['status']}; rerun this unit")
+        deck = base / uid / f"{uid}.cir"
+        text, *_ = build_deck(*parse_unit(uid))
+        if deck.read_text() != text or unit["deck_sha256"] != hashlib.sha256(text.encode()).hexdigest():
+            raise SystemExit(f"{uid}: the staged deck differs from the current renderer")
+        if f'.include "{DESIGN_NETLIST.name}"' in text and digest(deck.with_name(DESIGN_NETLIST.name)) != digest(DESIGN_NETLIST):
+            raise SystemExit(f"{uid}: the fleet simulated a different pump netlist")
+    for uid, (base, unit) in by_id.items():
+        fresh[uid] = (archive_unit_log(base, unit, LOGS), unit["engine_version"])
     records = []
     for uid in expected:
         if uid in fresh:
@@ -728,8 +746,10 @@ def collect(run_dir=None):
     if run_dir is None and prior is None:
         raise SystemExit("collect without a run directory requires an existing record")
     partial = prior is not None and set(fresh) != set(expected)
-    environment = fleet_environment(report, {**MODEL_SHA, **HV_MODEL_SHA}, pdk_revision=PDK_REV,
-                                    prior=prior["environment"] if partial else None)
+    environment = prior["environment"] if partial else None
+    for report in reports:
+        environment = fleet_environment(report, {**MODEL_SHA, **HV_MODEL_SHA}, pdk_revision=PDK_REV,
+                                        prior=environment)
     document = {
         "schema_version": 1,
         "description": "High-voltage charge-pump variant (issue #147) at the sentinel corners on the pinned GF180D models",
@@ -773,12 +793,13 @@ def main(argv=None):
                         help="render: output directory; collect: the klt sim run directory")
     parser.add_argument("--unit", action="append", help="render/probe only these unit ids")
     parser.add_argument("--short", action="store_true", help="probe: use the short timeline")
+    parser.add_argument("--retry-run", type=Path, help="collect passed units repeated after a fleet interruption")
     args = parser.parse_args(argv)
     if args.command == "render":
         request = render(args.path, args.unit)
         print(f"{len(request['decks'])} decks in {Path(args.path) / 'decks'}")
     elif args.command == "collect":
-        document = collect(args.path)
+        document = collect(args.path, args.retry_run)
         print(f"{len(document['records'])} records -> {RECORD}")
     elif args.command == "figures":
         print("\n".join(key_figures(json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys))))
