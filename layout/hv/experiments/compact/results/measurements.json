@@ -147,7 +147,7 @@
         "bound_v": 0.3
       },
       "deck_sha256": "8663b0e1cc25eb2ddbd0edfacae66b817a13b1adbc1a4a2d7866e4fd8276ffa2",
-      "log_sha256": "8fbbf065b46173600c2678f78151240791e7e3a0bc14f1e5dd94fb1e4698a792"
+      "log_sha256": "13472ff916ca3bb9607f5da4acdd701dbbc499ada3e43b22ca27041ee050da41"
     },
     "load-nominal": {
       "measurements": {
@@ -286,7 +286,7 @@
   },
   "external": {
     "deck_sha256": "95967da43df73ffad6a941e9b9ed6652e78389b529e282fea88ae8fc2a6fa564",
-    "log_sha256": "36b780bc8d7cd8c29b95ff274a5fa09419a15628b122069f8bb91cd34630eff6",
+    "log_sha256": "9fc144df04bb5280003523c240bda9e29d008bdf4f2e072548501e8e7a5351bd",
     "measurements": {
       "i_backfeed_10v_ss": 0.0424242,
       "i_backfeed_10v_pk": 0.0432574,

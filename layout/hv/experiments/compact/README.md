@@ -15,13 +15,13 @@ The placement search evaluates 6,000 seeded row arrangements with the routed sub
 
 Foundry and project LVS match 448 devices, 56 nets and five pins. Removing the VOUT via fails both comparisons. All eight 10 V NFET fingers and 64 PFET fingers retain 37.60 µm² drain area and 41.88 µm drain perimeter. Project DRC reports zero violations. The published wafer.space precheck 1.8.2 Linux image and a macOS replay with KLayout 0.30.13 both find three DF.13_MV and three MDN.17 markers. Applying the two rule files from foundry PR #55 clears all six. Linux and macOS also agree on the terminal connections and device parameters for all 448 extracted cards. Full-die precheck, output with physical wire resistance and reliability qualification remain open. [Published Linux run](https://github.com/2AMLogic/gf180-charge-pump/actions/runs/47325224294) · [Verification record](verification.json) · [Foundry rule change](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55)
 
-The electrical model uses all 448 foundry device cards and 377 distinct capacitors between the mapped GDS nets. The extraction totals are 14.929 pF to substrate and 1.535 pF between nets. The simulation input carries 13.007 pF to `vss` and 0.791 pF between nets, because `vss` is shorted to the substrate and the capacitance between them is dropped. The simulations below treat the wires as ideal conductors, so output with physical wire resistance remains unverified. [Capacitance simulation input](capacitance.spice.gz) · [Extracted SPEF](wires.spef.gz)
+The electrical model uses all 448 foundry device cards and 377 distinct capacitors between the mapped GDS nets. The extraction totals are 14.929 pF to substrate and 1.535 pF between nets. The simulation input ties the substrate to `vss`. That drops the 2.666 pF between `vss` and the substrate and turns 0.744 pF of coupling to `vss` into capacitance to ground, so the input carries 13.007 pF to `vss` and 0.791 pF between other nets. The simulations below treat the wires as ideal conductors, so output with physical wire resistance remains unverified. [Capacitance simulation input](capacitance.spice.gz) · [Extracted SPEF](wires.spef.gz)
 
 ## Electrical results
 
-**The compact layout exceeds device ratings at every corner, so these are failing results.** They use the same benches, limits and five sentinel corners as the reference layout, with 448 foundry-extracted devices, routed capacitance at the nominal corner and ideal conductors, on ngspice 47.
+**The compact layout exceeds device ratings at every corner, so these are failing results.** They use the same benches, limits and five sentinel corners as the reference layout, with 448 foundry-extracted devices, routed capacitance at the nominal corner and ideal conductors, on ngspice 47 with no compatibility mode. Nine load and shutdown runs come from the batch fleet. The `low_line` load run and the external-supply run were made locally with `ngspice -n -b`. [Backend per case](results/measurements.json)
 
-At **250 µA** the output stays inside the proposed 8.0–9.0 V band at all five corners over the 10–20 µs hold, spanning **8.02063–8.51572 V**. The reference layout spans 7.99816–8.51127 V on the same bench and misses the floor at low line.
+At **250 µA** the output stays inside the proposed 8.0–9.0 V band at all five corners over the 10–20 µs hold, spanning **8.02063–8.51572 V**. The reference layout spans 7.99816–8.51127 V on the same bench and misses the floor at low line. Two limits apply to the band statement. At `low_line` the 8.02063 V minimum falls in the last 2 µs of the hold, so these runs do not show that the output has stopped falling at 20 µs. The band covers the hold only: including startup, the nominal run peaks at 8.97839 V.
 
 | Corner | 250 µA hold (V) | Settled, 18–20 µs (V) | Forward-junction exceedances | Worst forward junction (V, limit 0.30) | Reverse or terminal exceedances | Discharge to 0.1 V (µs) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -61,7 +61,7 @@ For electrical replay, run foundry LVS against the generated `foundry-reference.
 python "$study/capacitance.py" "$work"
 ```
 
-Replay the measurements from the archived raw logs, or run one case with ngspice 47. The standalone deck uses the checked-in capacitance model in its working directory. Valid case names include `load-nominal`, `shutdown-low_line` and `external`.
+Replay the measurements from the archived raw logs, or run one case with ngspice 47. The standalone deck uses the checked-in capacitance model in its working directory. Valid case names include `load-nominal`, `shutdown-low_line` and `external`. `simulate.py archive` rebuilds `results/` from completed fleet units and local runs, and refuses any run that does not bind the deck, the model and ngspice 47.
 
 ```sh
 python "$study/simulate.py" check

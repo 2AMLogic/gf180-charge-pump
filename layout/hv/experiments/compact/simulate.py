@@ -46,9 +46,85 @@ def external_result(log):
     }
 
 
+NO_COMPATIBILITY = b"No compatibility mode selected!"
+
+
+def batch_log(run, uid, spec, model_sha):
+    """Return the log of one passed fleet unit after binding it to the deck and model."""
+    record = json.loads((run / uid / "unit.json").read_text())
+    key, result = record["key"], record["result"]
+    if (result["id"] != uid or result["status"] != "pass" or result["exit_code"] != 0
+            or key["engine"] != "ngspice"
+            or str(key["engine_version"]) != "47" or str(result["engine_version"]) != "47"
+            or key["deck_sha256"] != sha256(spec).hexdigest()
+            or result["deck_sha256"] != key["deck_sha256"]
+            or key["includes"] != {"charge_pump_hv.spice": model_sha}
+            or (run / uid / key["deck"]).read_bytes() != spec):
+        raise ValueError(f"{uid}: fleet unit does not bind this deck, model and ngspice 47")
+    return (run / uid / "stdout.bin").read_bytes() + (run / uid / "stderr.bin").read_bytes()
+
+
+def local_log(directory, uid, spec):
+    """Return the log of one run made here with `ngspice -n -b bench.cir`."""
+    if (directory / "bench.cir").read_bytes() != spec:
+        raise ValueError(f"{uid}: local deck differs")
+    if "ngspice-47" not in (directory / "version.txt").read_text():
+        raise ValueError(f"{uid}: local simulator is not ngspice 47")
+    return (directory / "stdout.bin").read_bytes() + (directory / "stderr.bin").read_bytes()
+
+
+def archive(batch_runs, local_runs):
+    """Write results/ from completed fleet units and local runs of the same decks."""
+    inputs = input_hashes()
+    model = gzip.decompress(bench.NETLIST.read_bytes())
+    models = {**bench.compare.MODEL_SHA, **bench.compare.HV_MODEL_SHA}
+    bench.compare.verify_pdk(models)
+    logs, backends = {}, {}
+    for uid in sorted(bench.CASES | {"external"}):
+        spec = deck(uid).encode()
+        if uid in local_runs:
+            directory = local_runs[uid]
+            if (directory / "charge_pump_hv.spice").read_bytes() != model:
+                raise ValueError(f"{uid}: simulated model differs")
+            logs[uid], backends[uid] = local_log(directory, uid, spec), "local"
+            continue
+        owners = [run for run in batch_runs if (run / uid / "unit.json").exists()]
+        if len(owners) != 1:
+            raise ValueError(f"{uid}: expected exactly one completed run")
+        logs[uid] = batch_log(owners[0], uid, spec, inputs["device_and_capacitance_netlist_sha256"])
+        if (owners[0] / uid / "charge_pump_hv.spice").read_bytes() != model:
+            raise ValueError(f"{uid}: simulated model differs")
+        backends[uid] = "batch"
+    results = {}
+    for uid, raw in logs.items():
+        if uid == "external":
+            continue
+        mode, corner = uid.split("-", 1)
+        results[uid] = {**bench.read_case(corner, mode, raw.decode()),
+                        "deck_sha256": sha256(deck(uid).encode()).hexdigest(),
+                        "log_sha256": sha256(raw).hexdigest()}
+    document = {**inputs, "wire_resistance": "ideal", "wire_capacitance_corner": "nominal",
+                "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": models,
+                "backend_by_case": backends, "results": results,
+                "external": external_result(logs["external"])}
+    RESULTS.mkdir()
+    for uid, raw in logs.items():
+        (RESULTS / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
+    (RESULTS / "measurements.json").write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
+    check()
+
+
 def check():
     bench.check(RESULTS, expected_inputs=input_hashes())
     recorded = json.loads((RESULTS / "measurements.json").read_text())
+    if set(recorded["backend_by_case"]) != bench.CASES | {"external"}:
+        raise ValueError("Recorded backends do not cover every case")
+    for uid in recorded["backend_by_case"]:
+        raw = gzip.decompress((RESULTS / f"{uid}.log.gz").read_bytes())
+        if NO_COMPATIBILITY not in raw:
+            raise ValueError(f"{uid}: run used an ngspice compatibility mode")
+        if uid != "external" and b"ngspice-47 done" not in raw:
+            raise ValueError(f"{uid}: log is not a completed ngspice 47 run")
     log = gzip.decompress((RESULTS / "external.log.gz").read_bytes())
     if external_result(log) != recorded["external"]:
         raise ValueError("External VPP deck, log or measurements differ")
@@ -61,8 +137,16 @@ if __name__ == "__main__":
     maker = commands.add_parser("deck")
     maker.add_argument("case", choices=sorted(bench.CASES | {"external"}))
     commands.add_parser("check")
+    archiver = commands.add_parser("archive")
+    archiver.add_argument("--batch", type=Path, action="append", default=[],
+                          help="fleet run directory holding one subdirectory per unit")
+    archiver.add_argument("--local", action="append", default=[], metavar="CASE=DIR",
+                          help="directory of a local `ngspice -n -b bench.cir` run")
     args = parser.parse_args()
     if args.command == "deck":
         print(deck(args.case), end="")
+    elif args.command == "archive":
+        archive(args.batch, {case: Path(directory) for case, directory in
+                             (item.split("=", 1) for item in args.local)})
     else:
         check()
