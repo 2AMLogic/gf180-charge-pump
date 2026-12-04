@@ -35,6 +35,14 @@ def unit_log(point, step_ns, slug):
         return log.read()
 
 
+def archived_recovery(row):
+    """Translate the original recovery-window flags for comparison with current grades."""
+    updated = row.copy()
+    for label in ("recovery_a", "recovery_b"):
+        updated[label] = dict(row[label], recovery_window_pass=row[label]["s4"], s4=None)
+    return updated
+
+
 class Standby(unittest.TestCase):
     def test_spec_and_readme_quote_the_record(self):
         """The headline figures of spec/0002 and the README section are the record's, at three significant digits."""
@@ -161,7 +169,7 @@ class Standby(unittest.TestCase):
         for key in PROVENANCE:
             self.assertIn(key, nominal)
             del nominal[key]
-        self.assertEqual(nominal, replay)
+        self.assertEqual(archived_recovery(nominal), replay)
         text, *_ = b["deck"](point, b["MODELS"], variant="base")
         order = ["end_time", *[line.split()[2] for line in text.splitlines() if line.startswith("meas tran")]]
         self.assertEqual(list(nominal["measurements"]), order)
@@ -202,8 +210,10 @@ class Standby(unittest.TestCase):
                                {"instance": "xpand1.xm", "model": "pfet_06v0", "metric": "db_forward", "value_v": 0.4, "bound_v": 0.3}]}
         verdict = b["verdict"](row)
         self.assertEqual(verdict["recovery_a"]["in_band_from_probe_us"], [5.0, 10.0])
-        self.assertTrue(verdict["recovery_a"]["s4"])
-        self.assertFalse(verdict["recovery_b"]["s4"])
+        self.assertTrue(verdict["recovery_a"]["recovery_window_pass"])
+        self.assertIsNone(verdict["recovery_a"]["s4"])
+        self.assertFalse(verdict["recovery_b"]["recovery_window_pass"])
+        self.assertIsNone(verdict["recovery_b"]["s4"])
         self.assertTrue(verdict["s8"])
         self.assertEqual([e["instance"] for e in verdict["s6_listed_exceedances"]], ["xn1.xm", "xsh.xerr.xp2.xt"])
         self.assertEqual([e["instance"] for e in verdict["s6_unlisted_exceedances"]], ["xpand1.xm"])
@@ -260,7 +270,7 @@ class GatedRailExcursions(unittest.TestCase):
             row = dict(next(r for r in rows if r["point"] == point.key()))
             for key in PROVENANCE:
                 del row[key]
-            self.assertEqual(row, replay)
+            self.assertEqual(archived_recovery(row), replay)
             for edge in ("all", "up_a", "disable", "up_b"):
                 for name in EXCURSIONS:
                     for op in ("min", "max"):
@@ -269,6 +279,14 @@ class GatedRailExcursions(unittest.TestCase):
                 got = report["summary"]["gated_rail_excursions"][name]
                 self.assertEqual(got["all_min_v"]["value"], min(r["measurements"][f"all_{name}_min_v"] for r in rows))
                 self.assertEqual(got["all_max_v"]["value"], max(r["measurements"][f"all_{name}_max_v"] for r in rows))
+
+    def test_regraded_standby_archives_separate_recovery_from_s4_qualification(self):
+        b = bench()
+        for variant, report in (("base", self.base), ("measured", self.measured), ("clamped", self.clamped)):
+            summary = b["summary"](report["records"], variant)
+            for edge in ("recovery_a", "recovery_b"):
+                self.assertEqual(summary[edge + "_window_pass"], report["summary"][edge + "_s4_pass"])
+                self.assertEqual(summary[edge + "_s4_pass"], 0)
 
     def test_no_regression_against_s4_s8_and_the_2ua_standby(self):
         for report in (self.measured, self.clamped):

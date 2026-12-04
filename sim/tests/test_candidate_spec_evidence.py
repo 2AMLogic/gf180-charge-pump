@@ -77,6 +77,12 @@ class CandidateSpecTest(unittest.TestCase):
             return {r["point"] for r in grid if r["mos_v"]["03v3"][field][0] > limit}
         self.assertEqual(exceeding("ds"), exceeding("db"))
         self.assertEqual(len(exceeding("ds")), 45)
+        resolution = 1e-6 + 1e-3 * limit
+        coarse_db = [r for r in grid if r["mos_v"]["03v3"]["db"][0] - limit > resolution]
+        self.assertEqual({r["point"] for r in coarse_db}, {
+            f"sf/{mim}/typical/typical/125C/3.63V" for mim in ("typical", "ss", "ff")
+        })
+        self.assertFalse(any(r["mos_v"]["03v3"]["ds"][0] - limit > resolution for r in grid))
         self.assertTrue(all(not exceeding(field) for field in ("gs", "gd", "gb", "sb")))
         self.assertTrue(
             all(
@@ -189,7 +195,7 @@ class CandidateSpecTest(unittest.TestCase):
         dwell = [r["derived"]["preload_in_band_us"] for r in shunt]
         self.assertIn(f"{min(dwell):.6f}–{max(dwell):.6f} µs", spec)
         for r in shunt:
-            self.assertFalse(r["derived"]["checks"]["s4_entry_and_hold"])
+            self.assertIsNone(r["derived"]["checks"]["s4_entry_and_hold"])
             self.assertAlmostEqual(r["derived"]["flat_top_us"], 9.999)
             self.assertIn(f"{r['derived']['flat_top_us']:.3f} µs flat top", spec)
         self.assertTrue(all(r["derived"]["s6_pass"] is False for r in shunt))

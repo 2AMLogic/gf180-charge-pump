@@ -190,6 +190,7 @@ half-supply crossing on the selected design. The archived bounds establish
 9.712555–9.806390 µs of continuous dwell from that event to the load ramp.
 A touch at the floor can also trigger a rising event. All five pilots apply
 load less than 10 µs after the EN midpoint, too early to demonstrate S4.
+The logs also lack VOUT immediately before EN. All five S4 grades are unknown.
 `dickson2` enters at 0.171–0.893 µs where it reaches the band
 (`nominal`, `high_cold`, `high_hot`); `dickson1` never does.
 

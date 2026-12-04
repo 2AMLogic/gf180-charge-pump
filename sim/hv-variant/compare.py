@@ -450,8 +450,10 @@ def derive(record):
     out["fclk_mhz"] = 20 / m["twenty_clka"] / 1e6 if m.get("twenty_clka") else None
     out["pgood_threshold_v"] = m["vout_at_pgood"]
     out["checks"] = {
-        "s4_entry_and_hold": bool(entry is not None and entry - m["t_en_half"] <= STARTUP_MAX_S
-                                  and m["idle_min"] >= BAND[0] and m["idle_max"] <= BAND[1]),
+        # HV4 uses the 8–9 V band. These probes establish timing and idle
+        # extrema. Reservoir discharge before EN requires separate evidence.
+        "hv4_entry_and_idle_band": bool(entry is not None and 0 <= entry - m["t_en_half"] <= STARTUP_MAX_S
+                                        and m["idle_min"] >= BAND[0] and m["idle_max"] <= BAND[1]),
         "loaded_band": bool(m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]),
         "clamp_ceiling": bool(m["all_max"] <= CEILING_V and m["all_max"] <= S6["10v0_asym_drain"]),
         "pgood_low_until_8v": bool((m["vout_at_pgood"] is None and m["pgood_high"] < 1.5)

@@ -68,6 +68,7 @@ PGOOD_RISE_V = (4.700, 4.740)
 PGOOD_FALL_V = (4.520, 4.560)
 PGOOD_MIN_SEPARATION_V = 0.140
 RIPPLE_MAX_V = 0.100
+DISCHARGED_MAX_V = 1e-3  # Residual magnitude at the end of the EN-low interval.
 STARTUP_MAX_S = 10e-6
 ZERO_LOAD_HOLD_MIN_S = 10e-6
 LOAD_EDGE_S = 1e-9
@@ -253,7 +254,7 @@ def build_pgood_deck(point, *, measure_poly=True, measure_wells=True):
 
 
 def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True,
-               measure_load_edges=True, measure_wake_hold=True):
+               measure_load_edges=True, measure_wake_hold=True, measure_discharge=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
@@ -326,11 +327,19 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
         # S4 needs continuous coverage from the latest permissible entry to load.
         en_half = sum(timeline["en_edge_s"]) / 2
         latest_entry = min(en_half + STARTUP_MAX_S, load_on - ZERO_LOAD_HOLD_MIN_S)
+        if measure_discharge:
+            meas("wake_pre_en", f"FIND v(out) AT={on:.15g}")
         if measure_wake_hold and latest_entry >= en_half:
             window = f"v(out) from={latest_entry:.15g} to={load_on:.15g}"
-            meas("wake_at_en", f"FIND v(out) AT={en_half:.15g}")
+            if not measure_discharge:  # Original midpoint-only probe for hash-checked replay.
+                meas("wake_at_en", f"FIND v(out) AT={en_half:.15g}")
             meas("wake_min", "MIN " + window)
             meas("wake_max", "MAX " + window)
+            deadline = en_half + STARTUP_MAX_S
+            if measure_discharge and latest_entry < deadline < load_on:
+                after_deadline = f"v(out) from={deadline:.15g} to={load_on:.15g}"
+                meas("wake_deadline_min", "MIN " + after_deadline)
+                meas("wake_deadline_max", "MAX " + after_deadline)
         meas("t_pgood", f"WHEN v(pgood)={PGOOD_LOGIC_V:g} RISE=1", True)
         meas("vout_at_pgood", f"FIND v(out) WHEN v(pgood)={PGOOD_LOGIC_V:g} RISE=1", True)
         meas("idle_input_a", f"AVG i(vinput) from={(idle_lo + idle_hi) / 2:g} to={idle_hi:g}")
@@ -423,26 +432,30 @@ def wake_hold(m, timeline, dwell_start):
     """Grade time to sustained entry into the inclusive band on a discharged start."""
     load = timeline["load_on_s"]
     en = m["t_en_half"]
-    if load < en + ZERO_LOAD_HOLD_MIN_S:
-        return False
-    if m["end_time"] < load:
+    residual = m.get("wake_pre_en")
+    if residual is None or not abs(residual) <= DISCHARGED_MAX_V or m["end_time"] < load:
         return None
-    if m["all_max"] < BAND[0]:
+    deadline = en + STARTUP_MAX_S
+    if load >= deadline and m["all_max"] < BAND[0]:
         return False
+    if load < en + ZERO_LOAD_HOLD_MIN_S:
+        return None
+    start = min(deadline, load - ZERO_LOAD_HOLD_MIN_S)
     if "wake_min" in m:
-        if m["wake_min"] < BAND[0] or m["wake_max"] > BAND[1]:
+        if BAND[0] <= m["wake_min"] and m["wake_max"] <= BAND[1]:
+            return True
+        # An early load can cut short the observation of a timely recovery.
+        # Only a strict excursion at or after the deadline proves failure.
+        if start == deadline or ("wake_deadline_min" in m and
+                (m["wake_deadline_min"] < BAND[0] or m["wake_deadline_max"] > BAND[1])):
             return False
-        # With a below-floor start these extrema establish timely entry even
-        # when a plateau at 4.5 V makes the crossing probes ambiguous.
-        return True if m["wake_at_en"] <= BAND[0] else None
+        return None
 
-    # An archived idle window may contain the entire required hold, or show
-    # a strict excursion within it. Partial overlap alone proves neither.
-    start = min(en + STARTUP_MAX_S, load - ZERO_LOAD_HOLD_MIN_S)
+    # Archived extrema/crossings can bound the hold, given measured discharge.
     idle_start, idle_end = timeline["idle_window_s"]
     idle_ok = BAND[0] <= m["idle_min"] and m["idle_max"] <= BAND[1]
     first = m["t_rise_first"]
-    if start <= idle_start and idle_end <= load and not idle_ok:
+    if deadline <= idle_start and idle_end <= load and not idle_ok:
         return False
     if idle_start <= start and idle_end >= load and idle_ok and first is not None and first >= en:
         return True
@@ -667,11 +680,13 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
     if hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
         # Replay the original measurement layout only when the submitted hash proves it.
         legacy = ARCHIVED_TIMELINE if timeline == FULL_TIMELINE else timeline
-        for timeline, poly, wells, edges in ((timeline, True, True, True), (timeline, True, True, False),
-                                              (legacy, True, False, False), (legacy, False, False, False)):
+        for timeline, poly, wells, edges, wake in (
+                (timeline, True, True, True, True), (timeline, True, True, True, False),
+                (timeline, True, True, False, False), (legacy, True, False, False, False),
+                (legacy, False, False, False, False)):
             deck, pairs, required, optional = build_deck(candidate, point, variant, timeline, measure_poly=poly,
                                                          measure_wells=wells, measure_load_edges=edges,
-                                                         measure_wake_hold=False)
+                                                         measure_wake_hold=wake, measure_discharge=False)
             if hashlib.sha256(deck.encode()).hexdigest() == deck_sha256:
                 break
         else:
@@ -748,7 +763,7 @@ def collect(run_dir=None):
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-        "grading": "S4 requires sustained entry by the wake deadline and a full unloaded dwell. "
+        "grading": "S4 requires a measured discharged reservoir before EN, sustained entry by the wake deadline and a full unloaded dwell. "
                    "Archived floor crossings can include touches. preload_in_band_us is a proven minimum "
                    "from a recorded crossing, and a null S4 grade means insufficient evidence. "
                    "Checks PGOOD throughout in-band load. The first rising and falling trips "
@@ -766,7 +781,7 @@ def collect(run_dir=None):
                  "pgood_rising_range_v": list(PGOOD_RISE_V), "pgood_falling_range_v": list(PGOOD_FALL_V),
                  "pgood_min_separation_v": PGOOD_MIN_SEPARATION_V,
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
-                 "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6,
+                 "discharged_max_v": DISCHARGED_MAX_V, "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6,
                  "s6_refinement_margin_v": S6_REFINEMENT_MARGIN_V},
         "environment": environment,
         "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in timeline.items()},

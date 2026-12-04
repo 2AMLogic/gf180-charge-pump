@@ -138,7 +138,7 @@ class SentinelSimulation(unittest.TestCase):
         self.assertLessEqual(m["hold_max"], compare.BAND[1])
         self.assertGreaterEqual(m["idle_min"], compare.BAND[0])
         self.assertLessEqual(m["idle_max"], compare.BAND[1])
-        self.assertFalse(row["derived"]["checks"]["s4_entry_and_hold"])
+        self.assertIsNone(row["derived"]["checks"]["s4_entry_and_hold"])
         self.assertTrue(row["derived"]["checks"]["pgood_low_until_4v5"])
         self.assertGreaterEqual(m["vout_at_pgood"], compare.BAND[0])
         self.assertGreater(m["ref_v"], 1.0)
@@ -257,7 +257,8 @@ class ComparisonRecord(unittest.TestCase):
         m = row["measurements"].copy()
         row = {**row, "measurements": m}
         last = m["t_rise_last"]
-        for dwell, passes in [(9e-6, False), (9.999e-6, None), (10e-6, True), (10.001e-6, True)]:
+        m["wake_pre_en"] = 0.0
+        for dwell, passes in [(9e-6, None), (9.999e-6, None), (10e-6, True), (10.001e-6, True)]:
             with self.subTest(dwell=dwell):
                 timeline = {**compare.FULL_TIMELINE, "load_on_s": last + dwell}
                 self.assertEqual(compare.derive(row, timeline)["checks"]["s4_entry_and_hold"], passes)
@@ -266,15 +267,16 @@ class ComparisonRecord(unittest.TestCase):
     def test_s4_accepts_either_limit_during_the_required_dwell(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         timeline = {**compare.FULL_TIMELINE, "load_on_s": 12e-6, "idle_window_s": (3e-6, 10e-6)}
-        keys = {"wake_at_en", "wake_min", "wake_max", "t_en_half", "all_max", "idle_min", "idle_max", "hold_max"}
+        keys = {"wake_pre_en", "wake_min", "wake_max", "t_en_half", "all_max", "idle_min", "idle_max", "hold_max"}
         crossings = {"t_rise_first", "t_rise_last", "t_fall_last", "t_above_5v5"}
         for extreme in (4.4, 4.5, 5.0, 5.5, 5.6):
             with self.subTest(extreme=extreme):
-                pwl = f"0 0 1u 5 9u 5 9.1u {extreme} 9.2u 5 22u 5 23u 5.7"
+                pwl = f"0 0 0.102u 0 1u 5 9u 5 9.1u {extreme} 9.2u 5 22u 5 23u 5.7"
                 m = self.voltage_control(timeline, pwl, keys, crossings)
                 self.assertEqual((m["wake_min"], m["wake_max"]), (min(5, extreme), max(5, extreme)))
                 control = dict(row, measurements={**row["measurements"], **m})
-                self.assertIs(compare.derive(control, timeline)["checks"]["s4_entry_and_hold"], 4.5 <= extreme <= 5.5)
+                self.assertIs(compare.derive(control, timeline)["checks"]["s4_entry_and_hold"],
+                              True if 4.5 <= extreme <= 5.5 else None)
                 del control["measurements"]["wake_min"], control["measurements"]["wake_max"]
                 # Idle extrema locate either strict excursion in the dwell. A
                 # first upper touch or last floor touch cannot locate an exit.
@@ -282,17 +284,49 @@ class ComparisonRecord(unittest.TestCase):
                 if extreme in compare.BAND:
                     self.assertIn(replay, (True, None))
                 else:
-                    self.assertIs(replay, extreme == 5.0)
+                    self.assertIs(replay, True if extreme == 5.0 else None)
+
+    @requires_sim()
+    def test_s4_requires_measured_discharge_for_extrema_and_crossing_replay(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        timeline = {**compare.FULL_TIMELINE, "load_on_s": 22e-6, "load_off_s": 23e-6,
+                    "idle_window_s": (2e-6, 22e-6)}
+        keys = {"wake_pre_en", "wake_min", "wake_max", "idle_min", "idle_max", "hold_max", "all_max", "t_en_half"}
+        crossings = {"t_rise_first", "t_rise_last", "t_fall_last", "t_above_5v5"}
+        for initial in (0, 0.001, -0.0011, 4.49):
+            with self.subTest(initial=initial):
+                pwl = f"0 {initial} 0.102u {initial} 1u 5 24u 5"
+                m = self.voltage_control(timeline, pwl, keys, crossings)
+                control = dict(row, measurements={**row["measurements"], **m})
+                def grade():
+                    return compare.derive(control, timeline)["checks"]["s4_entry_and_hold"]
+                expected = True if abs(initial) <= compare.DISCHARGED_MAX_V else None
+                self.assertIs(grade(), expected)
+                del control["measurements"]["wake_min"], control["measurements"]["wake_max"]
+                self.assertIs(grade(), expected)
+                del control["measurements"]["wake_pre_en"]
+                self.assertIsNone(grade())
+
+    @requires_sim()
+    def test_s4_excursion_after_deadline_with_a_shortened_dwell(self):
+        timeline = {**compare.FULL_TIMELINE, "load_on_s": 12e-6}
+        keys = {"wake_pre_en", "wake_min", "wake_max", "wake_deadline_min", "wake_deadline_max",
+                "t_en_half", "all_max"}
+        for dip_us, expected in ((9, None), (11, False)):
+            with self.subTest(dip_us=dip_us):
+                pwl = f"0 0 0.102u 0 1u 5 {dip_us}u 5 {dip_us}.1u 4.4 {dip_us}.2u 5"
+                m = self.voltage_control(timeline, pwl, keys, set())
+                self.assertIs(compare.wake_hold(m, timeline, None), expected)
 
     @requires_sim()
     def test_s4_deadline_when_load_allows_more_than_ten_microseconds_of_dwell(self):
         timeline = {**compare.FULL_TIMELINE, "load_on_s": 22e-6, "load_off_s": 23e-6}
-        keys = {"wake_at_en", "wake_min", "wake_max", "all_max", "t_en_half"}
+        keys = {"wake_pre_en", "wake_min", "wake_max", "all_max", "t_en_half"}
         # The latest entry is EN midpoint + 10 us (10.101 us), even though
         # entry at 11 us would still leave 11 us of dwell before load.
         for plateau, expected in ((4.49, False), (4.5, True)):
             with self.subTest(plateau=plateau):
-                pwl = f"0 0 10u {plateau} 11u {plateau} 11.1u 5"
+                pwl = f"0 0 0.102u 0 10u {plateau} 11u {plateau} 11.1u 5"
                 m = self.voltage_control(timeline, pwl, keys, {"t_rise_first"})
                 self.assertIs(compare.wake_hold(m, timeline, None), expected)
 
@@ -415,7 +449,7 @@ class ComparisonRecord(unittest.TestCase):
                              (candidate, sentinel, variant))
             deck, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant,
                                           compare.ARCHIVED_TIMELINE, measure_poly=False, measure_wells=False,
-                                          measure_load_edges=False)
+                                          measure_load_edges=False, measure_discharge=False)
             self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
             windows = {"release_window_s"} if "release_max" in row["measurements"] else set()

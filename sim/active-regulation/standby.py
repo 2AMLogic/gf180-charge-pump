@@ -359,7 +359,10 @@ def verdict(row):
             "in_band_from_probe_us": [probe for probe, ok in zip(RECOVERY_PROBES_US, in_band) if ok],
             "stay_checked_from_us": later[0][0] if later else None,
             "stay_check": "window" if later and later[0][0] < RECOVERY_PROBES_US[-1] else ("end_point" if later else "none"),
-            "s4": bool(later) and all(ok for _, ok in later),
+            "recovery_window_pass": bool(later) and all(ok for _, ok in later),
+            # Each fixed window ends within 10 us of EN. Neither can witness
+            # 10 us continuously in band after entry on a discharged start.
+            "s4": None,
             "peak_v": result[f"{label}_peak_v"],
         }
     listed = lambda e: any(e["model"] == m and e["metric"] == k and e["instance"].startswith(p)
@@ -487,6 +490,8 @@ def worst(rows, key, high=True):
 
 
 def summary(rows, variant=MEASURED):
+    # As-run records used "s4" for the shorter recovery-window check.
+    rows = [{**row, **verdict(row)} for row in rows]
     nominal = next(r for r in rows if r["point"] == NOMINAL.key())
     m = nominal["measurements"]
 
@@ -551,6 +556,8 @@ def summary(rows, variant=MEASURED):
                               "max": worst(rows, "standby_out_end_v")},
         "recovery_a_enter_s": {"nominal": m["recovery_a_enter_s"], "max": worst(rows, "recovery_a_enter_s")},
         "recovery_b_enter_s": {"nominal": m["recovery_b_enter_s"], "max": worst(rows, "recovery_b_enter_s")},
+        "recovery_a_window_pass": sum(r["recovery_a"]["recovery_window_pass"] for r in rows),
+        "recovery_b_window_pass": sum(r["recovery_b"]["recovery_window_pass"] for r in rows),
         "recovery_a_s4_pass": sum(1 for r in rows if r["recovery_a"]["s4"]),
         "recovery_b_s4_pass": sum(1 for r in rows if r["recovery_b"]["s4"]),
         "s8_pass": sum(1 for r in rows if r["s8"]),
