@@ -127,8 +127,8 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "57a71ac1019b7a81f5465da2b401f7b613b9f4eef1c38cae811f36775af8bd33",
-    "voltage_grading_sha256": "4a0b27851855ec1e4909d0d74b203c22aafe15178eba704a19706914fbc41c4d",
+    "compare_sha256": "6bcc111baedb05544b6b0d52bad4775b3e4d54be336c912dd9ab255e136a3bea",
+    "voltage_grading_sha256": "bd45fb1299385f18ba1e9d515670a1aef4d3272eb7be2f752033646e9e1868c8",
     "terminal_stress_sha256": "30e54ffed67e9ec6f892d5e98f77f65efb1859ff187f8c0c05e33a4f37c6bab9",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
@@ -221,7 +221,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 5.32649e-10
       },
       "mos_v": {
         "03v3": {
@@ -437,7 +438,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 4.0196e-09
       },
       "mos_v": {
         "03v3": {
@@ -653,7 +655,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 5.53606e-10
       },
       "mos_v": {
         "03v3": {
@@ -861,7 +864,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 3.98635e-10
       },
       "mos_v": {
         "03v3": {
@@ -1069,7 +1073,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 1.99997e-07
       },
       "mos_v": {
         "03v3": {
@@ -1277,7 +1282,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 5.53606e-10
       },
       "mos_v": {
         "03v3": {
@@ -1485,7 +1491,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 3.98635e-10
       },
       "mos_v": {
         "03v3": {
@@ -1685,7 +1692,8 @@
         "post_input_a": 0.0102605,
         "t_above_5v5": null,
         "t_pgood": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 5.32648e-10
       },
       "mos_v": {
         "03v3": {
@@ -1935,7 +1943,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 4.0196e-09
       },
       "mos_v": {
         "03v3": {
@@ -2143,7 +2152,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 5.53606e-10
       },
       "mos_v": {
         "03v3": {
@@ -2351,7 +2361,8 @@
         "post_min": 4.81233,
         "post_max": 4.814,
         "post_input_a": 0.0165021,
-        "t_above_5v5": null
+        "t_above_5v5": null,
+        "pgood_initial": 3.98635e-10
       },
       "mos_v": {
         "03v3": {
@@ -2602,7 +2613,8 @@
         "post_input_a": 0.00895711,
         "t_above_5v5": null,
         "t_pgood": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 1.99997e-07
       },
       "mos_v": {
         "03v3": {
@@ -2852,7 +2864,8 @@
         "t_pgood": null,
         "t_rise_first": null,
         "t_rise_last": null,
-        "vout_at_pgood": null
+        "vout_at_pgood": null,
+        "pgood_initial": 5.53606e-10
       },
       "mos_v": {
         "03v3": {
@@ -3103,7 +3116,8 @@
         "post_min": 5.08749,
         "post_max": 5.20857,
         "post_input_a": 0.0149268,
-        "t_above_5v5": null
+        "t_above_5v5": null,
+        "pgood_initial": 3.98635e-10
       },
       "mos_v": {
         "03v3": {
@@ -3354,7 +3368,8 @@
         "post_min": 4.93705,
         "post_max": 4.96672,
         "post_input_a": 0.0441766,
-        "t_above_5v5": null
+        "t_above_5v5": null,
+        "pgood_initial": 5.32649e-10
       },
       "mos_v": {
         "03v3": {
@@ -3590,7 +3605,8 @@
         "post_max": 5.08861,
         "post_input_a": 0.0215664,
         "t_above_5v5": null,
-        "t_fall_last": null
+        "t_fall_last": null,
+        "pgood_initial": 4.0196e-09
       },
       "mos_v": {
         "03v3": {
@@ -3826,7 +3842,8 @@
         "post_max": 5.0289,
         "post_input_a": 0.0280996,
         "t_above_5v5": null,
-        "t_fall_last": null
+        "t_fall_last": null,
+        "pgood_initial": 5.53606e-10
       },
       "mos_v": {
         "03v3": {
@@ -4062,7 +4079,8 @@
         "post_max": 4.83425,
         "post_input_a": 0.0693887,
         "t_above_5v5": null,
-        "t_fall_last": null
+        "t_fall_last": null,
+        "pgood_initial": 3.98635e-10
       },
       "mos_v": {
         "03v3": {
@@ -4299,7 +4317,8 @@
         "post_max": 4.9807,
         "post_input_a": 0.0362206,
         "t_above_5v5": null,
-        "t_fall_last": null
+        "t_fall_last": null,
+        "pgood_initial": 1.99997e-07
       },
       "mos_v": {
         "03v3": {
@@ -4535,7 +4554,8 @@
         "post_min": 5.72253,
         "post_max": 5.74801,
         "post_input_a": 0.0094758,
-        "t_fall_last": null
+        "t_fall_last": null,
+        "pgood_initial": 5.53606e-10
       },
       "mos_v": {
         "03v3": {
@@ -4771,7 +4791,8 @@
         "post_min": 6.24606,
         "post_max": 6.27555,
         "post_input_a": 0.0218421,
-        "t_fall_last": null
+        "t_fall_last": null,
+        "pgood_initial": 3.98635e-10
       },
       "mos_v": {
         "03v3": {
@@ -5217,7 +5238,8 @@
         "post_max": 4.96404,
         "post_input_a": 0.017167,
         "t_above_5v5": null,
-        "t_fall_last": null
+        "t_fall_last": null,
+        "pgood_initial": 5.32648e-10
       },
       "mos_v": {
         "03v3": {

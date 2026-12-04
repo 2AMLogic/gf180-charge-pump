@@ -345,6 +345,33 @@ def single_fleet_engine(engines):
     return next(iter(engines))
 
 
+def verify_reported_pdk(report, model_sha, *, revision, variant=PDK_VARIANT):
+    """Reject contrary KLT observations, including those on individual batch workers."""
+    env = report.get("environment", {})
+    remote = env.get("remote") or {}
+    for job in [remote, *(remote.get("shards") or remote.get("fleet") or [])]:
+        worker = job.get("worker_environment") or {}
+        pdk = worker.get("pdk") or {}
+        comparisons = (job.get("models_lib_comparison"), worker.get("pdk_stamp_comparison"))
+        if any(c and c.get("status") == "mismatch" for c in comparisons):
+            raise ValueError("fleet report identifies a PDK mismatch")
+        for sha in (env.get("models_lib_sha256"), job.get("runner_models_lib_sha256")):
+            if sha is not None and sha.lower() != model_sha["sm141064.ngspice"]:
+                raise ValueError("fleet model library differs from the pinned PDK")
+        for entry in worker.get("model_inputs") or []:
+            name = Path(entry.get("name") or "").name
+            sha = entry.get("sha256")
+            if name in model_sha and sha is not None and sha.lower() != model_sha[name]:
+                raise ValueError(f"fleet model {name} differs from the pinned PDK")
+        if pdk.get("variant") not in (None, variant):
+            raise ValueError("fleet PDK variant differs from the pin")
+        # A staged-input run may report the image's SOURCES separately.
+        if not pdk.get("models_staged"):
+            for line in (pdk.get("stamp_text") or "").splitlines():
+                if line.startswith("open_pdks ") and line.split() != ["open_pdks", revision]:
+                    raise ValueError("fleet PDK revision differs from the pin")
+
+
 def fleet_provenance(report):
     """The fleet a deck-list report ran on: job ids in run order, instance types sorted.
 

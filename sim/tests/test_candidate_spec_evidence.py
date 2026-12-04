@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import re
 from pathlib import Path
 import unittest
 import zipfile
@@ -196,6 +197,33 @@ class CandidateSpecTest(unittest.TestCase):
         idle_ma = [r["measurements"]["unloaded_input_a"] * 1e3 for r in grid]
         self.assertIn(f"{min(idle_ma):.3f}–{max(idle_ma):.3f} mA", spec)
 
+    def test_s8_discharge_fixture_peak_survives_independent_refinements(self):
+        convergence = load_script(ART.parent / "convergence.py")
+        peaks = {}
+        with zipfile.ZipFile(ART / "release-voltage-tolerance.zip") as bundle:
+            provenance = json.loads(bundle.read("provenance.json"))
+            self.assertEqual((provenance["pdk_revision"], provenance["model_sha256"]), (pdk_pin(), MODEL_SHA))
+            for run in provenance["runs"]:
+                deck = bundle.read(run["id"] + "/bench.cir")
+                log = bundle.read(run["id"] + "/ngspice.log")
+                self.assertEqual(hashlib.sha256(deck).hexdigest(), run["deck_sha256"])
+                self.assertEqual(hashlib.sha256(log).hexdigest(), run["log_sha256"])
+                base, _ = convergence["cold_deck"](convergence["S8_POINT"], True, run["step_ns"])
+                circuit = re.sub(r" reltol=\S+ vntol=\S+", "", deck.decode().split(".control")[0])
+                self.assertEqual(circuit, base.split(".control")[0])
+                if run["status"] != "complete":
+                    self.assertNotIn("release_peak_v", run)
+                    continue
+                m = read_measurements(log.decode(), {"end_time", "release_peak_v"})
+                self.assertEqual(m, {"end_time": 24e-6, "release_peak_v": run["release_peak_v"]})
+                peaks[run["step_ns"], run["reltol"]] = m["release_peak_v"]
+        fine = peaks[0.05, 1e-4]
+        changes = [abs(fine - peaks[0.1, 1e-4]), abs(peaks[0.1, 1e-4] - peaks[0.1, 5e-4])]
+        resolution = max(*changes, 1e-7 + 1e-4 * 5.5)
+        self.assertGreater(min(peaks.values()) - 5.5, resolution)
+        spec = (ROOT / "spec/0001-target-spec.md").read_text()
+        self.assertIn(f"{fine:.5f} V", spec)
+
     def test_baseline_release_coverage_and_pulse_input_energy(self):
         spec = (ROOT / "spec/0001-target-spec.md").read_text()
         host = rows("host-pulses")
@@ -231,6 +259,23 @@ class CandidateSpecTest(unittest.TestCase):
                        f"−{abs(low_line['hold_pgood_min']):.5f} V",
                        f"{nom_idle * 1000:.3f} mA", f"{nom_standby * 1000:.3f} mA"]:
             self.assertIn(figure, spec)
+
+    def test_startup_grade_checks_initial_pgood_before_a_valid_rising_trip(self):
+        for suite, uid, check in (("topology-compare", "cross_coupled-nominal", "pgood_low_until_4v5"),
+                                  ("hv-variant", "hv-nominal-i0p25", "pgood_low_until_8v")):
+            compare = load_script(ROOT / "sim" / suite / "compare.py")
+            row = next(r for r in json.loads(compare["RECORD"].read_bytes())["records"] if r["id"] == uid)
+            archive = compare["LOGS"] / row.get("log_file", f"{uid}.log.gz")
+            log = gzip.decompress(archive.read_bytes()).decode()
+            self.assertGreater(row["measurements"]["vout_at_pgood"], compare["BAND"][0])
+            for reading, expected in (("pgood 0", True), ("pgood 3.3", False),
+                                      ("pgood 1.5", None), ("pgood NaN", None), ("other_node 0", None)):
+                with self.subTest(suite=suite, reading=reading):
+                    changed, count = re.subn(r"(?m)^pgood[ \t]+\S+$", reading, log)
+                    self.assertEqual(count, 1)
+                    # A similarly named row outside the initial solution is not startup evidence.
+                    replay = compare["record_from_log"](uid, changed + "\npgood 0\n", deck_sha256=row["deck_sha256"])
+                    self.assertIs(replay["derived"]["checks"][check], expected)
 
     def test_selected_low_line_one_us_replays_the_reported_s5_failure(self):
         suite = ROOT / "sim/topology-compare"
@@ -269,6 +314,27 @@ class CandidateSpecTest(unittest.TestCase):
         for key in ("event_input_j", "flat_input_j", "flat_output_j"):
             self.assertIn(f"{m[key] * 1e6:.5f} µJ", spec)
         self.assertIn(f"{100 * m['flat_output_j'] / m['flat_input_j']:.2f}%", spec)
+
+    def test_nominal_settled_and_full_pulse_energy_windows(self):
+        suite = ROOT / "sim/topology-compare"
+        with zipfile.ZipFile(suite / "records/nominal-pulse-energy-windows.zip") as bundle:
+            deck, log = bundle.read("bench.cir"), bundle.read("ngspice.log")
+            provenance = json.loads(bundle.read("provenance.json"))
+        self.assertEqual(deck.decode(), load_script(suite / "pulse_energy.py")["deck"]())
+        for data, key in ((deck, "deck_sha256"), (log, "log_sha256"),
+                          ((ROOT / "design/charge_pump.spice").read_bytes(), "design_sha256")):
+            self.assertEqual(hashlib.sha256(data).hexdigest(), provenance[key])
+        self.assertEqual((provenance["pdk_revision"], provenance["model_sha256"]), (pdk_pin(), MODEL_SHA))
+        m = read_measurements(log.decode(), {"end_time", "flat_input_j", "flat_output_j",
+                                            "settled_input_j", "settled_output_j"})
+        self.assertEqual(m, provenance["measurements"])
+        self.assertEqual(m["end_time"], 24e-6)
+        spec = (ROOT / "spec/0001-target-spec.md").read_text()
+        for window in ("flat", "settled"):
+            e_in, e_out = m[window + "_input_j"], m[window + "_output_j"]
+            self.assertIn(f"{100 * e_out / e_in:.2f}%", spec)
+            for energy in (e_in, e_out):
+                self.assertIn(f"{energy * 1e6:.5f} µJ", spec)
 
     def test_capacitor_area_measured_on_the_delivered_coupon(self):
         spec = (ROOT / "spec/0001-target-spec.md").read_text()

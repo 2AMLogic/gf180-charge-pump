@@ -52,7 +52,7 @@ MODEL_SHA = {name: hashlib.sha256(name.encode()).hexdigest() for name in MODEL_F
 DECK_LIST_HELPERS = {
     "batch.py": ("pdk_pin", "load_deck_report", "fleet_environment", "FLEET_MODELS", "render_deck_request",
                  "collect_unit_provenance", "single_fleet_engine"),
-    "compare.py": ("pdk_pin", "verify_pdk", "write_deck_request", "load_deck_report", "read_unit_log",
+    "compare.py": ("pdk_pin", "verify_pdk", "render_deck_request", "load_deck_report", "read_unit_log",
                    "fleet_environment"),
 }
 LOCAL_COPIES = r'(?m)^(class Point|MODEL_SHA = |MODELS = f"|SENTINELS = |SENTINEL_POINTS = |@dataclass)|replace\("/", "_"\)'

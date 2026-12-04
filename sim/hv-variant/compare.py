@@ -77,7 +77,8 @@ from harness.ngspice_screen import (
     verify_pdk,
 )
 from harness.voltage_grading import (
-    at_least, at_most, both_grades, in_band, pgood_low_until, precise_find_output, voltage_extremum, voltage_precision,
+    at_least, at_most, both_grades, in_band, initial_pgood, pgood_low_until, precise_find_output,
+    voltage_extremum, voltage_precision,
 )
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import TERMINALS, TerminalPairs, mos_peaks, nonnegative_mos_peaks
@@ -483,8 +484,8 @@ def derive(record):
                                     and idle_band),
         "loaded_band": in_band(m["hold_min"], m["hold_max"], *BAND, rounded=rounded),
         "clamp_ceiling": at_most(m["all_max"], min(CEILING_V, S6["10v0_asym_drain"]), rounded=rounded),
-        "pgood_low_until_8v": pgood_low_until(m["vout_at_pgood"], m["pgood_high"], BAND[0], 1.5, rounded=rounded,
-                                               rounded_trip=not record.get("precise_trip_voltages", False)),
+        "pgood_low_until_8v": pgood_low_until(m, BAND[0], 1.5, rounded=rounded,
+                                              rounded_trip=not record.get("precise_trip_voltages", False)),
     }
     if "release_max" in m:
         out["checks"]["release_ceiling"] = at_most(max(m["release_max"], m["post_max"]), CEILING_V, rounded=rounded)
@@ -752,6 +753,8 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256=None):
     if deck_sha256 is not None and actual_hash != deck_sha256:
         raise ValueError(f"{unit_id}: the as-run deck differs from the renderer")
     measurements = read_measurements(log, set(required), set(optional))
+    if "vout_at_pgood" in measurements:
+        measurements["pgood_initial"] = initial_pgood(log)
     for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
         if key in measurements:
             measurements[key] = -measurements[key]

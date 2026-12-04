@@ -141,6 +141,7 @@ def measure(uid, log):
         key: m[key]
         for key in (
             "all_max",
+            "pgood_initial",
             "hold_min",
             "hold_max",
             "settled_min",

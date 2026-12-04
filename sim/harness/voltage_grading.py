@@ -1,5 +1,6 @@
 """Voltage probes and inclusive limit checks for the topology and HV comparisons."""
 
+import math
 import re
 from decimal import Decimal
 
@@ -82,8 +83,34 @@ def in_band(low, high, floor, ceiling, *, rounded=True):
     return both_grades(at_least(low, floor, rounded=rounded), at_most(high, ceiling, rounded=rounded))
 
 
-def pgood_low_until(first_assertion, high, floor, logic_v, *, rounded, rounded_trip):
+def initial_pgood(log):
+    """Read the rounded node voltage from ngspice's initial transient solution."""
+    table = re.search(r"(?m)^Initial Transient Solution\r?\n-+\s+Node[ \t]+Voltage\r?\n"
+                      r"-+[ \t]+-+\r?\n((?:[^\r\n]+\r?\n)+)", log)
+    if table is None:
+        return None
+    values = re.findall(r"(?m)^pgood[ \t]+(\S+)[ \t]*\r?$", table[1])
+    if len(values) != 1:
+        return None
+    try:
+        voltage = float(values[0])
+    except ValueError:
+        return None
+    return voltage if math.isfinite(voltage) else None
+
+
+def pgood_low_until(measurements, floor, logic_v, *, rounded, rounded_trip):
+    # The operating-point table uses six significant digits even in a deck
+    # whose waveform probes print at round-trip precision.
+    initial = measurements.get("pgood_initial")
+    starts_high = at_least(initial, logic_v) if initial is not None else None
+    starts_low = None if starts_high is None else not starts_high
+    first_assertion = measurements["vout_at_pgood"]
     if first_assertion is not None:
-        return at_least(first_assertion, floor, rounded=rounded_trip)
-    reached_high = at_least(high, logic_v, rounded=rounded)
-    return None if reached_high is None else not reached_high
+        assertion_ok = at_least(first_assertion, floor, rounded=rounded_trip)
+    else:
+        # A low maximum proves there was no assertion. If the node did reach
+        # logic high, the missing crossing cannot establish VOUT at that time.
+        reached_high = at_least(measurements["pgood_high"], logic_v, rounded=rounded)
+        assertion_ok = True if reached_high is False else None
+    return both_grades(starts_low, assertion_ok)

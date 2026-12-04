@@ -674,8 +674,12 @@ class ComparisonRecord(unittest.TestCase):
         original = json.loads((RECORD.parent / "comparison.json").read_bytes())
         for row, old in zip(data["records"], original["records"], strict=True):
             with self.subTest(unit=row["id"]):
-                for key in ("id", "deck_sha256", "log_sha256", "measurements"):
+                for key in ("id", "deck_sha256", "log_sha256"):
                     self.assertEqual(row[key], old[key])
+                measurements = row["measurements"].copy()
+                if "vout_at_pgood" in measurements:
+                    self.assertLess(measurements.pop("pgood_initial"), compare.PGOOD_LOGIC_V)
+                self.assertEqual(measurements, old["measurements"])
                 with gzip.open(SIM / f"topology-compare/records/logs/{row['id']}.log.gz", "rb") as log:
                     raw = log.read()
                 self.assertEqual(row["log_sha256"], digest(raw))
@@ -720,8 +724,27 @@ class ComparisonRecord(unittest.TestCase):
             output = run / "comparison.json"
             published = output.read_bytes()
             self.assertEqual(result, json.loads(published))
+            prior = json.loads((compare.LOGS.parent / "comparison.json").read_bytes())
+            self.assertEqual(result["environment"]["pdk"], prior["environment"]["pdk"])
+            self.assertEqual(result["inputs"]["model_sha256"], prior["inputs"]["model_sha256"])
             actual = next(r for r in result["records"] if r["id"] == row["id"])
             self.assertEqual(actual["log_sha256"], digest((run / unit["stdout"]).read_bytes()))
+
+            for worker in ({"pdk": {"variant": "gf180mcuA"}},
+                           {"pdk": {"stamp_text": "open_pdks other-revision"}},
+                           {"pdk_stamp_comparison": {"status": "mismatch"}},
+                           {"model_inputs": [{"name": "models/design.ngspice", "sha256": "a" * 64}]}):
+                with self.subTest(worker=worker):
+                    environment = {"remote": {"fleet": [{}, {"worker_environment": worker}]}}
+                    report.write_text(json.dumps({"mode": "decks", "units": [unit], "environment": environment}))
+                    with self.assertRaisesRegex(ValueError, "fleet.*PDK"):
+                        compare.collect(run)
+            report.write_text(json.dumps({"mode": "decks", "units": [unit],
+                                          "environment": {"remote": {"runner_models_lib_sha256": "a" * 64}}}))
+            with self.assertRaisesRegex(ValueError, "fleet model library"):
+                compare.collect(run)
+            self.assertEqual(output.read_bytes(), published)
+            report.write_text(json.dumps({"mode": "decks", "units": [unit]}))
 
             sidecar = run / unit["id"] / "unit.json"
             completion = json.loads(sidecar.read_bytes())
@@ -747,6 +770,34 @@ class ComparisonRecord(unittest.TestCase):
                 compare.collect(run)
             self.assertEqual(output.read_bytes(), published)
             self.assertEqual(log.read_bytes(), archived)
+
+    def test_archive_and_partial_replay_refuse_incompatible_pdk_provenance(self):
+        prior = json.loads((compare.LOGS.parent / "comparison.json").read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run = root / "run"
+            run.mkdir()
+            row = prior["records"][0]
+            unit = self.stage_unit(run, row, digest(NETLIST.read_bytes()))
+            (run / "report.json").write_text(json.dumps({"mode": "decks", "units": [unit]}))
+            archive = root / "comparison.json"
+            output = root / "comparison-regraded.json"
+            output.write_text("previous grade")
+            (run / "comparison.json").write_text("previous partial grade")
+            with patch.object(compare, "LOGS", root / "logs"), patch.object(compare, "RECORD", output):
+                for section, field, replacement in (
+                    (prior["inputs"], "model_sha256", {}),
+                    (prior["environment"]["pdk"], "model_sha256", {"sm141064.ngspice": "a" * 64}),
+                    (prior["environment"]["pdk"], "variant", "gf180mcuA"),
+                    (prior["environment"]["pdk"], "revision", "other-revision"),
+                ):
+                    with patch.dict(section, {field: replacement}):
+                        archive.write_text(json.dumps(prior))
+                        for source in (None, run):
+                            with self.subTest(field=field, source=source), self.assertRaisesRegex(ValueError, "archived PDK"):
+                                compare.collect(source)
+                self.assertEqual(output.read_text(), "previous grade")
+                self.assertEqual((run / "comparison.json").read_text(), "previous partial grade")
 
     def test_full_run_rejects_a_changed_collector_divider(self):
         original = NETLIST.read_bytes()

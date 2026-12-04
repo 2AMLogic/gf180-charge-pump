@@ -47,11 +47,12 @@ SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
 from harness.ngspice_screen import (
-    MODEL_SHA, SENTINELS, Point, corner_header, digest, fleet_environment, load_deck_report, load_unit_completion,
-    pdk_pin, read_measurements, read_unit_log, run_spice, verify_pdk, write_deck_request,
+    MODEL_SHA, PDK_VARIANT, SENTINELS, Point, corner_header, digest, fleet_environment, load_deck_report,
+    load_unit_completion, pdk_pin, read_measurements, read_unit_log, render_deck_request, run_spice, verify_pdk,
+    verify_reported_pdk,
 )
 from harness.voltage_grading import (
-    above_floor, at_least, at_most, closed_window, half_ulp, in_band, pgood_low_until, precise_find_output,
+    above_floor, at_least, at_most, closed_window, half_ulp, in_band, initial_pgood, pgood_low_until, precise_find_output,
     voltage_extremum, voltage_precision,
 )
 from harness.strict_json import no_duplicate_keys
@@ -610,8 +611,8 @@ def derive(record, timeline):
         "s4_entry_and_hold": wake_hold(m, timeline, dwell_start, rounded=rounded),
         "s2_loaded_band": loaded_band(m, timeline, rounded=rounded),
         "s5_ripple": ripple_grade(ripple, m, timeline, rounded=rounded),
-        "pgood_low_until_4v5": pgood_low_until(first_assertion, m["pgood_high"], BAND[0], PGOOD_LOGIC_V,
-                                             rounded=rounded, rounded_trip=rounded_trip),
+        "pgood_low_until_4v5": pgood_low_until(m, BAND[0], PGOOD_LOGIC_V,
+                                            rounded=rounded, rounded_trip=rounded_trip),
         "pgood_high_during_in_band_flat_top": flat_top_pgood,
         "pgood_high_during_in_band_load": False if flat_top_pgood is False or edge_window_failed else None,
     }
@@ -778,7 +779,8 @@ def render(destination, only=None, timeline=None):
         deck, *_ = build_deck(candidate, Point(*SENTINELS[sentinel]), variant, timeline)
         decks.append({"id": unit, "text": deck, "inputs": [f"decks/{DESIGN_NETLIST.name}"],
                       "outputs": [], "timeout_s": 3000})
-    return write_deck_request(destination, decks, timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
+    return render_deck_request(destination, decks, model_sha=MODEL_SHA, timeout_s=3000, job_timeout_s=3400,
+                               max_concurrent_jobs=3)
 
 
 def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
@@ -803,6 +805,8 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
         else:
             raise ValueError(f"{unit_id}: deck_sha256 differs from rendered deck")
     measurements = read_measurements(log, set(required), set(optional))
+    if "vout_at_pgood" in measurements:
+        measurements["pgood_initial"] = initial_pgood(log)
     for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
         if key in measurements:
             measurements[key] = -measurements[key]
@@ -836,6 +840,8 @@ def collect(run_dir=None):
     expected = [uid for uid, *_ in unit_ids()]
     if len(fresh) != len(report.get("units", [])) or fresh.keys() - set(expected):
         raise ValueError("unexpected or duplicate comparison unit in the fleet report")
+    if fresh:
+        verify_reported_pdk(report, MODEL_SHA, revision=PDK_REV, variant=PDK_VARIANT)
     netlist_hash = digest(DESIGN_NETLIST)
     prior_environment, prior_rows = None, {}
     if set(fresh) != set(expected):
@@ -844,6 +850,10 @@ def collect(run_dir=None):
         if prior["inputs"]["design_netlist_sha256"] != netlist_hash:
             raise ValueError("archived comparison used a different design netlist")
         prior_environment = prior["environment"]
+        pdk = prior_environment["pdk"]
+        if (prior["inputs"].get("model_sha256") != MODEL_SHA or pdk.get("model_sha256") != MODEL_SHA
+                or pdk.get("revision") != PDK_REV or pdk.get("variant") != PDK_VARIANT):
+            raise ValueError("archived PDK revision, variant or model hashes differ; a complete fleet run is required")
         prior_rows = {row["id"]: row for row in prior["records"]}
     records = []
     for uid in expected:
@@ -868,7 +878,10 @@ def collect(run_dir=None):
             raise ValueError(f"{uid}: archived log_sha256 differs from the original record")
         row["fleet_engine_version"] = engine
         records.append(row)
-    environment = fleet_environment(report, MODEL_SHA, pdk_revision=PDK_REV, prior=prior_environment)
+    environment = prior_environment
+    if fresh:
+        environment = fleet_environment(report, MODEL_SHA, pdk_revision=PDK_REV, variant=PDK_VARIANT,
+                                        prior=prior_environment)
     release_windows = {tuple(r["release_window_s"]) for r in records if "release_window_s" in r}
     timeline = dict(FULL_TIMELINE)
     # Mixed-generation collections retain the authoritative window on each row.
@@ -914,7 +927,8 @@ def collect(run_dir=None):
         "inputs": {"design_netlist_sha256": netlist_hash,
                    "compare_sha256": digest(Path(__file__).resolve()),
                    "voltage_grading_sha256": digest(SIM / "harness/voltage_grading.py"),
-                   "terminal_stress_sha256": digest(SIM / "harness/terminal_stress.py"), "model_sha256": MODEL_SHA},
+                   "terminal_stress_sha256": digest(SIM / "harness/terminal_stress.py"),
+                   "model_sha256": environment["pdk"]["model_sha256"]},
         "baseline": baseline_figures(),
         "records": records,
         "summary": summarize(records),
