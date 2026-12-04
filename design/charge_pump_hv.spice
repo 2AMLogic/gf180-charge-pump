@@ -111,9 +111,9 @@ xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}
 .ends
 * ---- HV shunts and PGOOD --------------------------------------------
 * Intermediate-node shunt: low-side 6 V NMOS, divider
-* 33:10 squares (4.3 x ref) regulates v1, the 5 V tap.
+* 35:10 squares regulate v1, the intermediate tap.
 .subckt regshunt1 ref vr vout vss
-xhi vout fb vss hpoly units=33
+xhi vout fb vss hpoly units=35
 xlo fb vss vss hpoly units=10
 xerr fb ref gate vr vss otan tail=.8
 xclamp vout gate vss vss n6reg width=30u len=.7u copies=40
@@ -189,17 +189,17 @@ xn1 c1a c1b vdd vss n6 w=40u fingers=2
 xn2 c1b c1a vdd vss n6 w=40u fingers=2
 xp1 c1a c1b v1 v1 p6 w=80u fingers=2
 xp2 c1b c1a v1 v1 p6 w=80u fingers=2
-xc1a c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=6
-xc1b c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=6
+xc1a c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
+xc1b c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xv1 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=6
-cpa c1a vss 0.1932p
-cpb c1b vss 0.1932p
+cpa c1a vss 0.2576p
+cpb c1b vss 0.2576p
 xp3 c2a c1a v1 v2 p10 w=40u
 xp4 c2b c1b v1 v2 p10 w=40u
 xp5 c2a c2b v2 v2 p10 w=40u
 xp6 c2b c2a v2 v2 p10 w=40u
-xc2a c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
-xc2b c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
+xc2a c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=10
+xc2b c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=10
 xv2a v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=4
 xv2b v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=4
 xrv2a v2 v2m vss hpoly units=2200
@@ -216,8 +216,8 @@ xc3ba c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xc3bb c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xrc3ba c3b c3bm vss hpoly units=2200
 xrc3bb c3bm clkb vss hpoly units=2200
-xcoa vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=22
-xcob com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=22
+xcoa vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=18
+xcob com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=18
 xrcoa vout com vss hpoly units=2200
 xrcob com vss vss hpoly units=2200
 .ends
