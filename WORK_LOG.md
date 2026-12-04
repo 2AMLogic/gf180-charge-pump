@@ -10,6 +10,13 @@ _None yet._
 
 ### 2026-12-04
 
+- **PR #221**: feat(layout): route the 10 V charge pump and verify extracted devices
+- **Issue #231** (closed): Simplify the HV figures formatter by skipping dictionary values
+- **PR #232**: fix: skip dictionary values in HV figures
+- **PR #173**: feat(design): add the high-voltage charge-pump variant with its sentinel screen and proposed spec rows
+- **Issue #229** (closed): Collect the edge-inclusive HV2 and charged-disable HV8 fleet measurements for PR #173
+- **PR #230**: Publish the five-corner routed HV output and updated shuttle results
+- **PR #227**: Report measured HV output across corners and routed capacitance
 - **PR #226**: Show the redistributed 10 V layout and its device-extracted output
 - **Issue #223** (closed): Collect the five-corner HV fleet evidence for the 22-unit reservoir on PR #173
 - **PR #224**: docs: correct the extracted voltage and refresh the HV layout render
