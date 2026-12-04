@@ -1,0 +1,123 @@
+{
+  "gds_sha256": "6275b38f762eaa83b74ecf0c1b7a2b50b8e7624938770d00783cad162abf6889",
+  "baseline_gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "schematic_sha256": "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca",
+  "placement": {
+    "all_master_polygons_and_instance_orientations_match_by_hierarchical_path": 412,
+    "device_fingers_and_passives": 448,
+    "top_level_trials": 6000,
+    "random_seed": 180,
+    "winning_rows": "placement.json"
+  },
+  "foundry": {
+    "platform": "macOS",
+    "klayout_version": "0.30.13",
+    "wafer_space_precheck_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+    "block_drc_options": "all,-antenna,-density,-cup",
+    "published_deck_markers": {
+      "DF.13_MV": 3,
+      "MDN.17": 3
+    },
+    "foundry_pr55_head": "65f63b4f7e4ce7081c82ca29ab4109849d704e7c",
+    "pr55_markers": {},
+    "lvs": {
+      "status": "match",
+      "devices": {
+        "Match": 448
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      }
+    },
+    "vout_via_removed": {
+      "status": "mismatch",
+      "devices": {
+        "Match": 448
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      }
+    },
+    "junctions": {
+      "status": "match",
+      "parameters": [
+        "L_um",
+        "W_um",
+        "AD_um2",
+        "PD_um",
+        "AS_um2",
+        "PS_um"
+      ],
+      "groups": [
+        {
+          "model": "nfet_10v0_asym",
+          "fingers": 8,
+          "values": [
+            0.6,
+            40.0,
+            37.6,
+            41.88,
+            17.6,
+            80.88
+          ]
+        },
+        {
+          "model": "pfet_10v0_asym",
+          "fingers": 64,
+          "values": [
+            0.6,
+            40.0,
+            37.6,
+            41.88,
+            17.6,
+            80.88
+          ]
+        }
+      ]
+    }
+  },
+  "project": {
+    "drc_commit": "a0916f72aede7e6116ba9b36562d11237ef339af",
+    "violations": 0,
+    "lvs_commit": "90b99d3b3149eb11ad4a51dc076a9629c87ed590",
+    "lvs_status": "match",
+    "counts": {
+      "nets": {
+        "layout": 56,
+        "reference": 56,
+        "matched": 56
+      },
+      "devices": {
+        "layout": 448,
+        "reference": 448,
+        "matched": 448
+      },
+      "pins": {
+        "layout": 5,
+        "reference": 5,
+        "matched": 5
+      }
+    },
+    "vout_via_removed": "mismatch",
+    "negative_control_errors": {
+      "device.unmatched": 57,
+      "hints.rejected": 1,
+      "net.split": 1
+    }
+  },
+  "interconnect": {
+    "metal_top": "11K",
+    "net_count": 56,
+    "ground_ff": 14928.675522,
+    "coupling_ff": 1534.631931,
+    "spef_sha256": "6e75b19569229816e420a7d547c7fe673b64a27f8c3e1cacbce0fd49e49d48a9",
+    "input_sha256": "6a76fec92e6d7ca0d451bd19e5cc7b7352afaa43a6be344f3c03e52c8f9c43df",
+    "conductor_resistance_ohm": 0
+  }
+}
