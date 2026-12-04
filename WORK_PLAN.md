@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-03T10:25:35Z (snapshot; compare against live labels)_
+_Generated: 2026-12-03T23:39:30Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -26,6 +26,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 `loom:important`; taken before unlabelled work.
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
+- **#212**: Collect the 60:10 HV shunt matrix for PR #173 on a batch submit worker *(held)*
 
 ## Ready
 
@@ -68,6 +69,7 @@ Issues carrying `loom:curated`.
 - **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)* *(held)*
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
 - **#182**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(curated)* *(held)*
+- **#212**: Collect the 60:10 HV shunt matrix for PR #173 on a batch submit worker *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -83,13 +85,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 2 |
-| Important | 1 |
+| Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 6 |
+| Held, no other bucket | 9 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 6 |
+| Curated | 7 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
