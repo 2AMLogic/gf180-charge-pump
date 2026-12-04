@@ -1,0 +1,34 @@
+{
+  "mode": "abut",
+  "columns_per_packet": null,
+  "core_halo_nm": null,
+  "source_sha256": "0a1aab93b6f3f9cbe68d20791929e8ecde5f9c9e18b92f6d1c88eb40dad9a4a1",
+  "gds_sha256": "150ab3a6b994c5003e72f2ecf6765bceabe1ad52d5855913dcc1572f03038334",
+  "device_count": 635,
+  "packing_rectangles": 635,
+  "seeds": 6,
+  "trials_per_seed": 512,
+  "max_width_um": null,
+  "winning_seed": 3,
+  "winning_trial": 26,
+  "bounds_um": [
+    0.0,
+    0.0,
+    750.98,
+    634.365
+  ],
+  "rectangle_open_fraction": 0.008817143397617038,
+  "placement_only_lower_bound": 0.1442564922443037,
+  "polygons": {
+    "open_um2": 72317.6384,
+    "open_fraction": 0.1518017054637655
+  },
+  "conductors": {
+    "open_um2": 118787.4163,
+    "open_fraction": 0.24934625605769642
+  },
+  "source_device_bounds": {
+    "open_um2": 645132.9134,
+    "open_fraction": 0.5754942484861378
+  }
+}

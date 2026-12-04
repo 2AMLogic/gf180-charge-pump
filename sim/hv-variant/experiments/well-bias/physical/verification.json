@@ -1,0 +1,121 @@
+{
+  "gds_sha256": "0a1aab93b6f3f9cbe68d20791929e8ecde5f9c9e18b92f6d1c88eb40dad9a4a1",
+  "schematic_sha256": "7f62b4fa388568a6b5d8c01b0774f4c62f7fff5e7eabee31468e151094bccd47",
+  "normalized_device_netlist_sha256": "28e12e26b889fa11d01460f27524736d4caafe456c880c876095cda902f653b0",
+  "reference_sha256": "10243bd72f5bdb142af463e091a663ffda9b9f93b26cc385c530134342aebe63",
+  "tool": "KLayout 0.30.13, macOS",
+  "shuttle_rules_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+  "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+  "native_geometry_reference": {
+    "foundry_verdict": "match",
+    "xref_circuit": "Match",
+    "devices": {
+      "Match": 783
+    },
+    "nets": {
+      "Match": 80
+    },
+    "pins": {
+      "Match": 5
+    }
+  },
+  "native_anode_parameter_control": {
+    "foundry_verdict": "match",
+    "xref_circuit": "Match",
+    "devices": {
+      "Match": 783
+    },
+    "nets": {
+      "Match": 80
+    },
+    "pins": {
+      "Match": 5
+    }
+  },
+  "native_vout_open": {
+    "foundry_verdict": "mismatch",
+    "xref_circuit": "Match",
+    "devices": {
+      "Match": 783
+    },
+    "nets": {
+      "Match": 80
+    },
+    "pins": {
+      "Match": 5
+    }
+  },
+  "native_10v_junctions": {
+    "status": "match",
+    "parameters": [
+      "L_um",
+      "W_um",
+      "AD_um2",
+      "PD_um",
+      "AS_um2",
+      "PS_um"
+    ],
+    "groups": [
+      {
+        "model": "nfet_10v0_asym",
+        "fingers": 8,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      },
+      {
+        "model": "pfet_10v0_asym",
+        "fingers": 72,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      }
+    ]
+  },
+  "block_drc": {
+    "published": {
+      "DF.13_MV": 6,
+      "MDN.17": 6
+    },
+    "foundry_pr55": {},
+    "foundry_pr55_sha": "65f63b4f7e4ce7081c82ca29ab4109849d704e7c",
+    "options": [
+      "variant=gf180mcuD",
+      "decks=all,-antenna,-density,-cup",
+      "workers=1",
+      "threads=2"
+    ]
+  },
+  "published_linux_run": {
+    "url": "https://github.com/2AMLogic/gf180-charge-pump/actions/runs/47317804799",
+    "image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+    "engine": "KLayout 0.30.13",
+    "raw_results_sha256": "70a95ff273d999a7c400244fa0f6a7bd026cdea2526a373010400d2790767ec0",
+    "normalized_device_netlist_sha256": "b003968e6087525b21c473de86c00f31d8ada12ee99a9df5100e3bb7216a8d42",
+    "ordered_cards_byte_identical_to_macos": false,
+    "electrical_card_multiset_sha256": "348af07b3b2437b682d295c24dd719de15df49a346c15d6d166e1c4b77bad6f9",
+    "all_terminal_model_and_parameter_fields_match": true
+  },
+  "built_in_drc": {
+    "git_commit": "01ff1ee603b86549012ba0b1f1ee24d9b2ee8286",
+    "rule_counts": {
+      "nplus.enclosing.comp.1": 540
+    },
+    "source_cells": [
+      "SC_4X_W062_L20_GUARDED"
+    ],
+    "isolated_unit_built_in_markers": 20,
+    "isolated_unit_foundry_nplus_markers": 0,
+    "upstream_issue": "https://github.com/2AMLogic/klayout-tools/issues/8930"
+  }
+}
