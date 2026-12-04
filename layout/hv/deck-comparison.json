@@ -1,6 +1,6 @@
 {
-  "gds_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
-  "engine": "KLayout 0.30.13, arm64 macOS",
+  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "engine": "KLayout 0.30.13, linux/amd64",
   "pdk": "2fdf40d5736413bb321c31418462aefc17b919b8",
   "correction": {
     "pull_request": "https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55",
@@ -27,12 +27,5 @@
     "MDN.17": 3
   },
   "corrected_rule_counts": {},
-  "linux_container": {
-    "image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:028c5d4d09c95f4cc0f2ab4134997a180afa4154461b4e83691bfffd219fb97e",
-    "published_rule_counts": {
-      "DF.13_MV": 3,
-      "MDN.17": 3
-    },
-    "corrected_rule_counts": {}
-  }
+  "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:028c5d4d09c95f4cc0f2ab4134997a180afa4154461b4e83691bfffd219fb97e"
 }

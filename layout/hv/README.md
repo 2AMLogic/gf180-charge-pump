@@ -1,8 +1,8 @@
 # High-voltage charge-pump layout
 
-The routed macro uses a 60:10 shunt divider and 22 MIM units in each half of the output reservoir. Its **974.89 × 887.10 µm** outline includes the five interface pads. Functional polygons leave **55.92%** of the device rectangle open. At 3.30 V, typical process and 25 °C, the device-extracted circuit settles at **8.129–8.251 V at 250 µA** and **8.236–8.356 V at 10 µA**. [GDS](charge_pump_hv.gds) · [Geometry and source hashes](record.json) · [Schematic](../../design/charge_pump_hv.spice)
+The routed macro uses a 60:10 shunt divider and 18 MIM units in each half of the output reservoir. Each phase uses eight flying plates in stage one and ten in stage two. The intermediate shunt divider is 35:10. Its **966.29 × 882.73 µm** outline includes the five interface pads. Functional polygons leave **55.51%** of the device rectangle open. At 3.30 V, typical process and 25 °C, the device-extracted circuit settles at **8.278–8.421 V at 250 µA** and **8.280–8.423 V at 10 µA**. [GDS](charge_pump_hv.gds) · [Geometry and source hashes](record.json) · [Schematic](../../design/charge_pump_hv.spice)
 
-![Routed charge pump with the 22-unit reservoir, rendered from its GDS](charge_pump_hv.png)
+![Routed charge pump with the 18-unit reservoir, rendered from its GDS](charge_pump_hv.png)
 
 ## Electrical results
 
@@ -10,10 +10,10 @@ The simulations use the foundry device cards from the published Linux container 
 
 | Load | Whole hold, 10–20 µs | Settled, 18–20 µs | Release peak | Maximum including startup |
 | --- | ---: | ---: | ---: | ---: |
-| 250 µA | 8.124–8.353 V | 8.129–8.251 V | 8.366 V | 8.502 V |
-| 10 µA | 8.236–8.361 V | 8.236–8.356 V | 8.361 V | 8.502 V |
+| 250 µA | 8.239–8.432 V | 8.278–8.421 V | 8.464 V | 8.690 V |
+| 10 µA | 8.279–8.424 V | 8.280–8.423 V | 8.425 V | 8.690 V |
 
-The largest nominal forward body-junction excursion is **0.910 V** at `xdut.xn2.xm` (nfet_06v0, db_forward). The screening limit is **0.30 V**. The proposed pump specification calls for 8.0–9.0 V at 250 µA. The antifuse C1 working contract asks for 9.50–9.70 V at ≤10 µA and a 0.030 mm² integration budget when the VPP pad is removed. This macro occupies **0.864825 mm²** including its five pads. Its 144 MIM plates alone occupy **0.222468 mm²**. The 1052 × 1647 µm core of the smallest standalone shuttle slot accommodates the outline. [Pump specification](../../spec/hv-variant.md) · [Schematic corner sweep](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639) · [Shuttle dimensions](../../spec/run3-demo-variant.md)
+The largest nominal forward body-junction excursion is **0.912 V** at `xdut.xn2.xm` (nfet_06v0, db_forward). The screening limit is **0.30 V**. The proposed pump specification calls for 8.0–9.0 V at 250 µA. The antifuse C1 working contract asks for 9.50–9.70 V at ≤10 µA and a 0.030 mm² integration budget when the VPP pad is removed. This macro occupies **0.852973 mm²** including its five pads. Its 144 MIM plates alone occupy **0.222468 mm²**. The 1052 × 1647 µm core of the smallest standalone shuttle slot accommodates the outline. [Pump specification](../../spec/hv-variant.md) · [Schematic corner sweep](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639) · [Shuttle dimensions](../../spec/run3-demo-variant.md)
 
 ## Physical verification
 
@@ -25,7 +25,7 @@ The largest nominal forward body-junction excursion is **0.910 V** at `xdut.xn2.
 | klayout-tools DRC | Zero violations on the upstream tap-distance correction from PR #8900. |
 | klayout-tools LVS | The upstream deep-well correction matches all 448 devices, 56 nets and five pins. Removing the VOUT via makes LVS report one split net. The built-in PFET drain parameters still differ from the foundry values. The nominal transient uses foundry extraction. |
 
-The block verification uses the wafer.space container pinned in `verify.py`, KLayout 0.30.13 and shuttle PDK revision `2fdf40d`. Independent stock-versus-corrected DRC comparisons on macOS and in the published Linux container both give six markers before the two rule corrections and zero afterward. [Physical checks](verification.json) · [Paired DRC run](deck-comparison.json) · [Foundry correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55) · [Accepted drain geometry](https://github.com/2AMLogic/klayout-tools/issues/8839#issuecomment-7403124031) · [Deep-well correction verified on this GDS](https://github.com/2AMLogic/klayout-tools/pull/8902#issuecomment-7404740306) · [Tap-distance DRC](https://github.com/2AMLogic/klayout-tools/pull/8900) · [PFET drain extraction](https://github.com/2AMLogic/klayout-tools/issues/8901)
+The block verification uses the wafer.space container pinned in `verify.py`, KLayout 0.30.13 and shuttle PDK revision `2fdf40d`. In a paired run on this GDS in the published Linux container, the stock deck reports six markers. Applying the two proposed rule corrections clears all six. [Physical checks](verification.json) · [Paired DRC run](deck-comparison.json) · [Foundry correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55) · [Accepted drain geometry](https://github.com/2AMLogic/klayout-tools/issues/8839#issuecomment-7403124031) · [Deep-well correction on the earlier 22-unit layout](https://github.com/2AMLogic/klayout-tools/pull/8902#issuecomment-7404740306) · [Tap-distance DRC](https://github.com/2AMLogic/klayout-tools/pull/8900) · [PFET drain extraction](https://github.com/2AMLogic/klayout-tools/issues/8901)
 
 ## Fixed-orientation placement
 
@@ -33,11 +33,11 @@ Each randomized MaxRects search used 12 seeds and 1,024 trials per seed, transla
 
 | Placement constraint | Best open area |
 | --- | ---: |
-| PCells may abut | 12.75% |
-| 0.6 µm capacitor clearance and 1 µm core clearance per side | 20.82% |
-| Devices grouped with their routed guard rings | 29.04% |
+| PCells may abut | 12.96% |
+| 0.6 µm capacitor clearance and 1 µm core clearance per side | 20.75% |
+| Devices grouped with their routed guard rings | 30.09% |
 
-Only 0.85% of the best abutting placement lies between PCell rectangles. Empty space inside those PCells sets a **12.00%** lower bound for placement alone. The routed GDS shown above measures **55.92%** open.
+Only 1.10% of the best abutting placement lies between PCell rectangles. Empty space inside those PCells sets a **12.00%** lower bound for placement alone. The routed GDS shown above measures **55.51%** open.
 
 ## Reproduce
 

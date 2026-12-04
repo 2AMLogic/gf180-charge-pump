@@ -1,5 +1,5 @@
 {
-  "gds_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
+  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
   "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:028c5d4d09c95f4cc0f2ab4134997a180afa4154461b4e83691bfffd219fb97e",
   "shuttle_pdk": "2fdf40d5736413bb321c31418462aefc17b919b8",
   "native_drc": {
@@ -100,7 +100,7 @@
   "klt_vout_open": {
     "status": "mismatch",
     "errors": {
-      "device.unmatched": 61,
+      "device.unmatched": 57,
       "hints.rejected": 1,
       "net.split": 1
     }

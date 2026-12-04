@@ -173,7 +173,7 @@ MXOSC_XCOMPOUT_XP_8 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
 MXOSC_XCOMPOUT_XP_9 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
 MXOSC_XCOMPOUT_XP_10 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
 MXOSC_XCOMPOUT_XP_11 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
-RXSH1_XHI_XR_0 v1 xsh1_fb vss ppolyf_u_1k_6p0 L=33u W=1u R=33000
+RXSH1_XHI_XR_0 v1 xsh1_fb vss ppolyf_u_1k_6p0 L=35u W=1u R=35000
 RXSH1_XLO_XR_0 xsh1_fb vss vss ppolyf_u_1k_6p0 L=10u W=1u R=10000
 RXSH1_XERR_XTAIL_XR_0 xsh1_xerr_s vss vss ppolyf_u_1k L=0.8u W=1u R=800
 MXSH1_XERR_XN1_XT_0 xsh1_xerr_m xsh1_fb xsh1_xerr_s vss nfet_03v3 L=1u W=36u
@@ -264,12 +264,16 @@ CXC1A_2 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1A_3 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1A_4 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1A_5 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_6 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_7 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1B_0 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1B_1 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1B_2 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1B_3 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1B_4 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC1B_5 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_6 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_7 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXV1_0 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXV1_1 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXV1_2 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
@@ -316,6 +320,8 @@ CXC2A_4 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2A_5 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2A_6 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2A_7 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_8 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_9 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2B_0 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2B_1 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2B_2 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
@@ -324,6 +330,8 @@ CXC2B_4 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2B_5 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2B_6 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXC2B_7 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_8 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_9 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXV2A_0 v2 v2m cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXV2A_1 v2 v2m cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXV2A_2 v2 v2m cap_mim_2f0fF L=40u W=40u C=3.2e-12
@@ -420,10 +428,6 @@ CXCOA_14 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOA_15 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOA_16 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOA_17 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXCOA_18 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXCOA_19 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXCOA_20 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXCOA_21 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOB_0 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOB_1 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOB_2 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
@@ -442,10 +446,6 @@ CXCOB_14 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOB_15 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOB_16 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXCOB_17 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXCOB_18 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXCOB_19 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXCOB_20 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXCOB_21 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 RXRCOA_XR_0 vout com vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
 RXRCOB_XR_0 com vss vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
 .ends CHARGE_PUMP_HV
