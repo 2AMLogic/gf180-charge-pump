@@ -108,10 +108,11 @@ def compare(scratch, name, stream):
     return result
 
 
-def ldmos_junctions(netlist):
+def ldmos_junctions(netlist, expected_counts=None):
     """Check each physical finger in the published foundry deck's SPICE output."""
     fingers = Counter()
-    expected_counts = {"nfet_10v0_asym": 8, "pfet_10v0_asym": 64}
+    if expected_counts is None:
+        expected_counts = {"nfet_10v0_asym": 8, "pfet_10v0_asym": 64}
     parameters = {"L": "U", "W": "U", "AD": "P", "PD": "U", "AS": "P", "PS": "U"}
     text = netlist.read_text().replace("\n+ ", " ")
     for line in text.splitlines():

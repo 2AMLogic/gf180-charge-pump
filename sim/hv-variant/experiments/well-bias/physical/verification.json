@@ -1,0 +1,99 @@
+{
+  "gds_sha256": "0a1aab93b6f3f9cbe68d20791929e8ecde5f9c9e18b92f6d1c88eb40dad9a4a1",
+  "schematic_sha256": "7f62b4fa388568a6b5d8c01b0774f4c62f7fff5e7eabee31468e151094bccd47",
+  "normalized_device_netlist_sha256": "28e12e26b889fa11d01460f27524736d4caafe456c880c876095cda902f653b0",
+  "reference_sha256": "10243bd72f5bdb142af463e091a663ffda9b9f93b26cc385c530134342aebe63",
+  "tool": "KLayout 0.30.13, macOS",
+  "shuttle_rules_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+  "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+  "native_geometry_reference": {
+    "foundry_verdict": "match",
+    "xref_circuit": "Match",
+    "devices": {
+      "Match": 783
+    },
+    "nets": {
+      "Match": 80
+    },
+    "pins": {
+      "Match": 5
+    }
+  },
+  "native_anode_parameter_control": {
+    "foundry_verdict": "match",
+    "xref_circuit": "Match",
+    "devices": {
+      "Match": 783
+    },
+    "nets": {
+      "Match": 80
+    },
+    "pins": {
+      "Match": 5
+    }
+  },
+  "native_vout_open": {
+    "foundry_verdict": "mismatch",
+    "xref_circuit": "Match",
+    "devices": {
+      "Match": 783
+    },
+    "nets": {
+      "Match": 80
+    },
+    "pins": {
+      "Match": 5
+    }
+  },
+  "native_10v_junctions": {
+    "status": "match",
+    "parameters": [
+      "L_um",
+      "W_um",
+      "AD_um2",
+      "PD_um",
+      "AS_um2",
+      "PS_um"
+    ],
+    "groups": [
+      {
+        "model": "nfet_10v0_asym",
+        "fingers": 8,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      },
+      {
+        "model": "pfet_10v0_asym",
+        "fingers": 72,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      }
+    ]
+  },
+  "block_drc": {
+    "published": {
+      "DF.13_MV": 6,
+      "MDN.17": 6
+    },
+    "foundry_pr55": {},
+    "foundry_pr55_sha": "65f63b4f7e4ce7081c82ca29ab4109849d704e7c",
+    "options": [
+      "variant=gf180mcuD",
+      "decks=all,-antenna,-density,-cup",
+      "workers=1",
+      "threads=2"
+    ]
+  }
+}
