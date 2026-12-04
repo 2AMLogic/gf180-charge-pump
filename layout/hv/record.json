@@ -1,0 +1,71 @@
+{
+  "layout_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "cell": "CHARGE_PUMP_HV",
+  "ports": [
+    "vdd",
+    "vss",
+    "en",
+    "vout",
+    "pgood"
+  ],
+  "netlist_sha256": "ab00cff52c1f795818fa07dee7d26d26c65ccd3beba30e685e4c488014598160",
+  "gds_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
+  "reference_sha256": "493e225891bf2db868bcf5521130ce22f191cbeda1a97e95fd9b96e07ee23204",
+  "ldmos_source_sha256": "7be0208408361e5f564861f9637deec4f5788a69de1fff53770527f629465995",
+  "instances_by_model": {
+    "cap_mim_2f0_m4m5_noshield": 120,
+    "nfet_03v3": 48,
+    "nfet_06v0": 48,
+    "nfet_10v0_asym": 8,
+    "pfet_03v3": 91,
+    "pfet_06v0": 8,
+    "pfet_10v0_asym": 64,
+    "pnp_05p00x05p00": 10,
+    "ppolyf_u_1k": 8,
+    "ppolyf_u_1k_6p0": 19
+  },
+  "instances": 424,
+  "outline_xywh_um": [
+    -17.6,
+    0.0,
+    934.43,
+    853.62
+  ],
+  "device_rectangle_xywh_um": [
+    2.6,
+    2.7,
+    914.23,
+    823.52
+  ],
+  "device_rectangle_um2": 752886.6895999999,
+  "functional_projection": {
+    "open_um2": 436356.9543,
+    "open_fraction": 0.5795785213467267
+  },
+  "conducting_projection": {
+    "open_um2": 469608.0644,
+    "open_fraction": 0.6237433479525284
+  },
+  "omitted_parasitics": [
+    [
+      "oscillator",
+      "cr0 r0 vss {wire_c}"
+    ],
+    [
+      "oscillator",
+      "cr1 r1 vss {wire_c}"
+    ],
+    [
+      "oscillator",
+      "cr2 r2 vss {wire_c}"
+    ],
+    [
+      "charge_pump_hv",
+      "cpa c1a vss 0.1932p"
+    ],
+    [
+      "charge_pump_hv",
+      "cpb c1b vss 0.1932p"
+    ]
+  ]
+}

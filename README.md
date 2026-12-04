@@ -6,11 +6,19 @@ designed by AI agents driving
 flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
-**Run 3 targets 8.0–9.0 V at 0.25 mA** for antifuse programming, using 10 V
-drain-extended transistors. The revised high-voltage schematic simulated
-**8.237–8.447 V** from 3 to 4 µs at typical process, 25 °C and 3.30 V input.
-Five-corner verification and the high-voltage layout are pending.
-[High-voltage design and simulation](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Run 3 layout decision](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
+The high-voltage layout uses **10 V drain-extended transistors**. At 3.30 V
+input, typical process and 25 °C, its foundry-extracted devices simulated
+**8.247–8.432 V settled at 0.25 mA**. The pump's proposed specification is
+8–9 V at that load. The antifuse team's working C1 requirement is **9.50–9.70 V
+at ≤10 µA**. At 10 µA this layout settles at **8.249–8.434 V**. The five-corner schematic sweep also finds a 7.965 V dip under the original 0.25 mA load at high supply and −40 °C.
+[HV layout and verification](layout/hv/README.md) · [Proposed pump specification](spec/hv-variant.md) · [Antifuse working contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
+
+![10 V-device charge-pump GDS with its five interface pins](layout/hv/charge_pump_hv.png)
+
+The high-voltage block measures **934.43 × 853.62 µm**. Foundry LVS matches its
+424 devices and five ports. Wafer.space's published DRC deck reports six
+hierarchical markers across two known PFET rules. Fabrication clearance is open.
+[Run 3 verification record](layout/hv/verification.json) · [Foundry rule correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55)
 
 ## Status
 

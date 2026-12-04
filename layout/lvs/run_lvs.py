@@ -115,7 +115,7 @@ def device_card(device: generate_layout.Device, *, label=lambda net: net) -> str
     """``device`` as a literal-geometry card; ``label`` rewrites its path and its nets."""
     kind = generate_layout.MODELS[device.model][0]
     card = f"x{label(device.path)} {' '.join(label(net) for net in device.nets)} {device.model}"
-    if kind == "mos":
+    if kind in ("mos", "ldmos"):
         return f"{card} w={_um(device.width)}u l={_um(device.length)}u m={device.m}"
     if kind == "mim":
         return f"{card} c_length={_um(device.length)}u c_width={_um(device.width)}u m={device.m}"
