@@ -6,7 +6,7 @@ changes no row of the 5 V design (`design/topology-selection.md` is
 untouched, and `design/charge_pump.spice` is byte-identical to its last
 commit).
 
-The current 60:10 divider has a 33-deck fleet record. It meets the whole-hold voltage band at four of five sentinels. The 70:10 measurements below describe the earlier design at `dfb683c`.
+The output reservoir now uses 22 MIM units per half of its series stack. The last complete fleet record, at `0d8e3d3`, covers the 10-unit halves and the same 60:10 clamp divider. The 70:10 measurements describe the earlier design at `dfb683c`.
 
 Decision: build the variant as a **three-stage cascade of cross-coupled
 doublers on one clock**: the 5 V core's doubler (6 V devices) feeding two
@@ -63,7 +63,7 @@ boost-edge forward drain-well excursion the 5 V design carries (gap 1 below).
 |---|---|---|---|---|---|
 | 1 | `vdd` 2.97–3.63 V | `xn1`/`xn2` `nfet_06v0` 40 µm × 2, `xp1`/`xp2` `pfet_06v0` 80 µm × 2 | `v1` / ground | 8 + 8 units, 6-unit reservoir, 1 % plate parasitic | `v1` 4.93–5.30 V (shunt-regulated, the 5 V tap) |
 | 2 | `v1` | `xp3`–`xp6` `pfet_10v0_asym` 40 µm × 8 | `v2` | 8 + 8 units, 8-unit stacked reservoir | `v2` 6.37–7.17 V |
-| 3 | `v2` | `xp7`–`xp10` `pfet_10v0_asym` 40 µm × 8 | `vout` | 8 + 8 units, each two MIM in series, 20-unit stacked reservoir | `vout` 8.20–8.96 V (clamped) |
+| 3 | `v2` | `xp7`–`xp10` `pfet_10v0_asym` 40 µm × 8 | `vout` | 8 + 8 units, each two MIM in series, 22 units per half of the stacked reservoir | `vout` 8.20–8.96 V in the historical 70:10 screen |
 
 The model card of the 10 V devices is binned to 4–50 µm of width per
 instance, so every 10 V device is `w=40u` with its width in `m=`.
@@ -118,10 +118,34 @@ The forced-output bench holds the cascode bias at 5.1 V and ramps VOUT to
 ngspice 47 measured feedback equal to the 1.20812 V reference at **8.376 V**
 and 0.5 mA drawn from VOUT at **8.350 V**, including divider current.
 Reproduce with `python3 sim/hv-variant/compare.py probe --unit clamp_dc-nominal`.
-The short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
+With the original 10-unit reservoir halves, the short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
 settled at **8.237–8.447 V at 0.25 mA** over 3–4 µs. The fleet measurements below cover the full timeline.
 
-## Measured 60:10 divider
+## Cold load step with the larger output reservoir
+
+At fast process, 3.63 V and −40 °C, the earlier reservoir dipped to 7.96521 V
+on the 1 ns step to 0.25 mA. Increasing each half of the output reservoir
+from 10 to 22 MIM units supplies more charge between pump phases. The 60:10
+divider still sets the nominal feedback balance at seven times the reference.
+
+| Local ngspice 47 probe, 0.25 mA | VOUT |
+| --- | ---: |
+| Whole hold, 10–20 µs, including the load edge | 8.02768–8.17088 V |
+| Settled, 18–20 µs | 8.06190–8.16260 V |
+| Peak in the first µs after release | 8.20838 V |
+
+The cold hold clears the 8.0 V floor by 27.68 mV.
+The 24 µs probe recorded 0 reverse exceedances and 14
+forward-junction exceedances. The largest forward excursion was 1.22462 V
+against the 0.30 V screening limit. Five-corner qualification and the revised
+load-line and stress results await the 33-deck fleet run.
+
+Reproduce on the pinned GF180D models at circuit commit `ade64ff` with
+`python3 sim/hv-variant/compare.py probe --unit hv-high_cold-i0p25`.
+The deck SHA-256 is `0704d6fcc1f2a6465eca9911e77b7c88d0311618e439bf23debf080a18a682e1` and its included pump netlist
+SHA-256 is `321c0f9f83ddd94d0a325340645415dae9f54df76479d01f03c7e951315bebdd`. [Raw probe log](../sim/hv-variant/records/probes/ade64ff-hv-high_cold-i0p25.log.gz)
+
+## Baseline fleet measurements with 10-unit reservoir halves
 
 The 33 ngspice 47 fleet decks cover five process, supply and temperature combinations, four load steps per corner, two open-clamp controls, five forced-output shunt ramps, five PGOOD ramps and one enable-low transient. The source netlist SHA-256 is `ab00cff52c1f795818fa07dee7d26d26c65ccd3beba30e685e4c488014598160`. The loaded hold runs from 10 to 20 µs and the settled interval from 18 to 20 µs. The release peak below covers the first microsecond after the load drops to zero.
 
@@ -270,7 +294,7 @@ row because their 1.48 µm drain and 0.48 µm source extensions dominate the
 
 | Block | Amount | Area |
 |---|---|---:|
-| MIM units | 94 in the pump stages (12 stage 1, 16 stage 2, 32 stacked stage 3, 8 stacked `v2`, 20 stacked output, 6 `v1`) + 26 periphery | 0.216411 mm² at pitch |
+| MIM units | 118 in the pump stages (12 stage 1, 16 stage 2, 32 stacked stage 3, 8 stacked `v2`, 44 stacked output, 6 `v1`) + 26 periphery | 0.257658 mm² at pitch |
 | `pfet_10v0_asym` | 2560 µm | 14,336 µm² |
 | `nfet_10v0_asym` | 320 µm | 1,792 µm² |
 | `pfet_03v3` / `nfet_03v3` | 2892 µm / 674 µm | 12,272 µm² |
@@ -278,18 +302,18 @@ row because their 1.48 µm drain and 0.48 µm source extensions dominate the
 | poly | 20,183 squares in 27 resistors | 31,084 µm² |
 | PNP | 10 devices | 4,000 µm² |
 | active devices | | 70,949 µm² → **0.202711 mm²** at 35 % |
-| **Pump total** | | **0.419122 mm²** |
+| **Pump total** | | **0.460368 mm²** |
 
 **It does not fit inside the antifuse demo core.** The core is 308 × 304 µm
-= 0.093632 mm² (gf180-antifuse#599, as of 2026-11-30); the variant is 4.48
+= 0.093632 mm² (gf180-antifuse#599, as of 2026-11-30); the variant is 4.92
 cores. The operator's first-order estimate (issue #147 comment, 2026-11-30)
-was 0.09 mm² for about 45 units; this design carries 94 pump units because the
+was 0.09 mm² for about 45 units; this design carries 118 pump units because the
 6 V MIM bound forces the stage-3 and reservoir banks to be two units in
 series (4× the area for the same value), and 0.20 mm² of active area because
 the 10 V PMOS are about four times the specific on-resistance of the 6 V
 devices (2,560 µm of them) and the stacks need eight 2.2 MΩ bleeds. The two
 dedicated pads it would save are 0.0728 mm². The levers, in order: a sourced
-MIM voltage rating above 7 V removes the stacks (−48 units, −8 bleeds);
+MIM voltage rating sufficient for the full plate differential would allow single banks and remove eight bleeds;
 a smaller program current than 0.25 mA halves the banks; a thinner bleed poly
 (the 2.2 MΩ squares are 17,600 of the 20,183) cuts 0.076 mm² of active
 block. None of these is assumed here.
@@ -347,7 +371,7 @@ python3 sim/hv-variant/compare.py area
 The committed raw ngspice logs are in `records/logs/`; the test suite
 re-parses each one and checks it against `records/hv-variant.json`.
 
-## Current 60:10 key figures
+## Baseline 60:10 key figures with 10-unit reservoir halves
 
 Generated by `python3 sim/hv-variant/compare.py figures`.
 

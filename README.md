@@ -6,7 +6,7 @@ designed by AI agents driving
 flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
-The proposed high-voltage pump uses **10 V drain-extended transistors** and targets **8.0–9.0 V at 0.25 mA**. At 3.30 V and 25 °C, the schematic settles at **8.237–8.447 V** under that load. Four of five corners meet the band throughout the load step. The high-supply, cold corner dips to 7.965 V. The antifuse C1 working requirement is 9.50–9.70 V at ≤10 µA. [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
+The proposed high-voltage pump uses **10 V drain-extended transistors** and targets **8.0–9.0 V at 0.25 mA**. The previous schematic dipped to 7.965 V at 3.63 V and −40 °C during the load step. The larger reservoir held 8.028–8.171 V under the same 0.25 mA step in a local simulation. Five-corner verification is pending. The antifuse C1 working requirement is 9.50–9.70 V at ≤10 µA. [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
 
 [High-voltage design and simulation](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Run 3 layout decision](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
 
