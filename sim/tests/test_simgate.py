@@ -39,6 +39,24 @@ def _failure_text(decorator, env):
     return _run(decorator, env).failures[0][1]
 
 
+def _failing_case(decorator):
+    """A test whose body fails, so an ``ok`` result proves the body never ran."""
+
+    class Case(unittest.TestCase):
+        @decorator
+        def test_body(self):
+            self.fail("the body ran")
+
+    return Case("test_body")
+
+
+def _failing_counts(decorator):
+    """``(skipped, failures, errors)`` for a test whose body fails if it runs."""
+    r = unittest.TestResult()
+    _failing_case(decorator).run(r)
+    return len(r.skipped), len(r.failures), len(r.errors)
+
+
 class SimGate(unittest.TestCase):
     def test_missing_sim_skips_without_env(self):
         r = _run(simgate.requires_sim(lambda: False), {})
@@ -165,6 +183,44 @@ class DefaultGates(unittest.TestCase):
             self.assertEqual(_counts(simgate.requires_pdk(), {"REQUIRE_SIM": "1"}), (0, 1, 0))
         with mock.patch.object(pdk, "find_pdk", return_value=object()):
             self.assertEqual(_counts(simgate.requires_pdk(), {"REQUIRE_SIM": "1"}), (0, 0, 0))
+
+
+class BareGates(unittest.TestCase):
+    """A bare gate takes the test method as its probe and reports ``ok`` without running the body (#252)."""
+
+    GATES = ("requires_sim", "requires_layout", "requires_pdk")
+
+    def test_bare_gate_is_refused_at_declaration(self):
+        for gate in self.GATES:
+            with self.subTest(gate=gate):
+                with self.assertRaises(TypeError) as refused:
+                    _failing_case(getattr(simgate, gate))
+                self.assertIn(f"bare @{gate}", str(refused.exception))
+                self.assertIn(f"@{gate}()", str(refused.exception))
+
+    def test_parenthesised_gate_with_a_positional_probe_runs_the_failing_body(self):
+        for gate in self.GATES:
+            decorated = getattr(simgate, gate)(lambda: True)
+            with self.subTest(gate=gate):
+                self.assertEqual(_failing_counts(decorated), (0, 1, 0))
+
+    def test_named_probe_is_evaluated_when_the_test_runs(self):
+        seen = []
+
+        def _can_simulate():
+            seen.append("probe")
+            return True
+
+        class Case(unittest.TestCase):
+            @simgate.requires_sim(_can_simulate)
+            def test_body(self):
+                seen.append("body")
+
+        self.assertEqual(seen, [])
+        r = unittest.TestResult()
+        Case("test_body").run(r)
+        self.assertEqual(seen, ["probe", "body"])
+        self.assertTrue(r.wasSuccessful())
 
 
 class DemoVariantPdkTest(unittest.TestCase):
