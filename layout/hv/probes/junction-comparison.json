@@ -1,0 +1,42 @@
+{
+  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "project_git_commit": "90b99d3b3149eb11ad4a51dc076a9629c87ed590",
+  "klayout_version": "0.30.13",
+  "project_extracted_devices": 448,
+  "foundry_reference": "verification.json#native_ldmos_junctions",
+  "project_matches_native": true,
+  "parameters": [
+    "L_um",
+    "W_um",
+    "AD_um2",
+    "PD_um",
+    "AS_um2",
+    "PS_um"
+  ],
+  "groups": [
+    {
+      "model": "nfet_10v0_asym",
+      "fingers": 8,
+      "values": [
+        0.6,
+        40.0,
+        37.6,
+        41.88,
+        17.6,
+        80.88
+      ]
+    },
+    {
+      "model": "pfet_10v0_asym",
+      "fingers": 64,
+      "values": [
+        0.6,
+        40.0,
+        37.6,
+        41.88,
+        17.6,
+        80.88
+      ]
+    }
+  ]
+}
