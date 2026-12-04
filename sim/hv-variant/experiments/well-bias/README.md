@@ -74,3 +74,25 @@ python3 "$study/interconnect.py" "$work/lvs.json" "$work/extract.json" \
 python3 "$study/bench.py" --circuit native render "$work/native"
 python3 "$study/bench.py" --circuit routed render "$work/routed"
 ```
+
+## Schottky-free circuit trials
+
+Three nominal 3.30 V, 25 °C trials used the GF180 device models, the on-chip oscillator and a 250 µA load. The vertical PNP collectors returned to the substrate in both bipolar circuits. Each circuit exceeded the 0.30 V MOS forward-junction limit.
+
+| Circuit | Loaded interval | VOUT during hold | Worst forward junction |
+| --- | --- | --- | --- |
+| Cross-coupled 10 V PMOS switches charge the auxiliary wells | 0.9–1.5 µs | 7.87853–8.32244 V | 1.282 V on an auxiliary switch |
+| Vertical PNP junctions charge the auxiliary wells | 0.9–1.5 µs | 8.13686–8.52781 V | 0.696 V on a stage-three PMOS |
+| A 6 V MOS input doubler drives two bipolar output stages | 2–4 µs | 7.92606–8.40088 V | 0.877 V on an input-stage PMOS |
+
+The 5 × 5 µm PNP model includes the collector current. The GF180 electrical specification gives a 10 V minimum breakdown for the n-well to substrate junction. Continuous collector-base operating voltage for this application still requires confirmation. [Model description](https://gf180mcu-pdk.readthedocs.io/en/latest/analog/model_parameters/LV/LV_5.html) · [Junction specification](https://gf180mcu-pdk.readthedocs.io/en/latest/analog/spice/elec_specs/elec_specs_5_5.html)
+
+The three directories under `alternatives` contain the simulated circuit, stimulus and raw ngspice 47 output. Set `PDK_ROOT` to the pinned GF180D parent and run from this experiment’s directory. Select `active-pmos`, `bipolar-wells` or `bipolar-output`.
+
+```sh
+case_dir=alternatives/bipolar-wells
+work=$(mktemp -d)
+cp "$case_dir/charge_pump_hv.spice" "$work/"
+gzip -dc "$case_dir/bench.cir.gz" > "$work/bench.cir"
+(cd "$work" && ngspice -b bench.cir)
+```
