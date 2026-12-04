@@ -127,8 +127,8 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "6bcc111baedb05544b6b0d52bad4775b3e4d54be336c912dd9ab255e136a3bea",
-    "voltage_grading_sha256": "bd45fb1299385f18ba1e9d515670a1aef4d3272eb7be2f752033646e9e1868c8",
+    "compare_sha256": "20993524c365eabc1bcdb711bfc0d0c910167e3e419d0cf6cca3f1a553ee1760",
+    "voltage_grading_sha256": "405ee91779a5b9a5547cda89d6b2e9edde1ae918543418b28763716390364748",
     "terminal_stress_sha256": "30e54ffed67e9ec6f892d5e98f77f65efb1859ff187f8c0c05e33a4f37c6bab9",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",

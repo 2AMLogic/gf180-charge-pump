@@ -72,6 +72,27 @@ def at_most(value, ceiling, *, rounded=True):
     return at_least(-value, -ceiling, rounded=rounded)
 
 
+SOLVER_RELTOL = Decimal("1e-3")
+SOLVER_VNTOL_V = Decimal("1e-6")
+
+
+def below_ceiling_with_tolerance(value, ceiling, *, rounded=True):
+    """Grade a single-run peak against a ceiling the solver cannot resolve exactly.
+
+    The default voltage tolerance term at the ceiling (``vntol + reltol * ceiling``) plus the
+    printed resolution bounds what one run can distinguish. A peak within that distance of the
+    ceiling on either side, exact contact included, stays ``None`` until independent timestep
+    and tolerance refinements shrink it. ``True`` and ``False`` need a margin beyond it.
+    """
+    v, limit = Decimal(str(value)), Decimal(str(ceiling))
+    resolution = SOLVER_VNTOL_V + SOLVER_RELTOL * abs(limit) + (half_ulp(v) if rounded else 0)
+    if limit - v > resolution:
+        return True
+    if v - limit > resolution:
+        return False
+    return None
+
+
 def both_grades(first, second):
     """A decisive violation takes precedence over an uncertain reading."""
     if first is False or second is False:

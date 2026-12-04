@@ -81,6 +81,7 @@ from harness.ngspice_screen import (
     single_fleet_engine,
     verify_pdk,
 )
+from harness.voltage_grading import below_ceiling_with_tolerance
 from harness.terminal_stress import (
     FORWARD_METRICS, MOS_MIM_PNP_BOUNDS as S6, TerminalPairs, inventory, score_stress, voltage,
 )
@@ -368,7 +369,8 @@ def verdict(row):
     listed = lambda e: any(e["model"] == m and e["metric"] == k and e["instance"].startswith(p)
                           for m, k, p in PREEXISTING)
     fresh = [e for e in row["exceedances"] if not listed(e)]
-    out["s8"] = result["all_out_max_v"] <= BAND[1]
+    # None: the single-run peak lies within the solver tolerance term of 5.5 V.
+    out["s8"] = below_ceiling_with_tolerance(result["all_out_max_v"], BAND[1])
     out["s6_exceedances"] = len(row["exceedances"])
     out["s6_listed_exceedances"] = [e for e in row["exceedances"] if listed(e)]
     out["s6_unlisted_exceedances"] = fresh
@@ -560,7 +562,7 @@ def summary(rows, variant=MEASURED):
         "recovery_b_window_pass": sum(r["recovery_b"]["recovery_window_pass"] for r in rows),
         "recovery_a_s4_pass": sum(1 for r in rows if r["recovery_a"]["s4"]),
         "recovery_b_s4_pass": sum(1 for r in rows if r["recovery_b"]["s4"]),
-        "s8_pass": sum(1 for r in rows if r["s8"]),
+        "s8_pass": sum(1 for r in rows if r["s8"] is True),
         "all_out_max_v": worst(rows, "all_out_max_v"),
         "s6_exceedance_free_corners": sum(1 for r in rows if not r["exceedances"]),
         "s6_corners_without_unlisted_exceedance": sum(1 for r in rows if not r["s6_unlisted_exceedances"]),

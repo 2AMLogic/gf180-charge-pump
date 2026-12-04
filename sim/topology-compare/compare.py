@@ -52,7 +52,7 @@ from harness.ngspice_screen import (
     verify_reported_pdk,
 )
 from harness.voltage_grading import (
-    above_floor, at_least, at_most, closed_window, half_ulp, in_band, initial_pgood, pgood_low_until, precise_find_output,
+    above_floor, at_least, at_most, below_ceiling_with_tolerance, closed_window, half_ulp, in_band, initial_pgood, pgood_low_until, precise_find_output,
     voltage_extremum, voltage_precision,
 )
 from harness.strict_json import no_duplicate_keys
@@ -626,10 +626,15 @@ def derive(record, timeline):
                           and timeline["post_window_s"][1] >= timeline["tstop_s"])
         upper = measured_peak if covers_release else m["all_max"]
         out["release_peak_bounds_v"] = [measured_peak, upper]
-        if at_most(measured_peak, BAND[1], rounded=rounded) is False:
+        # A single run cannot place a peak within the solver tolerance term of
+        # the ceiling on either side, so S8 stays open there.
+        peak_grade = below_ceiling_with_tolerance(measured_peak, BAND[1], rounded=rounded)
+        if peak_grade is False:
             checks["s8_release"] = False
         else:
-            checks["s8_release"] = True if at_most(upper, BAND[1], rounded=rounded) else None
+            checks["s8_release"] = (True if peak_grade is True
+                                    and below_ceiling_with_tolerance(upper, BAND[1], rounded=rounded) is True
+                                    else None)
     out["checks"] = checks
     pending = record.get("unrefined_peaks")
 

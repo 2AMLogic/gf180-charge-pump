@@ -196,6 +196,14 @@ class Standby(unittest.TestCase):
             for metric in entry["metrics"]:
                 self.assertTrue(math.isfinite(metric["delta"]), (entry["point"], metric["name"]))
 
+    def test_s8_is_open_within_the_solver_tolerance_of_the_ceiling(self):
+        b = bench()
+        row = json.loads(MEASURED.read_text())["records"][0]
+        for peak, grade in ((5.49, True), (5.499, None), (5.5, None), (5.501, None), (5.51, False)):
+            with self.subTest(peak=peak):
+                m = dict(row["measurements"], all_out_max_v=peak)
+                self.assertIs(b["verdict"](dict(row, measurements=m))["s8"], grade)
+
     def test_verdict_reads_s4_from_the_probes_and_splits_the_s6_exceedances(self):
         b = bench()
         row = {"measurements": {"recovery_a_enter_s": 2e-6, "recovery_b_enter_s": None,

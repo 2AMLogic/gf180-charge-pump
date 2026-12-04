@@ -19,6 +19,7 @@ sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "topology-compare"))
 import compare
 import pulse_energy
+from harness import voltage_grading as grading
 from harness.simgate import requires_sim
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import inventory
@@ -410,16 +411,29 @@ class ComparisonRecord(unittest.TestCase):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         timeline = compare.FULL_TIMELINE
         keys = {"all_max", "release_max", "post_max", "hold_min", "hold_max", "hold_pgood_min"}
-        for peak, logic, grade in ((5.500001, 1.499999, False), (5.5, 1.5, True),
-                                   (5.500000000001, 1.499999999999, False)):
+        # S8 stays open within the solver tolerance term of 5.5 V; PGOOD is graded exactly.
+        for peak, logic, grade, s8 in ((5.500001, 1.499999, False, None), (5.5, 1.5, True, None),
+                                       (5.500000000001, 1.499999999999, False, None),
+                                       (5.49, 1.5, True, True), (5.51, 1.5, True, False)):
             with self.subTest(peak=peak):
                 pwl = f"0 5 20u 5 20.0005u {peak} 20.001u 5 24u 5"
                 m = self.voltage_control(timeline, pwl, keys, set(), pgood=f"0 {logic} 24u {logic}")
                 checks = compare.derive(dict(row, waveform_voltages=True,
                                              release_window_s=timeline["release_window_s"],
                                              measurements={**row["measurements"], **m}), timeline)["checks"]
-                self.assertIs(checks["s8_release"], grade)
+                self.assertIs(checks["s8_release"], s8)
                 self.assertIs(checks["pgood_high_during_in_band_flat_top"], grade)
+
+    def test_s8_withholds_a_grade_within_the_solver_tolerance_of_the_ceiling(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        timeline = compare.FULL_TIMELINE
+        for peak, grade in ((5.490, True), (5.499, None), (5.5, None), (5.501, None), (5.510, False)):
+            with self.subTest(peak=peak):
+                m = {**row["measurements"], "release_max": peak, "post_max": 5.0, "all_max": peak}
+                checks = compare.derive(dict(row, release_window_s=timeline["release_window_s"],
+                                             measurements=m), timeline)["checks"]
+                self.assertIs(checks["s8_release"], grade)
+                self.assertIs(grading.below_ceiling_with_tolerance(peak, 5.5), grade)
 
     def test_s4_requires_a_full_uninterrupted_hold_after_the_last_entry(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
