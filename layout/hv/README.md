@@ -101,12 +101,12 @@ Only 1.10% of the best abutting placement lies between PCell rectangles. Empty s
 
 ## Reproduce
 
-Set `PDK_ROOT` to the parent of the GF180D installation at open_pdks `f6eeac7`. The patched PCell source is pinned separately from the DRC and LVS tool. Docker supplies the published shuttle runs. The simulator is ngspice 47.
+Set `PDK_ROOT` to the parent of the GF180D installation at open_pdks `f6eeac7`. The PCell build uses the merged drain correction. Its GDS and both LVS references reproduce byte for byte. [Upstream drain correction](https://github.com/2AMLogic/klayout-tools/pull/8858) Docker supplies the published shuttle runs. The simulator is ngspice 47.
 
 ```sh
 uv venv --python 3.12 /tmp/gf180-hv-tools
 . /tmp/gf180-hv-tools/bin/activate
-uv pip install 'klayout==0.30.13' 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@890c962a4771287915da667a0f0c01e444ce3bea'
+uv pip install 'klayout==0.30.13' 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@4ef0439b6a0c54c2e2d18217410f420b0541a08e'
 python layout/hv/generate.py --check
 klt render layout/hv/charge_pump_hv.gds --width 1250 --height 1150 --no-labels --fit geometry -o /tmp/gf180-hv-render
 uv pip install 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@a0916f72aede7e6116ba9b36562d11237ef339af'

@@ -173,7 +173,7 @@
     }
   ],
   "reference_sha256": "f3d92b4f1533a9ec05c14fcbb7f2135183b7c8ea9108e3feb8157ed91e976086",
-  "ldmos_source_sha256": "132a99a3ced69cfb1ae1d4890d031175dbd1c24adb9796bed768f93e4f8e4897",
+  "ldmos_source_sha256": "b40f2133bf7ae1f590c71f3450b4ba4d30ac2bbd5b0278a0c7a0b4aaa5bfb025",
   "instances_by_model": {
     "cap_mim_2f0_m4m5_noshield": 144,
     "nfet_03v3": 48,
