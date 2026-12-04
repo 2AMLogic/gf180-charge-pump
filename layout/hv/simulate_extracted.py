@@ -1,7 +1,7 @@
 """Replay a nominal loaded transient with the foundry-extracted device geometry."""
 
 import argparse
-from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 import math
@@ -29,7 +29,9 @@ def simulation_netlist(work):
     }
     source = (work / "lvs.spice").read_text().replace("\n+ ", " ")
     source = re.sub(r"\\(\$\d+)", lambda m: names[m.group(1)], source)
-    counts = Counter()
+    # Preserve the foundry card identity. A GF180D LDMOS subcircuit contains
+    # drift resistors and capacitors that do not follow the MOS core's m.
+    devices = {}
     for line in source.splitlines():
         if not re.match(r"^[MQRC]\$", line):
             continue
@@ -55,29 +57,62 @@ def simulation_netlist(work):
                 raise ValueError(f"non-square MIM unit: {line}")
             side = math.sqrt(area)
             call = f"{fields[1]} {fields[2]} cap_mim_2f0_m4m5_noshield c_length={side:g}u c_width={side:g}u"
-        counts[kind, call] += 1
+        name = "X" + fields[0].replace("$", "")
+        if name in devices:
+            raise ValueError(f"duplicate extracted device: {name}")
+        devices[name] = f"{name} {call}"
     expected = json.loads((HERE / "record.json").read_text())["instances"]
-    if sum(counts.values()) != expected:
-        raise ValueError(
-            f"extracted {sum(counts.values())} devices, expected {expected}"
-        )
+    if len(devices) != expected:
+        raise ValueError(f"extracted {len(devices)} devices, expected {expected}")
     rows = [
         "* Device extraction with the schematic's five estimated parasitics",
         ".subckt charge_pump_hv vdd vss en vout pgood",
+        *devices.values(),
     ]
-    for index, ((kind, call), multiplicity) in enumerate(counts.items()):
-        if kind in ("M", "C"):
-            rows.append(
-                f"X{index} {call}" + (f" m={multiplicity}" if multiplicity > 1 else "")
-            )
-        else:
-            # The native PNP subcircuit's par parameter scales mismatch only.
-            rows.extend(f"X{index}_{n} {call}" for n in range(multiplicity))
     rows.extend(f"cr{i} xosc_r{i} vss 5f" for i in range(3))
     rows.extend(
         ["cpa c1a vss 0.1932p", "cpb c1b vss 0.1932p", ".ends charge_pump_hv", ""]
     )
     return "\n".join(rows)
+
+
+def simulate_case(work, amps, netlist, install):
+    work.mkdir(exist_ok=True)
+    (work / compare.DESIGN_NETLIST.name).write_text(netlist)
+    deck, pairs, required, optional = compare.build_deck("nominal", "load", amps)
+    # Native LVS exports a flat subcircuit. Resolve the equivalent names of every stress probe.
+    deck = re.sub(
+        r"v\(xdut\.([\w.]+)\)",
+        lambda m: "v(xdut." + m.group(1).replace(".", "_") + ")",
+        deck,
+    )
+    log = compare.run_spice(
+        deck,
+        work,
+        "ngspice",
+        env=dict(os.environ, PDK_ROOT=str(install.path.parent)),
+    )
+    (work / "ngspice.log").write_text(log)
+    measurements = compare.read_measurements(log, set(required), set(optional))
+    if not math.isclose(measurements["end_time"], compare.FULL_TIMELINE["tstop_s"]):
+        raise ValueError("incomplete transient")
+    row = compare.stress(pairs, measurements)
+    forward = [
+        e for e in row["exceedances"] if e["metric"] in compare.FORWARD_METRICS
+    ]
+    version = re.search(r"ngspice-(\d+)", log).group(1)
+    return version, {
+        "load_a": amps,
+        "end_time_s": measurements["end_time"],
+        "hold_v": [measurements["hold_min"], measurements["hold_max"]],
+        "settled_v": [measurements["settled_min"], measurements["settled_max"]],
+        "idle_v": [measurements["idle_min"], measurements["idle_max"]],
+        "release_peak_v": measurements["release_max"],
+        "startup_peak_included_v": measurements["all_max"],
+        "worst_forward_junction": max(
+            forward, key=lambda e: e["value_v"], default=None
+        ),
+    }
 
 
 def main():
@@ -93,56 +128,28 @@ def main():
         raise SystemExit("GDS differs from verified stream")
     netlist = simulation_netlist(args.work)
     install = compare.verify_pdk({**compare.MODEL_SHA, **compare.HV_MODEL_SHA})
-    cases = []
-    for label, amps in (("sizing", 0.00025), ("light", 0.00001)):
-        work = args.work / label
-        work.mkdir(exist_ok=True)
-        (work / compare.DESIGN_NETLIST.name).write_text(netlist)
-        deck, pairs, required, optional = compare.build_deck("nominal", "load", amps)
-        # Native LVS exports a flat subcircuit. Resolve the equivalent names of every stress probe.
-        deck = re.sub(
-            r"v\(xdut\.([\w.]+)\)",
-            lambda m: "v(xdut." + m.group(1).replace(".", "_") + ")",
-            deck,
-        )
-        log = compare.run_spice(
-            deck,
-            work,
-            "ngspice",
-            env=dict(os.environ, PDK_ROOT=str(install.path.parent)),
-        )
-        (work / "ngspice.log").write_text(log)
-        measurements = compare.read_measurements(log, set(required), set(optional))
-        if not math.isclose(measurements["end_time"], compare.FULL_TIMELINE["tstop_s"]):
-            raise ValueError("incomplete transient")
-        row = compare.stress(pairs, measurements)
-        forward = [
-            e for e in row["exceedances"] if e["metric"] in compare.FORWARD_METRICS
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        pending = [
+            workers.submit(simulate_case, args.work / label, amps, netlist, install)
+            for label, amps in (("sizing", 0.00025), ("light", 0.00001))
         ]
-        cases.append(
-            {
-                "load_a": amps,
-                "end_time_s": measurements["end_time"],
-                "hold_v": [measurements["hold_min"], measurements["hold_max"]],
-                "settled_v": [measurements["settled_min"], measurements["settled_max"]],
-                "idle_v": [measurements["idle_min"], measurements["idle_max"]],
-                "release_peak_v": measurements["release_max"],
-                "startup_peak_included_v": measurements["all_max"],
-                "worst_forward_junction": max(
-                    forward, key=lambda e: e["value_v"], default=None
-                ),
-            }
-        )
+        runs = [future.result() for future in pending]
+    versions = {version for version, _ in runs}
+    if len(versions) != 1:
+        raise ValueError("ngspice version changed between runs")
     result = {
         "gds_sha256": stream_hash,
+        "native_lvs_spice_sha256": receipt["lvs.spice"],
+        "physical_model_calls": sum(line.startswith("X") for line in netlist.splitlines()),
         "extracted_device_netlist_sha256": sha256(netlist.encode()).hexdigest(),
-        "ngspice": re.search(r"ngspice-(\d+)", log).group(1),
+        "ngspice": versions.pop(),
         "process": "typical",
         "temperature_c": 25,
         "supply_v": 3.30,
         "wire_rc_extracted": False,
-        "cases": cases,
+        "cases": [case for _, case in runs],
     }
+    (HERE / "extracted.spice").write_text(netlist)
     (HERE / "electrical.json").write_text(json.dumps(result, indent=2) + "\n")
 
 

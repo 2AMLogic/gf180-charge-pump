@@ -1,6 +1,8 @@
 {
   "gds_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
-  "extracted_device_netlist_sha256": "fbca16d552d05f62d631e7b30bd10f7ecda1f63e2ec6773d8a2ddd450a6f5f3d",
+  "native_lvs_spice_sha256": "dce5b4cca2264a57852c34316b9950f70dfe05aa642839b8fa943312102726f8",
+  "physical_model_calls": 424,
+  "extracted_device_netlist_sha256": "55d3d16f8b7e2355bd4aa0339b94d787c6cdc1f7ef53eb1b7f2229e7e10ffddf",
   "ngspice": "47",
   "process": "typical",
   "temperature_c": 25,
@@ -11,24 +13,24 @@
       "load_a": 0.00025,
       "end_time_s": 2.4e-05,
       "hold_v": [
-        8.19623,
-        8.44605
+        8.06146,
+        8.40085
       ],
       "settled_v": [
-        8.24714,
-        8.43181
+        8.06811,
+        8.31536
       ],
       "idle_v": [
-        8.24929,
-        8.43447
+        8.18022,
+        8.4239
       ],
-      "release_peak_v": 8.49244,
-      "startup_peak_included_v": 8.78093,
+      "release_peak_v": 8.43183,
+      "startup_peak_included_v": 8.59168,
       "worst_forward_junction": {
-        "instance": "xdut.xp3.xm",
-        "model": "pfet_10v0_asym",
+        "instance": "xdut.xn2.xm",
+        "model": "nfet_06v0",
         "metric": "db_forward",
-        "value_v": 1.1928070275,
+        "value_v": 0.9086356622,
         "bound_v": 0.3
       }
     },
@@ -36,24 +38,24 @@
       "load_a": 1e-05,
       "end_time_s": 2.4e-05,
       "hold_v": [
-        8.24791,
-        8.43484
+        8.17529,
+        8.42327
       ],
       "settled_v": [
-        8.24907,
-        8.43437
+        8.17592,
+        8.42093
       ],
       "idle_v": [
-        8.24929,
-        8.43447
+        8.18022,
+        8.4239
       ],
-      "release_peak_v": 8.43621,
-      "startup_peak_included_v": 8.78093,
+      "release_peak_v": 8.42555,
+      "startup_peak_included_v": 8.59168,
       "worst_forward_junction": {
-        "instance": "xdut.xp3.xm",
-        "model": "pfet_10v0_asym",
+        "instance": "xdut.xn2.xm",
+        "model": "nfet_06v0",
         "metric": "db_forward",
-        "value_v": 1.1928070275,
+        "value_v": 0.9086356622,
         "bound_v": 0.3
       }
     }

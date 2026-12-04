@@ -8,9 +8,9 @@ flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
 The high-voltage layout uses **10 V drain-extended transistors**. At 3.30 V
 input, typical process and 25 °C, its foundry-extracted devices simulated
-**8.247–8.432 V settled at 0.25 mA**. The pump's proposed specification is
+**8.068–8.315 V settled at 0.25 mA**. The pump's proposed specification is
 8–9 V at that load. The antifuse team's working C1 requirement is **9.50–9.70 V
-at ≤10 µA**. At 10 µA this layout settles at **8.249–8.434 V**. The five-corner schematic sweep also finds a 7.965 V dip under the original 0.25 mA load at high supply and −40 °C.
+at ≤10 µA**. At 10 µA this layout settles at **8.176–8.421 V**. The five-corner schematic sweep is being repeated with one 10 V model call per physical finger.
 [HV layout and verification](layout/hv/README.md) · [Proposed pump specification](spec/hv-variant.md) · [Antifuse working contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
 
 ![10 V-device charge-pump GDS with its five interface pins](layout/hv/charge_pump_hv.png)
