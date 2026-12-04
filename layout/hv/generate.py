@@ -218,7 +218,7 @@ def foundry_reference(devices, ports, top):
     return "\n".join([*rows, f".ends {top}", ""])
 
 
-def generate(destination, pdk):
+def generate(destination, pdk, *, builder_type=HVBuilder):
     from klayout_tools import gf180mcu_ldmos
 
     pdk_revision = (pdk / "SOURCES").read_text().strip()
@@ -226,7 +226,7 @@ def generate(destination, pdk):
         raise g.DesignError(f"unexpected layout PDK revision: {pdk_revision}")
     text = NETLIST.read_text()
     root, devices, ports, omitted = g.flatten(text, "charge_pump_hv", allow_ldmos=True)
-    builder = HVBuilder(pdk, g.parse(text)[1])
+    builder = builder_type(pdk, g.parse(text)[1])
     builder.build(root, ports)
     if g.off_grid_vertices(builder.layout) or g.off_grid_placements(builder.layout):
         raise g.DesignError("HV layout has off-grid geometry")
