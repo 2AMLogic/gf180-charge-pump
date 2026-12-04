@@ -28,6 +28,8 @@ With capacitance extracted from all 56 GDS nets, the typical 250 µA run settled
 
 The second simulation loses pumping. Its resistance model adds all conductor fragments on a net and distributes the sum along an approximate terminal chain. A separate resistance-graph extraction fell back on all 56 nets. Thirty-four graphs exceeded the size limit, 20 lacked contact resistance data and two lacked the required terminal count. The negative output comes from the testbench’s ideal current sink continuing to draw current after the modeled pump collapses. The layout’s loaded voltage with physical wire resistance remains unresolved. [Contact extraction](https://github.com/2AMLogic/klayout-tools/issues/8907) · [Graph terminals](https://github.com/2AMLogic/klayout-tools/issues/8909)
 
+An independent Magic 8.3.710 extraction using the open_pdks GF180D technology file produced a resistive network for 38 of 83 detected nets and reported missing device-terminal connections. Its SPICE output omitted all 72 asymmetric 10 V MOS fingers. It cannot establish the loaded voltage. To repeat the check, set `PUMP_GDS` to the absolute GDS path and run Magic in an empty directory with the script below and the PDK’s `gf180mcuD.magicrc`. [Extraction script](probes/interconnect/magic-rcx.tcl) · [Extractor log](probes/interconnect/magic-rcx.log.gz) · [Magic RC extraction procedure](https://opencircuitdesign.com/magic/howto.html)
+
 To replay either case, set `PDK_ROOT` to the pinned GF180D installation’s parent directory. From the repository root, run the following with `model=capacitance` or `model=distributed`.
 
 ```sh
