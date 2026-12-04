@@ -204,7 +204,7 @@ The comparator bench measures VOUT as PGOOD crosses 1.5 V on the 3 mV/µs rising
 | high_cold | 1.186 | 4.557 | 4.555 |
 | high_hot | 1.209 | 4.655 | 4.651 |
 
-All five rising and falling trip points exceed the proposed 4.500 V threshold.
+All five rising and falling trip points exceed the 4.500 V point target used to grade these pilots.
 During startup the five selected pilots first assert PGOOD at 4.865–5.089 V.
 Each passes the early-assertion check. Four keep PGOOD at or above 1.5 V
 throughout the in-band 10 mA flat top. At `low_line`, VOUT spans
@@ -319,7 +319,7 @@ variant. Assessment, not simulated in this record:
    stay biased. Gating them needs a cold-start re-check of S4, since the
    bandgap then settles after EN instead of before it.
 5. **PGOOD** deasserts during the in-band load pulse at `low_line`. All five
-   ramp controls miss the required rising and falling thresholds. Comparator
+   ramp controls miss the original 4.500 V point target in both directions. Comparator
    offset, reference spread and resistor-ratio error all enter the trip budget. Host allocation and mismatch qualification remain open. [PGOOD disposition](https://github.com/2AMLogic/gf180-charge-pump/issues/215)
 6. **Not modelled**: extracted routing, well and plate parasitics, junction
    current (the committed baseline measured tens of mA of transient well
