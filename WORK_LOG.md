@@ -10,6 +10,13 @@ _None yet._
 
 ### 2026-12-04
 
+- **PR #250**: State when the compact low-line minimum occurs
+- **PR #248**: Record the compact 10 V pump's five-corner load, stress and shutdown results
+- **Issue #244** (closed): Read validated foundry device cards directly in the compact HV replay
+- **PR #247**: refactor(hv): read validated foundry device cards in both HV deck writers
+- **PR #249**: Point the well-bias link at the records now on main
+- **PR #243**: Record the rejected well-bias pump experiment and its routed five-corner results
+- **PR #241**: Record the compact 0.702 mm² routing of the 10 V-device pump as an experiment
 - **PR #238**: Install Repo Skills v0.27.8
 - **PR #234**: docs(hv): tabulate current 42-case stress and control bounds
 - **Issue #236** (closed): Derive HV precheck marker summaries and TSV from one die/frame join
