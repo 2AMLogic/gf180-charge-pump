@@ -8,19 +8,11 @@ flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
 The **5 V pump** settles at **4.934–4.963 V at 10 mA** in nominal schematic simulation. Its compact routed layout has **7.35% open area** inside the device bounds and is included on `main`.
 
-The high-voltage layout uses **10 V drain-extended transistors**. At 3.30 V
-input, typical process and 25 °C, its foundry-extracted devices simulated
-**8.068–8.315 V settled at 0.25 mA**. The pump's proposed specification is
-8–9 V at that load. The antifuse team's working C1 requirement is **9.50–9.70 V
-at ≤10 µA**. At 10 µA this layout settles at **8.176–8.421 V**. The five-corner schematic sweep is being repeated with one 10 V model call per physical finger.
-[HV layout and verification](layout/hv/README.md) · [Proposed pump specification](spec/hv-variant.md) · [Antifuse working contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
+The **10 V-device pump** settles at **8.129–8.251 V at 250 µA** and **8.236–8.356 V at 10 µA** at 3.30 V, typical process and 25 °C. The nominal ngspice simulation uses a separate model for each of the 448 foundry-extracted devices. Interconnect RC is estimated. The proposed pump band is 8.0–9.0 V at 250 µA. The antifuse C1 working target is **9.50–9.70 V at ≤10 µA**. [Device-extracted simulation](layout/hv/README.md) · [Five-corner schematic study](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse requirement](https://github.com/2AMLogic/gf180-antifuse/issues/639)
 
-![10 V-device charge-pump GDS with its five interface pins](layout/hv/charge_pump_hv.png)
+![Routed high-voltage pump with its 22-unit reservoir halves](layout/hv/charge_pump_hv.png)
 
-The high-voltage block measures **934.43 × 853.62 µm**. Foundry LVS matches its
-424 devices and five ports. Wafer.space's published DRC deck reports six
-hierarchical markers across two known PFET rules. Fabrication clearance is open.
-[Run 3 verification record](layout/hv/verification.json) · [Foundry rule correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55)
+The **high-voltage layout is in draft PR #221**. It measures **974.89 × 887.10 µm** including pads, with **55.92% functional open area** inside the device bounds. Foundry LVS matches 448 devices, 56 nets and five pins. The published shuttle deck reports six PFET markers. A paired run with the proposed foundry correction clears them. Nominal forward junction stress reaches **0.910 V** against the **0.30 V** screening limit. [Layout and verification](layout/hv/README.md) · [Run 3 submission status](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
 
 ## Status
 

@@ -8,8 +8,8 @@
     "vout",
     "pgood"
   ],
-  "netlist_sha256": "ab00cff52c1f795818fa07dee7d26d26c65ccd3beba30e685e4c488014598160",
-  "gds_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
+  "netlist_sha256": "aaf1cc98d77f58cdd7527a9b25796a444bda19f095a2ab4f4c81c807268c36e3",
+  "gds_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
   "unit_pcells": [
     {
       "cell": "MIM_MIM_B_W20_L20",
@@ -21,7 +21,7 @@
     },
     {
       "cell": "MIM_MIM_B_W40_L40",
-      "instances": 114
+      "instances": 138
     },
     {
       "cell": "MIM_MIM_B_W8_L8",
@@ -172,10 +172,10 @@
       "instances": 1
     }
   ],
-  "reference_sha256": "493e225891bf2db868bcf5521130ce22f191cbeda1a97e95fd9b96e07ee23204",
-  "ldmos_source_sha256": "7be0208408361e5f564861f9637deec4f5788a69de1fff53770527f629465995",
+  "reference_sha256": "fbe2a9f3abf80279087e4cf17f61362df5cb7aac1b0ffaef72a4d3f7efe331d4",
+  "ldmos_source_sha256": "132a99a3ced69cfb1ae1d4890d031175dbd1c24adb9796bed768f93e4f8e4897",
   "instances_by_model": {
-    "cap_mim_2f0_m4m5_noshield": 120,
+    "cap_mim_2f0_m4m5_noshield": 144,
     "nfet_03v3": 48,
     "nfet_06v0": 48,
     "nfet_10v0_asym": 8,
@@ -186,27 +186,27 @@
     "ppolyf_u_1k": 8,
     "ppolyf_u_1k_6p0": 19
   },
-  "instances": 424,
+  "instances": 448,
   "outline_xywh_um": [
     -17.6,
     0.0,
-    934.43,
-    853.62
+    974.89,
+    887.1
   ],
   "device_rectangle_xywh_um": [
     2.6,
     2.7,
-    914.23,
-    823.52
+    954.69,
+    857.0
   ],
-  "device_rectangle_um2": 752886.6895999999,
+  "device_rectangle_um2": 818169.33,
   "functional_projection": {
-    "open_um2": 436356.9543,
-    "open_fraction": 0.5795785213467267
+    "open_um2": 457537.84969999996,
+    "open_fraction": 0.559221462994708
   },
   "conducting_projection": {
-    "open_um2": 469608.0644,
-    "open_fraction": 0.6237433479525284
+    "open_um2": 490788.95979999995,
+    "open_fraction": 0.5998623289875703
   },
   "omitted_parasitics": [
     [

@@ -4,102 +4,102 @@
       "mode": "abut",
       "columns_per_packet": null,
       "core_halo_nm": null,
-      "source_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
-      "gds_sha256": "35efb1fa14dba276eeb39c0989bd06353273d1f0bb37db0d22b526baf3e155cd",
-      "device_count": 388,
-      "packing_rectangles": 388,
+      "source_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
+      "gds_sha256": "bc9602c0acfc7231356df6e5f46edf7495bdd5483e326b0d8636c9b953bf8f3c",
+      "device_count": 412,
+      "packing_rectangles": 412,
       "seeds": 12,
       "trials_per_seed": 1024,
       "max_width_um": null,
       "winning_seed": 1,
-      "winning_trial": 768,
+      "winning_trial": 602,
       "bounds_um": [
         0.0,
         0.0,
-        213.3,
-        1528.58
+        781.48,
+        470.14
       ],
-      "rectangle_open_fraction": 0.012125916029166352,
-      "placement_only_lower_bound": 0.13554667419952537,
+      "rectangle_open_fraction": 0.008520006365335132,
+      "placement_only_lower_bound": 0.11998454544391757,
       "polygons": {
-        "open_um2": 47612.1758,
-        "open_fraction": 0.1460289626393155
+        "open_um2": 46837.629,
+        "open_fraction": 0.12748228271832873
       },
       "conductors": {
-        "open_um2": 81278.9074,
-        "open_fraction": 0.24928653926542427
+        "open_um2": 80504.3606,
+        "open_fraction": 0.21911612259594704
       },
       "source_device_bounds": {
-        "open_um2": 436356.9543,
-        "open_fraction": 0.5795785213467267
+        "open_um2": 457537.84969999996,
+        "open_fraction": 0.559221462994708
       }
     },
     {
       "mode": "spaced",
       "columns_per_packet": 3,
       "core_halo_nm": 1000,
-      "source_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
-      "gds_sha256": "c4c99cb4bceeeac30293cc090e6a9b63014eb41ea1550855c9ee4824fb80d8d4",
-      "device_count": 388,
-      "packing_rectangles": 388,
+      "source_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
+      "gds_sha256": "ac61c7dc05c5d7d4454b3fb23e75131fca32c8b67aa6eb843342f2ac235e085d",
+      "device_count": 412,
+      "packing_rectangles": 412,
       "seeds": 12,
       "trials_per_seed": 1024,
       "max_width_um": null,
-      "winning_seed": 2,
-      "winning_trial": 656,
+      "winning_seed": 11,
+      "winning_trial": 1010,
       "bounds_um": [
         0.6,
         1.0,
-        220.36,
-        1633.0900000000001
+        844.44,
+        479.42
       ],
-      "rectangle_open_fraction": 0.10496970108285825,
-      "placement_only_lower_bound": 0.20481724832082437,
+      "rectangle_open_fraction": 0.10020395175726099,
+      "placement_only_lower_bound": 0.18623515789580003,
       "polygons": {
-        "open_um2": 81433.7742,
-        "open_fraction": 0.22628808140888385
+        "open_um2": 84274.0466,
+        "open_fraction": 0.2081655715978994
       },
       "conductors": {
-        "open_um2": 115100.5058,
-        "open_fraction": 0.3198411578309741
+        "open_um2": 117940.7782,
+        "open_fraction": 0.29132586483279266
       },
       "source_device_bounds": {
-        "open_um2": 436356.9543,
-        "open_fraction": 0.5795785213467267
+        "open_um2": 457537.84969999996,
+        "open_fraction": 0.559221462994708
       }
     },
     {
       "mode": "guarded",
       "columns_per_packet": 3,
       "core_halo_nm": null,
-      "source_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
-      "gds_sha256": "77032ca756676e6481922a303d6dd7570f128fc858e74dfa2d1a92a6d6ef0783",
-      "device_count": 388,
+      "source_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
+      "gds_sha256": "8933a3ce616e1d0cc180eb506fb2ec0a065101abe9ba7affc98233f5e8e159fc",
+      "device_count": 412,
       "packing_rectangles": 122,
       "seeds": 12,
       "trials_per_seed": 1024,
       "max_width_um": null,
-      "winning_seed": 9,
-      "winning_trial": 264,
+      "winning_seed": 7,
+      "winning_trial": 1,
       "bounds_um": [
         3.6,
-        3.6,
-        265.36,
-        1619.6200000000001
+        3.7,
+        266.6,
+        1798.16
       ],
-      "rectangle_open_fraction": 0.25056834858969385,
-      "placement_only_lower_bound": 0.24794207688268943,
+      "rectangle_open_fraction": 0.24012781332428806,
+      "placement_only_lower_bound": 0.23932867885090803,
       "polygons": {
-        "open_um2": 132435.4499,
-        "open_fraction": 0.30814538063855107
+        "open_um2": 139198.7497,
+        "open_fraction": 0.29036673201256225
       },
       "conductors": {
-        "open_um2": 165686.56,
-        "open_fraction": 0.3855127017459706
+        "open_um2": 172449.8598,
+        "open_fraction": 0.3597281034065964
       },
       "source_device_bounds": {
-        "open_um2": 436356.9543,
-        "open_fraction": 0.5795785213467267
+        "open_um2": 457537.84969999996,
+        "open_fraction": 0.559221462994708
       }
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "gds_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
+  "gds_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
   "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:028c5d4d09c95f4cc0f2ab4134997a180afa4154461b4e83691bfffd219fb97e",
   "shuttle_pdk": "2fdf40d5736413bb321c31418462aefc17b919b8",
   "native_drc": {
@@ -11,7 +11,7 @@
   },
   "native_lvs": {
     "devices": {
-      "Match": 424
+      "Match": 448
     },
     "nets": {
       "Match": 56
@@ -60,7 +60,7 @@
   },
   "native_vout_open": {
     "devices": {
-      "Match": 424
+      "Match": 448
     },
     "nets": {
       "Match": 56
@@ -71,10 +71,8 @@
     "status": "mismatch"
   },
   "klt_drc": {
-    "violations": 96,
-    "rule_counts": {
-      "comp.tap_distance.nwell.mv.1": 96
-    }
+    "violations": 0,
+    "rule_counts": {}
   },
   "klt_lvs": {
     "status": "mismatch",
@@ -85,9 +83,9 @@
         "matched": 47
       },
       "devices": {
-        "layout": 424,
-        "reference": 424,
-        "matched": 360
+        "layout": 448,
+        "reference": 448,
+        "matched": 384
       },
       "pins": {
         "layout": 5,

@@ -1,8 +1,8 @@
 {
-  "gds_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
-  "native_lvs_spice_sha256": "dce5b4cca2264a57852c34316b9950f70dfe05aa642839b8fa943312102726f8",
-  "physical_model_calls": 424,
-  "extracted_device_netlist_sha256": "55d3d16f8b7e2355bd4aa0339b94d787c6cdc1f7ef53eb1b7f2229e7e10ffddf",
+  "gds_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
+  "native_lvs_spice_sha256": "1d0feef982ccbac9b4847bef29e9688e44252590e556fe3496adffe2d24f3c06",
+  "physical_model_calls": 448,
+  "extracted_device_netlist_sha256": "dedbac79fefd24e9c05a047953d5055891da399964be02894a6f223876a4590d",
   "ngspice": "47",
   "process": "typical",
   "temperature_c": 25,
@@ -13,24 +13,24 @@
       "load_a": 0.00025,
       "end_time_s": 2.4e-05,
       "hold_v": [
-        8.06146,
-        8.40085
+        8.12387,
+        8.35264
       ],
       "settled_v": [
-        8.06811,
-        8.31536
+        8.12882,
+        8.25108
       ],
       "idle_v": [
-        8.18022,
-        8.4239
+        8.24028,
+        8.36039
       ],
-      "release_peak_v": 8.43183,
-      "startup_peak_included_v": 8.59168,
+      "release_peak_v": 8.36562,
+      "startup_peak_included_v": 8.50259,
       "worst_forward_junction": {
         "instance": "xdut.xn2.xm",
         "model": "nfet_06v0",
         "metric": "db_forward",
-        "value_v": 0.9086356622,
+        "value_v": 0.9104240446,
         "bound_v": 0.3
       }
     },
@@ -38,24 +38,24 @@
       "load_a": 1e-05,
       "end_time_s": 2.4e-05,
       "hold_v": [
-        8.17529,
-        8.42327
+        8.23571,
+        8.3603
       ],
       "settled_v": [
-        8.17592,
-        8.42093
+        8.23586,
+        8.35615
       ],
       "idle_v": [
-        8.18022,
-        8.4239
+        8.24028,
+        8.36039
       ],
-      "release_peak_v": 8.42555,
-      "startup_peak_included_v": 8.59168,
+      "release_peak_v": 8.36134,
+      "startup_peak_included_v": 8.50259,
       "worst_forward_junction": {
         "instance": "xdut.xn2.xm",
         "model": "nfet_06v0",
         "metric": "db_forward",
-        "value_v": 0.9086356622,
+        "value_v": 0.9104240446,
         "bound_v": 0.3
       }
     }

@@ -1,59 +1,63 @@
 # High-voltage charge-pump layout
 
-This version implements the 60:10 output-shunt divider in the Run 3 schematic. Its 8 NFET and 64 PFET drift transistors have a unit width of 40 µm and a channel length of 0.6 µm. The GDS spans **934.43 × 853.62 µm** including the five interface pads. The rectangle bounding the devices has **57.96% open area** using the same functional-polygon measure as the 5 V study. The 2.2 MΩ bleeders keep their native resistor heads and use continuous folded poly. Foundry extraction reads 2200 µm length and 1 µm width on each bleeder. [GDS](charge_pump_hv.gds) · [Geometry and input hashes](record.json) · [Schematic](../../design/charge_pump_hv.spice)
+The routed macro uses a 60:10 shunt divider and 22 MIM units in each half of the output reservoir. Its **974.89 × 887.10 µm** outline includes the five interface pads. Functional polygons leave **55.92%** of the device rectangle open. At 3.30 V, typical process and 25 °C, the device-extracted circuit settles at **8.129–8.251 V at 250 µA** and **8.236–8.356 V at 10 µA**. [GDS](charge_pump_hv.gds) · [Geometry and source hashes](record.json) · [Schematic](../../design/charge_pump_hv.spice)
 
-![Charge pump on 10 V transistors, rendered from the GDS](charge_pump_hv.png)
+![Routed charge pump with the 22-unit reservoir, rendered from its GDS](charge_pump_hv.png)
 
-## Electrical and physical results
+## Electrical results
+
+The simulations run for 24 µs in ngspice 47. The load switches on at 10 µs and releases at 20 µs. Each of the 448 foundry-extracted devices has its own PDK subcircuit call. This preserves each 10 V finger’s drift resistance, terminal capacitance and measured junction geometry. Three clock-wire capacitances and two flying-plate capacitances use the schematic estimates. Routed interconnect RC remains unmeasured. [Simulated netlist](extracted.spice) · [Electrical measurements](electrical.json) · [Controlled comparison of 10 V device models](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
+
+| Load | Whole hold, 10–20 µs | Settled, 18–20 µs | Release peak | Maximum including startup |
+| --- | ---: | ---: | ---: | ---: |
+| 250 µA | 8.124–8.353 V | 8.129–8.251 V | 8.366 V | 8.503 V |
+| 10 µA | 8.236–8.360 V | 8.236–8.356 V | 8.361 V | 8.503 V |
+
+The largest nominal forward body-junction excursion is **0.910 V** at `xdut.xn2.xm` (nfet_06v0, db_forward). The screening limit is **0.30 V**. The proposed pump specification calls for 8.0–9.0 V at 250 µA. The antifuse C1 working contract asks for 9.50–9.70 V at ≤10 µA and a 0.030 mm² integration budget when the VPP pad is removed. This macro occupies **0.864825 mm²** including its five pads. Its 144 MIM plates alone occupy **0.222468 mm²**. The 1052 × 1647 µm core of the smallest standalone shuttle slot accommodates the outline. [Pump specification](../../spec/hv-variant.md) · [Schematic corner sweep](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639) · [Shuttle dimensions](../../spec/run3-demo-variant.md)
+
+## Physical verification
 
 | Check | Result |
 | --- | --- |
-| Foundry LVS | All 424 devices, 56 nets and 5 pins matched. Opening the VOUT pad via fails LVS. The native comparison uses the distinct 3.3 V, 6 V and 10 V models, the resistor dimensions and MIM geometry. |
-| Shuttle DRC on the block | Six hierarchical markers across two rules, three DF.13_MV and three MDN.17. CO.4 and all other categories are zero. With the two rule-file changes from foundry PR #55, a paired KLayout 0.30.13 run on macOS gives six markers on the published deck and zero on the corrected deck. The submission precheck still requires the integrated die and a disposition of the PFET deck error. |
-| Built-in klayout-tools DRC | 96 medium-voltage tap-distance markers on 32 PFET PCells. |
-| Built-in klayout-tools LVS | Splits the 32 contacted deep-well islands. With the tap derivation enabled in a diagnostic build, 424 devices, 56 nets and 5 pins match. |
-| Nominal device-extracted output | 8.061–8.401 V over the 0.25 mA load hold and 8.068–8.315 V over the settled interval, at 3.30 V and 25 °C. The release peaks at 8.432 V. The transient uses extracted MOS junction areas and perimeters and the five estimated plate and wire loads in the schematic. Routed interconnect RC remains uncharacterized. |
-| Nominal device-extracted output at 10 µA | 8.176–8.421 V settled at 3.30 V and 25 °C. The maximum across startup, load and release is 8.592 V. |
-| Five-corner schematic check | The earlier schematic sweep grouped each switch’s 10 V fingers under one multiplier. The pinned models scale the channel and drift elements differently. A revised five-corner sweep uses one model call per finger. |
-| Forward junction stress | The nominal device-extracted run reaches 0.909 V at XN2’s drain-to-body junction. The proposed limit is 0.30 V. |
+| Foundry LVS | All 448 devices, 56 nets and five pins match. Removing the VOUT pad via makes LVS fail. The two 2.2 MΩ bleeders each extract as a continuous 2200 µm × 1 µm folded-poly resistor. |
+| Patched 10 V junctions | All 8 NFET and 64 PFET fingers measure W = 40 µm, L = 0.6 µm, AD = 37.6 µm² and PD = 41.88 µm. Relative to the stock cell, each drain gains 2.8 µm² and 0.14 µm of perimeter. AS = 17.6 µm² and PS = 80.88 µm. |
+| Shuttle block DRC | Six hierarchical markers on the published deck, three DF.13_MV and three MDN.17. CO.4 is clear. Applying the two rule-file changes from foundry PR #55 clears all six on KLayout 0.30.13. Full-die precheck remains open. |
+| klayout-tools DRC | Zero violations on the upstream tap-distance correction from PR #8900. |
+| klayout-tools LVS | 384 of 448 devices match. The extractor splits 32 contacted PFET deep wells. The built-in PFET drain parameters also differ from the foundry values. The nominal transient uses foundry extraction. |
 
-The foundry deck extracts a drain area of **37.6 µm²** and a perimeter of **41.88 µm** per patched finger for both high-voltage polarities. The stock values were 34.8 µm² and 41.74 µm. The built-in extractor returns PFET AD 16.0 µm² and PD 80.8 µm on both versions. Source area and perimeter stay at 17.6 µm² and 80.88 µm. [Built-in PFET junction extraction](https://github.com/2AMLogic/klayout-tools/issues/8901) · [Upstream extraction receipt](https://github.com/2AMLogic/klayout-tools/issues/8839#issuecomment-7403124031)
-
-The standards for the present pump and its intended load differ. The proposed pump specification targets 8.0–9.0 V at 0.25 mA. The antifuse C1 working contract asks for 9.50–9.70 V at ≤10 µA and a 0.030 mm² integration budget when the external high-voltage pad is removed. This macro occupies 0.798 mm². Its 120 MIM plates alone use 0.184068 mm², more than six times the 0.030 mm² allowance. The 1052 × 1647 µm core of the smallest standalone shuttle slot can accommodate its outline. [Pump specification](../../spec/hv-variant.md) · [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639) · [Shuttle dimensions](../../spec/run3-demo-variant.md)
-
-The committed DRC and LVS evidence uses wafer.space's published container, KLayout 0.30.13 and its PDK revision 2fdf40d. The corrected foundry deck and both built-in tool findings are tracked upstream. [Physical verification](verification.json) · [Stock and corrected deck comparison](deck-comparison.json) · [Nominal electrical results](electrical.json) · [424 model calls used by ngspice](extracted.spice) · [Foundry PFET correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55) · [Built-in well connectivity](https://github.com/2AMLogic/klayout-tools/issues/8896) · [Built-in tap DRC](https://github.com/2AMLogic/klayout-tools/issues/8899)
+The block verification uses the wafer.space container pinned in `verify.py`, KLayout 0.30.13 and shuttle PDK revision `2fdf40d`. The stock-versus-corrected DRC comparison uses the same PDK and KLayout version on macOS. [Physical checks](verification.json) · [Paired DRC run](deck-comparison.json) · [Foundry correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55) · [Accepted drain geometry](https://github.com/2AMLogic/klayout-tools/issues/8839#issuecomment-7403124031) · [Deep-well connectivity](https://github.com/2AMLogic/klayout-tools/issues/8896) · [Tap-distance DRC](https://github.com/2AMLogic/klayout-tools/pull/8900) · [PFET drain extraction](https://github.com/2AMLogic/klayout-tools/issues/8901)
 
 ## Fixed-orientation placement
 
-The routed block has **57.96% functional open area**. Three randomized MaxRects searches translated the 388 source PCells. Each 10 V PCell contains a mirrored pair, giving 424 extracted devices in total. Each search used 12 seeds and 1,024 trials per seed. GDS readback verified every original device dimension and orientation. The measurement projects functional geometry onto the rectangle around the devices.
+Each randomized MaxRects search used 12 seeds and 1,024 trials per seed, translating the 412 source PCells with all dimensions and orientations fixed. Each 10 V PCell contains a mirrored finger pair. GDS readback verified the device inventory. The percentages measure projected functional polygons inside the device rectangle, before interconnect and without density fill. [Packing measurements](packing.json)
 
-| Placement model | Best open fraction before routing |
+| Placement constraint | Best open area |
 | --- | ---: |
-| PCells may abut | 14.60% |
-| 0.6 µm capacitor clearance and 1 µm core clearance per side | 22.63% |
-| Keep device arrays and their routed guard rings intact | 30.81% |
+| PCells may abut | 12.75% |
+| 0.6 µm capacitor clearance and 1 µm core clearance per side | 20.82% |
+| Devices grouped with their routed guard rings | 29.04% |
 
-In the first search only 1.21% of the area was between the PCell rectangles. The remaining open area lay inside their outlines. Even ideal packing of these fixed rectangles leaves at least 13.55% open before interconnect. The 3% target remains open for a routed design. These placements are experiments. The GDS at the top of this page is the fully connected 57.96% baseline. [Seed, area and geometry results](packing.json)
+Only 0.85% of the best abutting placement lies between PCell rectangles. Empty space inside those PCells sets a **12.00%** lower bound for placement alone. The routed GDS shown above measures **55.92%** open.
 
-Reproduce any row from the repository root with the environment below. Set `mode` to `abut`, `spaced` or `guarded`.
+## Reproduce
+
+Set `PDK_ROOT` to the parent of the GF180D installation at open_pdks `f6eeac7`. The patched PCell source is pinned separately from the DRC and LVS tool. Docker supplies the published shuttle runs. The simulator is ngspice 47.
+
+```sh
+uv venv --python 3.12 /tmp/gf180-hv-tools
+. /tmp/gf180-hv-tools/bin/activate
+uv pip install 'klayout==0.30.13' 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@890c962a4771287915da667a0f0c01e444ce3bea'
+python layout/hv/generate.py --check
+klt render layout/hv/charge_pump_hv.gds --width 1250 --height 1150 --no-labels --fit geometry -o /tmp/gf180-hv-render
+uv pip install 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@a0916f72aede7e6116ba9b36562d11237ef339af'
+python layout/hv/verify.py --work /tmp/gf180-hv-verify --check
+python layout/hv/simulate_extracted.py /tmp/gf180-hv-verify
+```
+
+The verification command writes its databases before returning a failure for the remaining signoff findings. For the packing search, use `abut`, `spaced` or `guarded` as the mode.
 
 ```sh
 mode=abut
 python layout/packing/search.py --stream layout/hv/charge_pump_hv.gds --record layout/hv/record.json \
     --mode "$mode" --seeds 12 --trials 1024 --jobs 4 --output "/tmp/pump-hv-pack-$mode"
 ```
-
-## Reproduce
-
-From the repository root, set `PDK_ROOT` to the parent of the pinned GF180D installation at open_pdks f6eeac7. The generator uses the klayout-tools substitute from PR #8858. Docker supplies the exact published wafer.space runsets. Use ngspice 47 for the nominal simulations.
-
-```sh
-uv venv --python 3.12 /tmp/gf180-hv-tools
-. /tmp/gf180-hv-tools/bin/activate
-uv pip install 'klayout==0.30.13' 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@49dd710fda5af3c141660954a6ffdf2ba3d608b7'
-python layout/hv/generate.py --check
-python layout/hv/verify.py --work /tmp/gf180-hv-verify --check
-python layout/hv/simulate_extracted.py /tmp/gf180-hv-verify
-```
-
-The physical check returns a failure while the reported DRC or built-in LVS findings are open. It retains the foundry extraction and the comparison database in the work directory for the electrical simulation. To regenerate the image, run `klt render layout/hv/charge_pump_hv.gds --width 1250 --height 1150 --no-labels --fit geometry -o /tmp/gf180-hv-render` and use the generated overview PNG.

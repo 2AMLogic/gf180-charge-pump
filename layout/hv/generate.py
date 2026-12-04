@@ -84,6 +84,17 @@ class HVBuilder(g.Builder):
             "B": (bx, 1000),
         }
 
+    def node_cell(self, node):
+        if node.model in ("p10", "n10"):
+            # The netlist lists individual fingers. Each array is drawn with
+            # mirrored PCell pairs sharing the drain and a contacted well.
+            first, *rest = node.devices
+            if node.subs or any(replace(d, path=first.path, m=first.m) != first for d in rest):
+                raise g.DesignError(f"{node.path}: 10 V array members differ in size, model or nets")
+            bank = replace(first, m=sum(d.m for d in node.devices))
+            node = replace(node, devices=[bank])
+        return super().node_cell(node)
+
     def device_cell(self, device):
         if g.MODELS[device.model][0] == "ldmos":
             if device.m % 2:

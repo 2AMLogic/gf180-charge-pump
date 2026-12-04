@@ -75,8 +75,14 @@ xxsh2.xerr.xn1.xt xsh2.xerr.m xsh2.fb xsh2.xerr.s vss nfet_03v3 w=36u l=1u m=1
 xxsh2.xerr.xn2.xt xsh2.gate ref xsh2.xerr.s vss nfet_03v3 w=36u l=1u m=1
 xxsh2.xerr.xp1.xt xsh2.xerr.m xsh2.xerr.m vr vr pfet_03v3 w=60u l=1u m=1
 xxsh2.xerr.xp2.xt xsh2.gate xsh2.xerr.m vr vr pfet_03v3 w=60u l=1u m=1
-xxsh2.xclamp_lo.xm xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=4
-xxsh2.xclamp_hi.xm vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=4
+xxsh2.xclamp_lo.xm xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_lo.xm2 xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_lo.xm3 xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_lo.xm4 xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_hi.xm vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_hi.xm2 vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_hi.xm3 vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_hi.xm4 vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=1
 xxsh2.xrbleed.xr xsh2.cas vss vss ppolyf_u_1k_6p0 r_width=1u r_length=1000u
 xxsh2.xcomp xsh2.gate vss cap_mim_2f0_m4m5_noshield c_length=20u c_width=20u m=1
 xxpg.xhi.xr1 vout xpg.xhi.m vss ppolyf_u_1k_6p0 r_width=1u r_length=260u
@@ -96,20 +102,76 @@ xxp2.xm c1b c1a v1 v1 pfet_06v0 w=80u l=0.7u m=2
 xxc1a c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=6
 xxc1b c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=6
 xxv1 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=6
-xxp3.xm c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=8
-xxp4.xm c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=8
-xxp5.xm c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=8
-xxp6.xm c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=8
+xxp3.xm c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm2 c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm3 c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm4 c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm5 c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm6 c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm7 c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm8 c2a c1a v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm2 c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm3 c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm4 c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm5 c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm6 c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm7 c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm8 c2b c1b v1 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm2 c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm3 c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm4 c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm5 c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm6 c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm7 c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm8 c2a c2b v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm2 c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm3 c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm4 c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm5 c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm6 c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm7 c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm8 c2b c2a v2 v2 pfet_10v0_asym w=40u l=0.6u m=1
 xxc2a c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxc2b c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxv2a v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=4
 xxv2b v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=4
 xxrv2a.xr v2 v2m vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
 xxrv2b.xr v2m vss vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
-xxp7.xm c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=8
-xxp8.xm c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=8
-xxp9.xm c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=8
-xxp10.xm c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=8
+xxp7.xm c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm2 c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm3 c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm4 c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm5 c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm6 c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm7 c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm8 c3a c2a v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm2 c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm3 c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm4 c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm5 c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm6 c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm7 c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm8 c3b c2b v2 vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm2 c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm3 c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm4 c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm5 c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm6 c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm7 c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm8 c3a c3b vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm2 c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm3 c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm4 c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm5 c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm6 c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm7 c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm8 c3b c3a vout vout pfet_10v0_asym w=40u l=0.6u m=1
 xxc3aa c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxc3ab c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxrc3aa.xr c3a c3am vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
@@ -118,8 +180,8 @@ xxc3ba c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxc3bb c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxrc3ba.xr c3b c3bm vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
 xxrc3bb.xr c3bm clkb vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
-xxcoa vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=10
-xxcob com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=10
+xxcoa vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=22
+xxcob com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=22
 xxrcoa.xr vout com vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
 xxrcob.xr com vss vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
 .ends charge_pump_hv
