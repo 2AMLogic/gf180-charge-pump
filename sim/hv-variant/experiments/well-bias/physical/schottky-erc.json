@@ -1,0 +1,65 @@
+{
+  "rule": "DF.15b",
+  "reference": "https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_07_06.html",
+  "gds_sha256": "0a1aab93b6f3f9cbe68d20791929e8ecde5f9c9e18b92f6d1c88eb40dad9a4a1",
+  "native_sha256": "28e12e26b889fa11d01460f27524736d4caafe456c880c876095cda902f653b0",
+  "scope": "NCOMP under Schottky marking inside DNWELL outside Dualgate and LVPWELL",
+  "cathode_area_per_unit_um2": 36.0,
+  "charged_nets": {
+    "aux1a": {
+      "physical_stripes": 5,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 6.11056,
+      "case": "hv-high_hot-i0p25"
+    },
+    "aux1b": {
+      "physical_stripes": 5,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 5.98566,
+      "case": "hv-high_hot-i0p25"
+    },
+    "aux2a": {
+      "physical_stripes": 15,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 7.98788,
+      "case": "hv-high_hot-i0p25"
+    },
+    "aux2b": {
+      "physical_stripes": 15,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 7.82756,
+      "case": "hv-high_hot-i0p25"
+    },
+    "aux3a": {
+      "physical_stripes": 15,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 9.78102,
+      "case": "hv-high_hot-i0p25"
+    },
+    "aux3b": {
+      "physical_stripes": 15,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 9.71397,
+      "case": "hv-high_hot-i0p25"
+    },
+    "well1": {
+      "physical_stripes": 35,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 5.96464,
+      "case": "hv-high_hot-i0p25"
+    },
+    "well2": {
+      "physical_stripes": 15,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 7.79964,
+      "case": "hv-high_hot-i0p25"
+    },
+    "well3": {
+      "physical_stripes": 15,
+      "on_3v3_vdd": false,
+      "schematic_max_v": 9.60408,
+      "case": "hv-high_hot-i0p25"
+    }
+  },
+  "status": "mismatch"
+}
