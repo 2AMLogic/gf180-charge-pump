@@ -42,7 +42,7 @@ carries no numeric rating for them either: `hv-variant/compare.py` scores the
 
 The [clock and capacitor feasibility experiment](clock-cap-screen/README.md) measures an enabled transistor oscillator, flying-plate and reservoir stress, and a GF180D capacitor packing coupon against proposed S7/S8.
 
-The topology comparison runs the Dickson candidates against the selected `design/charge_pump.spice` at five sentinel corners. The replay checks the S4 dwell and PGOOD during the in-band pulse. It reports the load interval and both ramp trip voltages. Trip compliance awaits the separate rising and falling limits in #215. [Comparison runner](topology-compare/compare.py) · [Regraded comparison](topology-compare/records/comparison-regraded.json) · [Topology selection](../design/topology-selection.md)
+The topology comparison runs the Dickson candidates against the selected `design/charge_pump.spice` at five sentinel corners. The replay checks S4 dwell and reproduces the low-line loss of PGOOD during an in-band pulse. Against the proposed host limits, 0/5 first rising trips and 1/5 first falling trips fall in range, and 0/5 pairs reach 140 mV separation. The logs contain first crossings at one ramp rate. Waveform qualification still needs transition counts and convergence at halved ramp rates. [Proposed PGOOD allocation](../spec/0003-pgood.md) · [Comparison runner](topology-compare/compare.py) · [Regraded comparison](topology-compare/records/comparison-regraded.json) · [Topology selection](../design/topology-selection.md)
 
 ## Records
 

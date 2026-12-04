@@ -39,6 +39,7 @@ import os
 import shutil
 import sys
 import tempfile
+from decimal import Decimal
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -61,7 +62,11 @@ MIM = "cap_mim_2f0_m4m5_noshield"
 #: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
 BAND = (4.5, 5.5)
 PGOOD_LOGIC_V = 1.5  # Bench crossing used to read the comparator output.
-PGOOD_TRIP_STATUS = "pending #215"
+# Proposed host allocation, spec/0003-pgood.md, measured at the logic crossing.
+PGOOD_TRIP_STATUS = "provisional (spec/0003-pgood.md)"
+PGOOD_RISE_V = (4.700, 4.740)
+PGOOD_FALL_V = (4.520, 4.560)
+PGOOD_MIN_SEPARATION_V = 0.140
 RIPPLE_MAX_V = 0.100
 STARTUP_MAX_S = 10e-6
 ZERO_LOAD_HOLD_MIN_S = 10e-6
@@ -382,10 +387,17 @@ def derive(record, timeline):
     point = Point.parse(record["point"])
     if "vout_pgood_rise" in m:
         rise, fall = m["vout_pgood_rise"], m["vout_pgood_fall"]
+        # Subtract at the log's decimal precision so an exact 140 mV passes.
+        separation = float(Decimal(str(rise)) - Decimal(str(fall)))
         return {"pgood_rise_v": rise, "pgood_fall_v": fall, "ref_v": m["ref_v"],
                 "divider_ratio": (rise + fall) / 2 / m["ref_v"],
+                "pgood_trip_separation_v": separation,
                 "pgood_trip_status": PGOOD_TRIP_STATUS,
-                "checks": {"pgood_rising_threshold": None, "pgood_falling_threshold": None}}
+                "checks": {"pgood_rising_threshold": PGOOD_RISE_V[0] <= rise <= PGOOD_RISE_V[1],
+                           "pgood_falling_threshold": PGOOD_FALL_V[0] <= fall <= PGOOD_FALL_V[1],
+                           "pgood_min_separation": separation >= PGOOD_MIN_SEPARATION_V,
+                           # The deck records only the first rise and fall at one ramp rate.
+                           "pgood_single_rise_and_fall": None, "pgood_ramp_rate_converged": None}}
     if "standby_input_a" in m:
         return {"idle_power_w": point.vin * m["standby_input_a"]}
     load_on = timeline["load_on_s"]
@@ -660,14 +672,17 @@ def collect(run_dir=None):
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-        "grading": "Checks S4 dwell and PGOOD throughout in-band load. Both ramp trip grades are null "
-                   "pending separate ranges in #215. The historical grading compared each trip to exactly 4.500 V. "
+        "grading": "Checks S4 dwell and PGOOD throughout in-band load. The first rising and falling trips "
+                   "and their separation are compared provisionally with spec/0003-pgood.md. "
+                   "Transition counts and convergence at halved ramp rates are unmeasured. "
                    "A null load indication grade means VOUT left the band or never entered it. "
                    "S6 requires complete poly and well measurements. Per-row release_window_s records the "
                    "actual probe window. An omitted release edge is bounded by the whole-run maximum. "
                    "A null S8 grade means the available extrema cannot locate the overshoot.",
         "spec": {"source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
                  "pgood_logic_v": PGOOD_LOGIC_V, "pgood_trip_status": PGOOD_TRIP_STATUS,
+                 "pgood_rising_range_v": list(PGOOD_RISE_V), "pgood_falling_range_v": list(PGOOD_FALL_V),
+                 "pgood_min_separation_v": PGOOD_MIN_SEPARATION_V,
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
                  "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6},
         "environment": environment,

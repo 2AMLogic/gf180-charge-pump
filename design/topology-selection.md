@@ -203,7 +203,8 @@ The comparator bench measures VOUT as PGOOD crosses 1.5 V on the 3 mV/µs rising
 | high_cold | 1.186 | 4.557 | 4.555 |
 | high_hot | 1.209 | 4.655 | 4.651 |
 
-All five pilots exceeded the historical 4.500 V point target in both directions. The current replay reports each measured trip and leaves both grades pending the separate ranges in #215. [Historical point-target grades](https://github.com/2AMLogic/gf180-charge-pump/blob/3dab58abe18fed1dd1c34db740fdb3b65d0f4e06/sim/topology-compare/records/comparison-regraded.json)
+Against record 0003’s proposed limits, none of the five rising trips lies in 4.700–4.740 V. Only the high-cold falling trip lies in 4.520–4.560 V. No pair reaches 140 mV separation. At low line, 4.74902 V rising and 4.74445 V falling exceed the respective upper limits by 9.02 mV and 184.45 mV. This provisional comparison uses the first crossing on each slope. Qualification requires exactly one rise and one fall and successive halved ramp rates yielding the same grade and trips within 1 mV. [Proposed waveform acceptance](../spec/0003-pgood.md#waveform-acceptance) · [Replay of the five ramps](../sim/topology-compare/records/comparison-regraded.json)
+
 During startup the five selected pilots first assert PGOOD at 4.865–5.089 V.
 Each passes the early-assertion check. Four keep PGOOD at or above 1.5 V
 throughout the in-band 10 mA flat top. At `low_line`, VOUT spans
@@ -318,8 +319,9 @@ variant. Assessment, not simulated in this record:
    stay biased. Gating them needs a cold-start re-check of S4, since the
    bandgap then settles after EN instead of before it.
 5. **PGOOD** deasserts during the in-band load pulse at `low_line`. All five
-   ramp controls miss the original 4.500 V point target in both directions. Comparator
-   offset, reference spread and resistor-ratio error all enter the trip budget. Host allocation and mismatch qualification remain open. [PGOOD disposition](https://github.com/2AMLogic/gf180-charge-pump/issues/215)
+   ramp controls fall short of the proposed minimum trip separation. Comparator
+   offset, reference spread and resistor-ratio error enter the trip budget.
+   Qualification across PVT and mismatch remains open. [Proposed host allocation](../spec/0003-pgood.md)
 6. **Not modelled**: extracted routing, well and plate parasitics, junction
    current (the committed baseline measured tens of mA of transient well
    current), electromigration and the t = 0 supply step.

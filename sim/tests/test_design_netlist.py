@@ -175,16 +175,29 @@ class ComparisonRecord(unittest.TestCase):
                 grade = compare.derive(rows[unit], compare.FULL_TIMELINE)["checks"]
                 self.assertIs(grade["pgood_high_during_in_band_load"], expected)
 
-    def test_pgood_reports_both_ramp_trips_pending_host_allocation(self):
+    def test_pgood_provisional_trip_ranges_and_minimum_separation(self):
         row = next(r for r in record()["records"] if r["id"] == "pgood_dc-low_line")
-        for rise, fall in ((4.74902, 4.74445), (4.5, 4.5), (4.51, 4.5), (4.5, 4.49)):
+        for rise, fall, rise_ok, fall_ok, separation_ok in (
+            (4.700, 4.560, True, True, True),       # minimum allowed separation
+            (4.740, 4.520, True, True, True),
+            (4.69999, 4.560, False, True, False),
+            (4.74001, 4.520, False, True, True),
+            (4.700, 4.51999, True, False, True),
+            (4.700, 4.56001, True, False, False),
+            (4.74902, 4.74445, False, False, False),
+        ):
             with self.subTest(rise=rise, fall=fall):
                 m = dict(row["measurements"], vout_pgood_rise=rise, vout_pgood_fall=fall)
                 derived = compare.derive(dict(row, measurements=m), compare.PGOOD_TIMELINE)
                 self.assertEqual((derived["pgood_rise_v"], derived["pgood_fall_v"]), (rise, fall))
-                self.assertEqual(derived["pgood_trip_status"], "pending #215")
-                self.assertIsNone(derived["checks"]["pgood_rising_threshold"])
-                self.assertIsNone(derived["checks"]["pgood_falling_threshold"])
+                self.assertAlmostEqual(derived["pgood_trip_separation_v"], rise - fall)
+                self.assertEqual(derived["pgood_trip_status"], "provisional (spec/0003-pgood.md)")
+                checks = derived["checks"]
+                self.assertIs(checks["pgood_rising_threshold"], rise_ok)
+                self.assertIs(checks["pgood_falling_threshold"], fall_ok)
+                self.assertIs(checks["pgood_min_separation"], separation_ok)
+                self.assertIsNone(checks["pgood_single_rise_and_fall"])
+                self.assertIsNone(checks["pgood_ramp_rate_converged"])
 
     def test_s4_requires_a_full_uninterrupted_hold_after_the_last_entry(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
@@ -277,8 +290,10 @@ class ComparisonRecord(unittest.TestCase):
         self.assertEqual(data["inputs"]["model_sha256"], compare.MODEL_SHA)
         self.assertEqual(data["inputs"]["terminal_stress_sha256"], digest((SIM / "harness/terminal_stress.py").read_bytes()))
         self.assertEqual(data["spec"]["s6_bounds_v"], compare.S6)
-        self.assertEqual(data["spec"]["pgood_trip_status"], "pending #215")
-        self.assertNotIn("pgood_trip_target_v", data["spec"])
+        self.assertEqual(data["spec"]["pgood_trip_status"], "provisional (spec/0003-pgood.md)")
+        self.assertEqual(data["spec"]["pgood_rising_range_v"], [4.700, 4.740])
+        self.assertEqual(data["spec"]["pgood_falling_range_v"], [4.520, 4.560])
+        self.assertEqual(data["spec"]["pgood_min_separation_v"], 0.140)
         selected = [r["poly_substrate"] for r in data["records"]
                     if r["candidate"] == "cross_coupled" and r["variant"] == "shunt"]
         self.assertEqual(len(selected), 5)
