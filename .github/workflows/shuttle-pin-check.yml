@@ -1,7 +1,7 @@
 name: Published shuttle block checks
 on:
   push:
-    branches: [verify/shuttle-1.8.2]
+    branches: [verify/hv-compact-rows-1.8.2]
 permissions:
   contents: read
 jobs:
