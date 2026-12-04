@@ -12,7 +12,7 @@ The **10 V-device pump** settles at **8.129–8.251 V at 250 µA** and **8.236�
 
 ![Routed high-voltage pump with its 22-unit reservoir halves](layout/hv/charge_pump_hv.png)
 
-The **high-voltage layout is in draft PR #221**. It measures **974.89 × 887.10 µm** including pads, with **55.92% functional open area** inside the device bounds. Foundry LVS matches 448 devices, 56 nets and five pins. The published shuttle deck reports six PFET markers. A paired run with the proposed foundry correction clears them. Nominal forward junction stress reaches **0.910 V** against the **0.30 V** screening limit. [Layout and verification](layout/hv/README.md) · [Run 3 submission status](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
+The **high-voltage layout is in draft PR #221**. It measures **974.89 × 887.10 µm** including pads, with **55.92% functional open area** inside the device bounds. Foundry LVS and klayout-tools with the deep-well correction both match all 448 devices, 56 nets and five pins. The published shuttle deck reports six PFET markers. A paired run with the proposed foundry correction clears them. Nominal forward junction stress reaches **0.910 V** against the **0.30 V** screening limit. [Layout and verification](layout/hv/README.md) · [Run 3 submission status](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
 
 ## Status
 

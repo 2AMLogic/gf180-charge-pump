@@ -66,7 +66,7 @@ boost-edge forward drain-well excursion the 5 V design carries (gap 1 below).
 | 3 | `v2` | `xp7`–`xp10` `pfet_10v0_asym` 40 µm × 8 | `vout` | 8 + 8 units, each two MIM in series, 22 units per half of the stacked reservoir | `vout` 8.20–8.96 V in the historical 70:10 screen |
 
 The model card of the 10 V devices is binned to 4–50 µm of width per
-instance, so every 10 V device is `w=40u` with its width in `m=`.
+instance. Each high-voltage finger has its own 40 µm model call, including its drift network.
 
 ## Device classes and where their bounds come from
 
@@ -120,6 +120,17 @@ and 0.5 mA drawn from VOUT at **8.350 V**, including divider current.
 Reproduce with `python3 sim/hv-variant/compare.py probe --unit clamp_dc-nominal`.
 With the original 10-unit reservoir halves, the short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
 settled at **8.237–8.447 V at 0.25 mA** over 3–4 µs. The fleet measurements below cover the full timeline.
+
+## Light-load output with the shunt removed
+
+Can raising the shunt threshold alone reach the antifuse C1 floor of 9.50 V? With the output shunt removed, the three-stage pump still settles below 8.46 V at 10 µA in both tested corners. This control uses the 22-unit reservoir, one PDK subcircuit per 10 V finger, the 24 µs load stimulus and ngspice 47. The circuit is at `99dbb00`.
+
+| Corner | Settled output, 18–20 µs | Maximum including startup |
+| --- | ---: | ---: |
+| Nominal, 3.30 V, 25 °C | 8.26005–8.39150 V | 8.47872 V |
+| Low supply, 2.97 V | 8.31036–8.45976 V | 8.48620 V |
+
+Reproduce either deck with `compare.build_deck(corner, "open_clamp", 10e-6)` from `sim/hv-variant/compare.py` and run its first return value as the ngspice batch deck. [Nominal log](../sim/hv-variant/records/probes/99dbb00-open-light-nominal-10uA.log.gz) · [Low-supply log](../sim/hv-variant/records/probes/99dbb00-open-light-low_line-10uA.log.gz)
 
 ## Cold load step with the larger output reservoir
 

@@ -304,7 +304,7 @@ HV = {
     "shunt_lo_squares": 10,
     # Stages 2 and 3: all-PMOS cross-coupled doublers on pfet_10v0_asym with
     # their wells on the stage output. The model card is binned to w <= 50 um
-    # per instance, so width comes from m= (fingers) at w=40u. The 10 V
+    # per instance, so each 40 um finger has its own PDK model call. The 10 V
     # devices are about four times the specific on-resistance of the 6 V
     # ones, and the PMOS of each upper stage also recharges its bank against
     # the clock every half cycle, so the switches are 320 um wide and the
