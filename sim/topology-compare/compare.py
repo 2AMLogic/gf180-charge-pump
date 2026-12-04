@@ -253,7 +253,7 @@ def build_pgood_deck(point, *, measure_poly=True, measure_wells=True):
 
 
 def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True,
-               measure_load_edges=True):
+               measure_load_edges=True, measure_wake_hold=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
@@ -323,6 +323,14 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
         meas("t_rise_last", "WHEN v(out)=4.5 RISE=LAST", True)
         meas("t_fall_last", "WHEN v(out)=4.5 FALL=LAST", True)
         meas("t_above_5v5", "WHEN v(out)=5.5 RISE=1", True)
+        # S4 needs continuous coverage from the latest permissible entry to load.
+        en_half = sum(timeline["en_edge_s"]) / 2
+        latest_entry = min(en_half + STARTUP_MAX_S, load_on - ZERO_LOAD_HOLD_MIN_S)
+        if measure_wake_hold and latest_entry >= en_half:
+            window = f"v(out) from={latest_entry:.15g} to={load_on:.15g}"
+            meas("wake_at_en", f"FIND v(out) AT={en_half:.15g}")
+            meas("wake_min", "MIN " + window)
+            meas("wake_max", "MAX " + window)
         meas("t_pgood", f"WHEN v(pgood)={PGOOD_LOGIC_V:g} RISE=1", True)
         meas("vout_at_pgood", f"FIND v(out) WHEN v(pgood)={PGOOD_LOGIC_V:g} RISE=1", True)
         meas("idle_input_a", f"AVG i(vinput) from={(idle_lo + idle_hi) / 2:g} to={idle_hi:g}")
@@ -369,21 +377,14 @@ def stress(pairs, result, vin):
 # -------------------------------------------------------------------- results
 
 
-def last_entry_before_load(m, load_on):
-    """Time VOUT last rose through 4.5 V before the load, None if it did not
-    enter the band (or left it and had not returned) by then.
-
-    The deck records the first and the last 4.5 V crossings of the whole
-    run. When the last rise precedes the load it is the entry; otherwise the
-    output never fell below 4.5 V before the load only if the last fall also
-    comes later (or never), in which case the first rise is the entry.
-    """
+def preload_floor_crossing(m, load_on):
+    """Report a measured pre-load floor crossing. A touch can also trigger RISE."""
     first, last, fall = m["t_rise_first"], m["t_rise_last"], m["t_fall_last"]
     if first is None:
         return None
     if last is not None and last < load_on:
         return last
-    if fall is None or fall >= load_on:
+    if first < load_on and (fall is None or fall >= load_on):
         return first
     return None
 
@@ -396,16 +397,13 @@ def loaded_band(m, timeline):
             return False
         return True if m["end_time"] >= end else None
 
-    # Archived decks measured the flat top and whole-run threshold crossings.
+    # A strict flat-top excursion also violates the edge-inclusive window.
+    # RISE and FALL can both trigger on a touch, including opposite ends of
+    # a plateau at the limit. Such events alone cannot establish a violation.
     if m["hold_min"] < BAND[0] or m["hold_max"] > BAND[1]:
         return False
     last_rise, last_fall = m["t_rise_last"], m["t_fall_last"]
-    for crossing in (m["t_rise_first"], last_rise, last_fall):
-        if crossing is not None and start < crossing < end:
-            return False
     first_over = m["t_above_5v5"]
-    if m["all_max"] > BAND[1] and first_over is not None and start < first_over < end:
-        return False
     if m["end_time"] < end:
         return None
 
@@ -416,8 +414,42 @@ def loaded_band(m, timeline):
     no_later_rise = last_rise is not None and last_rise < start and above_after
     no_later_fall = (last_fall is not None and last_fall < start
                      and timeline["idle_window_s"][1] == start and m["idle_min"] > BAND[0])
-    upper_ok = m["all_max"] <= BAND[1] or (first_over is not None and first_over > end)
+    below_before = timeline["idle_window_s"][1] <= start and m["idle_min"] < BAND[1]
+    upper_ok = m["all_max"] <= BAND[1] or (below_before and first_over is not None and first_over > end)
     return True if (no_later_rise or no_later_fall) and upper_ok else None
+
+
+def wake_hold(m, timeline, dwell_start):
+    """Grade time to sustained entry into the inclusive band on a discharged start."""
+    load = timeline["load_on_s"]
+    en = m["t_en_half"]
+    if load < en + ZERO_LOAD_HOLD_MIN_S:
+        return False
+    if m["end_time"] < load:
+        return None
+    if m["all_max"] < BAND[0]:
+        return False
+    if "wake_min" in m:
+        if m["wake_min"] < BAND[0] or m["wake_max"] > BAND[1]:
+            return False
+        # With a below-floor start these extrema establish timely entry even
+        # when a plateau at 4.5 V makes the crossing probes ambiguous.
+        return True if m["wake_at_en"] <= BAND[0] else None
+
+    # An archived idle window may contain the entire required hold, or show
+    # a strict excursion within it. Partial overlap alone proves neither.
+    start = min(en + STARTUP_MAX_S, load - ZERO_LOAD_HOLD_MIN_S)
+    idle_start, idle_end = timeline["idle_window_s"]
+    idle_ok = BAND[0] <= m["idle_min"] and m["idle_max"] <= BAND[1]
+    first = m["t_rise_first"]
+    if start <= idle_start and idle_end <= load and not idle_ok:
+        return False
+    if idle_start <= start and idle_end >= load and idle_ok and first is not None and first >= en:
+        return True
+    if (dwell_start is not None and dwell_start <= en + STARTUP_MAX_S
+            and load >= dwell_start + ZERO_LOAD_HOLD_MIN_S):
+        return True
+    return None
 
 
 def derive(record, timeline):
@@ -440,15 +472,17 @@ def derive(record, timeline):
     if "standby_input_a" in m:
         return {"idle_power_w": point.vin * m["standby_input_a"]}
     load_on = timeline["load_on_s"]
-    entry = last_entry_before_load(m, load_on)
+    entry = preload_floor_crossing(m, load_on)
     out["band_entry_us"] = None if entry is None else (entry - m["t_en_half"]) * 1e6
-    # Whole-run first/last crossings can leave the pre-load history ambiguous.
-    # Credit dwell only after a proven last entry, with no subsequent exit.
-    fall, over = m["t_fall_last"], m["t_above_5v5"]
-    continuous = (entry is not None and entry == m["t_rise_last"] and m["t_en_half"] <= entry < load_on
-                  and (fall is None or fall <= entry or fall >= load_on)
-                  and (over is None or over >= load_on))
-    out["preload_in_band_us"] = (load_on - entry) * 1e6 if continuous else None
+    # A later above-floor sample after the last rise rules out an intervening
+    # dip. The dwell from that rise is a lower bound if it was a touch.
+    over = m["t_above_5v5"]
+    upper_ok = m["all_max"] <= BAND[1] or (over is not None and over >= load_on)
+    dwell_start = None
+    if (entry is not None and entry == m["t_rise_last"] and entry >= m["t_en_half"]
+            and m["hold_max"] > BAND[0] and upper_ok):
+        dwell_start = entry
+    out["preload_in_band_us"] = (load_on - dwell_start) * 1e6 if dwell_start is not None else None
     out["flat_top_us"] = (timeline["load_off_s"] - (load_on + LOAD_EDGE_S)) * 1e6
     # The soft-start control feeds the drivers from a bench source, so its
     # VIN current is not the design's input power.
@@ -462,8 +496,7 @@ def derive(record, timeline):
     out["pgood_threshold_v"] = first_assertion
     flat_top_in_band = m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]
     checks = {
-        "s4_entry_and_hold": continuous and entry - m["t_en_half"] <= STARTUP_MAX_S
-                             and load_on >= entry + ZERO_LOAD_HOLD_MIN_S,
+        "s4_entry_and_hold": wake_hold(m, timeline, dwell_start),
         "s2_loaded_band": loaded_band(m, timeline),
         "s5_ripple": bool(m["ripple_pp"] <= RIPPLE_MAX_V),
         "pgood_low_until_4v5": (m["pgood_high"] < PGOOD_LOGIC_V if first_assertion is None
@@ -634,9 +667,11 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
     if hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
         # Replay the original measurement layout only when the submitted hash proves it.
         legacy = ARCHIVED_TIMELINE if timeline == FULL_TIMELINE else timeline
-        for timeline, poly, wells in ((timeline, True, True), (legacy, True, False), (legacy, False, False)):
+        for timeline, poly, wells, edges in ((timeline, True, True, True), (timeline, True, True, False),
+                                              (legacy, True, False, False), (legacy, False, False, False)):
             deck, pairs, required, optional = build_deck(candidate, point, variant, timeline, measure_poly=poly,
-                                                         measure_wells=wells, measure_load_edges=False)
+                                                         measure_wells=wells, measure_load_edges=edges,
+                                                         measure_wake_hold=False)
             if hashlib.sha256(deck.encode()).hexdigest() == deck_sha256:
                 break
         else:
@@ -713,7 +748,10 @@ def collect(run_dir=None):
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-        "grading": "Checks S4 dwell and PGOOD throughout in-band load. The first rising and falling trips "
+        "grading": "S4 requires sustained entry by the wake deadline and a full unloaded dwell. "
+                   "Archived floor crossings can include touches. preload_in_band_us is a proven minimum "
+                   "from a recorded crossing, and a null S4 grade means insufficient evidence. "
+                   "Checks PGOOD throughout in-band load. The first rising and falling trips "
                    "and their separation are compared provisionally with spec/0003-pgood.md. "
                    "Transition counts and convergence at halved ramp rates are unmeasured. "
                    "A null load indication grade means VOUT left the band or never entered it. "

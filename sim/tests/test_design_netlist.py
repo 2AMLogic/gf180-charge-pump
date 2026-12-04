@@ -161,6 +161,19 @@ class SentinelSimulation(unittest.TestCase):
 
 
 class ComparisonRecord(unittest.TestCase):
+    def voltage_control(self, timeline, pwl, keys, crossings):
+        source, *_ = compare.build_deck("cross_coupled", compare.Point(*compare.SENTINELS["nominal"]),
+                                        timeline=timeline)
+        measures = [line for line in source.splitlines()
+                    if line.startswith("meas tran ") and line.split()[2] in keys | crossings]
+        on, off = timeline["en_edge_s"]
+        deck = "\n".join(["* inclusive band control", f"vout out 0 pwl({pwl})",
+                          f"ven en 0 pwl(0 0 {on:g} 0 {off:g} 3.3)", ".control",
+                          "tran 0.2n 24u 0 0.2n", *measures, "quit", ".endc", ".end"])
+        with tempfile.TemporaryDirectory() as tmp:
+            m = compare.read_measurements(compare.run_spice(deck, Path(tmp), "ngspice"), keys, crossings)
+        return {**m, "end_time": 24e-6}
+
     def test_pgood_reports_false_unready_during_an_in_band_pulse(self):
         rows = {r["id"]: r for r in record()["records"]}
         low = rows["cross_coupled-low_line"]
@@ -177,29 +190,38 @@ class ComparisonRecord(unittest.TestCase):
                 self.assertIs(grade["pgood_high_during_in_band_load"], expected)
 
     @requires_sim()
-    def test_s2_measures_dips_and_overshoots_on_either_edge(self):
+    def test_s2_measures_touches_dips_and_overshoots_on_either_edge(self):
         timeline = compare.FULL_TIMELINE
-        source, *_ = compare.build_deck("cross_coupled", compare.Point(*compare.SENTINELS["nominal"]))
-        keys = {"pulse_min", "pulse_max", "hold_min", "hold_max"}
-        measures = [line for line in source.splitlines() if any(line.startswith(f"meas tran {k} ") for k in keys)]
+        keys = {"pulse_min", "pulse_max", "hold_min", "hold_max", "all_max", "idle_min", "post_max"}
+        crossings = {"t_rise_first", "t_rise_last", "t_fall_last", "t_above_5v5"}
         for edge in (timeline["load_on_s"], timeline["load_off_s"]):
-            for extreme in (4.4, 5.0, 5.6):
-                with self.subTest(edge=edge, extreme=extreme), tempfile.TemporaryDirectory() as tmp:
-                    stimulus = f"vout out 0 pwl(0 5 {edge:g} 5 {edge+0.5e-9:g} {extreme} {edge+1e-9:g} 5)"
-                    deck = "\n".join(["* S2 edge control", stimulus, ".control", "tran 0.2n 24u",
-                                      *measures, "quit", ".endc", ".end"])
-                    m = compare.read_measurements(compare.run_spice(deck, Path(tmp), "ngspice"), keys)
+            for extreme in (4.4, 4.5, 5.0, 5.5, 5.6):
+                with self.subTest(edge=edge, extreme=extreme):
+                    # A second excursion after release makes the whole-run maximum
+                    # insufficient to place an upper-limit violation on the edge.
+                    edge_us = edge * 1e6
+                    pwl = (f"0 0 1u 5 {edge_us:g}u 5 {edge_us+0.0005:.4f}u {extreme} {edge_us+0.001:.3f}u 5 "
+                           "22u 5 23u 5.7")
+                    m = self.voltage_control(timeline, pwl, keys, crossings)
                     self.assertEqual((m["hold_min"], m["hold_max"]), (5, 5))
                     self.assertEqual((m["pulse_min"], m["pulse_max"]), (min(5, extreme), max(5, extreme)))
-                    self.assertIs(compare.loaded_band({**m, "end_time": 24e-6}, timeline), extreme == 5.0)
+                    self.assertIs(compare.loaded_band(m, timeline), 4.5 <= extreme <= 5.5)
+                    del m["pulse_min"], m["pulse_max"]
+                    replay = compare.loaded_band(m, timeline)
+                    if extreme in compare.BAND:
+                        # Some engines register the touch as a crossing.
+                        self.assertIn(replay, (True, None))
+                    else:
+                        self.assertIs(replay, True if extreme == 5.0 else None)
 
     def test_s2_replay_requires_evidence_on_both_edges(self):
         m = next(r["measurements"] for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         t = compare.ARCHIVED_TIMELINE
         for edge in (t["load_on_s"], t["load_off_s"]):
             down, up = edge + 0.25e-9, edge + 0.75e-9
-            self.assertIs(compare.loaded_band(dict(m, t_fall_last=down, t_rise_last=up), t), False)
-            self.assertIs(compare.loaded_band(dict(m, t_above_5v5=down, all_max=5.6), t), False)
+            self.assertIsNone(compare.loaded_band(dict(m, t_fall_last=down, t_rise_last=down), t))
+            self.assertIsNone(compare.loaded_band(dict(m, t_fall_last=down, t_rise_last=up), t))
+            self.assertIsNone(compare.loaded_band(dict(m, t_above_5v5=down, all_max=5.6), t))
         self.assertIsNone(compare.loaded_band(dict(m, t_fall_last=22e-6, t_rise_last=23e-6), t))
         self.assertIsNone(compare.loaded_band(dict(m, all_max=5.6, t_above_5v5=1e-6), t))
         self.assertIs(compare.loaded_band(dict(m, all_max=5.5, t_above_5v5=12e-6), t), True)
@@ -235,13 +257,44 @@ class ComparisonRecord(unittest.TestCase):
         m = row["measurements"].copy()
         row = {**row, "measurements": m}
         last = m["t_rise_last"]
-        for dwell, passes in [(9.999e-6, False), (10e-6, True), (10.001e-6, True)]:
+        for dwell, passes in [(9e-6, False), (9.999e-6, None), (10e-6, True), (10.001e-6, True)]:
             with self.subTest(dwell=dwell):
                 timeline = {**compare.FULL_TIMELINE, "load_on_s": last + dwell}
                 self.assertEqual(compare.derive(row, timeline)["checks"]["s4_entry_and_hold"], passes)
-        # The last fall leaves the output below the floor before the load.
-        m["t_fall_last"] = last + 9.5e-6
-        self.assertFalse(compare.derive(row, timeline)["checks"]["s4_entry_and_hold"])
+
+    @requires_sim()
+    def test_s4_accepts_either_limit_during_the_required_dwell(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        timeline = {**compare.FULL_TIMELINE, "load_on_s": 12e-6, "idle_window_s": (3e-6, 10e-6)}
+        keys = {"wake_at_en", "wake_min", "wake_max", "t_en_half", "all_max", "idle_min", "idle_max", "hold_max"}
+        crossings = {"t_rise_first", "t_rise_last", "t_fall_last", "t_above_5v5"}
+        for extreme in (4.4, 4.5, 5.0, 5.5, 5.6):
+            with self.subTest(extreme=extreme):
+                pwl = f"0 0 1u 5 9u 5 9.1u {extreme} 9.2u 5 22u 5 23u 5.7"
+                m = self.voltage_control(timeline, pwl, keys, crossings)
+                self.assertEqual((m["wake_min"], m["wake_max"]), (min(5, extreme), max(5, extreme)))
+                control = dict(row, measurements={**row["measurements"], **m})
+                self.assertIs(compare.derive(control, timeline)["checks"]["s4_entry_and_hold"], 4.5 <= extreme <= 5.5)
+                del control["measurements"]["wake_min"], control["measurements"]["wake_max"]
+                # Idle extrema locate either strict excursion in the dwell. A
+                # first upper touch or last floor touch cannot locate an exit.
+                replay = compare.derive(control, timeline)["checks"]["s4_entry_and_hold"]
+                if extreme in compare.BAND:
+                    self.assertIn(replay, (True, None))
+                else:
+                    self.assertIs(replay, extreme == 5.0)
+
+    @requires_sim()
+    def test_s4_deadline_when_load_allows_more_than_ten_microseconds_of_dwell(self):
+        timeline = {**compare.FULL_TIMELINE, "load_on_s": 22e-6, "load_off_s": 23e-6}
+        keys = {"wake_at_en", "wake_min", "wake_max", "all_max", "t_en_half"}
+        # The latest entry is EN midpoint + 10 us (10.101 us), even though
+        # entry at 11 us would still leave 11 us of dwell before load.
+        for plateau, expected in ((4.49, False), (4.5, True)):
+            with self.subTest(plateau=plateau):
+                pwl = f"0 0 10u {plateau} 11u {plateau} 11.1u 5"
+                m = self.voltage_control(timeline, pwl, keys, {"t_rise_first"})
+                self.assertIs(compare.wake_hold(m, timeline, None), expected)
 
     def test_unmeasured_resistor_terminals_preclude_an_s6_pass(self):
         row = next(r for r in record()["records"] if r["id"] == "dickson1-high_cold-open_shunt")

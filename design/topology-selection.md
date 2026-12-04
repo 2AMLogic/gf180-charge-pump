@@ -185,9 +185,11 @@ The whole-run maxima equal the archived release peaks for all five selected pilo
 
 ### Startup, proposed S4
 
-The selected design last enters 4.5–5.5 V 0.093–0.186 µs after the EN
-half-supply crossing. Only 9.712555–9.806390 µs elapse between that entry
-and the start of the load ramp. All five pilots end the S4 observation early.
+The last recorded 4.5 V rising event occurs 0.093–0.186 µs after the EN
+half-supply crossing on the selected design. The archived bounds establish
+9.712555–9.806390 µs of continuous dwell from that event to the load ramp.
+A touch at the floor can also trigger a rising event. All five pilots apply
+load less than 10 µs after the EN midpoint, too early to demonstrate S4.
 `dickson2` enters at 0.171–0.893 µs where it reaches the band
 (`nominal`, `high_cold`, `high_hot`); `dickson1` never does.
 
