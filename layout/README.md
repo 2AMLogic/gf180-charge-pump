@@ -1,5 +1,8 @@
 # layout
 
+The 10 V-device variant has its own routed stream, layout image, foundry LVS and DRC records. [High-voltage layout](hv/README.md)
+
+
 The placed and routed layout of the 5 V reference charge pump (#54, #116, #117),
 generated from the #53 design and bound by hash in the T1 item 2 attestation.
 

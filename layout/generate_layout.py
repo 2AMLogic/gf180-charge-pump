@@ -124,6 +124,8 @@ CLEAR, MARGIN = 1.0, 0.6
 
 # model -> (kind, PCell function, PCell-specific arguments)
 MODELS = {
+    "nfet_10v0_asym": ("ldmos", "draw_nfet_10v0_asym"),
+    "pfet_10v0_asym": ("ldmos", "draw_pfet_10v0_asym"),
     "nfet_03v3": ("mos", "draw_nfet", "3.3V"),
     "nfet_06v0": ("mos", "draw_nfet", "6V"),
     "pfet_03v3": ("mos", "draw_pfet", "3.3V"),
@@ -137,7 +139,7 @@ REFUSED_MODELS = ("nfet_10v0_asym", "pfet_10v0_asym")
 #: The terminals of each device kind, in the order the netlist card names their nets
 #: (``xm d g s b ...``, ``xc a b ...``, ``xr a b vss``, ``xq c b e``) and the order
 #: the gf180mcu LVS deck's extracted device classes carry them.
-TERMINALS = {"mos": ("D", "G", "S", "B"), "mim": ("A", "B"), "res": ("A", "B", "W"), "pnp": ("C", "B", "E")}
+TERMINALS = {"ldmos": ("D", "G", "S", "B"), "mos": ("D", "G", "S", "B"), "mim": ("A", "B"), "res": ("A", "B", "W"), "pnp": ("C", "B", "E")}
 
 SI = {"t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15}
 _NUMBER = re.compile(r"(?<![\w.])(\d*\.?\d+(?:[eE][+-]?\d+)?)([a-z]*)")
@@ -234,7 +236,7 @@ class Node:
 
     @property
     def cell_name(self) -> str:
-        return TOP_CELL if not self.path else self.path.replace(".", "_").upper()
+        return self.model.upper() if not self.path else self.path.replace(".", "_").upper()
 
 
 @dataclass(frozen=True)
@@ -277,7 +279,7 @@ def parse(text: str):
     return lines, ports, params, undrawn
 
 
-def flatten(text: str, top: str = TOP_SUBCKT):
+def flatten(text: str, top: str = TOP_SUBCKT, *, allow_ldmos: bool = False):
     """Resolve ``top`` to ``(node tree, devices in netlist order, its pins, undrawn lines)``.
 
     Every node and device also records the flattened net of each of its ports
@@ -305,7 +307,7 @@ def flatten(text: str, top: str = TOP_SUBCKT):
                 sub.nets = actual
                 node.subs.append(sub)
                 continue
-            if inst.model in REFUSED_MODELS:
+            if inst.model in REFUSED_MODELS and not allow_ldmos:
                 raise DesignError(f"{inst.model} on {sub_path} is refused: it needs a decision record (CLAUDE.md)")
             if inst.model not in MODELS:
                 raise DesignError(f"unclassified device {inst.model} on {sub_path}")
@@ -314,7 +316,7 @@ def flatten(text: str, top: str = TOP_SUBCKT):
                                   f"terminals of {inst.model}")
             given = {k: evaluate(v, scope) for k, v in inst.params.items()}
             kind, _, *extra = MODELS[inst.model]
-            if kind == "mos":
+            if kind in ("mos", "ldmos"):
                 width, length = given["w"], given["l"]
             elif kind == "mim":
                 width, length = given["c_width"], given["c_length"]
@@ -516,7 +518,7 @@ def floorplan_rows(db, plan, children, pins, rotated, gap) -> list[Row]:
 class Builder:
     """Build the GDS hierarchy of a flattened design from the PDK's PCells, and route it cell by cell."""
 
-    def __init__(self, pdk: Path, ports: dict[str, tuple[str, ...]]):
+    def __init__(self, pdk: Path, ports: dict[str, tuple[str, ...]], *, floorplan=None):
         import klayout.db as db  # noqa: PLC0415
 
         self.db = db
@@ -545,12 +547,13 @@ class Builder:
         self.cell_nets: dict[str, list[str]] = {}
         self.top_pins: list[Pin] = []  # top cell's routed interface spines, wired to the Metal5 pads
         self.rotated: set[str] = set()  # cells built with their pins on the right edge, placed turned 90 degrees
-        self.floorplan = json.loads((HERE / "floorplan.json").read_text())
+        self.floorplan = json.loads((HERE / "floorplan.json").read_text()) if floorplan is None else floorplan
         self.planned_rotation = {
             f"{parent}_{name}": name in plan["rotate"]
             for parent, plan in self.floorplan.items() if parent != TOP_CELL for row in plan["rows"] for name in row
         }
-        self.planned_rotation["XCORE"] = True
+        if TOP_CELL in self.floorplan:
+            self.planned_rotation["XCORE"] = True
         self.pin_boxes: list = []
 
     def cell(self, name: str):
@@ -938,7 +941,7 @@ class Builder:
         terms = self.unit_pins[unit.name]
         names = list(TERMINALS[MODELS[device.model][0]])
         if MODELS[device.model][0] == "mim":
-            if device.cell_name in BANK_SYMBOL:
+            if TOP_CELL in self.floorplan and device.cell_name in BANK_SYMBOL:
                 return self.tiled_bank(device, unit, BANK_SYMBOL[device.cell_name])
             return self.capacitor_bank(device, unit, terms)
         rows_n = math.ceil(device.m / UNITS_PER_ROW)
@@ -969,7 +972,7 @@ class Builder:
     def build(self, root: Node, pins: tuple[str, ...]) -> None:
         """Create every cell bottom-up, route each one inside itself, then the pin pads on the top cell."""
         self.node_cell(root)
-        self.pin_pads(self.cell(TOP_CELL), pins)
+        self.pin_pads(self.cell(root.cell_name), pins)
 
     def node_cell(self, node: Node) -> str:
         """A subcircuit instance: its child cells shelf-packed and its nets routed between their pins."""
@@ -980,7 +983,7 @@ class Builder:
         # BLOCK_GAP/CELL_GAP are um: a gap read as database units left the cells 0.005-0.02 um apart (#55).
         block_x, block_y = gap_dbu(BLOCK_GAP)
         gap = (block_x, max(block_y, channel(len(nets)))) if top else (gap_dbu(CELL_GAP)[0], channel(len(nets)))
-        if top:
+        if top and node.cell_name in self.floorplan:
             ox, oy = (to_dbu(v) for v in self.floorplan[TOP_CELL]["core_origin"])
             rows = [Row(1000, 1000, []), Row(oy, oy, [])]
             for name, child in children.items():
@@ -1002,7 +1005,7 @@ class Builder:
             for row in rows:
                 for item in row.items:
                     cell.insert(self.db.CellInstArray(item.cell.cell_index(), item.trans))
-            if top:
+            if top and node.cell_name in self.floorplan:
                 self.route_flying_pairs(cell, rows)
             pins = self.route(cell, rows, ports, edge, label_pins=not top)
             self.cell_nets[cell.name] = sorted(nets)
@@ -1066,7 +1069,7 @@ class Builder:
         pad_y = top + channel(len(nets)) + to_dbu(MARGIN) + pin // 2
         right = cell.bbox().right + to_dbu(CLEAR) + pin // 2
 
-        shared_tracks = not label_pins
+        shared_tracks = not label_pins and TOP_CELL in self.floorplan
 
         def spine(k: int) -> int:  # left edge of net k's spine, in the left margin
             if shared_tracks:
@@ -1083,7 +1086,7 @@ class Builder:
                 cell.shapes(self.layer(PIN_LABEL_LAYER)).insert(db.Text(label_of(net), x, y))
             return Pin(name, net, x, y)
 
-        facing = FLY_NETS if cell.name == "XCORE" else set()
+        facing = FLY_NETS if cell.name == "XCORE" and TOP_CELL in self.floorplan else set()
         spans: dict[str, tuple[int, int]] = {}
         for row in rows:
             placed = [(net, item.trans * db.Point(x, y)) for item in row.items for net, x, y in item.pins]
@@ -1118,7 +1121,9 @@ class Builder:
                 self._via(cell, VIA2, right, ty)
                 pins.append(pad(right, ty, name, label))
             else:
-                port_y = track(k, top) if shared_tracks else pad_y
+                port_y = track(k, top) if not label_pins else pad_y
+                if not label_pins and not shared_tracks:
+                    self._via(cell, VIA2, sx + half, port_y)
                 self._put(cell, METAL2, db.Box(sx, lo - half, sx + wire, port_y + half))
                 pins.append(pad(sx + half, port_y, name, label))
         for net in nets:

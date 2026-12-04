@@ -1,0 +1,106 @@
+{
+  "results": [
+    {
+      "mode": "abut",
+      "columns_per_packet": null,
+      "core_halo_nm": null,
+      "source_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+      "gds_sha256": "d4b0bb00894fee7bc9b6c206645e3f07eccffccfda6c1e3f172b83380276c6ee",
+      "device_count": 412,
+      "packing_rectangles": 412,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 8,
+      "winning_trial": 746,
+      "bounds_um": [
+        0.0,
+        0.0,
+        420.72,
+        875.44
+      ],
+      "rectangle_open_fraction": 0.01096018712202909,
+      "placement_only_lower_bound": 0.11998335969020468,
+      "polygons": {
+        "open_um2": 47744.1386,
+        "open_fraction": 0.1296285067384994
+      },
+      "conductors": {
+        "open_um2": 81412.4702,
+        "open_fraction": 0.22104026277099034
+      },
+      "source_device_bounds": {
+        "open_um2": 449173.6404,
+        "open_fraction": 0.555070446634656
+      }
+    },
+    {
+      "mode": "spaced",
+      "columns_per_packet": 3,
+      "core_halo_nm": 1000,
+      "source_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+      "gds_sha256": "b0494db709c9b5613188cee86014f477e8a6a6fa0ce6d5f3951e94f40a6e09b8",
+      "device_count": 412,
+      "packing_rectangles": 412,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 11,
+      "winning_trial": 1010,
+      "bounds_um": [
+        0.6,
+        1.0,
+        844.44,
+        479.02
+      ],
+      "rectangle_open_fraction": 0.09944368788596203,
+      "placement_only_lower_bound": 0.18624141929765214,
+      "polygons": {
+        "open_um2": 83932.6706,
+        "open_fraction": 0.20749545980362488
+      },
+      "conductors": {
+        "open_um2": 117601.00219999999,
+        "open_fraction": 0.29072915052527953
+      },
+      "source_device_bounds": {
+        "open_um2": 449173.6404,
+        "open_fraction": 0.555070446634656
+      }
+    },
+    {
+      "mode": "guarded",
+      "columns_per_packet": 3,
+      "core_halo_nm": null,
+      "source_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+      "gds_sha256": "e73b5e22b800f563c2660d8d2e5cf62f2690e2854aae350473f129d8e9363907",
+      "device_count": 412,
+      "packing_rectangles": 122,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 1,
+      "winning_trial": 317,
+      "bounds_um": [
+        2.7600000000000002,
+        1.0,
+        281.54,
+        1730.3400000000001
+      ],
+      "rectangle_open_fraction": 0.25224080111502833,
+      "placement_only_lower_bound": 0.23622089455202144,
+      "polygons": {
+        "open_um2": 146564.6617,
+        "open_fraction": 0.3008553343569824
+      },
+      "conductors": {
+        "open_um2": 179774.0342,
+        "open_fraction": 0.369024678531664
+      },
+      "source_device_bounds": {
+        "open_um2": 449173.6404,
+        "open_fraction": 0.555070446634656
+      }
+    }
+  ]
+}
