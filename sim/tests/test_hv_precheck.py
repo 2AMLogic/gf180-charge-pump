@@ -1,0 +1,472 @@
+"""Bind the HV quarter-slot precheck record, marker table, and README Layout section."""
+
+from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
+import csv
+from hashlib import sha256
+import importlib.util
+from io import StringIO
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+HV = ROOT / "layout" / "hv"
+PRECHECK = HV / "precheck"
+
+
+def _load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+compare_markers = _load_module("hv_precheck_compare_markers", PRECHECK / "compare_markers.py")
+run_precheck = _load_module("hv_precheck_run_precheck", PRECHECK / "run_precheck.py")
+
+
+def _file_sha256(path: Path) -> str:
+    return sha256(path.read_bytes()).hexdigest()
+
+
+class QuarterSlotPrecheckRecord(unittest.TestCase):
+    def setUp(self):
+        self.results = json.loads((PRECHECK / "results.json").read_text())
+        self.hv_record = json.loads((HV / "record.json").read_text())
+        self.hv_verification = json.loads((HV / "verification.json").read_text())
+        self.deck_cmp = json.loads((HV / "deck-comparison.json").read_text())
+
+    def test_pinned_hashes_match_committed_streams_and_block_records(self):
+        self.assertEqual(
+            self.results["shuttle_image"], self.hv_verification["shuttle_image"]
+        )
+        self.assertEqual(
+            self.results["shuttle_pdk"], self.hv_verification["shuttle_pdk"]
+        )
+        self.assertEqual(
+            self.results["rule_file_sha256"]["comp.rb"],
+            self.deck_cmp["rule_file_sha256"]["comp.rb"]["published"],
+        )
+        self.assertEqual(
+            self.results["rule_file_sha256"]["ldnmos.rb"],
+            self.deck_cmp["rule_file_sha256"]["ldnmos.rb"]["published"],
+        )
+        self.assertEqual(
+            self.results["placement"]["pump_gds_sha256"],
+            _file_sha256(HV / "charge_pump_hv.gds"),
+        )
+        self.assertEqual(
+            self.results["placement"]["pump_gds_sha256"],
+            self.hv_record["gds_sha256"],
+        )
+        for stream_name in ("charge_pump_hv_quarter.oas", "frame_only.oas"):
+            stream = PRECHECK / stream_name
+            run = self.results["runs"][stream_name]
+            self.assertEqual(run["input_sha256"], _file_sha256(stream))
+            self.assertEqual(run["input_bytes"], stream.stat().st_size)
+
+    def test_placement_fits_slot_0p5x0p5_core_with_verified_clearances(self):
+        p = self.results["placement"]
+        self.assertEqual(p["top_cell"], "charge_pump_hv_quarter")
+        self.assertEqual(p["macro_cell"], self.hv_record["cell"])
+        self.assertEqual(p["die_extent_um"], [0.0, 0.0, 1936.0, 2531.0])
+        self.assertEqual(p["core_area_um"], [442.0, 442.0, 1494.0, 2089.0])
+
+        ox, oy, ow, oh = self.hv_record["outline_xywh_um"]
+        dx = p["placement_transform"]["dx_um"]
+        dy = p["placement_transform"]["dy_um"]
+        expected_extent = [
+            round(ox + dx, 4),
+            round(oy + dy, 4),
+            round(ox + ow + dx, 4),
+            round(oy + oh + dy, 4),
+        ]
+        self.assertEqual(p["placed_macro_extent_um"], expected_extent)
+
+        cx0, cy0, cx1, cy1 = p["core_area_um"]
+        x0, y0, x1, y1 = p["placed_macro_extent_um"]
+        self.assertGreater(x0, cx0)
+        self.assertGreater(y0, cy0)
+        self.assertLess(x1, cx1)
+        self.assertLess(y1, cy1)
+        self.assertEqual(
+            p["core_clearances_um"],
+            {
+                "left": round(x0 - cx0, 4),
+                "right": round(cx1 - x1, 4),
+                "bottom": round(y0 - cy0, 4),
+                "top": round(cy1 - y1, 4),
+            },
+        )
+        self.assertEqual(p["xor_layers_checked"], 29)
+        self.assertEqual(p["xor_diff_polygons"], 0)
+        self.assertEqual(p["frame_overlap_layers"], [])
+
+    def test_full_die_klayout_drc_matches_block_counts_with_zero_frame_interactions(self):
+        die_run = self.results["runs"]["charge_pump_hv_quarter.oas"]
+        frame_run = self.results["runs"]["frame_only.oas"]
+
+        self.assertEqual(die_run["metrics"]["klayout__zero_area_polygons__count"], 0)
+        self.assertEqual(die_run["metrics"]["klayout__antenna_error__count"], 0)
+        self.assertEqual(frame_run["metrics"]["klayout__zero_area_polygons__count"], 0)
+        self.assertEqual(frame_run["metrics"]["klayout__antenna_error__count"], 0)
+        self.assertEqual(frame_run["metrics"]["klayout__drc_error__count"], 0)
+        self.assertEqual(frame_run["metrics"]["magic__drc_error__count"], 0)
+
+        self.assertEqual(
+            die_run["rule_counts"]["klayout_drc"],
+            self.hv_verification["native_drc"]["rule_counts"],
+        )
+        self.assertEqual(
+            die_run["metrics"]["klayout__drc_error__count"],
+            self.hv_verification["native_drc"]["markers"],
+        )
+        self.assertEqual(
+            self.results["attribution"]["klayout_drc"],
+            [
+                {"rule": "DF.13_MV", "cell": "PFET_10V0_ASYM_PAIR_W40_L0P6", "count": 3},
+                {"rule": "MDN.17", "cell": "PFET_10V0_ASYM_PAIR_W40_L0P6", "count": 3},
+            ],
+        )
+
+    def test_markers_tsv_reconciles_with_results_json(self):
+        with (PRECHECK / "markers.tsv").open() as f:
+            rows = list(csv.DictReader(f, delimiter="\t"))
+
+        self.assertGreater(len(rows), 0)
+        die_totals = Counter()
+        frame_totals = Counter()
+        die_rules = {stage: Counter() for stage in compare_markers.REPORTS}
+        frame_rules = {stage: Counter() for stage in compare_markers.REPORTS}
+        density_attr = {}
+
+        for row in rows:
+            stage = row["stage"]
+            rule = row["rule"]
+            wp = int(row["with_pump"])
+            fo = int(row["frame_only"])
+            die_totals[stage] += wp
+            frame_totals[stage] += fo
+            if wp:
+                die_rules[stage][rule] += wp
+            if fo:
+                frame_rules[stage][rule] += fo
+            if stage == "density":
+                bucket = density_attr.setdefault(
+                    rule, {"shared": 0, "with_pump_only": 0, "frame_only_only": 0}
+                )
+                shared = min(wp, fo)
+                bucket["shared"] += shared
+                bucket["with_pump_only"] += wp - shared
+                bucket["frame_only_only"] += fo - shared
+
+        metric_map = {
+            "density": "klayout__density_error__count",
+            "zero_area": "klayout__zero_area_polygons__count",
+            "antenna": "klayout__antenna_error__count",
+            "magic_drc": "magic__drc_error__count",
+            "klayout_drc": "klayout__drc_error__count",
+        }
+        die_run = self.results["runs"]["charge_pump_hv_quarter.oas"]
+        frame_run = self.results["runs"]["frame_only.oas"]
+        for stage, metric in metric_map.items():
+            self.assertEqual(die_totals[stage], die_run["metrics"][metric], stage)
+            self.assertEqual(frame_totals[stage], frame_run["metrics"][metric], stage)
+            self.assertEqual(dict(die_rules[stage]), die_run["rule_counts"][stage], stage)
+            self.assertEqual(dict(frame_rules[stage]), frame_run["rule_counts"][stage], stage)
+        self.assertEqual(density_attr, self.results["attribution"]["density"])
+
+
+class PrecheckReplay(unittest.TestCase):
+    def setUp(self):
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.inputs = scratch / "inputs"
+        self.inputs.mkdir()
+        self.work = scratch / "work"
+        self.frame_exit = 0
+        self.fail_before_reports = None
+        shared = ("DCF.1a", "top", ["box: (0,0;1,1)"])
+        self.stream_items = {
+            "charge_pump_hv_quarter.oas": (
+                [shared, ("DCF.1a", "top", ["box: (2,2;3,3)"])],
+                [("DF.13_MV", "PFET", ["box: (0,0;1,1)"])],
+            ),
+            "frame_only.oas": ([shared], []),
+        }
+        self.enterContext(patch.object(run_precheck, "HERE", self.inputs))
+        self.docker = self.enterContext(patch.object(subprocess, "run", side_effect=self.fake_docker))
+        for name in ("charge_pump_hv_quarter.oas", "frame_only.oas"):
+            (self.inputs / name).write_bytes(name.encode())
+
+    def invoke(self, *args):
+        argv = ["run_precheck.py", "--work", str(self.work), *args]
+        with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as output:
+            run_precheck.main()
+        return output.getvalue()
+
+    def fake_docker(self, command, **kwargs):
+        self.assertEqual(command[:2], ["docker", "run"])
+        self.assertIn(run_precheck.IMAGE, command)
+        container_input = command[command.index("--input") + 1]
+        input_name = Path(container_input).name
+        mounts = [command[i + 1].split(":") for i, arg in enumerate(command) if arg == "-v"]
+        host_input, out_dir = (Path(mount[0]) for mount in mounts)
+        self.assertEqual(mounts[0][1:], [container_input, "ro"])
+        self.assertEqual(host_input.read_bytes(), input_name.encode())
+        self.assertEqual(mounts[1][1:], ["/out"])
+        if input_name == self.fail_before_reports:
+            return subprocess.CompletedProcess(command, 1)
+        is_die = input_name == "charge_pump_hv_quarter.oas"
+        self.write_reports(out_dir / "runs/oas", *self.stream_items[input_name])
+        return subprocess.CompletedProcess(command, 1 if is_die else self.frame_exit)
+
+    def _write_lyrdb(self, path: Path, items: list[tuple[str, str, list[str]]]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        chunks = ['<?xml version="1.0" encoding="utf-8"?><report-database><items>']
+        for cat, cell, values in items:
+            vals = "".join(f"<value>{v}</value>" for v in values)
+            chunks.append(
+                f"<item><category>'{cat}'</category><cell>{cell}</cell>"
+                f"<values>{vals}</values></item>"
+            )
+        chunks.append("</items></report-database>")
+        path.write_text("".join(chunks))
+
+    def write_reports(self, run, density_items, kdrc_items):
+        for stage, rel in compare_markers.REPORTS.items():
+            items = {"density": density_items, "klayout_drc": kdrc_items}.get(stage, [])
+            self._write_lyrdb(run / rel, items)
+        state_path = run / "17-klayout-writelayout/state_out.json"
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(
+            json.dumps(
+                {
+                    "metrics": {
+                        "klayout__density_error__count": len(density_items),
+                        "klayout__zero_area_polygons__count": 0,
+                        "klayout__antenna_error__count": 0,
+                        "magic__drc_error__count": 0,
+                        "klayout__drc_error__count": len(kdrc_items),
+                    }
+                }
+            )
+        )
+        (run / "warning.log").write_text("")
+        (run / "error.log").write_text("deferred\n")
+
+    def use_mixed_streams(self):
+        shared = ("DEN.A", "top", ["box: (0,0;1,1)"])
+        pfet = ("DRC.1", "PFET", ["box: (0,0;1,1)"])
+        self.stream_items = {
+            "charge_pump_hv_quarter.oas": (
+                [
+                    shared,
+                    shared,
+                    ("DEN.B", "top", ["box: (2,2;3,3)"]),
+                    ("DEN.C", "pump", ["box: (4,4;5,5)"]),
+                ],
+                [
+                    pfet,
+                    pfet,
+                    ("DRC.1", "PFET", ["box: (2,2;3,3)"]),
+                    ("DRC.2", "PAD", ["box: (4,4;5,5)"]),
+                ],
+            ),
+            "frame_only.oas": (
+                [shared, shared, shared, ("DEN.D", "frame", ["box: (6,6;7,7)"])],
+                [("DRC.3", "PAD", ["box: (6,6;7,7)"])],
+            ),
+        }
+
+    def test_live_and_archive_report_the_same_markers_and_observed_exits(self):
+        self.invoke("--write")
+        self.assertIn("match committed records", self.invoke("--from-runs", "--check"))
+        self.assertEqual(self.docker.call_count, 2)
+        summary = json.loads((self.inputs / "results.json").read_text())
+        self.assertEqual(summary["runs"]["charge_pump_hv_quarter.oas"]["exit_code"], 1)
+        self.assertEqual(summary["runs"]["frame_only.oas"]["exit_code"], 0)
+        self.assertEqual(
+            summary["attribution"]["density"],
+            {"DCF.1a": {"shared": 1, "with_pump_only": 1, "frame_only_only": 0}},
+        )
+        self.assertEqual(
+            summary["attribution"]["klayout_drc"],
+            [{"rule": "DF.13_MV", "cell": "PFET", "count": 1}],
+        )
+        with (self.inputs / "markers.tsv").open() as f:
+            rows = list(csv.DictReader(f, delimiter="\t"))
+        self.assertEqual(
+            [(r["stage"], r["rule"], r["with_pump"], r["frame_only"]) for r in rows],
+            [
+                ("density", "DCF.1a", "1", "1"),
+                ("density", "DCF.1a", "1", "0"),
+                ("klayout_drc", "DF.13_MV", "1", "0"),
+            ],
+        )
+
+    def test_each_report_is_parsed_once_in_live_and_archive_modes(self):
+        parse = self.enterContext(
+            patch.object(compare_markers.ET, "parse", wraps=compare_markers.ET.parse)
+        )
+        reports = sorted(
+            self.work / stream / "runs/oas" / report
+            for stream in ("charge_pump_hv_quarter", "frame_only")
+            for report in compare_markers.REPORTS.values()
+        )
+        for args in (("--write",), ("--from-runs", "--check")):
+            with self.subTest(args=args):
+                parse.reset_mock()
+                self.invoke(*args)
+                self.assertEqual(
+                    sorted(Path(call.args[0]) for call in parse.call_args_list), reports
+                )
+
+    def test_standalone_cli_writes_the_markers_tsv_with_order_and_quoting(self):
+        self.use_mixed_streams()
+        self.invoke("--write")
+        argv = [
+            "compare_markers.py",
+            str(self.work / "charge_pump_hv_quarter/runs/oas"),
+            str(self.work / "frame_only/runs/oas"),
+        ]
+        with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as output:
+            compare_markers.main()
+        self.assertEqual(output.getvalue(), (self.inputs / "markers.tsv").read_text())
+        self.assertEqual(
+            output.getvalue().splitlines(),
+            [
+                "stage\trule\tcell\twith_pump\tframe_only\tvalues_um",
+                'density\tDEN.A\ttop\t2\t3\t"[""box: (0,0;1,1)""]"',
+                'density\tDEN.B\ttop\t1\t0\t"[""box: (2,2;3,3)""]"',
+                'density\tDEN.C\tpump\t1\t0\t"[""box: (4,4;5,5)""]"',
+                'density\tDEN.D\tframe\t0\t1\t"[""box: (6,6;7,7)""]"',
+                'klayout_drc\tDRC.1\tPFET\t2\t0\t"[""box: (0,0;1,1)""]"',
+                'klayout_drc\tDRC.1\tPFET\t1\t0\t"[""box: (2,2;3,3)""]"',
+                'klayout_drc\tDRC.2\tPAD\t1\t0\t"[""box: (4,4;5,5)""]"',
+                'klayout_drc\tDRC.3\tPAD\t0\t1\t"[""box: (6,6;7,7)""]"',
+            ],
+        )
+
+    def test_rule_counts_and_attribution_fold_the_multiplicities_of_each_row(self):
+        self.use_mixed_streams()
+        self.invoke("--write")
+        summary = json.loads((self.inputs / "results.json").read_text())
+        die_run = summary["runs"]["charge_pump_hv_quarter.oas"]
+        frame_run = summary["runs"]["frame_only.oas"]
+        self.assertEqual(
+            die_run["rule_counts"],
+            {
+                "density": {"DEN.A": 2, "DEN.B": 1, "DEN.C": 1},
+                "zero_area": {},
+                "antenna": {},
+                "magic_drc": {},
+                "klayout_drc": {"DRC.1": 3, "DRC.2": 1},
+            },
+        )
+        self.assertEqual(
+            frame_run["rule_counts"],
+            {
+                "density": {"DEN.A": 3, "DEN.D": 1},
+                "zero_area": {},
+                "antenna": {},
+                "magic_drc": {},
+                "klayout_drc": {"DRC.3": 1},
+            },
+        )
+        self.assertEqual(
+            summary["attribution"],
+            {
+                "density": {
+                    "DEN.A": {"shared": 2, "with_pump_only": 0, "frame_only_only": 1},
+                    "DEN.B": {"shared": 0, "with_pump_only": 1, "frame_only_only": 0},
+                    "DEN.C": {"shared": 0, "with_pump_only": 1, "frame_only_only": 0},
+                    "DEN.D": {"shared": 0, "with_pump_only": 0, "frame_only_only": 1},
+                },
+                "klayout_drc": [
+                    {"rule": "DRC.1", "cell": "PFET", "count": 3},
+                    {"rule": "DRC.2", "cell": "PAD", "count": 1},
+                ],
+            },
+        )
+
+    def test_failed_retry_cannot_reuse_old_reports(self):
+        self.frame_exit = 1
+        self.invoke("--write")
+        self.docker.side_effect = None
+        self.docker.return_value = subprocess.CompletedProcess(["docker"], 1)
+        with self.assertRaisesRegex(SystemExit, "fresh|already exists"):
+            self.invoke("--check")
+        self.assertEqual(self.docker.call_count, 2)
+
+    def test_early_exit_without_reports_cannot_be_replayed(self):
+        for failed_stream in ("charge_pump_hv_quarter", "frame_only"):
+            with self.subTest(failed_stream=failed_stream):
+                self.work = self.inputs.parent / failed_stream
+                self.fail_before_reports = failed_stream + ".oas"
+                with self.assertRaisesRegex(SystemExit, "state_out.json"):
+                    self.invoke("--write")
+                with self.assertRaisesRegex(SystemExit, "provenance.json"):
+                    self.invoke("--from-runs")
+                self.assertFalse((self.inputs / "results.json").exists())
+
+    def test_archive_requires_provenance_even_when_all_reports_exist(self):
+        self.invoke("--write")
+        (self.work / "frame_only/provenance.json").unlink()
+        with self.assertRaisesRegex(SystemExit, "provenance.json"):
+            self.invoke("--from-runs", "--check")
+
+    def test_archive_rejects_either_swapped_input(self):
+        self.invoke("--write")
+        for name in ("charge_pump_hv_quarter.oas", "frame_only.oas"):
+            with self.subTest(name=name):
+                path = self.inputs / name
+                other = next(p for p in self.inputs.glob("*.oas") if p != path)
+                path.write_bytes(other.read_bytes())
+                with self.assertRaisesRegex(SystemExit, name):
+                    self.invoke("--from-runs")
+                path.write_bytes(name.encode())
+
+    def test_archive_rejects_wrong_image_and_changed_reports(self):
+        self.invoke("--write")
+        with patch.object(run_precheck, "IMAGE", "different-pinned-image"):
+            with self.assertRaisesRegex(SystemExit, "image"):
+                self.invoke("--from-runs")
+        (self.work / "frame_only/runs/oas/error.log").write_text("changed")
+        with self.assertRaisesRegex(SystemExit, "report"):
+            self.invoke("--from-runs")
+
+    def test_write_and_check_are_mutually_exclusive(self):
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
+            self.invoke("--write", "--check")
+        self.assertEqual(error.exception.code, 2)
+        self.docker.assert_not_called()
+
+
+class ReadmeLayoutSection(unittest.TestCase):
+    def test_readme_layout_section_shows_hv_pump_and_links_precheck(self):
+        readme = (ROOT / "README.md").read_text()
+        match = re.search(r"^## Layout\n(.*?)(?=^## |\Z)", readme, re.M | re.S)
+        self.assertIsNotNone(match, "README.md must have a ## Layout section")
+        section = match.group(1)
+        self.assertIn("layout/hv/charge_pump_hv.png", section)
+        self.assertIn("layout/hv/charge_pump_hv.gds", section)
+        self.assertIn("layout/hv/README.md", section)
+        self.assertIn("layout/hv/precheck/README.md", section)
+        self.assertIn("966.29 × 882.73 µm", section)
+        self.assertIn("slot_0p5x0p5", section)
+
+    def test_hv_readme_links_full_die_precheck(self):
+        hv_readme = (HV / "README.md").read_text()
+        self.assertIn("precheck/README.md", hv_readme)
+        self.assertIn("precheck/results.json", hv_readme)
+        self.assertNotIn("Full-die precheck remains open.", hv_readme)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -50,7 +50,9 @@ lists the three alternatives rejected on that bound.
 output clamp because they are the only 10 V-class devices in the pinned PDK
 (`smbb000149.ngspice`); a 6 V device cannot hold `v2` or VOUT. The CLAUDE.md
 ruling on the `nfet_10v0_asym` PCell concerns known native-DRC findings inside
-the unmodified PCell: layout follows under #113/#115/#117, and the layout record
+the unmodified PCell: layout, DRC, LVS and precheck follow under #210 (after the
+2026-12-03 operator ruling selecting the 10 V pump for Run 3; the 5 V layout
+issues were #113/#115/#117), and the layout record
 must carry that decision before any PCell is placed. No rating is assumed for
 these devices: the PDK carries no numeric rating, so the drain bound (10.0 V)
 and the gate bound (6.0 V, from the oxide) are **name-plates, unconfirmed**, and
@@ -68,7 +70,7 @@ HV2–HV8 below use the explicit-finger five-corner sweep. The separate historic
 | HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; worst measured 0.487 µs |
 | HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.141–1.416 kΩ | five sentinels | current 42-case sweep and load-line table in the design record |
 | HV6 | Device stress | Zero exceedances of the reverse terminal, MIM-plate, well and PNP bounds on **every** instance, transients included; forward body junction **reported** (fails the 5 V 0.30 V bound, as the 5 V design does) | four loads × five sentinels | current five-corner screen below and device bounds in the design record. The forward limit remains open under #147 |
-| HV7 | Ripple | **reported**, not gated | 0.25 mA, five sentinels | the program path has no ripple requirement until #637 |
+| HV7 | Ripple | **reported**, not gated | 0.25 mA, five sentinels | settled peak-to-peak 143.40–182.24 mV at 0.25 mA (199.98 mV across 0.1–1.0 mA); the program path has no ripple requirement until #637 |
 | HV8 | Off state | **VOUT ≤ 0.1 V** over 0.5–10 µs from cold start with EN low, and over 100–150 µs after EN reaches zero with VOUT initially charged to ≥8 V. Report the last falling 0.1 V crossing and standby current | zero load, all five sentinels | cold-start maximum 0.03654 V, standby 0.3955–0.8600 mA across corners. All five charged-output cases pass the discharge and hold limits below. Gated current remains under #144 |
 | HV9 | Area | **reported**: the variant does not fit the antifuse demo core | first-order model of `run3-demo-variant.md` | first-order estimate of 0.460377 mm² against the earlier demo allocation of 0.093632 mm² |
 
@@ -213,8 +215,9 @@ Silicon, the 10 V and MIM ratings, the access device's rating (#637), the
 forward body-junction excursions (gap 1 of the 5 V design, deeper here), a
 gated standby (#144's cut), the 135-corner grid (five sentinels and four loads
 only, at the 0.2 ns step alone), extracted parasitics, electromigration, and
-the `nfet_10v0_asym` PCell's native-DRC findings. Layout, DRC and LVS follow
-under #113/#115/#117. Ripple, efficiency and idle current are reported, not
+the `nfet_10v0_asym` PCell's native-DRC findings. Layout, DRC, LVS and precheck
+follow under #210 (superseding the earlier #113/#115/#117 5 V layout reference).
+Ripple, efficiency and idle current are reported, not
 gated, pending #637.
 
 ## Reproduce
