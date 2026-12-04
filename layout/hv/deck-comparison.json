@@ -26,5 +26,13 @@
     "DF.13_MV": 3,
     "MDN.17": 3
   },
-  "corrected_rule_counts": {}
+  "corrected_rule_counts": {},
+  "linux_container": {
+    "image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:028c5d4d09c95f4cc0f2ab4134997a180afa4154461b4e83691bfffd219fb97e",
+    "published_rule_counts": {
+      "DF.13_MV": 3,
+      "MDN.17": 3
+    },
+    "corrected_rule_counts": {}
+  }
 }
