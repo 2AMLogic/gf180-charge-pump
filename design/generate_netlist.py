@@ -366,17 +366,20 @@ def _block(lines: list[str], name: str) -> list[str]:
     return lines[start:end + 1]
 
 
+def _ldmos_bank(name: str, model: str, fingers: int) -> list[str]:
+    rows = [f".subckt {name} d g s b params: w=40u"]
+    for index in range(1, fingers + 1):
+        instance = "xm" if index == 1 else f"xm{index}"
+        rows.append(f"{instance} d g s b {model} w={{w}} l=0.6u")
+    return [*rows, ".ends"]
+
+
 def _hv_device_wrappers() -> list[str]:
     return [
-        "* ---- high-voltage device wrappers ------------------------------------",
-        "* 10 V asymmetric-drain devices, 0.6 um channel. The card is binned to",
-        "* 4-50 um per instance, so parallel width comes from m= at w=40u.",
-        ".subckt p10 d g s b params: w=40u fingers=1",
-        "xm d g s b pfet_10v0_asym w={w} l=0.6u m={fingers}",
-        ".ends",
-        ".subckt n10 d g s b params: w=40u fingers=1",
-        "xm d g s b nfet_10v0_asym w={w} l=0.6u m={fingers}",
-        ".ends",
+        "* Each physical 10 V finger has its own PDK drift resistors and capacitors.",
+        "* The smbb000149 m parameter scales the channel alone.",
+        *_ldmos_bank("p10", "pfet_10v0_asym", HV["hv_fingers"]),
+        *_ldmos_bank("n10", "nfet_10v0_asym", HV["clamp_fingers"]),
         "* Two 1 kOhm/square poly resistors in series; each sees at most half of",
         "* the divider so no resistor holds more than the 6 V class.",
         ".subckt hpoly2 a b vss params: units=10 wid=1u",
@@ -423,8 +426,8 @@ def _hv_regulators(d: dict) -> list[str]:
         f"xhi vout fb vss hpoly2 units={hi}",
         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
         "xerr fb ref gate vr vss otan tail=.8",
-        f"xclamp_lo cas gate vss vss n10 w={d['clamp_w']} fingers={d['clamp_fingers']}",
-        f"xclamp_hi vout v1 cas vss n10 w={d['clamp_w']} fingers={d['clamp_fingers']}",
+        f"xclamp_lo cas gate vss vss n10 w={d['clamp_w']}",
+        f"xclamp_hi vout v1 cas vss n10 w={d['clamp_w']}",
         f"xrbleed cas vss vss hpoly units={d['clamp_bleed_squares']}",
         f"xcomp gate vss {_mim('20u')}",
         ".ends",
@@ -455,7 +458,7 @@ def _mim_stack(prefix: str, top: str, bottom: str, units: int, side: str, bleed:
 
 def _hv_top_level(d: dict) -> list[str]:
     fingers, units = d["switch_fingers"], d["flying_units"]
-    hw, hf = d["hv_switch_w"], d["hv_fingers"]
+    hw = d["hv_switch_w"]
     hu, su, bleed = d["hv_flying_units"], d["stage3_flying_units"], d["stack_bleed_squares"]
     return [
         "* ---- top level -------------------------------------------------------",
@@ -484,17 +487,17 @@ def _hv_top_level(d: dict) -> list[str]:
         f"xv1 v1 vss {_mim(d['cap_unit_side'], d['stage1_reservoir_units'])}",
         f"cpa c1a vss {d['plate_parasitic']}",
         f"cpb c1b vss {d['plate_parasitic']}",
-        f"xp3 c2a c1a v1 v2 p10 w={hw} fingers={hf}",
-        f"xp4 c2b c1b v1 v2 p10 w={hw} fingers={hf}",
-        f"xp5 c2a c2b v2 v2 p10 w={hw} fingers={hf}",
-        f"xp6 c2b c2a v2 v2 p10 w={hw} fingers={hf}",
+        f"xp3 c2a c1a v1 v2 p10 w={hw}",
+        f"xp4 c2b c1b v1 v2 p10 w={hw}",
+        f"xp5 c2a c2b v2 v2 p10 w={hw}",
+        f"xp6 c2b c2a v2 v2 p10 w={hw}",
         f"xc2a c2a clka {_mim(d['cap_unit_side'], hu)}",
         f"xc2b c2b clkb {_mim(d['cap_unit_side'], hu)}",
         *_mim_stack("v2", "v2", "vss", d["stage2_reservoir_units"], d["cap_unit_side"], bleed),
-        f"xp7 c3a c2a v2 vout p10 w={hw} fingers={hf}",
-        f"xp8 c3b c2b v2 vout p10 w={hw} fingers={hf}",
-        f"xp9 c3a c3b vout vout p10 w={hw} fingers={hf}",
-        f"xp10 c3b c3a vout vout p10 w={hw} fingers={hf}",
+        f"xp7 c3a c2a v2 vout p10 w={hw}",
+        f"xp8 c3b c2b v2 vout p10 w={hw}",
+        f"xp9 c3a c3b vout vout p10 w={hw}",
+        f"xp10 c3b c3a vout vout p10 w={hw}",
         *_mim_stack("c3a", "c3a", "clka", su, d["cap_unit_side"], bleed),
         *_mim_stack("c3b", "c3b", "clkb", su, d["cap_unit_side"], bleed),
         *_mim_stack("co", "vout", "vss", d["output_reservoir_units"], d["cap_unit_side"], bleed),
