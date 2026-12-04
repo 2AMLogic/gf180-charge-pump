@@ -1,14 +1,37 @@
 """Bind the nominal HV voltage measurements to the exact device deck and stream."""
 
-from collections import Counter
-from hashlib import sha256
+import gzip
+import importlib.util
 import json
 import subprocess
 import sys
-from pathlib import Path
+import tempfile
 import unittest
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+from unittest.mock import patch
 
 HV = Path(__file__).resolve().parents[2] / "layout" / "hv"
+sys.path.insert(0, str(HV.parents[1] / "sim"))
+from harness.simgate import requires_pdk
+
+COMPACT = HV / "experiments" / "compact"
+
+
+def compact_archiver():
+    """Load the compact archiver with the HV `compare` its bench imports, leaving `sys` as it was."""
+
+    def load(name, path):
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+
+    with patch.object(sys, "path", list(sys.path)), patch.dict(sys.modules):
+        load("compare", HV.parents[1] / "sim/hv-variant/compare.py")
+        return load("compact_simulate", COMPACT / "simulate.py")
 
 
 class PhysicalDeviceReplay(unittest.TestCase):
@@ -40,3 +63,98 @@ class PhysicalDeviceReplay(unittest.TestCase):
                     self.assertTrue({"ad=37.6p", "pd=41.88u", "as=17.6p", "ps=80.88u"} <= set(row))
         self.assertEqual(models, record["instances_by_model"])
         self.assertEqual(len(calls), record["instances"])
+
+
+class CompactArchive(unittest.TestCase):
+    """Rebuild `results/` from the committed logs laid out as the runs that produced them."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.simulate = compact_archiver()
+        self.committed = COMPACT / "results"
+        measurements = json.loads((self.committed / "measurements.json").read_text())
+        recorded = {**measurements["results"], "external": measurements["external"]}
+        model = gzip.decompress(self.simulate.bench.NETLIST.read_bytes())
+        self.cases = sorted(recorded)
+        self.batch_runs, self.local_runs = [], {}
+        for uid, backend in measurements["backend_by_case"].items():
+            spec = self.simulate.deck(uid).encode()
+            self.assertEqual(sha256(spec).hexdigest(), recorded[uid]["deck_sha256"], uid)
+            with gzip.open(self.committed / f"{uid}.log.gz", "rb") as log:
+                raw = log.read()
+            self.assertEqual(sha256(raw).hexdigest(), recorded[uid]["log_sha256"], uid)
+            run = self.root / backend / uid
+            folder = run / uid if backend == "batch" else run
+            folder.mkdir(parents=True)
+            (folder / "charge_pump_hv.spice").write_bytes(model)
+            (folder / "stdout.bin").write_bytes(raw)
+            (folder / "stderr.bin").write_bytes(b"")
+            if backend == "batch":
+                self.batch_runs.append(run)
+                (folder / f"{uid}.cir").write_bytes(spec)
+                (folder / "unit.json").write_text(json.dumps({
+                    "key": {"engine": "ngspice", "engine_version": "47",
+                            "deck_sha256": sha256(spec).hexdigest(),
+                            "includes": {"charge_pump_hv.spice": sha256(model).hexdigest()},
+                            "deck": f"{uid}.cir"},
+                    "result": {"id": uid, "status": "pass", "exit_code": 0, "engine_version": "47",
+                               "deck_sha256": sha256(spec).hexdigest()}}))
+            else:
+                self.local_runs[uid] = run
+                (folder / "bench.cir").write_bytes(spec)
+                (folder / "version.txt").write_text("ngspice-47\n")
+        self.output = self.root / "results"
+
+    def archive(self):
+        """Run the archiver into a scratch `results/`, listing the decks each phase renders."""
+        renders = {"record construction": [], "final replay": []}
+        phase = ["record construction"]
+        deck, check = self.simulate.deck, self.simulate.check
+
+        def rendered(case):
+            renders[phase[0]].append(case)
+            return deck(case)
+
+        def replayed():
+            phase[0] = "final replay"
+            return check()
+
+        with patch.multiple(self.simulate, RESULTS=self.output, deck=rendered, check=replayed):
+            self.simulate.archive(self.batch_runs, self.local_runs)
+        return renders
+
+    @requires_pdk()
+    def test_archive_rebuilds_the_committed_measurements_and_logs(self):
+        self.archive()
+        names = sorted(path.name for path in self.committed.iterdir())
+        self.assertEqual(sorted(path.name for path in self.output.iterdir()), names)
+        self.assertEqual((self.output / "measurements.json").read_bytes(),
+                         (self.committed / "measurements.json").read_bytes())
+        for name in names:
+            if name.endswith(".log.gz"):
+                with gzip.open(self.output / name, "rb") as produced, \
+                        gzip.open(self.committed / name, "rb") as log:
+                    self.assertEqual(produced.read(), log.read(), name)
+
+    @requires_pdk()
+    def test_record_construction_renders_each_deck_once_and_the_replay_one_more(self):
+        renders = self.archive()
+        self.assertEqual(renders["record construction"], self.cases)
+        self.assertEqual(renders["final replay"], ["external"])
+
+    @requires_pdk()
+    def test_an_altered_deck_is_rejected_before_the_output_directory_exists(self):
+        fleet = self.batch_runs[0]
+        altered = [(self.local_runs["external"] / "bench.cir", "external: local deck differs"),
+                   (self.local_runs["load-low_line"] / "bench.cir", "load-low_line: local deck differs"),
+                   (fleet / fleet.name / f"{fleet.name}.cir",
+                    f"{fleet.name}: fleet unit does not bind this deck")]
+        for deck, message in altered:
+            original = deck.read_bytes()
+            deck.write_bytes(original + b"* altered\n")
+            with self.subTest(deck=deck), self.assertRaisesRegex(ValueError, message):
+                self.archive()
+            self.assertFalse(self.output.exists())
+            deck.write_bytes(original)

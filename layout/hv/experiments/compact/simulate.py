@@ -38,12 +38,14 @@ def deck(case):
     return bench.deck(corner, mode)
 
 
-def external_result(log):
-    return {
-        "deck_sha256": sha256(deck("external").encode()).hexdigest(),
-        "log_sha256": sha256(log).hexdigest(),
-        "measurements": bench.compare.read_measurements(log.decode(), BACKFEED_KEYS),
-    }
+def case_record(uid, spec, log):
+    """Return one case's record of the deck bytes its run was validated against and its raw log."""
+    if uid == "external":
+        return {"deck_sha256": sha256(spec).hexdigest(), "log_sha256": sha256(log).hexdigest(),
+                "measurements": bench.compare.read_measurements(log.decode(), BACKFEED_KEYS)}
+    mode, corner = uid.split("-", 1)
+    return {**bench.read_case(corner, mode, log.decode()), "deck_sha256": sha256(spec).hexdigest(),
+            "log_sha256": sha256(log).hexdigest()}
 
 
 NO_COMPATIBILITY = b"No compatibility mode selected!"
@@ -79,7 +81,7 @@ def archive(batch_runs, local_runs):
     model = gzip.decompress(bench.NETLIST.read_bytes())
     models = {**bench.compare.MODEL_SHA, **bench.compare.HV_MODEL_SHA}
     bench.compare.verify_pdk(models)
-    logs, backends = {}, {}
+    logs, backends, records = {}, {}, {}
     for uid in sorted(bench.CASES | {"external"}):
         spec = deck(uid).encode()
         if uid in local_runs:
@@ -87,26 +89,20 @@ def archive(batch_runs, local_runs):
             if (directory / "charge_pump_hv.spice").read_bytes() != model:
                 raise ValueError(f"{uid}: simulated model differs")
             logs[uid], backends[uid] = local_log(directory, uid, spec), "local"
-            continue
-        owners = [run for run in batch_runs if (run / uid / "unit.json").exists()]
-        if len(owners) != 1:
-            raise ValueError(f"{uid}: expected exactly one completed run")
-        logs[uid] = batch_log(owners[0], uid, spec, inputs["device_and_capacitance_netlist_sha256"])
-        if (owners[0] / uid / "charge_pump_hv.spice").read_bytes() != model:
-            raise ValueError(f"{uid}: simulated model differs")
-        backends[uid] = "batch"
-    results = {}
-    for uid, raw in logs.items():
-        if uid == "external":
-            continue
-        mode, corner = uid.split("-", 1)
-        results[uid] = {**bench.read_case(corner, mode, raw.decode()),
-                        "deck_sha256": sha256(deck(uid).encode()).hexdigest(),
-                        "log_sha256": sha256(raw).hexdigest()}
+        else:
+            owners = [run for run in batch_runs if (run / uid / "unit.json").exists()]
+            if len(owners) != 1:
+                raise ValueError(f"{uid}: expected exactly one completed run")
+            logs[uid] = batch_log(owners[0], uid, spec, inputs["device_and_capacitance_netlist_sha256"])
+            if (owners[0] / uid / "charge_pump_hv.spice").read_bytes() != model:
+                raise ValueError(f"{uid}: simulated model differs")
+            backends[uid] = "batch"
+        records[uid] = case_record(uid, spec, logs[uid])
     document = {**inputs, "wire_resistance": "ideal", "wire_capacitance_corner": "nominal",
                 "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": models,
-                "backend_by_case": backends, "results": results,
-                "external": external_result(logs["external"])}
+                "backend_by_case": backends,
+                "results": {uid: row for uid, row in records.items() if uid != "external"},
+                "external": records["external"]}
     RESULTS.mkdir()
     for uid, raw in logs.items():
         (RESULTS / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
@@ -126,7 +122,7 @@ def check():
         if uid != "external" and b"ngspice-47 done" not in raw:
             raise ValueError(f"{uid}: log is not a completed ngspice 47 run")
     log = gzip.decompress((RESULTS / "external.log.gz").read_bytes())
-    if external_result(log) != recorded["external"]:
+    if case_record("external", deck("external").encode(), log) != recorded["external"]:
         raise ValueError("External VPP deck, log or measurements differ")
     print("Verified the compact pump's disabled external VPP measurement.")
 
