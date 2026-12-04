@@ -78,12 +78,12 @@ before this run.
 ### Loaded output, proposed S2 / S3 / S5 (10 mA, 9.999 µs flat top, 1 ns edges)
 
 The zero-load column covers 2–10 µs. Loaded hold covers the flat top from
-10.001 to 20.000 µs. Settled voltage, ripple and efficiency use 18–20 µs.
+10.001 to 20.000 µs. Settled voltage, ripple and the efficiency estimates use 18–20 µs. The grader estimates output power from 10 mA times the midpoint of the voltage extrema and divides by mean input power.
 The archived release column covers 20.001–21 µs, starting at the end of the falling edge. The S8 regrade uses the whole-run maximum to bound that edge and the measured post-release maximum through 24 µs. New decks start the release probe at 20.000 µs. Entry
 time starts at the EN half-supply crossing. Clock frequency uses 20 rising
 edges at 10 mA. The final column gives mean input current at zero load.
 
-| Candidate | Sentinel | ref (V) | zero load (V) | loaded hold (V) | settled 10 mA (V) | ripple (mV) | release peak (V) | entry (µs) | clock (MHz) | η (%) | I_VIN idle (mA) |
+| Candidate | Sentinel | ref (V) | zero load (V) | loaded hold (V) | settled 10 mA (V) | ripple (mV) | release peak (V) | entry (µs) | clock (MHz) | η, midpoint estimate (%) | I_VIN idle (mA) |
 |---|---|---:|---|---|---|---:|---:|---:|---:|---:|---:|
 | `dickson1` | nominal | 1.208 | 3.435–3.438 | 2.467–3.423 | 2.467–2.478 | 10.8 | 3.428 | — | 214 | 25.9 | 9.5 |
 | `dickson1` | low_line | 1.234 | 3.088–3.095 | 1.841–3.077 | 1.841–1.859 | 18.5 | 3.074 | — | 141 | 24.1 | 6.5 |
@@ -215,9 +215,9 @@ each sentinel. [PGOOD interface and acceptance checks](../spec/0001-target-spec.
 
 ### Reported, proposed S10 / S11
 
-Selected design: efficiency 33.9 % at `nominal`, 19.1 % at `high_cold`,
-56.0 % at `low_line`, 59.5 % at `release`; enabled-idle input power
-145.8 mW at `nominal` (64.1 mW at `low_line`, 251.9 mW at `high_cold`).
+The selected design’s midpoint efficiency estimates are 33.9% at `nominal`, 19.1% at `high_cold`, 56.0% at `low_line`, 59.5% at `release` and 37.7% at `high_hot`. The separate nominal 10 µs probe integrates output and input power over the full flat top, giving 0.49522 µJ / 1.45995 µJ = 33.92% under the S10 method. [Integrated pulse-energy record](../sim/topology-compare/records/nominal-pulse-energy.json)
+
+Enabled-idle input power is 145.8 mW at `nominal` (64.1 mW at `low_line`, 251.9 mW at `high_cold`).
 With EN low the pump stays off (VOUT 0 V, PGOOD low) and the input draws
 0.608 mA at `nominal`, **2.0 mW of standby**: EN gates only the ring
 oscillator, and the bandgap, driver-rail LDO, shunt amplifier and PGOOD stay

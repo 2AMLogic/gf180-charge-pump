@@ -173,7 +173,11 @@ class CandidateSpecTest(unittest.TestCase):
         self.assertEqual(len(release_points), 5)
         self.assertIn("1 ns releases at five distinct baseline corners", spec)
         for row in host:
-            energy_uj = [row["measurements"][f"pulse{us}_pin_w"] * us for us in (1, 10, 100)]
+            measurements = row["measurements"]
+            ripple_mv = (measurements["pulse1_vmax"] - measurements["pulse1_vmin"]) * 1000
+            self.assertGreater(ripple_mv, 100)
+            self.assertIn(f"{ripple_mv:.2f} mV", spec)
+            energy_uj = [measurements[f"pulse{us}_pin_w"] * us for us in (1, 10, 100)]
             self.assertIn("/".join(f"{e:.3f}" for e in energy_uj) + " µJ", spec)
 
     def test_selected_pump_interface_and_stress_evidence(self):
