@@ -120,6 +120,10 @@ Reproduce with `python3 sim/hv-variant/compare.py probe --unit clamp_dc-nominal`
 With the original 10-unit reservoir halves, the short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
 settled at **8.237–8.447 V at 0.25 mA** over 3–4 µs. The fleet measurements below cover the full timeline.
 
+## Nominal 10 µA output with the 18-unit reservoir shunt removed
+
+At 3.30 V and 25 °C, removing the output shunt from the redistributed circuit yields **8.52901–8.68101 V** during the settled 18–20 µs interval at 10 µA. The maximum over the 24 µs transient is 8.77297 V. The nominal circuit falls short of the 9.50 V programming floor even with its output shunt removed. The test uses the pinned typical models, ngspice 47 and netlist `61f53006ee4c`. [Simulator deck](../sim/hv-variant/records/probes/665c570-open-light-nominal-10uA.cir.gz) · [Simulator log](../sim/hv-variant/records/probes/665c570-open-light-nominal-10uA.log.gz)
+
 ## Light-load output with the shunt removed
 
 Can raising the shunt threshold alone reach the antifuse C1 floor of 9.50 V? With the output shunt removed, the three-stage pump still settles below 8.46 V at 10 µA in both tested corners. This control uses the 22-unit reservoir, one PDK subcircuit per 10 V finger, the 24 µs load stimulus and ngspice 47. The circuit is at `99dbb00`.
