@@ -61,6 +61,7 @@ MIM = "cap_mim_2f0_m4m5_noshield"
 #: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
 BAND = (4.5, 5.5)
 PGOOD_LOGIC_V = 1.5  # Bench crossing used to read the comparator output.
+PGOOD_TRIP_STATUS = "pending #215"
 RIPPLE_MAX_V = 0.100
 STARTUP_MAX_S = 10e-6
 ZERO_LOAD_HOLD_MIN_S = 10e-6
@@ -383,8 +384,8 @@ def derive(record, timeline):
         rise, fall = m["vout_pgood_rise"], m["vout_pgood_fall"]
         return {"pgood_rise_v": rise, "pgood_fall_v": fall, "ref_v": m["ref_v"],
                 "divider_ratio": (rise + fall) / 2 / m["ref_v"],
-                "checks": {"pgood_rising_threshold": rise == BAND[0],
-                           "pgood_falling_threshold": fall == BAND[0]}}
+                "pgood_trip_status": PGOOD_TRIP_STATUS,
+                "checks": {"pgood_rising_threshold": None, "pgood_falling_threshold": None}}
     if "standby_input_a" in m:
         return {"idle_power_w": point.vin * m["standby_input_a"]}
     load_on = timeline["load_on_s"]
@@ -659,13 +660,14 @@ def collect(run_dir=None):
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-        "grading": "Replays the S4 dwell, PGOOD rising/falling thresholds and PGOOD throughout in-band load. "
+        "grading": "Checks S4 dwell and PGOOD throughout in-band load. Both ramp trip grades are null "
+                   "pending separate ranges in #215. The historical grading compared each trip to exactly 4.500 V. "
                    "A null load indication grade means VOUT left the band or never entered it. "
                    "S6 requires complete poly and well measurements. Per-row release_window_s records the "
                    "actual probe window. An omitted release edge is bounded by the whole-run maximum. "
                    "A null S8 grade means the available extrema cannot locate the overshoot.",
         "spec": {"source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
-                 "pgood_logic_v": PGOOD_LOGIC_V, "pgood_trip_target_v": BAND[0],
+                 "pgood_logic_v": PGOOD_LOGIC_V, "pgood_trip_status": PGOOD_TRIP_STATUS,
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
                  "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6},
         "environment": environment,

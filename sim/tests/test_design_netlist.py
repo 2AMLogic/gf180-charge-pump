@@ -152,10 +152,11 @@ class SentinelSimulation(unittest.TestCase):
         self.assertLessEqual(max(v[0] for v in row["mos_v"]["03v3"].values()), compare.S6["03v3"])
 
     @requires_sim()
-    def test_pgood_comparator_threshold_is_above_the_spec_floor(self):
+    def test_nominal_pgood_ramp_reproduces_the_measured_trips(self):
         row, _ = compare.run_unit("pgood_dc-nominal")
-        self.assertGreaterEqual(row["derived"]["pgood_fall_v"], compare.BAND[0])
-        self.assertGreaterEqual(row["derived"]["pgood_rise_v"], row["derived"]["pgood_fall_v"])
+        archived = next(r for r in record()["records"] if r["id"] == row["id"])
+        for trip in ("pgood_rise_v", "pgood_fall_v"):
+            self.assertAlmostEqual(row["derived"][trip], archived["derived"][trip], places=3)
         self.assertEqual(row["exceedances"], [])
 
 
@@ -174,14 +175,16 @@ class ComparisonRecord(unittest.TestCase):
                 grade = compare.derive(rows[unit], compare.FULL_TIMELINE)["checks"]
                 self.assertIs(grade["pgood_high_during_in_band_load"], expected)
 
-    def test_pgood_grades_both_ramp_directions_at_the_host_floor(self):
+    def test_pgood_reports_both_ramp_trips_pending_host_allocation(self):
         row = next(r for r in record()["records"] if r["id"] == "pgood_dc-low_line")
         for rise, fall in ((4.74902, 4.74445), (4.5, 4.5), (4.51, 4.5), (4.5, 4.49)):
             with self.subTest(rise=rise, fall=fall):
                 m = dict(row["measurements"], vout_pgood_rise=rise, vout_pgood_fall=fall)
-                checks = compare.derive(dict(row, measurements=m), compare.PGOOD_TIMELINE)["checks"]
-                self.assertIs(checks["pgood_rising_threshold"], rise == 4.5)
-                self.assertIs(checks["pgood_falling_threshold"], fall == 4.5)
+                derived = compare.derive(dict(row, measurements=m), compare.PGOOD_TIMELINE)
+                self.assertEqual((derived["pgood_rise_v"], derived["pgood_fall_v"]), (rise, fall))
+                self.assertEqual(derived["pgood_trip_status"], "pending #215")
+                self.assertIsNone(derived["checks"]["pgood_rising_threshold"])
+                self.assertIsNone(derived["checks"]["pgood_falling_threshold"])
 
     def test_s4_requires_a_full_uninterrupted_hold_after_the_last_entry(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
@@ -274,6 +277,8 @@ class ComparisonRecord(unittest.TestCase):
         self.assertEqual(data["inputs"]["model_sha256"], compare.MODEL_SHA)
         self.assertEqual(data["inputs"]["terminal_stress_sha256"], digest((SIM / "harness/terminal_stress.py").read_bytes()))
         self.assertEqual(data["spec"]["s6_bounds_v"], compare.S6)
+        self.assertEqual(data["spec"]["pgood_trip_status"], "pending #215")
+        self.assertNotIn("pgood_trip_target_v", data["spec"])
         selected = [r["poly_substrate"] for r in data["records"]
                     if r["candidate"] == "cross_coupled" and r["variant"] == "shunt"]
         self.assertEqual(len(selected), 5)
@@ -431,8 +436,8 @@ class ComparisonRecord(unittest.TestCase):
         self.assertGreater(selected["forward_junction_max_v"], compare.S6["forward"])
         self.assertIn("pgood_dc", summary)
         self.assertEqual(set(summary["pgood_dc"]), {"rise_v", "fall_v", "ref_v"})
-        self.assertGreaterEqual(summary["pgood_dc"]["fall_v"][0], compare.BAND[0])
-        self.assertGreaterEqual(summary["pgood_dc"]["rise_v"][0], summary["pgood_dc"]["fall_v"][0])
+        self.assertEqual(summary["pgood_dc"]["rise_v"], [4.55727, 4.74902])
+        self.assertEqual(summary["pgood_dc"]["fall_v"], [4.55485, 4.74445])
         self.assertGreater(summary["open_shunt_vout_max_v"]["dickson2-high_cold-open_shunt"],
                            summary["dickson2"]["release_peak_v"])
 

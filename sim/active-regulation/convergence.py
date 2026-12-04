@@ -2,9 +2,9 @@
 
 Spec §4 requires any peak within ``50 mV`` of its S6 limit to be re-simulated
 at a halved maximum timestep, and S6 fails if the refined peak exceeds the
-limit or if ``|V(dt/2) - V(dt)|`` exceeds half the remaining margin. The same
-refinement tests the sensitivity of the S8 release peak to timestep. Collect
-publishes the complete record, logs and S8 waveforms together under
+limit or if ``|V(dt/2) - V(dt)|`` exceeds half the absolute distance from the
+refined peak to the limit. The same refinement tests the sensitivity of the S8
+release peak to timestep. Collect publishes the record, logs and S8 waveforms under
 ``records/convergence/<record SHA-256>/``. Grade recomputes the per-step
 assessment from any record, including the original fleet run:
 

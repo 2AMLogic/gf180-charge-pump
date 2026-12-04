@@ -34,7 +34,7 @@ start-up time limit.
 
 The [clock and capacitor feasibility experiment](clock-cap-screen/README.md) measures an enabled transistor oscillator, flying-plate and reservoir stress, and a GF180D capacitor packing coupon against proposed S7/S8.
 
-The topology comparison runs the Dickson candidates against the selected `design/charge_pump.spice` at five sentinel corners. The corrected record replays the original logs with the S4 dwell check, both PGOOD trip-point checks and the in-band pulse readiness check. It also reports the measured load interval. [Comparison runner](topology-compare/compare.py) · [Regraded comparison](topology-compare/records/comparison-regraded.json) · [Topology selection](../design/topology-selection.md)
+The topology comparison runs the Dickson candidates against the selected `design/charge_pump.spice` at five sentinel corners. The replay checks the S4 dwell and PGOOD during the in-band pulse. It reports the load interval and both ramp trip voltages. Trip compliance awaits the separate rising and falling limits in #215. [Comparison runner](topology-compare/compare.py) · [Regraded comparison](topology-compare/records/comparison-regraded.json) · [Topology selection](../design/topology-selection.md)
 
 ## Records
 
