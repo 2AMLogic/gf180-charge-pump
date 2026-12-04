@@ -23,6 +23,26 @@ The standards for the present pump and its intended load differ. The proposed pu
 
 The committed DRC and LVS evidence uses wafer.space's published container, KLayout 0.30.13 and its PDK revision 2fdf40d. The corrected foundry deck and both built-in tool findings are tracked upstream. [Physical verification](verification.json) · [Nominal electrical results](electrical.json) · [Foundry PFET correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55) · [Built-in well connectivity](https://github.com/2AMLogic/klayout-tools/issues/8896) · [Built-in tap DRC](https://github.com/2AMLogic/klayout-tools/issues/8899)
 
+## Fixed-orientation placement
+
+The routed block has **57.96% functional open area**. Three randomized MaxRects searches translated the 388 source PCells. Each 10 V PCell contains a mirrored pair, giving 424 extracted devices in total. Each search used 12 seeds and 1,024 trials per seed. GDS readback verified every original device dimension and orientation. The measurement projects functional geometry onto the rectangle around the devices.
+
+| Placement model | Best open fraction before routing |
+| --- | ---: |
+| PCells may abut | 14.60% |
+| 0.6 µm capacitor clearance and 1 µm core clearance per side | 22.63% |
+| Keep device arrays and their routed guard rings intact | 30.81% |
+
+In the first search only 1.21% of the area was between the PCell rectangles. The remaining open area lay inside their outlines. Even ideal packing of these fixed rectangles leaves at least 13.55% open before interconnect. The 3% target remains open for a routed design. These placements are experiments. The GDS at the top of this page is the fully connected 57.96% baseline. [Seed, area and geometry results](packing.json)
+
+Reproduce any row from the repository root with the environment below. Set `mode` to `abut`, `spaced` or `guarded`.
+
+```sh
+mode=abut
+python layout/packing/search.py --stream layout/hv/charge_pump_hv.gds --record layout/hv/record.json \
+    --mode "$mode" --seeds 12 --trials 1024 --jobs 4 --output "/tmp/pump-hv-pack-$mode"
+```
+
 ## Reproduce
 
 From the repository root, set `PDK_ROOT` to the parent of the pinned GF180D installation at open_pdks f6eeac7. The generator uses the klayout-tools substitute from PR #8858. Docker supplies the exact published wafer.space runsets. Use ngspice 47 for the nominal simulations.

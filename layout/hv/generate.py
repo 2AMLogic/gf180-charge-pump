@@ -273,6 +273,10 @@ def generate(destination, pdk):
         "ports": list(ports),
         "netlist_sha256": g.file_sha256(NETLIST),
         "gds_sha256": g.file_sha256(stream),
+        "unit_pcells": [
+            {"cell": name, "instances": count}
+            for name, count in sorted(builder.unit_instances.items())
+        ],
         "reference_sha256": g.file_sha256(reference),
         "ldmos_source_sha256": g.file_sha256(Path(gf180mcu_ldmos.__file__)),
         "instances_by_model": dict(sorted(inventory.items())),
