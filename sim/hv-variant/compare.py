@@ -859,9 +859,7 @@ def key_figures(document):
     """Lines the selection record quotes verbatim; the test asserts each is present."""
     lines = []
     for key, value in document["summary"].items():
-        if key in ("load_line_v", "output_impedance_kohm", "eta_pct", "idle_input_ma", "fclk_mhz",
-                   "pgood_threshold_v", "open_clamp_vout_max_v", "open_clamp_reverse_exceedances", "en_low",
-                   "pgood_dc", "max_well_v", "en_low_by_corner", "disable_by_corner"):
+        if isinstance(value, dict):
             continue
         lines.append(f"{key} = {value:.5f}" if isinstance(value, float) else f"{key} = {value}")
     return lines
