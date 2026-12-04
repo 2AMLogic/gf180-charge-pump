@@ -100,6 +100,34 @@ def compare(scratch, name, stream):
     return result
 
 
+def ldmos_junctions(netlist):
+    """Check each physical finger in the published foundry deck's SPICE output."""
+    fingers = Counter()
+    expected_counts = {"nfet_10v0_asym": 8, "pfet_10v0_asym": 64}
+    parameters = {"L": "U", "W": "U", "AD": "P", "PD": "U", "AS": "P", "PS": "U"}
+    text = netlist.read_text().replace("\n+ ", " ")
+    for line in text.splitlines():
+        fields = line.split()
+        if not line.startswith("M$") or fields[5] not in expected_counts:
+            continue
+        sizes = dict(kv.upper().split("=") for kv in fields[6:])
+        if any(not sizes[name].endswith(scale) for name, scale in parameters.items()):
+            raise ValueError(f"unexpected foundry junction units: {line}")
+        geometry = tuple(float(sizes[name][:-1]) for name in parameters)
+        fingers[fields[5], geometry] += 1
+    # The accepted 0.14 µm widening at the shared drain adds 2.8 µm² and
+    # 0.14 µm drain perimeter per 40 µm finger. Both polarities share this shape.
+    approved = (0.6, 40.0, 37.6, 41.88, 17.6, 80.88)
+    return {
+        "status": "match" if fingers == {(m, approved): n for m, n in expected_counts.items()} else "mismatch",
+        "parameters": ["L_um", "W_um", "AD_um2", "PD_um", "AS_um2", "PS_um"],
+        "groups": [
+            {"model": model, "fingers": count, "values": list(geometry)}
+            for (model, geometry), count in sorted(fingers.items())
+        ],
+    }
+
+
 def klt(scratch, command, args):
     output = scratch / f"klt-{command}.json"
     result = subprocess.run(
@@ -155,6 +183,7 @@ def verify(scratch):
             "rule_counts": dict(sorted(rules.items())),
         },
         "native_lvs": lvs,
+        "native_ldmos_junctions": ldmos_junctions(scratch / "lvs.spice"),
         "native_vout_open": control,
         "klt_drc": {
             "violations": project_drc["violation_count"],
@@ -196,6 +225,8 @@ def main():
         or report["native_vout_open"]["status"] != "mismatch"
     ):
         raise SystemExit("HV foundry LVS or its disconnected-pad control failed")
+    if report["native_ldmos_junctions"]["status"] != "match":
+        raise SystemExit("Foundry extraction differs from the approved 10 V junction geometry")
     if (
         report["native_drc"]["markers"]
         or report["klt_drc"]["violations"]
