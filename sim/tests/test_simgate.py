@@ -204,6 +204,48 @@ class BareGates(unittest.TestCase):
             with self.subTest(gate=gate):
                 self.assertEqual(_failing_counts(decorated), (0, 1, 0))
 
+    def test_bare_gate_on_a_variadic_wrapper_runs_the_gated_body(self):
+        def wrap(fn):
+            def wrapped(*args, **kwargs):
+                return fn(*args, **kwargs)
+
+            return wrapped
+
+        for name in self.GATES:
+            gate = getattr(simgate, name)
+
+            class Case(unittest.TestCase):
+                @gate
+                @wrap
+                def test_body(self):
+                    self.fail("wrapped body ran")
+
+            with (
+                self.subTest(gate=name),
+                mock.patch.object(pdk, "find_pdk", return_value=object()) as find_pdk,
+                mock.patch("shutil.which", return_value="/bin/tool") as which,
+                mock.patch("importlib.util.find_spec", return_value=object()),
+            ):
+                result = Case("test_body").run()
+                self.assertEqual(len(result.failures), 1)
+                self.assertIn("AssertionError: wrapped body ran", result.failures[0][1])
+
+                find_pdk.side_effect = pdk.PdkNotFound("missing")
+                which.return_value = None
+                with mock.patch.dict(os.environ, {"REQUIRE_SIM": "0"}):
+                    self.assertEqual(len(Case("test_body").run().skipped), 1)
+
+    def test_positional_mock_probe_is_deferred_until_the_test_runs(self):
+        for name in self.GATES:
+            with self.subTest(gate=name):
+                probe = mock.Mock(spec=lambda: True, return_value=True)
+                case = _failing_case(getattr(simgate, name)(probe))
+                probe.assert_not_called()
+                result = case.run()
+                probe.assert_called_once_with()
+                self.assertEqual(len(result.failures), 1)
+                self.assertIn("AssertionError: the body ran", result.failures[0][1])
+
     def test_named_probe_is_evaluated_when_the_test_runs(self):
         seen = []
 
