@@ -95,5 +95,27 @@
       "workers=1",
       "threads=2"
     ]
+  },
+  "published_linux_run": {
+    "url": "https://github.com/2AMLogic/gf180-charge-pump/actions/runs/47317804799",
+    "image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+    "engine": "KLayout 0.30.13",
+    "raw_results_sha256": "70a95ff273d999a7c400244fa0f6a7bd026cdea2526a373010400d2790767ec0",
+    "normalized_device_netlist_sha256": "b003968e6087525b21c473de86c00f31d8ada12ee99a9df5100e3bb7216a8d42",
+    "ordered_cards_byte_identical_to_macos": false,
+    "electrical_card_multiset_sha256": "348af07b3b2437b682d295c24dd719de15df49a346c15d6d166e1c4b77bad6f9",
+    "all_terminal_model_and_parameter_fields_match": true
+  },
+  "built_in_drc": {
+    "git_commit": "01ff1ee603b86549012ba0b1f1ee24d9b2ee8286",
+    "rule_counts": {
+      "nplus.enclosing.comp.1": 540
+    },
+    "source_cells": [
+      "SC_4X_W062_L20_GUARDED"
+    ],
+    "isolated_unit_built_in_markers": 20,
+    "isolated_unit_foundry_nplus_markers": 0,
+    "upstream_issue": "https://github.com/2AMLogic/klayout-tools/issues/8930"
   }
 }

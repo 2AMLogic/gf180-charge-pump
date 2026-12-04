@@ -1,12 +1,14 @@
 """Render the well-bias experiment, bind fleet outputs to the decks, and replay measurements."""
 
 import argparse
+from collections import Counter
 import gzip
 import hashlib
 import json
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -45,9 +47,22 @@ def diode_cards():
             substrate[name.removeprefix("dsub_")] = cathode
         else:
             raise ValueError(f"Unrecognized diode {line}")
-    if not diodes or substrate != {name: cathode for name, _, cathode in diodes}:
-        raise ValueError("Each Schottky needs a matching cathode-to-substrate junction")
-    return diodes
+    if SOURCE == HERE / "charge_pump_hv.spice":
+        if not diodes or substrate != {name: cathode for name, _, cathode in diodes}:
+            raise ValueError(
+                "Each Schottky needs a matching cathode-to-substrate junction"
+            )
+        return diodes
+    # Foundry LVS measures five cathode stripes per physical isolation well.
+    wells = Counter(substrate.values())
+    if len(substrate) != 27 or Counter(k for _, _, k in diodes) != {
+        k: count * 5 for k, count in wells.items()
+    }:
+        raise ValueError("Physical diode stripes and isolation wells differ")
+    pairs = sorted({(a, k) for _, a, k in diodes})
+    if len(pairs) != 20:
+        raise ValueError("Expected 20 distinct Schottky branches")
+    return [(f"d{i}", a, k) for i, (a, k) in enumerate(pairs)]
 
 
 def voltage(net):
@@ -80,12 +95,13 @@ def deck(uid):
             ]
         )
     for k in sorted({k for _, _, k in diodes}):
-        measurements.extend(
-            [
-                f"meas tran dw_{k}_max max {voltage(k)}",
-                f"meas tran dw_{k}_min min {voltage(k)}",
-            ]
+        # Preserve the measurement order of archived schematic and physical decks.
+        order = (
+            ("max", "min")
+            if SOURCE == HERE / "charge_pump_hv.spice"
+            else ("min", "max")
         )
+        measurements.extend(f"meas tran dw_{k}_{op} {op} {voltage(k)}" for op in order)
     return original.replace("\nquit\n", "\n" + "\n".join(measurements) + "\nquit\n")
 
 
@@ -215,6 +231,9 @@ def replay():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--circuit", choices=("schematic", "native", "routed"), default="schematic"
+    )
     subs = parser.add_subparsers(dest="command", required=True)
     renderer = subs.add_parser("render")
     renderer.add_argument("destination", type=Path)
@@ -223,9 +242,22 @@ if __name__ == "__main__":
     collector.add_argument("runs", nargs="+", type=Path)
     subs.add_parser("check")
     args = parser.parse_args()
-    if args.command == "render":
-        render(args.destination, args.case or CASES)
-    elif args.command == "collect":
-        collect(args.runs)
-    elif (RESULTS / "measurements.json").read_text() != replay():
-        raise SystemExit("Archived measurements changed on replay")
+    with tempfile.TemporaryDirectory() as scratch:
+        if args.circuit != "schematic":
+            SOURCE = Path(scratch) / "charge_pump_hv.spice"
+            SOURCE.write_bytes(
+                gzip.decompress(
+                    (HERE / "physical" / f"{args.circuit}.spice.gz").read_bytes()
+                )
+            )
+            compare.DESIGN_NETLIST = SOURCE
+            RESULTS = HERE / "physical" / (args.circuit + "-results")
+            CASES = {
+                uid: row for uid, row in CASES.items() if row[1:] == ("load", 250e-6)
+            }
+        if args.command == "render":
+            render(args.destination, args.case or CASES)
+        elif args.command == "collect":
+            collect(args.runs)
+        elif (RESULTS / "measurements.json").read_text() != replay():
+            raise SystemExit("Archived measurements changed on replay")

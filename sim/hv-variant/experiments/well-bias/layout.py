@@ -135,6 +135,33 @@ class WellBuilder(hv.HVBuilder):
         )
 
 
+def project_lvs(destination, devices, ports):
+    """Use the anode measurements of the four unimplanted fingers in each unit."""
+    rows = [
+        "* Well-bias circuit, foundry model dimensions per unimplanted finger.",
+        ".subckt charge_pump_hv " + " ".join(ports),
+    ]
+    for device in devices:
+        if device.model == "sc_diode":
+            anode, cathode, _ = device.nets
+            for unit in range(device.m):
+                for stripe in range(4):
+                    rows.append(
+                        f"D{device.path}_{unit}_{stripe} {anode} {cathode} sc_diode A=12.4P P=41.24U"
+                    )
+        else:
+            card = hv.lvs.device_card(device)
+            if g.MODELS[device.model][0] == "pnp":
+                card = hv.lvs.bjt_card(card, label=lambda n: n)
+            rows.append(card)
+    (destination / "reference.spice").write_text(
+        "\n".join([*rows, ".ends charge_pump_hv", ""])
+    )
+    request = json.loads((ROOT / "layout/hv/lvs.json").read_text())
+    request["options"]["compare_parameters"]["sc_diode"] = ["A", "P"]
+    (destination / "lvs.json").write_text(json.dumps(request, indent=2) + "\n")
+
+
 def generate(destination, pdk):
     if (
         pdk / "SOURCES"
@@ -177,6 +204,7 @@ def generate(destination, pdk):
     (destination / "foundry-reference.spice").write_text(
         "\n".join(stripe_reference + lines[-1:]) + "\n"
     )
+    project_lvs(destination, devices, ports)
     inventory = Counter()
     for device in devices:
         inventory[device.model] += device.m

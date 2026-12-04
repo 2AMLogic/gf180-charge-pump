@@ -1,0 +1,14 @@
+{
+  "gds_sha256": "0a1aab93b6f3f9cbe68d20791929e8ecde5f9c9e18b92f6d1c88eb40dad9a4a1",
+  "tool_commit": "01ff1ee603b86549012ba0b1f1ee24d9b2ee8286",
+  "native_devices_sha256": "28e12e26b889fa11d01460f27524736d4caafe456c880c876095cda902f653b0",
+  "routed_circuit_sha256": "4082f3ef001a0d9f3cde6aef9cae1ed63cd83b2475de1f4e7450429c68543e28",
+  "nets_mapped": 80,
+  "geometry_checked_against_schematic_devices": 756,
+  "ground_ff": 23608.607479999246,
+  "coupling_ff": 1968.5564889999957,
+  "caps_written": 867,
+  "metal_top": "11K",
+  "source_pex_sha256": "bb6357cf71fddfb21d96ed26d2292ed8e012c80b627e40bd1c089ff9c1f315c7",
+  "spef_sha256": "de0ccf9b460253d68e251c4c381e9ddda6e1a378f1f7c9023dd6b6adaa7b11b4"
+}
