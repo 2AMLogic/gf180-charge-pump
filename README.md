@@ -6,11 +6,13 @@ designed by AI agents driving
 flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
-**Run 3 targets 8.0–9.0 V at 0.25 mA** for antifuse programming, using 10 V
-drain-extended transistors. The revised high-voltage schematic simulated
-**8.237–8.447 V** from 3 to 4 µs at typical process, 25 °C and 3.30 V input.
-Five-corner verification and the high-voltage layout are pending.
-[High-voltage design and simulation](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Run 3 layout decision](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
+The **5 V pump** settles at **4.934–4.963 V at 10 mA** in nominal schematic simulation. Its compact routed layout has **7.35% open area** inside the device bounds and is included on `main`.
+
+The **10 V-device pump** settles at **8.247–8.432 V at 250 µA** and **8.249–8.434 V at 10 µA** with foundry-extracted devices at 3.30 V and 25 °C. Interconnect RC is still estimated. The five-corner schematic sweep finds a 7.965 V dip at high supply and −40 °C. The proposed pump band is 8.0–9.0 V at 250 µA. The antifuse C1 working target is **9.50–9.70 V at ≤10 µA**. [Schematic sweep](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse requirement](https://github.com/2AMLogic/gf180-antifuse/issues/639)
+
+![Routed high-voltage charge pump from the GDS in PR 221](https://raw.githubusercontent.com/2AMLogic/gf180-charge-pump/44eb88e1c7e3feda45ff64843e881f1ae30586ea/layout/hv/charge_pump_hv.png)
+
+The **high-voltage layout is in draft PR #221**. It measures 934.43 × 853.62 µm including pads, with 57.96% functional open area inside the device bounds. Foundry LVS matches all 424 devices, 56 nets and five pins. The published shuttle deck reports six PFET markers. A paired run with the proposed foundry correction clears all six. Forward junction stress reaches 1.193 V in nominal extraction against the 0.30 V screening limit. [Routed layout and verification](https://github.com/2AMLogic/gf180-charge-pump/pull/221) · [GDS and electrical records](https://github.com/2AMLogic/gf180-charge-pump/tree/44eb88e1c7e3feda45ff64843e881f1ae30586ea/layout/hv)
 
 ## Status
 
