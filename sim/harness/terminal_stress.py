@@ -192,7 +192,7 @@ class TerminalPairs:
                 for i, pair in enumerate(self.pairs)}
 
 
-def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_rails=None):
+def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_rails=None, refinement_margin_v=None):
     """Remove the printed extrema from ``result`` and score them against ``bounds``.
 
     ``bounds`` uses the :data:`S6` keys; a metric whose key is absent is
@@ -210,6 +210,22 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
         return (0.0, 0.0) if a == b else extrema[a, b]
 
     groups, exceedances = {family: {} for family in families}, []
+    pending = []
+
+    def check(instance, model, metric, value, bound, node_a, node_b):
+        if bound is None:
+            return
+        if value > bound:
+            findings = exceedances
+        elif (refinement_margin_v is not None and value >= bound - refinement_margin_v
+              and not (dc_rails and node_a in dc_rails and node_b in dc_rails)):
+            # A pair wired directly across ideal supplies has an exact differential (§4).
+            findings = pending
+        else:
+            return
+        findings.append({"instance": instance, "model": model, "metric": metric,
+                         "value_v": value, "bound_v": bound})
+
     devices = sorted(pairs.devices.items()) if sort_devices else pairs.devices.items()
     for instance, (model, nets) in devices:
         family = model[5:]
@@ -223,9 +239,7 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
                 if metric not in group or value > group[metric][0]:
                     group[metric] = [value, instance]
                 bound = bounds.get("forward" if metric in FORWARD_METRICS else family)
-                if bound is not None and value > bound:
-                    exceedances.append({"instance": instance, "model": model, "metric": metric,
-                                        "value_v": value, "bound_v": bound})
+                check(instance, model, metric, value, bound, nets[a], nets[b])
     mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
     pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
             for name, nets in pairs.bipolar.items()}
@@ -234,13 +248,14 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
     max_pnp_rev = max(((v[1], k) for k, v in pnps.items()), default=(None, None))
     if "mim" in bounds:
         for name, value in mims.items():
-            if value > bounds["mim"]:
-                exceedances.append({"instance": name, "model": MIM_MODEL, "metric": "plate",
-                                    "value_v": value, "bound_v": bounds["mim"]})
-    if pnps and "pnp_reverse" in bounds and max_pnp_rev[0] > bounds["pnp_reverse"]:
-        exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
-                            "metric": "eb_reverse", "value_v": max_pnp_rev[0],
-                            "bound_v": bounds["pnp_reverse"]})
+            check(name, MIM_MODEL, "plate", value, bounds["mim"], *pairs.caps[name])
+    if pnps and "pnp_reverse" in bounds:
+        # Preserve the historical worst-exceedance report, while checking every
+        # in-limit PNP for a dynamic peak hidden by another PNP on a fixed rail.
+        for name, (_, value) in pnps.items():
+            if value <= bounds["pnp_reverse"] or name == max_pnp_rev[1]:
+                _, base, emitter = pairs.bipolar[name]
+                check(name, "pnp_05p00x05p00", "eb_reverse", value, bounds["pnp_reverse"], base, emitter)
 
     def substrate_span(end, sub):
         if end == sub or (end, sub) in extrema:
@@ -275,9 +290,7 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
             value = max(abs(v) for v in limits)
             if group["max_v"] is None or value > group["max_v"]:
                 group.update(max_v=value, at=terminal)
-            if value > bounds[model]:
-                exceedances.append({"instance": instance, "model": model, "metric": f"t{pin}_sub",
-                                    "value_v": value, "bound_v": bounds[model]})
+            check(instance, model, f"t{pin}_sub", value, bounds[model], end, sub)
     scored = {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
               "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}
     if POLY_BOUNDS_V.keys() & bounds.keys():
@@ -297,8 +310,8 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
                                          ("forward", max(0.0, -lo), bounds["forward"])):
                 if group[metric] is None or value > group[metric][0]:
                     group[metric] = [value, instance]
-                if value > bound:
-                    exceedances.append({"instance": instance, "model": model, "metric": "well_" + metric,
-                                        "value_v": value, "bound_v": bound})
+                check(instance, model, "well_" + metric, value, bound, well, sub)
         scored["well_substrate"] = wells
+    if refinement_margin_v is not None:
+        scored["unrefined_peaks"] = pending
     return scored

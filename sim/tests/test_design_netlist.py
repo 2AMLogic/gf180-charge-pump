@@ -166,7 +166,8 @@ class ComparisonRecord(unittest.TestCase):
         low = rows["cross_coupled-low_line"]
         checks = compare.derive(low, compare.FULL_TIMELINE)["checks"]
         self.assertTrue(checks["pgood_low_until_4v5"])
-        self.assertTrue(checks["s2_loaded_band"])
+        self.assertNotIn("pulse_min", low["measurements"])
+        self.assertIs(checks["s2_loaded_band"], True)  # Archived crossings bound both edges.
         self.assertEqual(low["measurements"]["hold_min"], 4.61908)
         self.assertEqual(low["measurements"]["hold_pgood_min"], -0.00245195)
         self.assertIs(checks["pgood_high_during_in_band_load"], False)
@@ -174,6 +175,36 @@ class ComparisonRecord(unittest.TestCase):
             with self.subTest(unit=unit):
                 grade = compare.derive(rows[unit], compare.FULL_TIMELINE)["checks"]
                 self.assertIs(grade["pgood_high_during_in_band_load"], expected)
+
+    @requires_sim()
+    def test_s2_measures_dips_and_overshoots_on_either_edge(self):
+        timeline = compare.FULL_TIMELINE
+        source, *_ = compare.build_deck("cross_coupled", compare.Point(*compare.SENTINELS["nominal"]))
+        keys = {"pulse_min", "pulse_max", "hold_min", "hold_max"}
+        measures = [line for line in source.splitlines() if any(line.startswith(f"meas tran {k} ") for k in keys)]
+        for edge in (timeline["load_on_s"], timeline["load_off_s"]):
+            for extreme in (4.4, 5.0, 5.6):
+                with self.subTest(edge=edge, extreme=extreme), tempfile.TemporaryDirectory() as tmp:
+                    stimulus = f"vout out 0 pwl(0 5 {edge:g} 5 {edge+0.5e-9:g} {extreme} {edge+1e-9:g} 5)"
+                    deck = "\n".join(["* S2 edge control", stimulus, ".control", "tran 0.2n 24u",
+                                      *measures, "quit", ".endc", ".end"])
+                    m = compare.read_measurements(compare.run_spice(deck, Path(tmp), "ngspice"), keys)
+                    self.assertEqual((m["hold_min"], m["hold_max"]), (5, 5))
+                    self.assertEqual((m["pulse_min"], m["pulse_max"]), (min(5, extreme), max(5, extreme)))
+                    self.assertIs(compare.loaded_band({**m, "end_time": 24e-6}, timeline), extreme == 5.0)
+
+    def test_s2_replay_requires_evidence_on_both_edges(self):
+        m = next(r["measurements"] for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        t = compare.ARCHIVED_TIMELINE
+        for edge in (t["load_on_s"], t["load_off_s"]):
+            down, up = edge + 0.25e-9, edge + 0.75e-9
+            self.assertIs(compare.loaded_band(dict(m, t_fall_last=down, t_rise_last=up), t), False)
+            self.assertIs(compare.loaded_band(dict(m, t_above_5v5=down, all_max=5.6), t), False)
+        self.assertIsNone(compare.loaded_band(dict(m, t_fall_last=22e-6, t_rise_last=23e-6), t))
+        self.assertIsNone(compare.loaded_band(dict(m, all_max=5.6, t_above_5v5=1e-6), t))
+        self.assertIs(compare.loaded_band(dict(m, all_max=5.5, t_above_5v5=12e-6), t), True)
+        self.assertIsNone(compare.loaded_band(dict(m, pulse_min=4.6, pulse_max=5.2, end_time=t["load_off_s"]), t))
+        self.assertIs(compare.loaded_band(m, t), True)
 
     def test_pgood_provisional_trip_ranges_and_minimum_separation(self):
         row = next(r for r in record()["records"] if r["id"] == "pgood_dc-low_line")
@@ -213,13 +244,28 @@ class ComparisonRecord(unittest.TestCase):
         self.assertFalse(compare.derive(row, timeline)["checks"]["s4_entry_and_hold"])
 
     def test_unmeasured_resistor_terminals_preclude_an_s6_pass(self):
-        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
-        row = {**row, "exceedances": []}
+        row = next(r for r in record()["records"] if r["id"] == "dickson1-high_cold-open_shunt")
         self.assertTrue(compare.derive(row, compare.FULL_TIMELINE)["s6_pass"])
         row["poly_substrate"] = {"ppolyf_u_1k": {"missing": ["xr:2"]}}
         self.assertIsNone(compare.derive(row, compare.FULL_TIMELINE)["s6_pass"])
         del row["poly_substrate"]
         self.assertIsNone(compare.derive(row, compare.FULL_TIMELINE)["s6_pass"])
+
+    def test_s6_distinguishes_unrefined_peaks_from_verified_passes_and_exceedances(self):
+        rows = {r["id"]: r for r in record()["records"]}
+        for corner, peak in (("high_hot", 0.29864764622), ("high_cold", 0.25279139539)):
+            row = rows["dickson1-" + corner]
+            self.assertEqual(row["exceedances"], [])
+            self.assertEqual(row["unrefined_peaks"], [
+                {"instance": "xdut.xosc.xring2.xp.xm", "model": "pfet_06v0", "metric": "db_forward",
+                 "value_v": peak, "bound_v": 0.30}])
+            self.assertIsNone(row["derived"]["s6_pass"])
+        safe = rows["dickson1-high_cold-open_shunt"]
+        self.assertEqual(safe["unrefined_peaks"], [])
+        self.assertIs(safe["derived"]["s6_pass"], True)
+        failed = rows["cross_coupled-nominal-soft_start"]
+        self.assertGreater(len(failed["exceedances"]), 0)
+        self.assertIs(failed["derived"]["s6_pass"], False)
 
     @requires_sim()
     def test_well_to_substrate_controls_grade_both_polarities(self):
@@ -236,7 +282,7 @@ class ComparisonRecord(unittest.TestCase):
                 (4.0, 0.0, {("xm", "well_reverse"), ("xq", "well_reverse")}),
                 (-0.35, 0.0, {(n, "well_forward") for n in ("xm", "xhv", "xq")}),
                 (0.0, 0.35, {("xq", "well_forward")}),
-                (3.63, 0.0, set())):
+                (3.63, 0.0, set()), (3.50, 0.0, set())):
             with self.subTest(bias=bias, collector=collector), tempfile.TemporaryDirectory() as tmp:
                 # The PNP substrate is its collector pin, which has its own source.
                 lines = [*compare.corner_header("* well control", point, models), dut,
@@ -245,7 +291,9 @@ class ComparisonRecord(unittest.TestCase):
                 log = compare.run_spice("\n".join(lines), Path(tmp), "ngspice")
                 scored = compare.stress(pairs, compare.read_measurements(log, pairs.keys), point.vin)
                 self.assertEqual({(e["instance"], e["metric"]) for e in scored["exceedances"]}, expected)
-                self.assertEqual(compare.derive({**row, **scored}, compare.FULL_TIMELINE)["s6_pass"], not expected)
+                # The scorer has no ideal-rail binding for w. At 3.63 V the well needs refinement.
+                grade = None if bias == 3.63 else not expected
+                self.assertIs(compare.derive({**row, **scored}, compare.FULL_TIMELINE)["s6_pass"], grade)
 
         # Same circuit with the legacy pair inventory has no w/sub or w/0
         # measurement. Zero MOS/PNP terminal differences cannot verify either well.
@@ -313,13 +361,14 @@ class ComparisonRecord(unittest.TestCase):
             self.assertEqual((row["candidate"], row["sentinel"], row["variant"]),
                              (candidate, sentinel, variant))
             deck, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant,
-                                          compare.ARCHIVED_TIMELINE, measure_poly=False, measure_wells=False)
+                                          compare.ARCHIVED_TIMELINE, measure_poly=False, measure_wells=False,
+                                          measure_load_edges=False)
             self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
             windows = {"release_window_s"} if "release_max" in row["measurements"] else set()
             self.assertEqual(set(row), windows | {"id", "candidate", "sentinel", "variant", "point", "deck_sha256",
                                         "measurements", "mos_v", "max_mim_v", "max_pnp_eb_v", "max_pnp_be_v",
-                                        "poly_substrate", "well_substrate", "exceedances", "derived", "log_sha256", "fleet_engine_version"})
+                                        "poly_substrate", "well_substrate", "exceedances", "unrefined_peaks", "derived", "log_sha256", "fleet_engine_version"})
 
     def test_open_shunt_decks_have_zero_shunt_instances(self):
         open_shunt_units = []
@@ -442,7 +491,8 @@ class ComparisonRecord(unittest.TestCase):
             self.assertEqual(summary[candidate]["s2_pass_sentinels"], 0)
             self.assertLess(summary[candidate]["loaded_min_v"], compare.BAND[0])
         selected = summary["cross_coupled"]
-        self.assertEqual(selected["s2_pass_sentinels"], len(compare.SENTINELS))
+        self.assertEqual((selected["s2_pass_sentinels"], selected["s2_pass_from_archived_bounds"],
+                          selected["s2_unknown_sentinels"]), (5, 5, 0))
         self.assertGreaterEqual(selected["loaded_min_v"], compare.BAND[0])
         self.assertLessEqual(selected["loaded_max_v"], compare.BAND[1])
         self.assertLessEqual(selected["thin_oxide_max_v"], compare.S6["03v3"])

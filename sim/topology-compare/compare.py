@@ -72,6 +72,7 @@ STARTUP_MAX_S = 10e-6
 ZERO_LOAD_HOLD_MIN_S = 10e-6
 LOAD_EDGE_S = 1e-9
 LOAD_A = 0.010
+S6_REFINEMENT_MARGIN_V = 0.050
 
 CANDIDATES = ("dickson1", "dickson2", "cross_coupled")
 OPEN_SHUNT_SENTINELS = ("release", "high_cold")
@@ -251,7 +252,8 @@ def build_pgood_deck(point, *, measure_poly=True, measure_wells=True):
     return deck, pairs, required, []
 
 
-def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True):
+def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True,
+               measure_load_edges=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
@@ -327,6 +329,10 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
         meas("all_max", f"MAX v(out) from=0 to={tstop:g}")
         meas("hold_min", f"MIN v(out) from={load_on + LOAD_EDGE_S:g} to={load_off:g}")
         meas("hold_max", f"MAX v(out) from={load_on + LOAD_EDGE_S:g} to={load_off:g}")
+        if measure_load_edges:
+            pulse_end = min(load_off + LOAD_EDGE_S, tstop)
+            meas("pulse_min", f"MIN v(out) from={load_on:g} to={pulse_end:g}")
+            meas("pulse_max", f"MAX v(out) from={load_on:g} to={pulse_end:g}")
         meas("hold_pgood_min", f"MIN v(pgood) from={load_on + LOAD_EDGE_S:g} to={load_off:g}")
         meas("settled_min", f"MIN v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("settled_max", f"MAX v(out) from={settle_lo:g} to={settle_hi:g}")
@@ -355,7 +361,8 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
 
 def stress(pairs, result, vin):
     """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
-    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"), dc_rails={"0": 0.0, "vdd": vin})
+    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"), dc_rails={"0": 0.0, "vdd": vin},
+                          refinement_margin_v=S6_REFINEMENT_MARGIN_V)
     return {**scored, **{k: list(scored[k]) for k in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v")}}
 
 
@@ -379,6 +386,38 @@ def last_entry_before_load(m, load_on):
     if fall is None or fall >= load_on:
         return first
     return None
+
+
+def loaded_band(m, timeline):
+    """Grade S2 from the start of load application through the end of release."""
+    start, end = timeline["load_on_s"], timeline["load_off_s"] + LOAD_EDGE_S
+    if "pulse_min" in m:
+        if m["pulse_min"] < BAND[0] or m["pulse_max"] > BAND[1]:
+            return False
+        return True if m["end_time"] >= end else None
+
+    # Archived decks measured the flat top and whole-run threshold crossings.
+    if m["hold_min"] < BAND[0] or m["hold_max"] > BAND[1]:
+        return False
+    last_rise, last_fall = m["t_rise_last"], m["t_fall_last"]
+    for crossing in (m["t_rise_first"], last_rise, last_fall):
+        if crossing is not None and start < crossing < end:
+            return False
+    first_over = m["t_above_5v5"]
+    if m["all_max"] > BAND[1] and first_over is not None and start < first_over < end:
+        return False
+    if m["end_time"] < end:
+        return None
+
+    # A last rise before load and a later, strictly above-floor sample prove
+    # there was no intervening dip. A missing optional crossing alone proves nothing.
+    post = timeline.get("post_window_s")
+    above_after = post is not None and post[0] >= end and m.get("post_max", -math.inf) > BAND[0]
+    no_later_rise = last_rise is not None and last_rise < start and above_after
+    no_later_fall = (last_fall is not None and last_fall < start
+                     and timeline["idle_window_s"][1] == start and m["idle_min"] > BAND[0])
+    upper_ok = m["all_max"] <= BAND[1] or (first_over is not None and first_over > end)
+    return True if (no_later_rise or no_later_fall) and upper_ok else None
 
 
 def derive(record, timeline):
@@ -421,17 +460,17 @@ def derive(record, timeline):
     out["fclk_mhz"] = 20 / max(periods) / 1e6 if periods else None
     first_assertion = m["vout_at_pgood"]
     out["pgood_threshold_v"] = first_assertion
-    load_in_band = m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]
+    flat_top_in_band = m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]
     checks = {
         "s4_entry_and_hold": continuous and entry - m["t_en_half"] <= STARTUP_MAX_S
                              and load_on >= entry + ZERO_LOAD_HOLD_MIN_S,
-        "s2_loaded_band": load_in_band,
+        "s2_loaded_band": loaded_band(m, timeline),
         "s5_ripple": bool(m["ripple_pp"] <= RIPPLE_MAX_V),
         "pgood_low_until_4v5": (m["pgood_high"] < PGOOD_LOGIC_V if first_assertion is None
                                 else first_assertion >= BAND[0]),
         # The two hold extrema describe the same full-load window. If VOUT
         # leaves the band, they cannot locate PGOOD in the in-band samples.
-        "pgood_high_during_in_band_load": m["hold_pgood_min"] >= PGOOD_LOGIC_V if load_in_band else None,
+        "pgood_high_during_in_band_load": m["hold_pgood_min"] >= PGOOD_LOGIC_V if flat_top_in_band else None,
     }
     if "release_max" in m:
         measured_peak = max(m["release_max"], m["post_max"])
@@ -455,7 +494,7 @@ def derive(record, timeline):
     else:
         groups = [record.get("poly_substrate"), record.get("well_substrate")]
         complete = all(group is not None and all(not g["missing"] for g in group.values()) for group in groups)
-        out["s6_pass"] = True if complete else None
+        out["s6_pass"] = True if complete and record.get("unrefined_peaks") == [] else None
     return out
 
 
@@ -505,7 +544,10 @@ def summarize(records):
             "thin_oxide_max_v": _max_metric(shunt, "03v3", [t for t, _, _ in TERMINALS]),
             "thick_oxide_max_v": _max_metric(shunt, "06v0", [t for t, _, _ in TERMINALS]),
             "forward_junction_max_v": max(forward),
-            "s2_pass_sentinels": sum(r["derived"]["checks"]["s2_loaded_band"] for r in shunt),
+            "s2_pass_sentinels": sum(r["derived"]["checks"]["s2_loaded_band"] is True for r in shunt),
+            "s2_pass_from_archived_bounds": sum(r["derived"]["checks"]["s2_loaded_band"] is True
+                                                and "pulse_min" not in r["measurements"] for r in shunt),
+            "s2_unknown_sentinels": sum(r["derived"]["checks"]["s2_loaded_band"] is None for r in shunt),
             "s8_release_pass_sentinels": sum(r["derived"]["checks"].get("s8_release") is True for r in shunt),
         }
     open_rows = [r for r in records if r["variant"] == "open_shunt"]
@@ -591,11 +633,10 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
     deck, pairs, required, optional = build_deck(candidate, point, variant, timeline)
     if hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
         # Replay the original measurement layout only when the submitted hash proves it.
-        if timeline == FULL_TIMELINE:
-            timeline = ARCHIVED_TIMELINE
-        for poly in (True, False):
-            deck, pairs, required, optional = build_deck(candidate, point, variant, timeline,
-                                                         measure_poly=poly, measure_wells=False)
+        legacy = ARCHIVED_TIMELINE if timeline == FULL_TIMELINE else timeline
+        for timeline, poly, wells in ((timeline, True, True), (legacy, True, False), (legacy, False, False)):
+            deck, pairs, required, optional = build_deck(candidate, point, variant, timeline, measure_poly=poly,
+                                                         measure_wells=wells, measure_load_edges=False)
             if hashlib.sha256(deck.encode()).hexdigest() == deck_sha256:
                 break
         else:
@@ -676,7 +717,10 @@ def collect(run_dir=None):
                    "and their separation are compared provisionally with spec/0003-pgood.md. "
                    "Transition counts and convergence at halved ramp rates are unmeasured. "
                    "A null load indication grade means VOUT left the band or never entered it. "
-                   "S6 requires complete poly and well measurements. Per-row release_window_s records the "
+                   "S2 includes both load edges. Archived grades use the flat top, whole-run maximum and "
+                   "crossings. A null grade means the pulse cannot be bounded. S6 fails on any exceedance. A pass "
+                   "requires complete terminal coverage and no dynamic peak awaiting timestep refinement. "
+                   "Per-row release_window_s records the "
                    "actual probe window. An omitted release edge is bounded by the whole-run maximum. "
                    "A null S8 grade means the available extrema cannot locate the overshoot.",
         "spec": {"source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
@@ -684,7 +728,8 @@ def collect(run_dir=None):
                  "pgood_rising_range_v": list(PGOOD_RISE_V), "pgood_falling_range_v": list(PGOOD_FALL_V),
                  "pgood_min_separation_v": PGOOD_MIN_SEPARATION_V,
                  "band_v": list(BAND), "ripple_max_v": RIPPLE_MAX_V, "startup_max_s": STARTUP_MAX_S,
-                 "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6},
+                 "zero_load_hold_min_s": ZERO_LOAD_HOLD_MIN_S, "s6_bounds_v": S6,
+                 "s6_refinement_margin_v": S6_REFINEMENT_MARGIN_V},
         "environment": environment,
         "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in timeline.items()},
         "pgood_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PGOOD_TIMELINE.items()},
@@ -720,6 +765,9 @@ def key_figures(document):
             value = figures[key]
             lines.append(f"{candidate}.{key} = {value:.5f}" if isinstance(value, float)
                          else f"{candidate}.{key} = {value}")
+        for key in ("s2_pass_from_archived_bounds", "s2_unknown_sentinels"):
+            if key in figures:
+                lines.append(f"{candidate}.{key} = {figures[key]}")
         upper = figures.get("release_peak_upper_v")
         if upper is not None:
             lines.append(f"{candidate}.release_peak_upper_v = {upper:.5f}")

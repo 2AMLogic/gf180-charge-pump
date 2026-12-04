@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-  "grading": "Checks S4 dwell and PGOOD throughout in-band load. The first rising and falling trips and their separation are compared provisionally with spec/0003-pgood.md. Transition counts and convergence at halved ramp rates are unmeasured. A null load indication grade means VOUT left the band or never entered it. S6 requires complete poly and well measurements. Per-row release_window_s records the actual probe window. An omitted release edge is bounded by the whole-run maximum. A null S8 grade means the available extrema cannot locate the overshoot.",
+  "grading": "Checks S4 dwell and PGOOD throughout in-band load. The first rising and falling trips and their separation are compared provisionally with spec/0003-pgood.md. Transition counts and convergence at halved ramp rates are unmeasured. A null load indication grade means VOUT left the band or never entered it. S2 includes both load edges. Archived grades use the flat top, whole-run maximum and crossings. A null grade means the pulse cannot be bounded. S6 fails on any exceedance. A pass requires complete terminal coverage and no dynamic peak awaiting timestep refinement. Per-row release_window_s records the actual probe window. An omitted release edge is bounded by the whole-run maximum. A null S8 grade means the available extrema cannot locate the overshoot.",
   "spec": {
     "source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
     "pgood_logic_v": 1.5,
@@ -33,7 +33,8 @@
       "pfet_03v3_well": 3.63,
       "pfet_06v0_well": 6.0,
       "pnp_05p00x05p00_well": 3.63
-    }
+    },
+    "s6_refinement_margin_v": 0.05
   },
   "environment": {
     "engine": "ngspice-47",
@@ -125,8 +126,8 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "095db0774c0878e1df4091d9686b51dd7e93de3cb0f889af7f2f29e161ee371b",
-    "terminal_stress_sha256": "edac4c52f35bd5a0aae4cce575433c2e5edeeddd7094b16d9e9d53563414f422",
+    "compare_sha256": "474ceaf0bbd55dc1ed8fd34e99dacb23fe07ae40a41d1baa12c2067447fd24f4",
+    "terminal_stress_sha256": "42ce47fba22f29e3c71a6a63149aad040ef35cda42cbf74b6746d9761ef5c358",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -358,6 +359,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -563,6 +565,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -768,6 +771,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -965,6 +969,15 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.25279139539,
+          "bound_v": 0.3
+        }
+      ],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -989,7 +1002,7 @@
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
-        "s6_pass": true
+        "s6_pass": null
       },
       "log_sha256": "2ddab3b36c78aafb7afa151262c3d5c6f62eea261802e0168fe27b371f5bebcf",
       "fleet_engine_version": "47"
@@ -1162,6 +1175,15 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.29864764622,
+          "bound_v": 0.3
+        }
+      ],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -1186,7 +1208,7 @@
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
-        "s6_pass": true
+        "s6_pass": null
       },
       "log_sha256": "ecab96cbdb8c79bd452bceb30d72df4c05f529b88ff25de98e6854c4ba5d9b30",
       "fleet_engine_version": "47"
@@ -1367,6 +1389,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -1564,6 +1587,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -1811,6 +1835,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -2016,6 +2041,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -2221,6 +2247,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -2461,6 +2488,15 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.27051373803,
+          "bound_v": 0.3
+        }
+      ],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -2708,6 +2744,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -2913,6 +2950,50 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [
+        {
+          "instance": "xdut.xda2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 5.9861084017,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 5.9861084017,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xda3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 5.9861084017,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb2.xm",
+          "model": "nfet_06v0",
+          "metric": "sb",
+          "value_v": 5.989507315,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 5.989507315,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xdb3.xm",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 5.989507315,
+          "bound_v": 6.0
+        }
+      ],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -3153,6 +3234,15 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [
+        {
+          "instance": "xdut.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.26856361772,
+          "bound_v": 0.3
+        }
+      ],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -3386,6 +3476,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -3619,6 +3710,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -3852,6 +3944,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -4078,6 +4171,15 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [
+        {
+          "instance": "xdut.xcore.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.29156477674,
+          "bound_v": 0.3
+        }
+      ],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -4311,6 +4413,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -4544,6 +4647,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -4826,6 +4930,15 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [
+        {
+          "instance": "xdut.xcore.xosc.xring2.xp.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.29207595402,
+          "bound_v": 0.3
+        }
+      ],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -5001,6 +5114,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "derived": {
         "idle_power_w": 0.0020066673
       },
@@ -5209,6 +5323,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "release_window_s": [
         2.0001e-05,
         2.1e-05
@@ -5339,6 +5454,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "derived": {
         "pgood_rise_v": 4.64779,
         "pgood_fall_v": 4.64436,
@@ -5458,6 +5574,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "derived": {
         "pgood_rise_v": 4.74902,
         "pgood_fall_v": 4.74445,
@@ -5577,6 +5694,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "derived": {
         "pgood_rise_v": 4.69904,
         "pgood_fall_v": 4.69428,
@@ -5696,6 +5814,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "derived": {
         "pgood_rise_v": 4.55727,
         "pgood_fall_v": 4.55485,
@@ -5815,6 +5934,7 @@
           "missing": []
         }
       },
+      "unrefined_peaks": [],
       "derived": {
         "pgood_rise_v": 4.6551,
         "pgood_fall_v": 4.65138,
@@ -5849,6 +5969,8 @@
       "thick_oxide_max_v": 5.2984401783,
       "forward_junction_max_v": 0.38193168193,
       "s2_pass_sentinels": 0,
+      "s2_pass_from_archived_bounds": 0,
+      "s2_unknown_sentinels": 0,
       "s8_release_pass_sentinels": 5
     },
     "dickson2": {
@@ -5865,6 +5987,8 @@
       "thick_oxide_max_v": 6.5164772359,
       "forward_junction_max_v": 0.45251315928,
       "s2_pass_sentinels": 0,
+      "s2_pass_from_archived_bounds": 0,
+      "s2_unknown_sentinels": 0,
       "s8_release_pass_sentinels": 5
     },
     "cross_coupled": {
@@ -5881,6 +6005,8 @@
       "thick_oxide_max_v": 5.5743802503,
       "forward_junction_max_v": 0.9756816234,
       "s2_pass_sentinels": 5,
+      "s2_pass_from_archived_bounds": 5,
+      "s2_unknown_sentinels": 0,
       "s8_release_pass_sentinels": 5
     },
     "open_shunt_vout_max_v": {

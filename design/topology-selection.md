@@ -78,7 +78,7 @@ before this run.
 ### Loaded output, proposed S2 / S3 / S5 (10 mA, 9.999 µs flat top, 1 ns edges)
 
 The zero-load column covers 2–10 µs. Loaded hold covers the flat top from
-10.001 to 20.000 µs. Settled voltage, ripple and the efficiency estimates use 18–20 µs. The grader estimates output power from 10 mA times the midpoint of the voltage extrema and divides by mean input power.
+10.001 to 20.000 µs. All five selected S2 passes include the two 1 ns edges by inference. Each last 4.5 V rising crossing precedes load application, a post-release measurement is above 4.5 V, and the whole-run maximum is below 5.5 V. New decks measure the extrema directly from 10.000 to 20.001 µs. A replay with insufficient edge coverage records an unknown grade. Settled voltage, ripple and the efficiency estimates use 18–20 µs. The grader estimates output power from 10 mA times the midpoint of the voltage extrema and divides by mean input power.
 The archived release column covers 20.001–21 µs, starting at the end of the falling edge. The S8 regrade uses the whole-run maximum to bound that edge and the measured post-release maximum through 24 µs. New decks start the release probe at 20.000 µs. Entry
 time starts at the EN half-supply crossing. Clock frequency uses 20 rising
 edges at 10 mA. The final column gives mean input current at zero load.
@@ -308,7 +308,7 @@ variant. Assessment, not simulated in this record:
    such excursion and remain the reference for that work.
 2. **S6 is scored at five sentinels, not 135 corners**, with the 0.2 ns
    step only; the proposed row requires the halved-step check within 50 mV
-   of any limit (3.3 V MOS peak 3.197 V, 6 V MOS 5.574 V). The driver-LDO
+   of any limit. The shunt-enabled one-stage Dickson has unresolved oscillator PMOS forward drain/body peaks of 0.252791 V at `high_cold` and 0.298648 V at `high_hot` against 0.30 V. Its open-shunt `high_cold` control peaks at 0.248495 V and passes the screen. In the selected circuit the 3.3 V MOS peak is 3.197 V and the 6 V MOS peak is 5.574 V. The driver-LDO
    amplifier on VDD is the instance to watch. Full-grid signoff is #57.
 3. **S8 release margin** at `release` is 137 mV at five sentinels; the
    135-corner 1 ns-release experiment in #53 reported 5.461189 V on a
@@ -374,6 +374,8 @@ dickson1.thick_oxide_max_v = 5.29844
 dickson1.forward_junction_max_v = 0.38193
 dickson1.s2_pass_sentinels = 0
 dickson1.s8_release_pass_sentinels = 5
+dickson1.s2_pass_from_archived_bounds = 0
+dickson1.s2_unknown_sentinels = 0
 dickson1.release_peak_upper_v = 3.79464
 dickson2.loaded_min_v = 1.53122
 dickson2.loaded_max_v = 3.32848
@@ -387,6 +389,8 @@ dickson2.thick_oxide_max_v = 6.51648
 dickson2.forward_junction_max_v = 0.45251
 dickson2.s2_pass_sentinels = 0
 dickson2.s8_release_pass_sentinels = 5
+dickson2.s2_pass_from_archived_bounds = 0
+dickson2.s2_unknown_sentinels = 0
 dickson2.release_peak_upper_v = 4.85613
 cross_coupled.loaded_min_v = 4.61908
 cross_coupled.loaded_max_v = 5.01867
@@ -400,5 +404,7 @@ cross_coupled.thick_oxide_max_v = 5.57438
 cross_coupled.forward_junction_max_v = 0.97568
 cross_coupled.s2_pass_sentinels = 5
 cross_coupled.s8_release_pass_sentinels = 5
+cross_coupled.s2_pass_from_archived_bounds = 5
+cross_coupled.s2_unknown_sentinels = 0
 cross_coupled.release_peak_upper_v = 5.36289
 ```
