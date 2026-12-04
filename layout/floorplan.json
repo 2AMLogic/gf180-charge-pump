@@ -1,41 +1,4 @@
 {
-  "CHARGE_PUMP": {
-    "rows": [
-      ["XCA"],
-      ["XCB", "XCO"],
-      ["XCORE"]
-    ],
-    "rotate": ["XCORE"],
-    "span": {"XCO": 2}
-  },
-  "XCORE": {
-    "rows": [
-      ["XOSC"],
-      ["XP1", "XP2"],
-      ["XN1", "XN2", "XPG"],
-      ["XDRV", "XREF"],
-      ["XSH"]
-    ],
-    "rotate": ["XOSC", "XP1", "XP2", "XPG", "XDRV"],
-    "span": {"XPG": 3, "XREF": 4}
-  },
-  "XCORE_XDRV": {
-    "rows": [
-      ["XTOP", "XBOT"],
-      ["XCROSS", "XERR"],
-      ["XPASS", "XDEC"]
-    ],
-    "rotate": ["XTOP", "XBOT", "XCROSS", "XERR", "XDEC"],
-    "span": {"XERR": 2, "XDEC": 3}
-  },
-  "XCORE_XDRV_XERR": {
-    "rows": [
-      ["XTAIL"],
-      ["XN1", "XN2", "XP1", "XP2"]
-    ],
-    "rotate": ["XN1", "XN2", "XP1", "XP2"],
-    "span": {"XP1": 2, "XP2": 2}
-  },
   "XCORE_XOSC": {
     "rows": [
       ["XTIME0", "XTIME1", "XTIME2", "XNAND2", "XPAND1", "XPAND2", "XNAND1", "XRING1", "XRING2"],
@@ -45,29 +8,49 @@
     "rotate": ["XTIME0", "XTIME1", "XTIME2", "XNAND2", "XPAND1", "XPAND2", "XNAND1", "XRING1", "XRING2"],
     "span": {"XTRUEOUT": 2, "XCOMPOUT": 2}
   },
+  "XCORE_XSH_XERR": {
+    "rows": [
+      ["XTAIL"],
+      ["XP1", "XP2"],
+      ["XN1", "XN2"]
+    ],
+    "rotate": ["XTAIL", "XP1", "XP2", "XN1", "XN2"],
+    "span": {}
+  },
+  "XCORE_XSH": {
+    "rows": [
+      ["XHI"],
+      ["XLO", "XCLAMP"],
+      ["XCOMP", "XERR"]
+    ],
+    "rotate": ["XHI", "XLO", "XCLAMP"],
+    "span": {"XCLAMP": 2, "XERR": 3}
+  },
   "XCORE_XPG": {
     "rows": [
-      ["XLO", "XTAIL", "XP1", "XP2"],
-      ["XHI", "XINV", "XN1", "XN2"]
+      ["XLO", "XTAIL", "XN1", "XN2"],
+      ["XHI", "XINV", "XP1", "XP2"]
     ],
-    "rotate": ["XINV", "XN1", "XN2"],
-    "span": {"XINV": 2, "XN1": 2, "XN2": 2}
+    "rotate": ["XINV", "XP1", "XP2"],
+    "span": {"XINV": 2, "XP1": 2, "XP2": 2}
   },
-  "XCORE_XREF": {
+  "XCORE_XDRV_XERR": {
     "rows": [
-      ["XP1", "XP2", "XP3"],
-      ["XCOMP"],
-      ["XLARGE0", "XLARGE1", "XLARGE2"],
-      ["XLARGE3", "XSMALL", "XLARGE4"],
-      ["XLARGE5", "XLARGE6", "XLARGE7"],
-      ["XDEC"],
-      ["XCTL"],
-      ["XPD"],
-      ["XND", "XR2", "XR1"],
-      ["XOUT", "XSTART"]
+      ["XTAIL"],
+      ["XN1", "XN2", "XP1", "XP2"]
     ],
-    "rotate": ["XCOMP", "XLARGE0", "XLARGE1", "XLARGE2", "XLARGE3", "XSMALL", "XLARGE4", "XLARGE5", "XLARGE6", "XLARGE7", "XPD", "XND", "XR2", "XR1", "XSTART"],
-    "span": {"XR2": 2, "XR1": 2, "XSTART": 9}
+    "rotate": ["XTAIL", "XN1", "XN2", "XP1", "XP2"],
+    "span": {"XP1": 2, "XP2": 2}
+  },
+  "XCORE_XDRV": {
+    "rows": [
+      ["XTOP"],
+      ["XBOT"],
+      ["XCROSS", "XERR"],
+      ["XPASS", "XDEC"]
+    ],
+    "rotate": ["XCROSS"],
+    "span": {"XERR": 3, "XDEC": 4}
   },
   "XCORE_XREF_XCTL": {
     "rows": [
@@ -78,20 +61,51 @@
     "rotate": ["XP1", "XP2", "XN1", "XN2"],
     "span": {}
   },
-  "XCORE_XSH": {
+  "XCORE_XREF": {
     "rows": [
-      ["XHI"],
-      ["XLO", "XCLAMP", "XERR", "XCOMP"]
+      ["XOUT", "XR1"],
+      ["XP1", "XP2", "XP3"],
+      ["XND", "XPD"],
+      ["XDEC"],
+      ["XLARGE0", "XLARGE1", "XLARGE2"],
+      ["XLARGE3", "XSMALL", "XLARGE4"],
+      ["XLARGE5", "XLARGE6", "XLARGE7"],
+      ["XR2"],
+      ["XCTL"],
+      ["XCOMP", "XSTART"]
     ],
-    "rotate": ["XHI", "XLO", "XERR", "XCOMP"],
-    "span": {"XCLAMP": 2, "XERR": 2, "XCOMP": 2}
+    "rotate": ["XOUT", "XP1", "XP2", "XP3", "XR2", "XCOMP", "XSTART"],
+    "span": {"XSTART": 8}
   },
-  "XCORE_XSH_XERR": {
+  "XCORE": {
     "rows": [
-      ["XTAIL"],
-      ["XN1", "XN2", "XP1", "XP2"]
+      ["XOSC"],
+      ["XSH", "XPG"],
+      ["XDRV"],
+      ["XP1", "XP2"],
+      ["XN1", "XN2", "XREF"]
     ],
-    "rotate": ["XN1", "XN2", "XP1", "XP2"],
-    "span": {"XP1": 2, "XP2": 2}
+    "rotate": ["XOSC", "XPG", "XDRV", "XN1", "XN2"],
+    "span": {"XPG": 2, "XREF": 5}
+  },
+  "CHARGE_PUMP": {
+    "core_origin": [36, 410],
+    "slots": [
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOOOOOOOOOOOOOOOOO",
+      "OOOOOOOOOOOOOOOOOOOO",
+      "OOOO.....OO....OOOOO",
+      "OOO.......O..OOOOOOO",
+      "OOO.......O........O",
+      "OOO.................",
+      "OOO.................",
+      "OOOOOOOO............"
+    ]
   }
 }

@@ -185,7 +185,6 @@ class Record(unittest.TestCase):
     def test_record_outline_hierarchy_and_layer_map_describe_the_design(self):
         data = record()
         self.assertEqual(set(data["outline_um"]), {"left", "bottom", "width", "height"})
-        self.assertEqual((data["outline_um"]["left"], data["outline_um"]["bottom"]), (-8.0, 0.0))
         self.assertGreater(data["outline_um"]["width"], 0)
         self.assertGreater(data["outline_um"]["height"], 0)
         self.assertEqual({tile["cell"] for tile in data["tiles"]}, {"XCORE", "XCA", "XCB", "XCO"})
@@ -248,9 +247,9 @@ class Record(unittest.TestCase):
             margins.add((round(width - device.length, 4), round(height - device.width, 4)))
         self.assertEqual(len(margins), 1, margins)  # outline = r_length + fixed end caps along x, r_width + a fixed margin along y
 
-    def test_record_claims_routed_connectivity_and_no_area(self):
+    def test_record_claims_routed_connectivity_and_projected_area(self):
         claims = record()["claims"]
-        self.assertTrue(claims["area"].startswith("none:"), claims["area"])
+        self.assertTrue(claims["area"].startswith("functional_occupancy"), claims["area"])
         self.assertIn("#55", claims["area"])
         self.assertIn("#56", claims["area"])
         self.assertTrue(claims["connectivity"].startswith("whole-block signal and interface routing (#116, #117):"),
@@ -278,7 +277,7 @@ class Record(unittest.TestCase):
 
     def test_readme_and_record_agree_on_what_is_not_claimed(self):
         text = (LAYOUT / "README.md").read_text()
-        for needle in ("Top-cell inter-tile and interface-pad routing (#117)", "No area or density claim is made",
+        for needle in ("Top-cell inter-tile and interface-pad routing (#117)", "Functional open area",
                        "#55", "#56", "#116", "#117",
                        "nfet_10v0_asym", "generate_layout.py --check", "signoff/requirements.txt", "What the deck did not check",
                        "run_drc.py --check --rerun", "drc_deck_hash", "coverage.unmodeled_rules",
@@ -310,7 +309,7 @@ class Record(unittest.TestCase):
         self.assertEqual(set(cells), below)
         self.assertNotIn(generate_layout.TOP_CELL, cells)
         self.assertEqual(len(cells), 66 + 83)
-        self.assertEqual({row["pins_on"] for row in cells.values()}, {"top", "right"})
+        self.assertEqual({row["pins_on"] for row in cells.values()}, {"top", "right", "bottom", "left/right"})
         nets = {net for row in cells.values() for net in row["nets"]}
         for row in cells.values():
             self.assertEqual(sorted(set(row["nets"])), row["nets"], row["cell"])
@@ -451,6 +450,8 @@ class Regeneration(unittest.TestCase):
         layout.read(str(STREAM))
         m3 = layout.layer(*generate_layout.METAL3)
         for name, plan in json.loads((LAYOUT / "floorplan.json").read_text()).items():
+            if name == generate_layout.TOP_CELL:
+                continue  # The interlocking banks have a layer-specific keepout test below.
             cell = layout.cell(name)
             trunks = db.Region(cell.shapes(m3))
             occupied = db.Region()
@@ -470,6 +471,98 @@ class Regeneration(unittest.TestCase):
         centers = [inst.bbox().center() for inst in array]
         center = small.bbox().center()
         self.assertEqual((sum(p.x for p in centers), sum(p.y for p in centers)), (8 * center.x, 8 * center.y))
+
+    @simgate.requires_layout()
+    def test_functional_open_fraction_from_stream(self):
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        top = layout.top_cell()
+        bounds = generate_layout.box_um(top.bbox())
+        self.assertEqual(record()["outline_um"], dict(zip(("left", "bottom", "width", "height"), bounds, strict=True)))
+        blank = db.Region(top.bbox())
+        for index in layout.layer_indexes():
+            blank -= db.Region(top.begin_shapes_rec(index))
+        outline = db.Region(top.bbox()).area()
+        self.assertLess(5 * blank.area(), outline)
+        conducting_layers = (21, 22, 30, 33, 34, 35, 36, 38, 40, 41, 42, 46, 81)
+        uncovered = db.Region(top.bbox())
+        for number in conducting_layers:  # Nwell, COMP, poly, contacts, vias and metal
+            uncovered -= db.Region(top.begin_shapes_rec(layout.layer(number, 0)))
+        self.assertLess(5 * uncovered.area(), outline)
+        measured = record()["functional_occupancy"]
+        self.assertAlmostEqual(measured["open_um2"], blank.area() * layout.dbu**2, places=6)
+        self.assertAlmostEqual(measured["open_fraction"], blank.area() / outline, places=9)
+
+    @simgate.requires_layout()
+    def test_bank_placement_preserves_analog_keepouts_and_isolated_plates(self):
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        top = layout.top_cell()
+        tiles = {i.cell.name: i for i in top.each_inst()}
+        core = tiles["XCORE"]
+        sensitive = db.Region()
+        # Only these output stages and power switches may have reservoir plates above their circuitry.
+        power = {"XCORE_XP1", "XCORE_XP2", "XCORE_XN1", "XCORE_XN2", "XCORE_XDRV_XPASS", "XCORE_XSH_XCLAMP"}
+        def collect(cell, trans):
+            if cell.name in power or cell.name.startswith(("XCORE_XOSC_XTRUE", "XCORE_XOSC_XCOMP")):
+                return
+            if cell.name in {"XCORE_XREF_XCTL", "XCORE_XDRV_XERR", "XCORE_XSH_XERR"}:
+                sensitive.insert(trans * cell.bbox())
+                return
+            children = list(cell.each_inst())
+            if cell.name in {"XCORE_XREF", "XCORE_XPG"}:
+                groups = [("XP1", "XP2", "XP3"), ("XN1", "XN2"), ("XSMALL", *(f"XLARGE{i}" for i in range(8)))]
+                for group in groups:
+                    envelope = db.Box()
+                    for child in children:
+                        if child.cell.name.removeprefix(cell.name + "_") in group:
+                            envelope += child.bbox()
+                    if not envelope.empty():
+                        sensitive.insert(trans * envelope)
+            for child in children:
+                if child.cell.name.startswith("X"):
+                    collect(child.cell, trans * child.trans)
+                else:
+                    sensitive.insert(trans * cell.bbox())
+        collect(core.cell, core.trans)
+        m4, m5 = (layout.layer(*spec) for spec in (generate_layout.METAL4, generate_layout.METAL5))
+        upper_core = (db.Region(core.cell.begin_shapes_rec(m4)) + db.Region(core.cell.begin_shapes_rec(m5))).transformed(core.trans)
+        details = {row["cell"]: row["pins"] for row in record()["routing"]["cells"]}
+        def endpoints(tile):
+            return {net: tile.trans * db.Point(round(x * 1000), round(y * 1000))
+                    for _, net, _, x, y in details[tile.cell.name]}
+
+        core_ports = endpoints(core)
+        tracks = db.Region(top.shapes(layout.layer(*generate_layout.METAL2))).merged()
+        lengths = []
+        for bank_name in ("XCA", "XCB"):
+            for net, bank_pin in endpoints(tiles[bank_name]).items():
+                core_pin = core_ports[net]
+                self.assertEqual(core_pin.x, bank_pin.x, net)
+                distance = core_pin.y - bank_pin.y
+                self.assertTrue(0 < distance < 125000, net)
+                corridor = db.Box(bank_pin.x - 200, bank_pin.y, core_pin.x + 200, core_pin.y)
+                self.assertTrue((db.Region(corridor) - tracks).is_empty(), net)
+                lengths.append(distance)
+        self.assertEqual(len(set(lengths)), 1)
+        for name, count in (("XCA", 56), ("XCB", 56), ("XCO", 109)):
+            bank = tiles[name]
+            plates = db.Region(bank.cell.begin_shapes_rec(layout.layer(75, 0))).merged().transformed(bank.trans)
+            self.assertEqual(plates.count(), count)
+            for plate in plates.each():
+                self.assertTrue(plate.is_box())
+                self.assertEqual((plate.bbox().width(), plate.bbox().height()), (40000, 40000))
+            self.assertTrue((plates.sized(1200) & sensitive).is_empty(), name)
+            if name != "XCO":
+                self.assertTrue((plates & db.Region(core.bbox())).is_empty(), name)
+            bank_m4 = db.Region(bank.cell.begin_shapes_rec(m4)).merged()
+            self.assertEqual(bank_m4.interacting(plates.transformed(bank.trans.inverted())).count(), count)
+            bank_metals = (bank_m4 + db.Region(bank.cell.begin_shapes_rec(m5))).transformed(bank.trans)
+            self.assertTrue((bank_metals.sized(1200) & upper_core).is_empty(), name)
 
     @simgate.requires_layout()
     def test_mos_rings_have_spaced_contacts_and_reach_the_design_body_pin(self):
@@ -601,6 +694,10 @@ class Regeneration(unittest.TestCase):
                 half = generate_layout.to_dbu(generate_layout.PIN) // 2
                 if row["pins_on"] == "top":
                     self.assertEqual(point.y + half, box.top, (row["cell"], name))
+                elif row["pins_on"] == "bottom":
+                    self.assertEqual(point.y - half, box.bottom, (row["cell"], name))
+                elif row["pins_on"] == "left/right" and net in generate_layout.FLY_NETS:
+                    self.assertEqual(point.x - half, box.left, (row["cell"], name))
                 else:
                     self.assertEqual(point.x + half, box.right, (row["cell"], name))
         top = layout.cell(generate_layout.TOP_CELL)

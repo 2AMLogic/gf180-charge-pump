@@ -54,10 +54,9 @@ Every cell below the top is wired inside itself, bottom-up:
   bulk tie, resistor ends and body contact and the BJT's collector, base and
   emitter; a generator-drawn landing where the PCell leaves none. The MOS
   gate is bare poly, so it gets a poly pad over the gate's end, a contact
-  and a Metal1 lead out of the unit. The MIM plates are Metal4 and Metal5,
-  so each plate gets a lead out of the capacitor's outline and a via stack
-  down to a Metal1 pad; a via from the top plate straight down would land on
-  the bottom plate. The BJT PCell's own pin labels (`I1_default_B/C/E` on
+  and a Metal1 lead out of the unit. The MIM bottom plate has distributed Via4 contacts
+  to Metal5. Both terminals use Metal5 within the bank and descend to Metal1
+  through separate four-cut stacks at the bank boundary. The BJT PCell's own pin labels (`I1_default_B/C/E` on
   Metal1/LABEL) are removed: KLayout joins differently-named labels on one
   net (`VSS|I1_default_C`), which would defeat naming the net.
 - **A subcircuit cell** shelf-packs its child cells and draws each net of
@@ -65,10 +64,9 @@ Every cell below the top is wired inside itself, bottom-up:
   Metal2 stub rises from each child's pin (a Via1 on the pin's Metal1 pad) to
   a Metal3 trunk of that net in the channel above the row, and one Metal2
   spine per net in the cell's left margin joins the trunks across the rows.
-  Wires of different nets cross only as Metal2 over Metal3, and no wire of a
-  cell enters a child. Each port is a labelled 0.5 um Metal1 pin pad on the
-  cell's top edge. Cells selected for a 90-degree turn put their pins on the
-  right edge so the turn presents them to the routing channel above the row.
+  Each port has a labelled 0.5 µm Metal1 pad. Most children expose top-edge
+  pins after placement. The output bank exposes its two pins on the bottom,
+  and the core exposes its four flying-net pins on the edge facing the flying banks.
 - **Pin labels** are the design's flattened net the pin connects to, with
   `.` written as `_` (`xcore_xref_xctl_m`), the spelling klt writes LVS net
   names in. Every pad on a net therefore carries one name at every level, so
@@ -86,16 +84,16 @@ klayout-tools #8241.
 
 - **Top-cell inter-tile and interface-pad routing (#117).** `CHARGE_PUMP`
   reuses `Builder.route` (with `label_pins=False`, so no duplicate Metal1/LABEL
-  pin is added at the top) to route all nine top-level nets (`cfa`, `cfa_clk`,
+  pin is added at the top) to route the interface and reservoir nets, with direct facing-edge tracks for the four flying nets, covering all nine top-level nets (`cfa`, `cfa_clk`,
   `cfb`, `cfb_clk`, `en`, `pgood`, `vdd`, `vout`, `vss`) between `XCORE`,
   `XCA`, `XCB` and `XCO`. `Builder.route_pads` then connects each of the five
   interface spines (`vdd`, `vss`, `en`, `vout`, `pgood`) through Metal2 → Via2
   → Metal3 → Via3 → Metal4 → Via4 directly onto its labelled 20 x 20 um Metal5
   pad (`Metal5/LABEL`, 81/10), keeping each pad identifiable as one external
   pin. Each MOS guard ring connects to its design rail through this hierarchy.
-- **No area or density claim is made.** The outline in `record.json`
-  (`1040.30 x 874.07 um`, left `-8.0 um` for the top-cell spine margin) measures
-  the bounding box of this placement and routing.
+- **Functional open area is 18.64%.** The GDS bounding box is 849.50 × 683.63 µm.
+  The union of its polygons and the open area are measured across all layers. Layer-specific
+  foundry density and extracted performance are separate checks.
 - **LVS has run and matches**: the whole-stream compare (`layout/lvs/report.json`)
   reports `status: match` (564 of 564 devices, 39 of 39 nets, 5 of 5 interface
   pins paired by name, `body_verification: verified`, 0 errors), and all 66
@@ -110,7 +108,8 @@ klayout-tools #8241.
 
 ## Layout efficiency goal
 
-Reduce the routed `CHARGE_PUMP` bounding-box area from the published
+Bring functional open area below 20% from the 46.76% core-floorplan baseline,
+using device placement and routing alone. Reduce the routed `CHARGE_PUMP` bounding-box area from the published
 1.179555 mm² baseline, preserving the circuit, device dimensions and counts,
 five interface pins, and process rules. Compare candidate GDS files at the
 same scale and record their dimensions, physical verification results, and
@@ -121,7 +120,7 @@ check the upstream tracker for an existing issue. For each new gap, file a minim
 reproducer with the tool version, observed result, and behavior needed to
 complete the layout work. [klayout-tools issues](https://github.com/2AMLogic/klayout-tools/issues)
 
-### Capacitor-bank floorplan
+### Previous capacitor-bank floorplan
 
 The published layout at `d477d1e` placed both 56-unit flying banks eight capacitors
 across. Their row occupied only 756.90 µm of the 1260.37 µm block width. Above
@@ -144,7 +143,48 @@ ripple awaits parasitic extraction and transient simulation (#59).
 
 ![Published and compact GDS at the same physical scale](floorplan-comparison.png)
 
-### Control core and pump switches
+### Functional open area
+
+| Whole routed block | Previous core floorplan | Interlocking banks |
+| --- | ---: | ---: |
+| Width × height (µm) | 1040.30 × 874.07 | 849.50 × 683.63 |
+| Bounding-box area (mm²) | 0.909295 | 0.580744 |
+| Area with no drawn polygons on any layer (mm²) | 0.425162 | 0.108243 |
+| Open fraction | 46.76% | **18.64%** |
+
+The comparison uses the same GDS measurement on both revisions. Recursively
+merge the polygons on every layer, count overlaps once and divide the uncovered
+area by the top-cell bounding-box area. The generator records this measurement
+in `functional_occupancy`. The layout uses no foundry density fill. Counting
+only Nwell, active diffusion, poly, contacts, vias and the five routing metals
+gives **19.03%** open. Both measurements have a regression on the generated GDS.
+
+![Actual GDS polygon coverage before and after functional compaction, at the same scale](functional-layout-comparison.png)
+
+The two 56-unit flying banks each occupy an eight-by-seven rectangle clear of the
+control core. The 109-unit output bank follows the free sites around the core
+and above selected power and clock-driver stages. Blank sites preserve clearance
+to the reference centroid, mirrors, error amplifiers, PGOOD pairs, timing
+devices and existing upper metal. The 700 µm startup resistor remains straight.
+The GDS regression checks these keepouts, individual bottom-plate isolation
+and the under-20% target. The native GF180D KLayout runset also returned zero
+violations for the `mim,metaltop` decks on this stream. [GF180 MIM option B design rules](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_10_4_2.html)
+
+Upstream support for irregular two-terminal MIM banks is tracked in [klayout-tools #8882](https://github.com/2AMLogic/klayout-tools/issues/8882).
+
+The top plate connects to its neighbors through short Metal5 bridges. The
+other net follows the spaces between plates and reaches each separate Metal4
+bottom plate through distributed Via4 contacts. The shared lower-metal
+routing channel runs beneath the banks. Four straight Metal2 tracks connect
+the flying-bank terminals to the facing core edge. Each is 101.14 µm between
+pin centers, with a 4 µm-wide main run. The corresponding top-level paths
+were 612.07 µm for bank A and 351.37 µm for bank B in the previous floorplan.
+These lengths cover the interconnect between cells. The five interface pads retain their
+20 × 20 µm size and 40 µm pitch. Their new positions are listed in
+`record.json`. Coupling, plate access resistance and loaded output ripple
+await extracted simulation. [Extraction tracking](https://github.com/2AMLogic/gf180-charge-pump/issues/59)
+
+### Previous control-core floorplan
 
 The capacitor-only pass left each row as tall as its tallest block. The new
 core stacks shorter blocks beside the clock regulator and reference. The
