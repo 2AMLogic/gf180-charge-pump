@@ -145,21 +145,21 @@ forward-junction column is the peak forward drain-body or source-body bias.
   at every sentinel (3.3 V MOS ≤ 3.197 V on `xdrv.xerr.xn2.xt` at
   `high_hot`; 6 V MOS ≤ 5.574 V gate-body and drain-body on `xn1`/`xn2` at
   `release`). The largest MIM plate differential is the reservoir, equal to
-  VOUT (≤ 5.363 V); the PNP emitter-base peaks at 0.828 V forward and 0.785 V
-  reverse.
+  VOUT (≤ 5.363 V). The PNP forward emitter-base peak is 0.828 V. Across
+  the five runs the signed maxima of Vbase − Vemitter range from −0.78485 V
+  to −0.49152 V. The peak reverse bias, max(0, Vbase − Vemitter), is 0 V.
 - Forward body junctions above the 0.30 V bound, per instance over the five
   sentinels: `xn1` drain-body 0.721–0.805 V, `xn2` drain-body 0.752–0.976 V,
   `xp1` drain-body 0.716–0.956 V, `xp2` drain-body 0.669–0.917 V (all five
   sentinels), and the ring-oscillator PMOS `xosc.xring2.xp` drain-body
-  0.387–0.456 V at four sentinels (not at −40 °C). The last is an artifact of
-  the ideal VIN step at t = 0: the supply is applied as an instantaneous
-  edge and the well rises before the ring node charges. A real supply ramps
-  over tens of microseconds; the baseline's 1 µs supply-ramp control exists
-  for that case and was not repeated here.
+  0.38665–0.45627 V at nominal, low line, release and high line/hot. At
+  those four sentinels the drain exceeds the well voltage by more than the
+  0.30 V limit. VIN is constant and the transient starts from the DC
+  operating point. The cause of the ring PMOS violations remains open.
 - The Dickson pump diodes show **no** forward body-junction excursion at any
   sentinel: their gates sit on fixed upstream nodes, so the channel conducts
   before a flying node can be pulled below ground. Their only forward
-  exceedance is the ring-oscillator artifact above.
+  exceedance is in the ring-oscillator PMOS.
 
 ### Soft-start control (nominal, clock rail ramped over 1 µs)
 
@@ -177,10 +177,14 @@ drives the rail from a bench source, so its efficiency is not reported.
 Release peaks (10 mA → 0 in 1 ns, first microsecond) for the selected
 design: 5.090 V at `nominal`, 5.352 V at `low_line`, **5.363 V at
 `release`**, 4.918 V at `high_cold`, 5.155 V at `high_hot`; the enabled-idle
-window after the release stays ≤ 5.089 V. The committed baseline at the
-`release` sentinel peaked at 5.50468 V with the 32-square divider; the
-31.5-square trim removes 142 mV at that corner and 40 mV at `low_line`
-(committed cold-start records, discharged start).
+window after the release stays ≤ 5.089 V. At `release`, the discharged
+baseline peaked at 5.50468221 V and the selected circuit at 5.36289 V, a
+142 mV difference. At `low_line` the peaks were 5.39181 V and 5.35201 V,
+a 40 mV difference. The divider changed from 32 to 31.5 squares, the shunt
+amplifier supply changed from VIN to the regulated clock rail, and the
+pre-release 10 mA flat top changed from 0.999 to 9.999 µs. Isolating the
+divider contribution would require a comparison on the same circuit and
+stimulus with only the divider varied. [Discharged baseline](../sim/active-regulation/records/cold-start.json) · [Selected circuit](../sim/topology-compare/records/comparison-regraded.json)
 The whole-run maxima equal the archived release peaks for all five selected pilots at the recorded precision. Across the five shunt-enabled Dickson pilots, the corresponding whole-run bounds are 3.79464 V (one stage) and 4.85613 V (two stages).
 
 ### Startup, proposed S4
@@ -255,7 +259,7 @@ unchanged.
 
 | Change | Baseline (committed records) | Selected (this record) |
 |---|---|---|
-| Shunt feedback divider 32 → 31.5 squares (S8) | 1 ns release peaks at 5.50468 V at `release` | 5.363 V at `release`, ≤ 5.363 V at all sentinels |
+| Shunt configuration at the `release` sentinel (S8) | 32-square divider, VIN-powered amplifier, 0.999 µs flat top. Peak 5.50468 V | 31.5-square divider, regulated-rail amplifier, 9.999 µs flat top. Peak 5.36289 V |
 | Shunt error amplifier powered from the regulated clock rail instead of VDD (S6) | `xsh.xerr.xp2.xt` drain-source 3.63013 V, `xsh.xerr.xn1.xt` drain-body 3.64875 V at 3.63 V input (45 of 135 cases) | shunt amplifier no longer a maximum; 3.3 V MOS peaks at 3.045 V `high_cold`, 3.197 V `high_hot` |
 | PGOOD comparator added (bandgap-referenced divider 284:100, powered from the clock rail) | not implemented | trip 4.555–4.749 V over the sentinels |
 
@@ -327,7 +331,7 @@ variant. Assessment, not simulated in this record:
    Qualification across PVT and mismatch remains open. [Proposed host allocation](../spec/0003-pgood.md)
 6. **Not modelled**: extracted routing, well and plate parasitics, junction
    current (the committed baseline measured tens of mA of transient well
-   current), electromigration and the t = 0 supply step.
+   current), electromigration and the response to a VIN ramp.
 
 ## What must be redone if a ratified row moves
 
@@ -335,7 +339,7 @@ variant. Assessment, not simulated in this record:
 |---|---|
 | S1 input range | the whole comparison (`compare.py` sentinels re-rendered at the new extremes), the clock-rail LDO and shunt operating points, then the #57 grid |
 | S2 band or S8 ceiling | re-trim the shunt divider (31.5 squares) for the ceiling, re-check the loaded floor margin at `low_line` (119 mV) and the PGOOD divider (284:100); the topology conclusion holds while the floor stays above 3.33 V, the 2-stage Dickson's highest loaded output at the sentinels |
-| S3 current or duration | capacitor sizing and clock frequency (`clock-cap-screen`); the topology conclusion does not depend on it below about 20 mA, above which the S7 conflict returns |
+| S3 current or duration | Repeat capacitor and clock sizing and the loaded topology comparison over the agreed host load envelope. The sentinel comparisons used a fixed 10 mA sink. |
 | S4 enable time | verify the discharged reservoir at EN, time the final entry and observe the full in-band dwell before load for the selected design and any soft-start revision |
 | S6 bounds | a foundry-backed forward-junction limit closes gap 1 without a circuit change; a changed class bound re-opens the Dickson comparison at the new bound |
 | S7 area (from #86) | on-die versus external reservoir decision and the clock frequency that sets the capacitor count; `charge_pump_core` already exposes the flying plates |

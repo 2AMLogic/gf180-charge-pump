@@ -194,6 +194,27 @@ class ComparisonRecord(unittest.TestCase):
                 self.assertIsNone(grade["pgood_high_during_in_band_load"])
 
     @requires_sim()
+    def test_s5_includes_an_early_dip_only_when_it_is_in_the_grading_window(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        keys = {"hold_min", "hold_max", "ripple_pp", "settled_min", "settled_max"}
+        for timeline, dip, expected in ((compare.SHORT_TIMELINE, "2.4u 5 2.5u 4.8 2.6u 5", False),
+                                        (compare.FULL_TIMELINE, "10.4u 5 10.5u 4.8 10.6u 5", True)):
+            with self.subTest(dip=dip):
+                m = self.voltage_control(timeline, f"0 5 {dip} 24u 5", keys, set())
+                self.assertAlmostEqual(m["ripple_pp"], 0)
+                self.assertEqual((m["settled_min"], m["settled_max"]), (5, 5))
+                result = compare.derive({**row, "measurements": {**row["measurements"], **m}}, timeline)
+                self.assertAlmostEqual(result["s5_ripple_pp_v"], 0 if expected else 0.2, places=4)
+                self.assertIs(result["checks"]["s5_ripple"], expected)
+
+    def test_s5_withholds_grade_when_only_part_of_the_required_window_was_observed(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        timeline = {**compare.FULL_TIMELINE, "settle_window_s": (19e-6, 20e-6)}
+        result = compare.derive(row, timeline)
+        self.assertIsNone(result["s5_ripple_pp_v"])
+        self.assertIsNone(result["checks"]["s5_ripple"])
+
+    @requires_sim()
     def test_pgood_dropout_on_either_edge_of_an_in_band_pulse(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         timeline = compare.FULL_TIMELINE

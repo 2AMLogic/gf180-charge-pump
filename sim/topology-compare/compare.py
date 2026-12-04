@@ -68,6 +68,7 @@ PGOOD_RISE_V = (4.700, 4.740)
 PGOOD_FALL_V = (4.520, 4.560)
 PGOOD_MIN_SEPARATION_V = 0.140
 RIPPLE_MAX_V = 0.100
+RIPPLE_WINDOW_S = 2e-6
 DISCHARGED_MAX_V = 1e-3  # Residual magnitude at the end of the EN-low interval.
 STARTUP_MAX_S = 10e-6
 ZERO_LOAD_HOLD_MIN_S = 10e-6
@@ -430,6 +431,22 @@ def loaded_band(m, timeline):
     return True if (no_later_rise or no_later_fall) and upper_ok else None
 
 
+def s5_ripple_pp(m, timeline):
+    """Peak-to-peak VOUT over the final 2 µs of the flat top, or all of a shorter one."""
+    end = timeline["load_off_s"]
+    flat_start = timeline["load_on_s"] + LOAD_EDGE_S
+    start = max(flat_start, end - RIPPLE_WINDOW_S)
+    if m["end_time"] < end or flat_start >= end:
+        return None
+    if math.isclose(start, flat_start, rel_tol=0, abs_tol=1e-15):
+        # Use the precision of the logged extrema at the inclusive 100 mV limit.
+        return float(Decimal(str(m["hold_max"])) - Decimal(str(m["hold_min"])))
+    settle_lo, settle_hi = timeline["settle_window_s"]
+    if math.isclose(settle_lo, start, rel_tol=0, abs_tol=1e-15) and settle_hi == end:
+        return m["ripple_pp"]
+    return None
+
+
 def wake_hold(m, timeline, dwell_start):
     """Grade time to sustained entry into the inclusive band on a discharged start."""
     load = timeline["load_on_s"]
@@ -499,6 +516,8 @@ def derive(record, timeline):
         dwell_start = entry
     out["preload_in_band_us"] = (load_on - dwell_start) * 1e6 if dwell_start is not None else None
     out["flat_top_us"] = (timeline["load_off_s"] - (load_on + LOAD_EDGE_S)) * 1e6
+    ripple = s5_ripple_pp(m, timeline)
+    out["s5_ripple_pp_v"] = ripple
     # The soft-start control feeds the drivers from a bench source, so its
     # VIN current is not the design's input power.
     on_bench_rail = record["variant"] == "soft_start"
@@ -519,7 +538,7 @@ def derive(record, timeline):
     checks = {
         "s4_entry_and_hold": wake_hold(m, timeline, dwell_start),
         "s2_loaded_band": loaded_band(m, timeline),
-        "s5_ripple": bool(m["ripple_pp"] <= RIPPLE_MAX_V),
+        "s5_ripple": None if ripple is None else ripple <= RIPPLE_MAX_V,
         "pgood_low_until_4v5": (m["pgood_high"] < PGOOD_LOGIC_V if first_assertion is None
                                 else first_assertion >= BAND[0]),
         "pgood_high_during_in_band_flat_top": flat_top_pgood,
@@ -780,6 +799,8 @@ def collect(run_dir=None):
                    "and their separation are compared provisionally with spec/0003-pgood.md. "
                    "Transition counts and convergence at halved ramp rates are unmeasured. "
                    "A null flat-top indication means VOUT was outside the band during that window. "
+                   "S5 uses the last 2 us of the flat top or the entire flat top if shorter. "
+                   "s5_ripple_pp_v is null if the log lacks that window. ripple_pp covers the settled window. "
                    "S2 includes both load edges. Archived grades use the flat top, whole-run maximum and "
                    "crossings. A null grade means the pulse cannot be bounded. S6 fails on any exceedance. A pass "
                    "requires complete terminal coverage and no dynamic peak awaiting timestep refinement. "
