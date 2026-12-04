@@ -254,7 +254,7 @@ def build_pgood_deck(point, *, measure_poly=True, measure_wells=True):
 
 
 def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True,
-               measure_load_edges=True, measure_wake_hold=True, measure_discharge=True):
+               measure_load_edges=True, measure_wake_hold=True, measure_discharge=True, measure_pgood_edges=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
@@ -350,6 +350,8 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
             pulse_end = min(load_off + LOAD_EDGE_S, tstop)
             meas("pulse_min", f"MIN v(out) from={load_on:g} to={pulse_end:g}")
             meas("pulse_max", f"MAX v(out) from={load_on:g} to={pulse_end:g}")
+            if measure_pgood_edges:
+                meas("pulse_pgood_min", f"MIN v(pgood) from={load_on:g} to={pulse_end:g}")
         meas("hold_pgood_min", f"MIN v(pgood) from={load_on + LOAD_EDGE_S:g} to={load_off:g}")
         meas("settled_min", f"MIN v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("settled_max", f"MAX v(out) from={settle_lo:g} to={settle_hi:g}")
@@ -508,15 +510,20 @@ def derive(record, timeline):
     first_assertion = m["vout_at_pgood"]
     out["pgood_threshold_v"] = first_assertion
     flat_top_in_band = m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]
+    flat_top_pgood = m["hold_pgood_min"] >= PGOOD_LOGIC_V if flat_top_in_band else None
+    # The load is applied at a fixed time. A low during an in-band portion
+    # disproves readiness. Even a high through both edges lacks the interval
+    # from host qualification to the scheduled load edge.
+    edge_window_failed = ("pulse_pgood_min" in m and m["pulse_pgood_min"] < PGOOD_LOGIC_V
+                          and m["pulse_min"] >= BAND[0] and m["pulse_max"] <= BAND[1])
     checks = {
         "s4_entry_and_hold": wake_hold(m, timeline, dwell_start),
         "s2_loaded_band": loaded_band(m, timeline),
         "s5_ripple": bool(m["ripple_pp"] <= RIPPLE_MAX_V),
         "pgood_low_until_4v5": (m["pgood_high"] < PGOOD_LOGIC_V if first_assertion is None
                                 else first_assertion >= BAND[0]),
-        # The two hold extrema describe the same full-load window. If VOUT
-        # leaves the band, they cannot locate PGOOD in the in-band samples.
-        "pgood_high_during_in_band_load": m["hold_pgood_min"] >= PGOOD_LOGIC_V if flat_top_in_band else None,
+        "pgood_high_during_in_band_flat_top": flat_top_pgood,
+        "pgood_high_during_in_band_load": False if flat_top_pgood is False or edge_window_failed else None,
     }
     if "release_max" in m:
         measured_peak = max(m["release_max"], m["post_max"])
@@ -680,13 +687,14 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
     if hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
         # Replay the original measurement layout only when the submitted hash proves it.
         legacy = ARCHIVED_TIMELINE if timeline == FULL_TIMELINE else timeline
-        for timeline, poly, wells, edges, wake in (
-                (timeline, True, True, True, True), (timeline, True, True, True, False),
-                (timeline, True, True, False, False), (legacy, True, False, False, False),
-                (legacy, False, False, False, False)):
+        for timeline, poly, wells, edges, wake, discharge in (
+                (timeline, True, True, True, True, True), (timeline, True, True, True, True, False),
+                (timeline, True, True, True, False, False), (timeline, True, True, False, False, False),
+                (legacy, True, False, False, False, False), (legacy, False, False, False, False, False)):
             deck, pairs, required, optional = build_deck(candidate, point, variant, timeline, measure_poly=poly,
                                                          measure_wells=wells, measure_load_edges=edges,
-                                                         measure_wake_hold=wake, measure_discharge=False)
+                                                         measure_wake_hold=wake, measure_discharge=discharge,
+                                                         measure_pgood_edges=False)
             if hashlib.sha256(deck.encode()).hexdigest() == deck_sha256:
                 break
         else:
@@ -766,10 +774,12 @@ def collect(run_dir=None):
         "grading": "S4 requires a measured discharged reservoir before EN, sustained entry by the wake deadline and a full unloaded dwell. "
                    "Archived floor crossings can include touches. preload_in_band_us is a proven minimum "
                    "from a recorded crossing, and a null S4 grade means insufficient evidence. "
-                   "Checks PGOOD throughout in-band load. The first rising and falling trips "
+                   "The archived PGOOD minima cover the in-band flat top only. New decks also measure through both load edges. "
+                   "A low during in-band load fails readiness. Otherwise readiness from qualification through pulse end "
+                   "is unknown on this fixed-time bench. The first rising and falling trips "
                    "and their separation are compared provisionally with spec/0003-pgood.md. "
                    "Transition counts and convergence at halved ramp rates are unmeasured. "
-                   "A null load indication grade means VOUT left the band or never entered it. "
+                   "A null flat-top indication means VOUT was outside the band during that window. "
                    "S2 includes both load edges. Archived grades use the flat top, whole-run maximum and "
                    "crossings. A null grade means the pulse cannot be bounded. S6 fails on any exceedance. A pass "
                    "requires complete terminal coverage and no dynamic peak awaiting timestep refinement. "

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-  "grading": "S4 requires a measured discharged reservoir before EN, sustained entry by the wake deadline and a full unloaded dwell. Archived floor crossings can include touches. preload_in_band_us is a proven minimum from a recorded crossing, and a null S4 grade means insufficient evidence. Checks PGOOD throughout in-band load. The first rising and falling trips and their separation are compared provisionally with spec/0003-pgood.md. Transition counts and convergence at halved ramp rates are unmeasured. A null load indication grade means VOUT left the band or never entered it. S2 includes both load edges. Archived grades use the flat top, whole-run maximum and crossings. A null grade means the pulse cannot be bounded. S6 fails on any exceedance. A pass requires complete terminal coverage and no dynamic peak awaiting timestep refinement. Per-row release_window_s records the actual probe window. An omitted release edge is bounded by the whole-run maximum. A null S8 grade means the available extrema cannot locate the overshoot.",
+  "grading": "S4 requires a measured discharged reservoir before EN, sustained entry by the wake deadline and a full unloaded dwell. Archived floor crossings can include touches. preload_in_band_us is a proven minimum from a recorded crossing, and a null S4 grade means insufficient evidence. The archived PGOOD minima cover the in-band flat top only. New decks also measure through both load edges. A low during in-band load fails readiness. Otherwise readiness from qualification through pulse end is unknown on this fixed-time bench. The first rising and falling trips and their separation are compared provisionally with spec/0003-pgood.md. Transition counts and convergence at halved ramp rates are unmeasured. A null flat-top indication means VOUT was outside the band during that window. S2 includes both load edges. Archived grades use the flat top, whole-run maximum and crossings. A null grade means the pulse cannot be bounded. S6 fails on any exceedance. A pass requires complete terminal coverage and no dynamic peak awaiting timestep refinement. Per-row release_window_s records the actual probe window. An omitted release edge is bounded by the whole-run maximum. A null S8 grade means the available extrema cannot locate the overshoot.",
   "spec": {
     "source": "PR #6 spec/0001-target-spec.md, sections 2 and 6",
     "pgood_logic_v": 1.5,
@@ -127,7 +127,7 @@
   },
   "inputs": {
     "design_netlist_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
-    "compare_sha256": "23d5787d701ba7876b590216dcb763107ed6d3ac7ec295ee39390754f02ad18f",
+    "compare_sha256": "3d88ed116efffc53d3ad7aea6eb17d45e2d6adcf6aa524c56d6b7fa47aac6b99",
     "terminal_stress_sha256": "42ce47fba22f29e3c71a6a63149aad040ef35cda42cbf74b6746d9761ef5c358",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
@@ -382,6 +382,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -588,6 +589,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -794,6 +796,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -1000,6 +1003,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -1206,6 +1210,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -1412,6 +1417,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -1610,6 +1616,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -1858,6 +1865,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -2064,6 +2072,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -2270,6 +2279,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -2519,6 +2529,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -2767,6 +2778,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -3016,6 +3028,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -3265,6 +3278,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
@@ -3499,7 +3513,8 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
-          "pgood_high_during_in_band_load": true,
+          "pgood_high_during_in_band_flat_top": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -3733,6 +3748,7 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": false,
           "pgood_high_during_in_band_load": false,
           "s8_release": true
         },
@@ -3967,7 +3983,8 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
-          "pgood_high_during_in_band_load": true,
+          "pgood_high_during_in_band_flat_top": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -4202,7 +4219,8 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
-          "pgood_high_during_in_band_load": true,
+          "pgood_high_during_in_band_flat_top": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -4436,7 +4454,8 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
-          "pgood_high_during_in_band_load": true,
+          "pgood_high_during_in_band_flat_top": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false
@@ -4670,6 +4689,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": false
         },
@@ -4961,6 +4981,7 @@
           "s2_loaded_band": false,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
+          "pgood_high_during_in_band_flat_top": null,
           "pgood_high_during_in_band_load": null,
           "s8_release": false
         },
@@ -5346,7 +5367,8 @@
           "s2_loaded_band": true,
           "s5_ripple": true,
           "pgood_low_until_4v5": true,
-          "pgood_high_during_in_band_load": true,
+          "pgood_high_during_in_band_flat_top": true,
+          "pgood_high_during_in_band_load": null,
           "s8_release": true
         },
         "s6_pass": false

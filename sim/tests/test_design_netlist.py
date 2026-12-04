@@ -161,14 +161,14 @@ class SentinelSimulation(unittest.TestCase):
 
 
 class ComparisonRecord(unittest.TestCase):
-    def voltage_control(self, timeline, pwl, keys, crossings):
+    def voltage_control(self, timeline, pwl, keys, crossings, *, pgood="0 0 24u 0"):
         source, *_ = compare.build_deck("cross_coupled", compare.Point(*compare.SENTINELS["nominal"]),
                                         timeline=timeline)
         measures = [line for line in source.splitlines()
                     if line.startswith("meas tran ") and line.split()[2] in keys | crossings]
         on, off = timeline["en_edge_s"]
         deck = "\n".join(["* inclusive band control", f"vout out 0 pwl({pwl})",
-                          f"ven en 0 pwl(0 0 {on:g} 0 {off:g} 3.3)", ".control",
+                          f"ven en 0 pwl(0 0 {on:g} 0 {off:g} 3.3)", f"vpg pgood 0 pwl({pgood})", ".control",
                           "tran 0.2n 24u 0 0.2n", *measures, "quit", ".endc", ".end"])
         with tempfile.TemporaryDirectory() as tmp:
             m = compare.read_measurements(compare.run_spice(deck, Path(tmp), "ngspice"), keys, crossings)
@@ -184,10 +184,32 @@ class ComparisonRecord(unittest.TestCase):
         self.assertEqual(low["measurements"]["hold_min"], 4.61908)
         self.assertEqual(low["measurements"]["hold_pgood_min"], -0.00245195)
         self.assertIs(checks["pgood_high_during_in_band_load"], False)
-        for unit, expected in (("cross_coupled-nominal", True), ("dickson1-nominal", None)):
+        self.assertIs(checks["pgood_high_during_in_band_flat_top"], False)
+        for unit, expected in (("cross_coupled-nominal", True), ("cross_coupled-release", True),
+                               ("cross_coupled-high_cold", True), ("cross_coupled-high_hot", True),
+                               ("cross_coupled-nominal-soft_start", True), ("dickson1-nominal", None)):
             with self.subTest(unit=unit):
                 grade = compare.derive(rows[unit], compare.FULL_TIMELINE)["checks"]
-                self.assertIs(grade["pgood_high_during_in_band_load"], expected)
+                self.assertIs(grade["pgood_high_during_in_band_flat_top"], expected)
+                self.assertIsNone(grade["pgood_high_during_in_band_load"])
+
+    @requires_sim()
+    def test_pgood_dropout_on_either_edge_of_an_in_band_pulse(self):
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        timeline = compare.FULL_TIMELINE
+        keys = {"pulse_min", "pulse_max", "hold_min", "hold_max", "pulse_pgood_min", "hold_pgood_min"}
+        # PGOOD qualifies well before either edge. Each dip fits inside one 1 ns edge.
+        for tail, pulse_min, expected in (("10u 3.3 10.0005u 0 10.001u 3.3", 0, False),
+                                          ("20u 3.3 20.0005u 0 20.001u 3.3", 0, False),
+                                          ("24u 3.3", 3.3, None)):
+            with self.subTest(tail=tail):
+                m = self.voltage_control(timeline, "0 5 24u 5", keys, set(),
+                                         pgood="0 0 0.2u 0 0.3u 3.3 " + tail)
+                self.assertEqual((m["hold_pgood_min"], m["pulse_pgood_min"]), (3.3, pulse_min))
+                checks = compare.derive(dict(row, measurements={**row["measurements"], **m}), timeline)["checks"]
+                self.assertIs(checks["s2_loaded_band"], True)
+                self.assertIs(checks["pgood_high_during_in_band_flat_top"], True)
+                self.assertIs(checks["pgood_high_during_in_band_load"], expected)
 
     @requires_sim()
     def test_s2_measures_touches_dips_and_overshoots_on_either_edge(self):

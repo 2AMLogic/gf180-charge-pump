@@ -125,7 +125,7 @@ These targets apply to the 5 V reference pump. [Proposed Run 3 high-voltage requ
 | Parameter | Target | Stretch |
 |---|---|---|
 | Input supply | 3.3 V ±10% (2.97–3.63 V) | — |
-| Output voltage at 10 mA load, all S9 corners (≤ 5.5 V with EN high at no load and 1 ns load release) | 5.0 V ±10% (4.5–5.5 V) | programmable 4.0–5.5 V |
+| Output voltage at 10 mA load, all S9 corners (≤ 5.5 V with EN high at no load and on 1, 10 and 100 ns load releases) | 5.0 V ±10% (4.5–5.5 V) | programmable 4.0–5.5 V |
 | PGOOD with EN high | Ready through each valid 10 mA pulse under S5 ripple. Proposed trips are 4.700–4.740 V rising and 4.520–4.560 V falling, with ≥140 mV separation. [Host timing and waveform checks](spec/0003-pgood.md) | — |
 | Load current at that output | ≥ 10 mA, continuous for ≥ 10 µs (qualify 1, 10 and 100 µs host pulses) | ≥ 20 mA |
 | Enable to output within spec | ≤ 10 µs (discharged reservoir, stable input, zero load) | ≤ 2 µs |

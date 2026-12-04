@@ -14,6 +14,8 @@ from screen import (  # noqa: F401
 )
 from harness.ngspice_screen import SENTINEL_POINTS, s9_points
 
+EN_RAMP_START_S = 1e-6
+DISCHARGED_MAX_V = 1e-3
 PILOT = tuple(SENTINEL_POINTS[name] for name in ("nominal", "low_line", "release"))
 
 
@@ -54,6 +56,7 @@ def check_recorded_step(measured_ns, requested_ns):
 
 def summarize(point, fixture, trace, *, step_ns=0.2):
     previous = None
+    before_en_out = None
     edge = entry = preceding = None
     phase = [None, None]
     max_step = 0.0
@@ -76,6 +79,10 @@ def summarize(point, fixture, trace, *, step_ns=0.2):
             elif edge is None and previous[1] < vin / 2 <= en:
                 preceding = previous
                 edge = crossing(previous, row, 1, vin / 2)
+            # The PWL breakpoint is the final EN-low instant. If it is absent
+            # from the trace, the midpoint and operating point cannot replace it.
+            if t == EN_RAMP_START_S and en == 0:
+                before_en_out = vout
             if edge is not None and t <= 22e-6:
                 peak = max(peak, vout)
                 if not 4.5 <= vout <= 5.5:
@@ -101,6 +108,8 @@ def summarize(point, fixture, trace, *, step_ns=0.2):
         return (value - edge) * 1e6 if value is not None else None
 
     return {"point": point.key(), "discharge_fixture": fixture, "initial_out_v": initial[3],
+            "before_en_out_v": before_en_out,
+            "discharged_before_en": abs(before_en_out) <= DISCHARGED_MAX_V if before_en_out is not None else None,
             "preedge_out_v": preceding[3], "preedge_ref_v": preceding[4],
             "preedge_clamp_a": preceding[7] if fixture else None, "en_half_s": edge,
             "max_recorded_step_ns": max_step * 1e9,

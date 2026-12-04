@@ -212,7 +212,7 @@ During startup the five selected pilots first assert PGOOD at 4.865–5.089 V.
 Each passes the early-assertion check. Four keep PGOOD at or above 1.5 V
 throughout the in-band 10 mA flat top. At `low_line`, VOUT spans
 4.61908–5.06233 V over that flat top and settles to 4.61908–4.65055 V.
-PGOOD falls to −0.00245 V, failing the loaded indication. The threshold
+PGOOD falls to −0.00245 V, failing the loaded indication. The other four pilots have unknown readiness from qualification through pulse end because their PGOOD probes omit the load edges and part of the pre-load interval. The threshold
 tracks 3.84 times the bandgap voltage before offset. At low line this predicts 4.73806 V, about 11 mV below the measured rising trip. The measured up/down separation is less than 5 mV at
 each sentinel. [PGOOD interface and acceptance checks](../spec/0001-target-spec.md#6-interface)
 
