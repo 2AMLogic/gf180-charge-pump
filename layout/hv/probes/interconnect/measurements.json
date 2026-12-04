@@ -8,18 +8,18 @@
     "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
     "released": true,
     "options": {
-      "metal_top": "9K",
+      "metal_top": "11K",
       "mim_cap": "cap_mim_2f0_m4m5_noshield",
       "parasitic_corner": "nominal",
       "poly_res": "1k"
     },
     "options_explicit": {
-      "metal_top": false,
+      "metal_top": true,
       "mim_cap": false,
       "parasitic_corner": false,
       "poly_res": false
     },
-    "options_hash": "sha256:37e7e5ceccfed70a69315452320ddf7b5e64db419f06833c80a71e6236549e07"
+    "options_hash": "sha256:168f67e290c542c2553e03ce1331e2b48fd490ed74eef965d0911f30c2982bc5"
   },
   "physical_device_calls": 448,
   "net_count": 56,
