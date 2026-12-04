@@ -119,5 +119,41 @@
     "spef_sha256": "6e75b19569229816e420a7d547c7fe673b64a27f8c3e1cacbce0fd49e49d48a9",
     "input_sha256": "6a76fec92e6d7ca0d451bd19e5cc7b7352afaa43a6be344f3c03e52c8f9c43df",
     "conductor_resistance_ohm": 0
+  },
+  "published_linux": {
+    "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+    "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+    "engine": "KLayout 0.30.13",
+    "native_lvs": {
+      "devices": {
+        "Match": 448
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      },
+      "status": "match"
+    },
+    "native_vout_open": {
+      "devices": {
+        "Match": 448
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      },
+      "status": "mismatch"
+    },
+    "published_rule_counts": {
+      "DF.13_MV": 3,
+      "MDN.17": 3
+    },
+    "corrected_rule_counts": {},
+    "run": "https://github.com/2AMLogic/gf180-charge-pump/actions/runs/47325224294",
+    "matched_device_cards_across_platforms": 448
   }
 }
