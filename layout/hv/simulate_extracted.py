@@ -83,7 +83,7 @@ def wire_estimates(omitted_parasitics):
     return rows
 
 
-def simulation_netlist(work):
+def foundry_device_cards(work):
     source, _ = native_netlist(work)
     devices = pdk_device_cards(source)
     record = json.loads((HERE / "record.json").read_text())
@@ -92,6 +92,12 @@ def simulation_netlist(work):
     expected = record["instances"]
     if len(devices) != expected:
         raise ValueError(f"extracted {len(devices)} devices, expected {expected}")
+    return devices
+
+
+def simulation_netlist(work):
+    devices = foundry_device_cards(work)
+    record = json.loads((HERE / "record.json").read_text())
     rows = [
         "* Device extraction with the schematic's five estimated parasitics",
         ".subckt charge_pump_hv vdd vss en vout pgood",
