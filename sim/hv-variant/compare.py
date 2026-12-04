@@ -76,8 +76,11 @@ from harness.ngspice_screen import (
     run_spice,
     verify_pdk,
 )
+from harness.voltage_grading import (
+    at_least, at_most, both_grades, in_band, pgood_low_until, precise_find_output, voltage_extremum,
+)
 from harness.strict_json import no_duplicate_keys
-from harness.terminal_stress import TERMINALS, TerminalPairs
+from harness.terminal_stress import TERMINALS, TerminalPairs, mos_peaks, nonnegative_mos_peaks
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump_hv.spice"
 RECORD = HERE / "records" / "hv-variant.json"
@@ -110,6 +113,7 @@ FAMILIES = ("03v3", "06v0", "10v0_asym")
 S6 = {"03v3": 3.63, "06v0": 6.0, "10v0_asym_drain": 10.0, "10v0_asym_gate": 6.0,
       "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
 WELL_BOUND = {"03v3": 3.63, "06v0": 6.0, "10v0_asym": 10.0}
+WAVEFORM_PROBE_MARKER = "HV waveform voltage probes"
 CURRENT_KEYS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a", "standby_input_max")
 SHUNT2_LINE = "xsh2 ref vr v1 vout vss regshunt2"
 
@@ -240,7 +244,7 @@ def build_ramp_deck(point, variant):
     return deck, pairs, required, []
 
 
-def build_deck(sentinel, variant, load_a, timeline=None, point=None):
+def build_deck(sentinel, variant, load_a, timeline=None, point=None, *, waveform_voltages=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     point = point or Point(*SENTINELS[sentinel])
     if variant in ("dc", "clamp_dc"):
@@ -275,8 +279,10 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
     nodes = {"ref": "xdut.ref", "vr": "xdut.vr", "v1": "xdut.v1", "v2": "xdut.v2", "clka": "xdut.clka"}
     saved = sorted(set(pairs.nodes) | {"en", "vdd", "out", "pgood"} | set(nodes.values()))
     required, optional = ["end_time"], []
+    waveform_voltages = waveform_voltages and variant in ("load", "open_clamp")
     step = "2n" if variant == "disable" else "0.2n"
     commands = [".control", "set num_threads=1", "set numdgt=10",
+                *(["set measureprec=14", f"echo {WAVEFORM_PROBE_MARKER}"] if waveform_voltages else []),
                 "save " + " ".join([f"v({n})" for n in saved] + ["i(vinput)"]),
                 f"tran {step} {timeline['tstop_s']:g} 0 {step}",
                 "let end_time = vecmax(time)", "print end_time"]
@@ -285,16 +291,19 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
         commands.append(f"meas tran {name} {rest}")
         (optional if opt else required).append(name)
 
+    def extreme(name, op, node, start, stop):
+        voltage_extremum(commands, required, name, op, node, start, stop, waveform=waveform_voltages)
+
     tstop = timeline["tstop_s"]
     idle_lo, idle_hi = timeline["idle_window_s"]
-    meas("all_max", f"MAX v(out) from=0 to={tstop:g}")
-    meas("idle_min", f"MIN v(out) from={idle_lo:g} to={idle_hi:g}")
-    meas("idle_max", f"MAX v(out) from={idle_lo:g} to={idle_hi:g}")
+    extreme("all_max", "MAX", "out", "0", f"{tstop:g}")
+    extreme("idle_min", "MIN", "out", f"{idle_lo:g}", f"{idle_hi:g}")
+    extreme("idle_max", "MAX", "out", f"{idle_lo:g}", f"{idle_hi:g}")
     meas("idle_v1_min", f"MIN v({nodes['v1']}) from={idle_lo:g} to={idle_hi:g}")
     meas("idle_v1_max", f"MAX v({nodes['v1']}) from={idle_lo:g} to={idle_hi:g}")
     meas("idle_v2_max", f"MAX v({nodes['v2']}) from={idle_lo:g} to={idle_hi:g}")
     meas("idle_pgood_min", f"MIN v(pgood) from={idle_lo:g} to={idle_hi:g}")
-    meas("pgood_high", f"MAX v(pgood) from=0 to={tstop:g}")
+    extreme("pgood_high", "MAX", "pgood", "0", f"{tstop:g}")
     meas("ref_v", f"AVG v({nodes['ref']}) from={idle_lo:g} to={idle_hi:g}")
     meas("t_en_half", f"WHEN v(en)={point.vin / 2:g} RISE=1")
     if variant == "disable":
@@ -317,8 +326,8 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
         meas("t_pgood", "WHEN v(pgood)=1.5 RISE=1", True)
         meas("vout_at_pgood", "FIND v(out) WHEN v(pgood)=1.5 RISE=1", True)
         meas("idle_input_a", f"AVG i(vinput) from={idle_lo + 0.5e-6:g} to={idle_hi:g}")
-        meas("hold_min", f"MIN v(out) from={load_on:g} to={load_off:g}")
-        meas("hold_max", f"MAX v(out) from={load_on:g} to={load_off:g}")
+        extreme("hold_min", "MIN", "out", f"{load_on:g}", f"{load_off:g}")
+        extreme("hold_max", "MAX", "out", f"{load_on:g}", f"{load_off:g}")
         meas("hold_pgood_min", f"MIN v(pgood) from={load_on:g} to={load_off:g}")
         meas("settled_min", f"MIN v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("settled_max", f"MAX v(out) from={settle_lo:g} to={settle_hi:g}")
@@ -333,10 +342,10 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
         if "release_window_s" in timeline:
             lo, hi = timeline["release_window_s"]
             meas("release_min", f"MIN v(out) from={lo:g} to={hi:g}")
-            meas("release_max", f"MAX v(out) from={lo:g} to={hi:g}")
+            extreme("release_max", "MAX", "out", f"{lo:g}", f"{hi:g}")
             lo, hi = timeline["post_window_s"]
             meas("post_min", f"MIN v(out) from={lo:g} to={hi:g}")
-            meas("post_max", f"MAX v(out) from={lo:g} to={hi:g}")
+            extreme("post_max", "MAX", "out", f"{lo:g}", f"{hi:g}")
             meas("post_input_a", f"AVG i(vinput) from={(lo + hi) / 2:g} to={hi:g}")
     commands += pairs.lines + ["quit", ".endc", ".end", ""]
     required += sorted(pairs.keys)
@@ -381,10 +390,7 @@ def stress(pairs, result):
         fam = family(model)
         for label, a, b in TERMINALS:
             lo, hi = span(nets[a], nets[b])
-            metrics = {label: max(abs(lo), abs(hi))}
-            if label in ("db", "sb"):
-                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
-            for metric, value in metrics.items():
+            for metric, value in mos_peaks(model, label, lo, hi).items():
                 limit = S6["forward"] if metric in FORWARD_METRICS else bound(fam, label)
                 group = families[fam]
                 if metric not in group or value > group[metric][0]:
@@ -408,7 +414,7 @@ def stress(pairs, result):
     if max_pnp_rev[0] > S6["pnp_reverse"]:
         exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
                             "metric": "eb_reverse", "value_v": max_pnp_rev[0], "bound_v": S6["pnp_reverse"]})
-    return {"mos_v": families, "well_v": well_max, "max_mim_v": list(max_mim), "max_pnp_eb_v": list(max_pnp),
+    return {"mos_v": nonnegative_mos_peaks(families), "well_v": well_max, "max_mim_v": list(max_mim), "max_pnp_eb_v": list(max_pnp),
             "max_pnp_be_v": list(max_pnp_rev), "exceedances": exceedances}
 
 
@@ -418,6 +424,7 @@ def stress(pairs, result):
 def derive(record):
     """Band entry, hold, efficiency, PGOOD threshold and the pass/fail checks."""
     m, out = record["measurements"], {}
+    rounded = not record.get("waveform_voltages", False)
     point = Point.parse(record["point"])
     if "clamp_balance_v" in m:
         return {"divider_ratio": m["clamp_balance_v"] / m["ref_v"]}
@@ -428,10 +435,10 @@ def derive(record):
         timeline = record["timeline"]
         off = timeline["disable_edge_s"][1]
         crossing = m["t_discharged"]
+        voltage_ok = both_grades(at_least(m["pre_disable_v"], BAND[0]), at_most(m["disabled_max"], OFF_MAX_V))
         return {
             "discharge_us": None if crossing is None else (crossing - off) * 1e6,
-            "discharged": (m["pre_disable_v"] >= BAND[0] and crossing is not None
-                           and off <= crossing <= timeline["off_window_s"][0] and m["disabled_max"] <= OFF_MAX_V),
+            "discharged": (crossing is not None and off <= crossing <= timeline["off_window_s"][0] and voltage_ok),
         }
     if "standby_input_a" in m:
         return {"standby_power_w": point.vin * m["standby_input_a"]}
@@ -452,27 +459,32 @@ def derive(record):
     out["checks"] = {
         # HV4 uses the 8–9 V band. These probes establish timing and idle
         # extrema. Reservoir discharge before EN requires separate evidence.
-        "hv4_entry_and_idle_band": bool(entry is not None and 0 <= entry - m["t_en_half"] <= STARTUP_MAX_S
-                                        and m["idle_min"] >= BAND[0] and m["idle_max"] <= BAND[1]),
-        "loaded_band": bool(m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]),
-        "clamp_ceiling": bool(m["all_max"] <= CEILING_V and m["all_max"] <= S6["10v0_asym_drain"]),
-        "pgood_low_until_8v": bool((m["vout_at_pgood"] is None and m["pgood_high"] < 1.5)
-                                   or m["vout_at_pgood"] >= BAND[0]),
+        "hv4_entry_and_idle_band": (entry is not None and 0 <= entry - m["t_en_half"] <= STARTUP_MAX_S
+                                    and in_band(m["idle_min"], m["idle_max"], *BAND, rounded=rounded)),
+        "loaded_band": in_band(m["hold_min"], m["hold_max"], *BAND, rounded=rounded),
+        "clamp_ceiling": at_most(m["all_max"], min(CEILING_V, S6["10v0_asym_drain"]), rounded=rounded),
+        "pgood_low_until_8v": pgood_low_until(m["vout_at_pgood"], m["pgood_high"], BAND[0], 1.5, rounded=rounded,
+                                               rounded_trip=not record.get("precise_trip_voltages", False)),
     }
     if "release_max" in m:
-        out["checks"]["release_ceiling"] = bool(m["release_max"] <= CEILING_V and m["post_max"] <= CEILING_V)
+        out["checks"]["release_ceiling"] = at_most(max(m["release_max"], m["post_max"]), CEILING_V, rounded=rounded)
     reverse = [e for e in record["exceedances"] if e["metric"] not in FORWARD_METRICS]
     out["reverse_pass"] = not reverse
     out["forward_exceedances"] = len(record["exceedances"]) - len(reverse)
     return out
 
 
-def make_record(unit_id, point, measurements, pairs, timeline, load_a, deck_sha256=None):
+def make_record(unit_id, point, measurements, pairs, timeline, load_a, deck_sha256=None, *,
+                waveform_voltages=False, precise_trip_voltages=False):
     sentinel, variant, amps = parse_unit(unit_id)
     record = {"id": unit_id, "sentinel": sentinel, "variant": variant, "load_a": amps,
               "point": point.key(), "deck_sha256": deck_sha256,
               "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in timeline.items()},
               "measurements": measurements, **stress(pairs, measurements)}
+    if waveform_voltages:
+        record["waveform_voltages"] = True
+    if precise_trip_voltages:
+        record["precise_trip_voltages"] = True
     record["derived"] = derive(record)
     return record
 
@@ -499,7 +511,7 @@ def summarize(records):
     summary["ripple_max_v"] = max(r["measurements"]["ripple_pp"] for r in load_rows)
     summary["band_entry_max_us"] = max((r["derived"]["band_entry_us"] for r in load_rows
                                         if r["derived"]["band_entry_us"] is not None), default=None)
-    summary["sizing_band_pass_sentinels"] = sum(r["derived"]["checks"]["loaded_band"] for r in sizing)
+    summary["sizing_band_pass_sentinels"] = sum(r["derived"]["checks"]["loaded_band"] is True for r in sizing)
     summary["all_max_v"] = max(r["measurements"]["all_max"] for r in load_rows)
     summary["reverse_exceedances"] = sum(len([e for e in r["exceedances"] if e["metric"] not in FORWARD_METRICS])
                                          for r in load_rows)
@@ -704,12 +716,17 @@ def render(destination, only=None, timeline=None):
                                timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
 
 
-def record_from_log(unit_id, log, timeline=None):
+def record_from_log(unit_id, log, timeline=None, *, deck_sha256=None):
     sentinel, variant, amps = parse_unit(unit_id)
     point = Point(*SENTINELS[sentinel])
     timeline = timeline or {"dc": PGOOD_TIMELINE, "clamp_dc": CLAMP_TIMELINE,
                             "en_low": EN_LOW_TIMELINE, "disable": DISABLE_TIMELINE}.get(variant, FULL_TIMELINE)
-    deck, pairs, required, optional = build_deck(sentinel, variant, amps, timeline)
+    # Standalone probe logs can predate deck hashes. Only new load decks emit the marker.
+    waveform = WAVEFORM_PROBE_MARKER in log.splitlines()
+    deck, pairs, required, optional = build_deck(sentinel, variant, amps, timeline, waveform_voltages=waveform)
+    actual_hash = hashlib.sha256(deck.encode()).hexdigest()
+    if deck_sha256 is not None and actual_hash != deck_sha256:
+        raise ValueError(f"{unit_id}: the as-run deck differs from the renderer")
     measurements = read_measurements(log, set(required), set(optional))
     for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
         if key in measurements:
@@ -717,7 +734,8 @@ def record_from_log(unit_id, log, timeline=None):
     if not math.isclose(measurements["end_time"], timeline["tstop_s"], abs_tol=1e-15):
         raise ValueError(f"{unit_id}: incomplete transient, end_time {measurements['end_time']}")
     return make_record(unit_id, point, measurements, pairs, timeline, amps,
-                       deck_sha256=hashlib.sha256(deck.encode()).hexdigest())
+                       actual_hash, waveform_voltages=waveform,
+                       precise_trip_voltages=waveform and precise_find_output(log, "vout_at_pgood"))
 
 
 def run_unit(unit_id, timeline=None):
@@ -731,7 +749,7 @@ def run_unit(unit_id, timeline=None):
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copyfile(DESIGN_NETLIST, Path(tmp) / DESIGN_NETLIST.name)
         log = run_spice(deck, Path(tmp), "ngspice", label=f"probe {unit_id}", env=env)
-    return record_from_log(unit_id, log, timeline), log
+    return record_from_log(unit_id, log, timeline, deck_sha256=hashlib.sha256(deck.encode()).hexdigest()), log
 
 
 def archive_path(row):
@@ -788,8 +806,9 @@ def _collect(stage, run_dirs):
                 or pdk.get("revision") != PDK_REV or pdk.get("variant") != PDK_VARIANT):
             raise SystemExit("previous PDK revision, variant or model hashes differ; a complete fleet run is required")
         for uid in missing:
-            deck, *_ = build_deck(*parse_unit(uid))
-            if prior_rows[uid]["deck_sha256"] != hashlib.sha256(deck.encode()).hexdigest():
+            prior_row = prior_rows[uid]
+            deck, *_ = build_deck(*parse_unit(uid), waveform_voltages=prior_row.get("waveform_voltages", False))
+            if prior_row["deck_sha256"] != hashlib.sha256(deck.encode()).hexdigest():
                 raise SystemExit(f"{uid}: the previous deck differs from the current renderer")
     for uid, (base, unit) in by_id.items():
         if unit["status"] != "pass":
@@ -812,7 +831,8 @@ def _collect(stage, run_dirs):
             if hashlib.sha256(log).hexdigest() != prior_rows[uid]["log_sha256"]:
                 raise SystemExit(f"{uid}: the archived log differs from the previous fleet record")
             engine_version = prior_rows[uid]["fleet_engine_version"]
-        row = record_from_log(uid, log.decode())
+        deck_hash = by_id[uid][1]["deck_sha256"] if uid in fresh else prior_rows[uid]["deck_sha256"]
+        row = record_from_log(uid, log.decode(), deck_sha256=deck_hash)
         row["log_sha256"] = hashlib.sha256(log).hexdigest()
         row["fleet_engine_version"] = engine_version
         if uid in fresh:
@@ -842,6 +862,8 @@ def _collect(stage, run_dirs):
         "inputs": {"design_netlist_sha256": digest(DESIGN_NETLIST),
                    "generator_sha256": digest(ROOT / "design" / "generate_netlist.py"),
                    "compare_sha256": digest(Path(__file__).resolve()),
+                   "terminal_stress_sha256": digest(SIM / "harness/terminal_stress.py"),
+                   "voltage_grading_sha256": digest(SIM / "harness/voltage_grading.py"),
                    "model_sha256": model_sha, "hv_design": HV},
         "records": records,
         "summary": summarize(records),

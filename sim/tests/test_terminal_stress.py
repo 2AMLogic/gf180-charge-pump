@@ -176,6 +176,17 @@ class ScoreStress(unittest.TestCase):
         full = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 0.0), {}, families=("03v3", "06v0"))
         self.assertEqual(full["mos_v"]["06v0"], {})
 
+    def test_body_junctions_separate_reverse_and_forward_polarities(self):
+        for model in ("nfet_03v3", "pfet_03v3"):
+            pairs = terminal_stress.TerminalPairs.of(f"xm d 0 s 0 {model}", reverse_pnp=True)
+            for lo, hi, reverse, forward in ((-0.98, 0.2, 0.2, 0.98), (1, 3, 3, 0), (-3, -1, 0, 3)):
+                with self.subTest(model=model, lo=lo, hi=hi):
+                    signed = (lo, hi) if model.startswith("n") else (-hi, -lo)
+                    peaks = terminal_stress.score_stress(pairs, self.result(pairs, *signed), terminal_stress.S6)
+                    for pair in ("db", "sb"):
+                        self.assertEqual(peaks["mos_v"]["03v3"][pair], [reverse, "xm"])
+                        self.assertEqual(peaks["mos_v"]["03v3"][pair + "_forward"], [forward, "xm"])
+
     def test_reverse_only_bounds_score_only_the_pnp_junction(self):
         pairs = self.pairs()
         only = terminal_stress.score_stress(pairs, self.result(pairs, -9.0, 9.0), {"pnp_reverse": 3.63})

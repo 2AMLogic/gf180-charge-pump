@@ -254,13 +254,41 @@ class SentinelSimulation(unittest.TestCase):
 
 
 class LoadEdge(unittest.TestCase):
+    def test_six_digit_replay_at_a_limit_is_inconclusive(self):
+        row = next(r for r in record()["records"] if r["id"] == "hv-nominal-i0p25")
+        m = dict(row["measurements"], hold_min=8, idle_max=9, all_max=9.5, release_max=9.5, vout_at_pgood=8)
+        checks = compare.derive(dict(row, measurements=m))["checks"]
+        for key in ("loaded_band", "hv4_entry_and_idle_band", "clamp_ceiling", "release_ceiling", "pgood_low_until_8v"):
+            self.assertIsNone(checks[key], key)
+
+    @requires_sim(_can_simulate)
+    def test_precise_hv_extrema_grade_exact_touches_and_sub_ulp_excursions(self):
+        row = next(r for r in record()["records"] if r["id"] == "hv-nominal-i0p25")
+        deck, *_ = compare.build_deck(*compare.parse_unit(row["id"]))
+        keys = {"idle_min", "idle_max", "all_max", "hold_min", "hold_max", "release_max", "post_max"}
+        commands = [line for line in deck.splitlines() if line.startswith("set numdgt=")
+                    or (line.startswith(("let ", "print ")) and line.split()[1] in keys)]
+        for trough, peak, expected in ((8.0, 9.5, True), (7.999999, 9.500001, False)):
+            with self.subTest(trough=trough), tempfile.TemporaryDirectory() as tmp:
+                probe = "\n".join(["* HV boundary control",
+                                   f"vout out 0 pwl(0 8.5 4u {trough} 11u {trough} 12u 8.5 "
+                                   f"20u 8.5 20.5u {peak} 21u 8.5 24u 8.5)",
+                                   ".control", "tran 1n 24u", *commands, "quit", ".endc", ".end"])
+                log = compare.run_spice(probe, Path(tmp), "ngspice")
+                m = compare.read_measurements(log, keys)
+                checks = compare.derive(dict(row, waveform_voltages=True,
+                                             measurements={**row["measurements"], **m}))["checks"]
+                for key in ("loaded_band", "hv4_entry_and_idle_band", "clamp_ceiling", "release_ceiling"):
+                    self.assertIs(checks[key], expected, key)
+
     @requires_sim(_can_simulate)
     def test_excursions_confined_to_the_ramps_fail_the_band_and_release_checks(self):
         row = next(r for r in record()["records"] if r["id"] == "hv-nominal-i0p25")
         deck, *_ = compare.build_deck(*compare.parse_unit(row["id"]))
         names = {"hold_min", "hold_max", "hold_pgood_min", "release_min", "release_max"}
         measures = [line for line in deck.splitlines()
-                    if line.startswith("meas tran ") and line.split()[2] in names]
+                    if (line.startswith("meas tran ") and line.split()[2] in names)
+                    or (line.startswith(("let ", "print ")) and line.split()[1] in names)]
         probe = "\n".join([
             "* Excursions inside the 1 ns ramps only",
             "vout out 0 pwl(0 8.2 10u 8.2 10.00025u 7.9 10.00075u 9.1 10.001u 8.2 "
@@ -388,7 +416,7 @@ class Record(unittest.TestCase):
         for row in data["records"]:
             sentinel, variant, amps = compare.parse_unit(row["id"])
             self.assertEqual((row["sentinel"], row["variant"], row["load_a"]), (sentinel, variant, amps))
-            deck, *_ = compare.build_deck(sentinel, variant, amps)
+            deck, *_ = compare.build_deck(sentinel, variant, amps, waveform_voltages=False)
             self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
 
@@ -398,7 +426,7 @@ class Record(unittest.TestCase):
                 with gzip.open(compare.archive_path(row), "rb") as log:
                     raw = log.read()
                 self.assertEqual(row["log_sha256"], digest(raw))
-                replayed = compare.record_from_log(row["id"], raw.decode())
+                replayed = compare.record_from_log(row["id"], raw.decode(), deck_sha256=row["deck_sha256"])
                 committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256", "log_file")}
                 self.assertEqual(replayed, committed)
 

@@ -75,7 +75,7 @@ def voltage(net):
 
 def deck(uid):
     corner, mode, amps = CASES[uid]
-    original, *_ = compare.build_deck(corner, mode, amps)
+    original, *_ = compare.build_deck(corner, mode, amps, waveform_voltages=False)
     diode_lib = (
         f'.lib "{compare.FLEET_MODELS}/sm141064.ngspice" diode_{DIODE_MODELS[corner]}'
     )

@@ -12,7 +12,7 @@ def deck(*, archived=False):
                 "release_window_s": (20.002e-6 if archived else release, 21e-6)}
     text, _, _, _ = build_deck("cross_coupled", Point(*SENTINELS["nominal"]), "shunt", timeline,
                                measure_poly=not archived, measure_wells=not archived, measure_load_edges=not archived,
-                               measure_discharge=not archived, measure_s5=not archived)
+                               measure_discharge=not archived, measure_s5=not archived, waveform_voltages=not archived)
     # A series 0 V sense source gives delivered power on both edges too.
     measures = """let pin = -v(vdd)*i(vinput)
 let pout = v(out)*i(vload)

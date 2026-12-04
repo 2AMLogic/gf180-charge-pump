@@ -35,7 +35,7 @@
         "fclk_mhz": 340.0932535701289,
         "pgood_threshold_v": 8.3096,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,
@@ -250,7 +250,7 @@
         "fclk_mhz": 163.57777305219767,
         "pgood_threshold_v": 8.20133,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,
@@ -465,7 +465,7 @@
         "fclk_mhz": 139.77803248441472,
         "pgood_threshold_v": 8.18567,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,
@@ -680,7 +680,7 @@
         "fclk_mhz": 212.42246579998303,
         "pgood_threshold_v": 8.2383,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,
@@ -895,7 +895,7 @@
         "fclk_mhz": 146.41074069193718,
         "pgood_threshold_v": 8.25618,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,

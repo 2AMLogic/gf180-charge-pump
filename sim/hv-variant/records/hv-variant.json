@@ -172,7 +172,9 @@
   "inputs": {
     "design_netlist_sha256": "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca",
     "generator_sha256": "d6b09b545602e4626c7c8decbb7231e5b7fe9239649caa8afd93e173a6730192",
-    "compare_sha256": "7e12aa5ebb7649b83ef5e563c13ed70fb044882cd4e4952d3c8683c718c72757",
+    "compare_sha256": "c3c816cb9dce60921a1e0afc8c0ec68e405babf5df5007853761844a826cf049",
+    "terminal_stress_sha256": "64ec7e8d2567ed65cd3b4b84d04348fb6f8ca91e9a6258f277991217d6b49161",
+    "voltage_grading_sha256": "1244934eda6eb653db7f9aa30f988ccf2f614886f15e15f8bf170c557908be7e",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -22431,7 +22433,7 @@
             "xpg.xinv.xp"
           ],
           "db_forward": [
-            -4.0195052269e-09,
+            0.0,
             "xpg.xinv.xn"
           ],
           "sb": [
@@ -28111,7 +28113,7 @@
             "xdrv.xerr.xn2.xt"
           ],
           "db_forward": [
-            -4.34224221e-08,
+            0.0,
             "xpg.xp2.xt"
           ],
           "sb": [

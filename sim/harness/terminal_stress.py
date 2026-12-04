@@ -193,6 +193,21 @@ class TerminalPairs:
                 for i, pair in enumerate(self.pairs)}
 
 
+def mos_peaks(model, label, lo, hi):
+    """Gate and DS limits are magnitudes. Diffusion/body limits are directional."""
+    if label in ("db", "sb"):
+        reverse, forward = (-lo, hi) if model.startswith("p") else (hi, -lo)
+        return {label: reverse, label + "_forward": forward}
+    return {label: max(abs(lo), abs(hi))}
+
+
+def nonnegative_mos_peaks(groups):
+    # Select the closest approach to conduction before clamping. This keeps a
+    # zero-bias witness ahead of devices that stayed strictly reverse biased.
+    return {family: {metric: [max(0.0, peak), instance] for metric, (peak, instance) in group.items()}
+            for family, group in groups.items()}
+
+
 def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_rails=None, refinement_margin_v=None):
     """Remove the printed extrema from ``result`` and score them against ``bounds``.
 
@@ -222,8 +237,15 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
                    "value_v": value, "bound_v": bound}
         if value > bound:
             exceedances.append(finding)
-        if not fixed and margin is not None and abs(Decimal(str(value)) - Decimal(str(bound))) <= margin:
-            pending.append(finding)
+        if not fixed and margin is not None:
+            limit = Decimal(str(bound))
+            excess = Decimal(str(value)) - limit
+            # A coarser timestep can miss a peak. Above a positive rating
+            # only crossings within the deck's default voltage tolerance are unresolved.
+            resolution = Decimal("1e-6") + Decimal("1e-3") * limit
+            upper = margin if bound == 0 else resolution
+            if -margin <= excess <= upper:
+                pending.append(finding)
 
     devices = sorted(pairs.devices.items()) if sort_devices else pairs.devices.items()
     for instance, (model, nets) in devices:
@@ -231,14 +253,11 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
         group = groups.setdefault(family, {})
         for label, a, b in TERMINALS:
             lo, hi = span(nets[a], nets[b])
-            metrics = {label: max(abs(lo), abs(hi))}
-            if label in ("db", "sb"):
-                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
-            for metric, value in metrics.items():
+            for metric, value in mos_peaks(model, label, lo, hi).items():
                 if metric not in group or value > group[metric][0]:
                     group[metric] = [value, instance]
                 bound = bounds.get("forward" if metric in FORWARD_METRICS else family)
-                check(instance, model, metric, value, bound, nets[a], nets[b])
+                check(instance, model, metric, max(0.0, value), bound, nets[a], nets[b])
     mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
     pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
             for name, nets in pairs.bipolar.items()}
@@ -290,7 +309,7 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
             if group["max_v"] is None or value > group["max_v"]:
                 group.update(max_v=value, at=terminal)
             check(instance, model, f"t{pin}_sub", value, bounds[model], end, sub)
-    scored = {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
+    scored = {"mos_v": nonnegative_mos_peaks(groups), "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
               "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}
     if POLY_BOUNDS_V.keys() & bounds.keys():
         scored["poly_substrate"] = poly
