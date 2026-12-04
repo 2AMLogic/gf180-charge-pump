@@ -491,6 +491,13 @@ class Record(unittest.TestCase):
         self.assertIn(f"{area['pump_total_mm2']:.6f} mm²", RECORD_SPEC.read_text())
         self.assertIn(f"{summary['all_max_v']:.3f} V", RECORD_SPEC.read_text())
 
+    def test_key_figures_skip_new_per_corner_results(self):
+        summary = {"peak_v": 12.5, "peak_v_by_corner": {"tt": 12.5}, "cases": 1}
+        self.assertEqual(
+            compare.key_figures({"summary": summary}),
+            ["peak_v = 12.50000", "cases = 1"],
+        )
+
     def test_key_figures_are_quoted_in_the_selection_record(self):
         text = SELECTION.read_text()
         for line in compare.key_figures(record()):
