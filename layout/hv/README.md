@@ -15,6 +15,8 @@ The simulations use the foundry device cards from the published Linux container 
 
 The largest nominal forward body-junction excursion is **0.912 V** at `xdut.xn2.xm` (nfet_06v0, db_forward). The screening limit is **0.30 V**. The proposed pump specification calls for 8.0–9.0 V at 250 µA. The antifuse C1 working contract asks for 9.50–9.70 V at ≤10 µA and a 0.030 mm² integration budget when the VPP pad is removed. This macro occupies **0.852973 mm²** including its five pads. Its 144 MIM plates alone occupy **0.222468 mm²**. The 1052 × 1647 µm core of the smallest standalone shuttle slot accommodates the outline. [Pump specification](../../spec/hv-variant.md) · [Schematic corner sweep](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639) · [Shuttle dimensions](../../spec/run3-demo-variant.md)
 
+A second run of the 250 µA extracted circuit measures **26.89 mA** through XN2’s two drain junctions at 102.336 ns, just after enable rises. XP2’s drain reaches **0.352 V above its well** during the settled 18–20 µs window. Both startup and periodic pumping exceed the 0.30 V forward-bias limit. To replay the probe, set `PDK_ROOT` and run `ngspice -b forward-bias.cir` from `layout/hv/probes`. [Probe deck](probes/forward-bias.cir) · [Raw ngspice 47 log](probes/forward-bias.log.gz)
+
 ## Physical verification
 
 | Check | Result |

@@ -4,7 +4,7 @@
   "pdk": "2fdf40d5736413bb321c31418462aefc17b919b8",
   "correction": {
     "pull_request": "https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55",
-    "head": "0626045aeebcb94ea1bd45c8a537fb17e6fd9f37"
+    "head": "65f63b4f7e4ce7081c82ca29ab4109849d704e7c"
   },
   "options": [
     "variant=gf180mcuD",
@@ -15,7 +15,7 @@
   "rule_file_sha256": {
     "comp.rb": {
       "published": "2f0235387e796a96158b681201d852c1c2bd093cec2f14fd15ef803cda4bd061",
-      "corrected": "c906e7d390e1cb00e7883a1241cdbcb3c4f6b073d68871bc4242b02a652da9bd"
+      "corrected": "633d86de7829ee6a2ca16e5f24fa63bc4c5fa7cf8adc8910f9dbfa500adf2ae8"
     },
     "ldnmos.rb": {
       "published": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
