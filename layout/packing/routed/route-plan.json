@@ -1,0 +1,526 @@
+{
+  "seed": 41,
+  "trial": 74,
+  "variant": "compact",
+  "columns": 2,
+  "area_um2": 519772.96800000005,
+  "tree_length_um": {
+    "cfa": 1467.4099999999999,
+    "cfa_clk": 1256.6,
+    "cfb": 1988.96,
+    "cfb_clk": 1178.19,
+    "vout": 2983.3100000000004,
+    "vss": 3938.6300000000006,
+    "xcore.xosc.r0": 1219.4700000000003,
+    "xcore.xosc.r1": 357.1700000000001,
+    "xcore.xosc.r2": 1075.0299999999997,
+    "xcore.xosc.nstack": 1016.0500000000002,
+    "en": 551.0,
+    "xcore.vr": 1977.3400000000001,
+    "xcore.xosc.ib": 416.7799999999999,
+    "xcore.xosc.buf": 601.91,
+    "xcore.xosc.b1": 500.77999999999986,
+    "xcore.xosc.a1": 620.0,
+    "xcore.xsh.fb": 746.8100000000001,
+    "xcore.xsh.gate": 1300.35,
+    "xcore.xsh.xerr.m": 209.3599999999999,
+    "xcore.xsh.xerr.s": 381.43000000000006,
+    "xcore.ref": 847.3600000000001,
+    "xcore.xpg.m": 264.85,
+    "xcore.xpg.pd": 607.0799999999999,
+    "xcore.xpg.fb": 157.87000000000006,
+    "xcore.xpg.s": 86.73000000000002,
+    "pgood": 200.31999999999994,
+    "xcore.xdrv.fb": 568.88,
+    "xcore.xdrv.pg": 391.1599999999999,
+    "xcore.xdrv.xerr.m": 69.8599999999999,
+    "vdd": 1542.4499999999998,
+    "xcore.xdrv.xerr.s": 464.2200000000001,
+    "xcore.xref.small": 408.125,
+    "xcore.xref.gate": 855.2000000000003,
+    "xcore.xref.ptat": 478.19000000000005,
+    "xcore.xref.big": 567.4649999999999,
+    "xcore.xref.vf": 968.285,
+    "xcore.xref.err": 911.6700000000001,
+    "xcore.xref.xctl.m": 143.6099999999999,
+    "xcore.xref.xctl.s": 464.07
+  },
+  "translations": {
+    "PACK_XCA_0": [
+      52620,
+      269710
+    ],
+    "PACK_XCA_6": [
+      136220,
+      269710
+    ],
+    "PACK_XCA_12": [
+      84800,
+      402440
+    ],
+    "PACK_XCA_18": [
+      136220,
+      136980
+    ],
+    "PACK_XCA_24": [
+      168400,
+      402440
+    ],
+    "PACK_XCA_30": [
+      1200,
+      402440
+    ],
+    "PACK_XCA_36": [
+      52620,
+      136980
+    ],
+    "PACK_XCA_42": [
+      219820,
+      269710
+    ],
+    "PACK_XCA_48": [
+      52620,
+      4250
+    ],
+    "PACK_XCA_54": [
+      510800,
+      448850
+    ],
+    "PACK_XCB_0": [
+      888620,
+      269710
+    ],
+    "PACK_XCB_6": [
+      813020,
+      136980
+    ],
+    "PACK_XCB_12": [
+      729420,
+      4250
+    ],
+    "PACK_XCB_18": [
+      896620,
+      4250
+    ],
+    "PACK_XCB_24": [
+      896620,
+      136980
+    ],
+    "PACK_XCB_30": [
+      729420,
+      136980
+    ],
+    "PACK_XCB_36": [
+      813020,
+      4250
+    ],
+    "PACK_XCB_42": [
+      721420,
+      269710
+    ],
+    "PACK_XCB_48": [
+      805020,
+      269710
+    ],
+    "PACK_XCB_54": [
+      703240,
+      487460
+    ],
+    "PACK_XCO_0": [
+      303420,
+      136980
+    ],
+    "PACK_XCO_6": [
+      554220,
+      183390
+    ],
+    "PACK_XCO_12": [
+      387020,
+      269710
+    ],
+    "PACK_XCO_18": [
+      387020,
+      136980
+    ],
+    "PACK_XCO_24": [
+      387020,
+      4250
+    ],
+    "PACK_XCO_30": [
+      470620,
+      269710
+    ],
+    "PACK_XCO_36": [
+      303420,
+      4250
+    ],
+    "PACK_XCO_42": [
+      219820,
+      136980
+    ],
+    "PACK_XCO_48": [
+      303420,
+      269710
+    ],
+    "PACK_XCO_54": [
+      554220,
+      316120
+    ],
+    "PACK_XCO_60": [
+      219820,
+      4250
+    ],
+    "PACK_XCO_66": [
+      252000,
+      402440
+    ],
+    "PACK_XCO_72": [
+      637820,
+      316120
+    ],
+    "PACK_XCO_78": [
+      136220,
+      4250
+    ],
+    "PACK_XCO_84": [
+      470620,
+      136980
+    ],
+    "PACK_XCO_90": [
+      470620,
+      4250
+    ],
+    "PACK_XCO_96": [
+      637820,
+      183390
+    ],
+    "PACK_XCO_102": [
+      399670,
+      402440
+    ],
+    "PACK_XCO_108": [
+      930240,
+      477620
+    ],
+    "XCORE_XOSC_XTIME0": [
+      31040,
+      -55440
+    ],
+    "XCORE_XOSC_XTIME1": [
+      -231610,
+      -36850
+    ],
+    "XCORE_XOSC_XTIME2": [
+      -792320,
+      -168990
+    ],
+    "XCORE_XOSC_XNAND2_XM": [
+      -739510,
+      -169020
+    ],
+    "XCORE_XOSC_XPAND1_XM": [
+      -746900,
+      -168860
+    ],
+    "XCORE_XOSC_XPAND2_XM": [
+      -208040,
+      -118230
+    ],
+    "XCORE_XOSC_XNAND1_XM": [
+      188400,
+      -33910
+    ],
+    "XCORE_XOSC_XRING1_XN_XM": [
+      214910,
+      -35230
+    ],
+    "XCORE_XOSC_XRING1_XP_XM": [
+      -132120,
+      -48300
+    ],
+    "XCORE_XOSC_XRING2_XN_XM": [
+      191480,
+      -28460
+    ],
+    "XCORE_XOSC_XRING2_XP_XM": [
+      146170,
+      -23730
+    ],
+    "XCORE_XOSC_XCOMP_XP": [
+      -19870,
+      -310
+    ],
+    "XCORE_XOSC_XCOMP_XN": [
+      -333800,
+      14530
+    ],
+    "XCORE_XOSC_XSENSE_XP": [
+      -438220,
+      400
+    ],
+    "XCORE_XOSC_XSENSE_XN": [
+      41560,
+      14250
+    ],
+    "XCORE_XOSC_XCOMP2_XP": [
+      48370,
+      50500
+    ],
+    "XCORE_XOSC_XCOMP2_XN": [
+      -325970,
+      61350
+    ],
+    "XCORE_XOSC_XTRUE_XP": [
+      -179420,
+      32250
+    ],
+    "XCORE_XOSC_XTRUE_XN": [
+      106170,
+      73230
+    ],
+    "XCORE_XSH_XHI_XR": [
+      -566850,
+      -43620
+    ],
+    "XCORE_XSH_XLO_XR": [
+      -540880,
+      -40420
+    ],
+    "XCORE_XSH_XCLAMP_XT": [
+      352130,
+      -42710
+    ],
+    "XCORE_XSH_XCOMP": [
+      -471110,
+      -141800
+    ],
+    "XCORE_XSH_XERR_XP1_XT": [
+      251170,
+      -37850
+    ],
+    "XCORE_XSH_XERR_XP2_XT": [
+      251170,
+      -37850
+    ],
+    "XCORE_XSH_XERR_XN1_XT": [
+      140950,
+      -36940
+    ],
+    "XCORE_XSH_XERR_XN2_XT": [
+      140950,
+      -36940
+    ],
+    "XCORE_XSH_XERR_XTAIL_XR": [
+      109810,
+      -343540
+    ],
+    "XCORE_XPG_XP1_XT": [
+      -150370,
+      -88280
+    ],
+    "XCORE_XPG_XP2_XT": [
+      -150370,
+      -88280
+    ],
+    "XCORE_XPG_XN1_XT": [
+      -25070,
+      -76920
+    ],
+    "XCORE_XPG_XN2_XT": [
+      -25070,
+      -76920
+    ],
+    "XCORE_XPG_XLO_XR": [
+      -249010,
+      -77950
+    ],
+    "XCORE_XPG_XTAIL_XR": [
+      -30520,
+      -84800
+    ],
+    "XCORE_XPG_XHI_XR": [
+      -64210,
+      -49740
+    ],
+    "XCORE_XPG_XINV_XP": [
+      21860,
+      -177840
+    ],
+    "XCORE_XPG_XINV_XN": [
+      171570,
+      -141790
+    ],
+    "XCORE_XDRV_XTOP_XR": [
+      -396390,
+      -209360
+    ],
+    "XCORE_XDRV_XBOT_XR": [
+      108540,
+      -143930
+    ],
+    "XCORE_XDRV_XCROSS": [
+      60040,
+      -74060
+    ],
+    "XCORE_XDRV_XERR_XP1_XT": [
+      130230,
+      -135960
+    ],
+    "XCORE_XDRV_XERR_XP2_XT": [
+      130230,
+      -135960
+    ],
+    "XCORE_XDRV_XERR_XN1_XT": [
+      126780,
+      -141500
+    ],
+    "XCORE_XDRV_XERR_XN2_XT": [
+      126780,
+      -141500
+    ],
+    "XCORE_XDRV_XERR_XTAIL_XR": [
+      319690,
+      -415330
+    ],
+    "XCORE_XDRV_XPASS_XT": [
+      368390,
+      -36140
+    ],
+    "XCORE_XDRV_XDEC": [
+      377490,
+      -425950
+    ],
+    "XCORE_XREF_XP1_XT": [
+      -214980,
+      -175170
+    ],
+    "XCORE_XREF_XP2_XT": [
+      -214980,
+      -175170
+    ],
+    "XCORE_XREF_XP3_XT": [
+      -214980,
+      -175170
+    ],
+    "XCORE_XREF_XLARGE0": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XLARGE1": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XLARGE2": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XLARGE3": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XSMALL": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XLARGE4": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XLARGE5": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XLARGE6": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XLARGE7": [
+      195060,
+      -146800
+    ],
+    "XCORE_XREF_XOUT": [
+      32220,
+      -131220
+    ],
+    "XCORE_XREF_XR1_XR": [
+      -123180,
+      -457410
+    ],
+    "XCORE_XREF_XND_XT": [
+      -85360,
+      -158490
+    ],
+    "XCORE_XREF_XPD_XT": [
+      -761320,
+      -264900
+    ],
+    "XCORE_XREF_XDEC": [
+      -379550,
+      -128070
+    ],
+    "XCORE_XREF_XR2_XR": [
+      -611970,
+      -229040
+    ],
+    "XCORE_XREF_XCTL_XP1_XT": [
+      -4700,
+      -135510
+    ],
+    "XCORE_XREF_XCTL_XP2_XT": [
+      -4700,
+      -135510
+    ],
+    "XCORE_XREF_XCTL_XN1_XT": [
+      198470,
+      -134360
+    ],
+    "XCORE_XREF_XCTL_XN2_XT": [
+      198470,
+      -134360
+    ],
+    "XCORE_XREF_XCTL_XTAIL_XR": [
+      119950,
+      -450730
+    ],
+    "XCORE_XREF_XCOMP": [
+      253690,
+      -172020
+    ],
+    "XCORE_XREF_XSTART_XR": [
+      -89810,
+      -137980
+    ],
+    "XCORE_XP1_XM": [
+      -113510,
+      -424300
+    ],
+    "XCORE_XP2_XM": [
+      -113510,
+      -424300
+    ],
+    "XCORE_XN1_XM": [
+      -45600,
+      -243790
+    ],
+    "XCORE_XN2_XM": [
+      -45600,
+      -243790
+    ],
+    "XCORE_XOSC_XTRUEOUT_XP": [
+      -368700,
+      -74160
+    ],
+    "XCORE_XOSC_XTRUEOUT_XN": [
+      -368860,
+      20000
+    ],
+    "XCORE_XOSC_XCOMPOUT_XP": [
+      179750,
+      -74160
+    ],
+    "XCORE_XOSC_XCOMPOUT_XN": [
+      179590,
+      20000
+    ]
+  }
+}

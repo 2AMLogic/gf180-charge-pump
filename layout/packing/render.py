@@ -1,6 +1,7 @@
 """Render source and trial streams using the exact GDS projection at a common physical scale."""
 
 import argparse
+import sys
 from pathlib import Path
 
 from klayout import db
@@ -58,10 +59,44 @@ def panel(ax, path, title, names):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    for name in ("source", "record", "abut", "spaced", "matched", "output"):
+    for name in ("source", "record", "output"):
         cli.add_argument("--" + name, required=True, type=Path)
+    for name in ("abut", "spaced", "matched", "routed"):
+        cli.add_argument("--" + name, type=Path)
     args = cli.parse_args()
     names = {u["cell"] for u in json.loads(args.record.read_text())["unit_pcells"]}
+    if args.routed:
+        fig, axes = plt.subplots(1, 2, figsize=(12.8, 5.4))
+        fig.subplots_adjust(left=0.03, right=0.984, top=0.77, bottom=0.12, wspace=0.05)
+        fig.suptitle(
+            "GF180 charge pump  |  Routed layout", x=0.03, y=0.97, ha="left", fontweight="bold", fontsize=19
+        )
+        fig.text(
+            0.03,
+            0.885,
+            "Same physical scale. The outline encloses all 564 devices. White inside it is open on every layer.",
+            fontsize=10,
+        )
+        pairs = [(args.source, "Original placement"), (args.routed, "Randomized MaxRects placement")]
+        sizes = [panel(ax, path, title, names) for ax, (path, title) in zip(axes, pairs, strict=True)]
+        for ax in axes:
+            ax.set(xlim=(-6, max(w for w, _ in sizes) + 12), ylim=(-7, max(h for _, h in sizes) + 10))
+        fig.legend(
+            handles=[
+                Patch(color="#277a80", label="MIM capacitors"),
+                Patch(color="#a4532c", label="Other devices"),
+                Patch(color="#26323e", label="Routing and guard rings"),
+            ],
+            loc="lower left",
+            bbox_to_anchor=(0.025, 0.012),
+            ncols=3,
+            frameon=False,
+            fontsize=9,
+        )
+        fig.savefig(args.output, dpi=155, facecolor="white")
+        sys.exit(0)
+    if not all((args.abut, args.spaced, args.matched)):
+        cli.error("supply --routed or all three placement trials")
     fig, axes = plt.subplots(2, 2, figsize=(12.5, 8.8))
     fig.subplots_adjust(left=0.026, right=0.985, top=0.86, bottom=0.055, hspace=0.19, wspace=0.03)
     fig.suptitle(

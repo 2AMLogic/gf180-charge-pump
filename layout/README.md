@@ -145,7 +145,7 @@ ripple awaits parasitic extraction and transient simulation (#59).
 
 ### Fixed-orientation placement search
 
-A randomized MaxRects study compares the routed source with fixed-size, translation-only placements of all 564 native devices. It includes exact GDS coverage, DRC and LVS results, and a replayable matched placement. [Measurements and layout render](packing/README.md)
+The routed MaxRects variant reduces open area inside the device rectangle from **17.68% to 7.35%**, using fixed sizes and orientations for all 564 native devices. Its GDS passes the project DRC, all whole-block and subcircuit LVS comparisons, and supply ERC. The original stream above provides the reference for the existing signoff reports. [Measurements and layout render](packing/README.md) · [Compact routed GDS](packing/routed/charge_pump.gds)
 
 ### Functional open area
 
