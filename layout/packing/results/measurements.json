@@ -1,0 +1,445 @@
+{
+  "source_revision": "6948bce",
+  "klayout_package": "0.30.14",
+  "klayout_tools": "0.9.2",
+  "geometry": "recursive union of drawn GDS polygons clipped to the tight rectangle of the 564 native device instances",
+  "baseline": {
+    "device_count": 564,
+    "bounds_um": [
+      -0.6,
+      -0.6,
+      848.5,
+      673.63
+    ],
+    "open_um2": 101041.61,
+    "open_fraction": 0.17677750125047006,
+    "project_drc_violations": 0,
+    "whole_circuit_lvs": "match"
+  },
+  "placements": {
+    "abut": {
+      "mode": "abut",
+      "columns_per_packet": null,
+      "core_halo_nm": null,
+      "source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+      "gds_sha256": "eb55824d7d39271e9d000f80c308bbfcc31baf623eaeb56a20a28396e23f51c7",
+      "device_count": 564,
+      "packing_rectangles": 564,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 7,
+      "winning_trial": 914,
+      "bounds_um": [
+        0.0,
+        0.0,
+        1037.96,
+        440.72
+      ],
+      "rectangle_open_fraction": 0.00417888233311525,
+      "placement_only_lower_bound": 0.009522842052598013,
+      "polygons": {
+        "open_um2": 6249.646,
+        "open_fraction": 0.01366192954929864
+      },
+      "conductors": {
+        "open_um2": 10167.2364,
+        "open_fraction": 0.022225909660781543
+      },
+      "source_device_bounds": {
+        "open_um2": 101041.61,
+        "open_fraction": 0.17677750125047006
+      },
+      "project_drc": {
+        "status": "violations",
+        "violations": 7885,
+        "rules": {
+          "dualgate.space.1": 21,
+          "metal1.space.1": 54,
+          "metal4.space.1": 224,
+          "metal4.width.1": 12,
+          "mim.enclosing.via4.1": 7253,
+          "mim.space.1": 11,
+          "nplus.space.1": 6,
+          "nwell.space.1": 252,
+          "poly2.space.1": 7,
+          "pplus.enclosing.comp.1": 20,
+          "pplus.space.1": 25
+        },
+        "deck_sha256": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
+      },
+      "native_mim_metaltop": {
+        "variant": "gf180mcuD",
+        "markers": 5168,
+        "rules": {
+          "MIMTM.1": 1349,
+          "MIMTM.11": 1,
+          "MIMTM.2": 3818
+        }
+      },
+      "whole_circuit_lvs": {
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 1332,
+            "reference": 39,
+            "matched": 0
+          },
+          "devices": {
+            "layout": 564,
+            "reference": 564,
+            "matched": 0
+          },
+          "pins": {
+            "layout": 1,
+            "reference": 5,
+            "matched": 6
+          }
+        }
+      }
+    },
+    "separate": {
+      "mode": "separate",
+      "columns_per_packet": null,
+      "core_halo_nm": null,
+      "source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+      "gds_sha256": "5ff2b397bf1aba2f01fc2e61b90117f5db72eb6f6b888327eee6e435b2a30efe",
+      "device_count": 564,
+      "packing_rectangles": 564,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 3,
+      "winning_trial": 242,
+      "bounds_um": [
+        0.0,
+        0.0,
+        985.88,
+        488.96
+      ],
+      "rectangle_open_fraction": 0.055009767614395896,
+      "placement_only_lower_bound": 0.04662251341414225,
+      "polygons": {
+        "open_um2": 30855.7996,
+        "open_fraction": 0.06400876033865192
+      },
+      "conductors": {
+        "open_um2": 34773.39,
+        "open_fraction": 0.07213559899684062
+      },
+      "source_device_bounds": {
+        "open_um2": 101041.61,
+        "open_fraction": 0.17677750125047006
+      },
+      "project_drc": {
+        "status": "violations",
+        "violations": 358,
+        "rules": {
+          "dualgate.space.1": 36,
+          "metal1.space.1": 50,
+          "metal1.width.1": 1,
+          "nplus.space.1": 5,
+          "nwell.space.1": 212,
+          "poly2.space.1": 22,
+          "pplus.space.1": 25,
+          "pplus.width.1": 1,
+          "sab.space.1": 6
+        },
+        "deck_sha256": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
+      },
+      "native_mim_metaltop": {
+        "variant": "gf180mcuD",
+        "markers": 0,
+        "rules": {}
+      },
+      "whole_circuit_lvs": {
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 1570,
+            "reference": 39,
+            "matched": 0
+          },
+          "devices": {
+            "layout": 564,
+            "reference": 564,
+            "matched": 0
+          },
+          "pins": {
+            "layout": 1,
+            "reference": 5,
+            "matched": 6
+          }
+        }
+      }
+    },
+    "shared": {
+      "mode": "shared",
+      "columns_per_packet": 2,
+      "core_halo_nm": null,
+      "source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+      "gds_sha256": "0012f645f28f06c26c91e73869df1c233cc92a3d33d7f83cd8e5417e72693177",
+      "device_count": 564,
+      "packing_rectangles": 382,
+      "seeds": 12,
+      "trials_per_seed": 8192,
+      "max_width_um": 4500.0,
+      "winning_seed": 1,
+      "winning_trial": 6578,
+      "bounds_um": [
+        0.0,
+        0.0,
+        1052.48,
+        447.02
+      ],
+      "rectangle_open_fraction": 0.03175803306907012,
+      "placement_only_lower_bound": 0.024189728149073497,
+      "polygons": {
+        "open_um2": 17376.2044,
+        "open_fraction": 0.036932959570284425
+      },
+      "conductors": {
+        "open_um2": 21293.7948,
+        "open_fraction": 0.04525976124258372
+      },
+      "source_device_bounds": {
+        "open_um2": 101041.61,
+        "open_fraction": 0.17677750125047006
+      },
+      "project_drc": {
+        "status": "violations",
+        "violations": 465,
+        "rules": {
+          "dualgate.space.1": 47,
+          "metal1.space.1": 50,
+          "nplus.space.1": 4,
+          "nwell.space.1": 327,
+          "poly2.space.1": 13,
+          "pplus.space.1": 21,
+          "sab.space.1": 3
+        },
+        "deck_sha256": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
+      },
+      "native_mim_metaltop": {
+        "variant": "gf180mcuD",
+        "markers": 0,
+        "rules": {}
+      },
+      "whole_circuit_lvs": {
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 1209,
+            "reference": 39,
+            "matched": 0
+          },
+          "devices": {
+            "layout": 564,
+            "reference": 564,
+            "matched": 0
+          },
+          "pins": {
+            "layout": 1,
+            "reference": 5,
+            "matched": 6
+          }
+        }
+      }
+    },
+    "spaced": {
+      "mode": "spaced",
+      "columns_per_packet": 2,
+      "core_halo_nm": 300,
+      "source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+      "gds_sha256": "8b3963bdeddb27d083c0cb661ba350c4d3a151ca4f10dc27e31fadedd37707aa",
+      "device_count": 564,
+      "packing_rectangles": 382,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 10,
+      "winning_trial": 650,
+      "bounds_um": [
+        0.3,
+        0.3,
+        1081.76,
+        440.6
+      ],
+      "rectangle_open_fraction": 0.04423901747714237,
+      "placement_only_lower_bound": 0.037863406691739376,
+      "polygons": {
+        "open_um2": 23520.050799999997,
+        "open_fraction": 0.04934723732941922
+      },
+      "conductors": {
+        "open_um2": 27437.6412,
+        "open_fraction": 0.05756670355728359
+      },
+      "source_device_bounds": {
+        "open_um2": 101041.61,
+        "open_fraction": 0.17677750125047006
+      },
+      "project_drc": {
+        "status": "clean",
+        "violations": 0,
+        "rules": {},
+        "deck_sha256": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
+      },
+      "native_mim_metaltop": {
+        "variant": "gf180mcuD",
+        "markers": 0,
+        "rules": {}
+      },
+      "whole_circuit_lvs": {
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 1209,
+            "reference": 39,
+            "matched": 0
+          },
+          "devices": {
+            "layout": 564,
+            "reference": 564,
+            "matched": 0
+          },
+          "pins": {
+            "layout": 1,
+            "reference": 5,
+            "matched": 6
+          }
+        }
+      }
+    },
+    "matched": {
+      "mode": "matched",
+      "columns_per_packet": 2,
+      "core_halo_nm": 300,
+      "source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+      "gds_sha256": "ff7e0f529edbb4d996fbdcbc6c1fdeae49589555c8ec366a47c5d768007bdebb",
+      "device_count": 564,
+      "packing_rectangles": 99,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 10,
+      "winning_trial": 362,
+      "bounds_um": [
+        0.3,
+        0.6,
+        978.12,
+        522.62
+      ],
+      "rectangle_open_fraction": 0.10885875700755789,
+      "placement_only_lower_bound": 0.007154358267543737,
+      "polygons": {
+        "open_um2": 40913.6643,
+        "open_fraction": 0.08003689142923849
+      },
+      "conductors": {
+        "open_um2": 45012.710699999996,
+        "open_fraction": 0.08805560442630951
+      },
+      "source_device_bounds": {
+        "open_um2": 101041.61,
+        "open_fraction": 0.17677750125047006
+      },
+      "project_drc": {
+        "status": "clean",
+        "violations": 0,
+        "rules": {},
+        "deck_sha256": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
+      },
+      "native_mim_metaltop": {
+        "variant": "gf180mcuD",
+        "markers": 0,
+        "rules": {}
+      },
+      "whole_circuit_lvs": {
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 314,
+            "reference": 39,
+            "matched": 0
+          },
+          "devices": {
+            "layout": 564,
+            "reference": 564,
+            "matched": 0
+          },
+          "pins": {
+            "layout": 0,
+            "reference": 5,
+            "matched": 5
+          }
+        }
+      }
+    },
+    "guarded": {
+      "mode": "guarded",
+      "columns_per_packet": 2,
+      "core_halo_nm": null,
+      "source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+      "gds_sha256": "ad8189918cd980b519072d8e1eb04aff73c2ee8769c9ecf2ba4cf3bdbdcaf978",
+      "device_count": 564,
+      "packing_rectangles": 93,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 10,
+      "winning_trial": 319,
+      "bounds_um": [
+        1.0,
+        5.7,
+        1017.92,
+        525.21
+      ],
+      "rectangle_open_fraction": 0.14792450671413296,
+      "placement_only_lower_bound": 0.0,
+      "polygons": {
+        "open_um2": 61996.7022,
+        "open_fraction": 0.11596367089307448
+      },
+      "conductors": {
+        "open_um2": 66082.9769,
+        "open_fraction": 0.12360697122477336
+      },
+      "source_device_bounds": {
+        "open_um2": 101041.61,
+        "open_fraction": 0.17677750125047006
+      },
+      "project_drc": {
+        "status": "clean",
+        "violations": 0,
+        "rules": {},
+        "deck_sha256": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1"
+      },
+      "native_mim_metaltop": {
+        "variant": "gf180mcuD",
+        "markers": 0,
+        "rules": {}
+      },
+      "whole_circuit_lvs": {
+        "status": "mismatch",
+        "counts": {
+          "nets": {
+            "layout": 276,
+            "reference": 39,
+            "matched": 2
+          },
+          "devices": {
+            "layout": 564,
+            "reference": 564,
+            "matched": 5
+          },
+          "pins": {
+            "layout": 0,
+            "reference": 5,
+            "matched": 5
+          }
+        }
+      }
+    }
+  }
+}

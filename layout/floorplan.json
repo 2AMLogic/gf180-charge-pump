@@ -1,0 +1,111 @@
+{
+  "XCORE_XOSC": {
+    "rows": [
+      ["XTIME0", "XTIME1", "XTIME2", "XNAND2", "XPAND1", "XPAND2", "XNAND1", "XRING1", "XRING2"],
+      ["XCOMP", "XSENSE"],
+      ["XCOMP2", "XTRUE", "XTRUEOUT", "XCOMPOUT"]
+    ],
+    "rotate": ["XTIME0", "XTIME1", "XTIME2", "XNAND2", "XPAND1", "XPAND2", "XNAND1", "XRING1", "XRING2"],
+    "span": {"XTRUEOUT": 2, "XCOMPOUT": 2}
+  },
+  "XCORE_XSH_XERR": {
+    "rows": [
+      ["XTAIL"],
+      ["XP1", "XP2"],
+      ["XN1", "XN2"]
+    ],
+    "rotate": ["XTAIL", "XP1", "XP2", "XN1", "XN2"],
+    "span": {}
+  },
+  "XCORE_XSH": {
+    "rows": [
+      ["XHI"],
+      ["XLO", "XCLAMP"],
+      ["XCOMP", "XERR"]
+    ],
+    "rotate": ["XHI", "XLO", "XCLAMP"],
+    "span": {"XCLAMP": 2, "XERR": 3}
+  },
+  "XCORE_XPG": {
+    "rows": [
+      ["XLO", "XTAIL", "XN1", "XN2"],
+      ["XHI", "XINV", "XP1", "XP2"]
+    ],
+    "rotate": ["XINV", "XP1", "XP2"],
+    "span": {"XINV": 2, "XP1": 2, "XP2": 2}
+  },
+  "XCORE_XDRV_XERR": {
+    "rows": [
+      ["XTAIL"],
+      ["XN1", "XN2", "XP1", "XP2"]
+    ],
+    "rotate": ["XTAIL", "XN1", "XN2", "XP1", "XP2"],
+    "span": {"XP1": 2, "XP2": 2}
+  },
+  "XCORE_XDRV": {
+    "rows": [
+      ["XTOP"],
+      ["XBOT"],
+      ["XCROSS", "XERR"],
+      ["XPASS", "XDEC"]
+    ],
+    "rotate": ["XCROSS"],
+    "span": {"XERR": 3, "XDEC": 4}
+  },
+  "XCORE_XREF_XCTL": {
+    "rows": [
+      ["XTAIL"],
+      ["XP1", "XP2"],
+      ["XN1", "XN2"]
+    ],
+    "rotate": ["XP1", "XP2", "XN1", "XN2"],
+    "span": {}
+  },
+  "XCORE_XREF": {
+    "rows": [
+      ["XOUT", "XR1"],
+      ["XP1", "XP2", "XP3"],
+      ["XND", "XPD"],
+      ["XDEC"],
+      ["XLARGE0", "XLARGE1", "XLARGE2"],
+      ["XLARGE3", "XSMALL", "XLARGE4"],
+      ["XLARGE5", "XLARGE6", "XLARGE7"],
+      ["XR2"],
+      ["XCTL"],
+      ["XCOMP", "XSTART"]
+    ],
+    "rotate": ["XOUT", "XP1", "XP2", "XP3", "XR2", "XCOMP", "XSTART"],
+    "span": {"XSTART": 8}
+  },
+  "XCORE": {
+    "rows": [
+      ["XOSC"],
+      ["XSH", "XPG"],
+      ["XDRV"],
+      ["XP1", "XP2"],
+      ["XN1", "XN2", "XREF"]
+    ],
+    "rotate": ["XOSC", "XPG", "XDRV", "XN1", "XN2"],
+    "span": {"XPG": 2, "XREF": 5}
+  },
+  "CHARGE_PUMP": {
+    "core_origin": [36, 410],
+    "slots": [
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOAAAAAAAABBBBBBBB",
+      "OOOOOOOOOOOOOOOOOOOO",
+      "OOOOOOOOOOOOOOOOOOOO",
+      "OOOO.....OO....OOOOO",
+      "OOO.......O..OOOOOOO",
+      "OOO.......O........O",
+      "OOO.................",
+      "OOO.................",
+      "OOOOOOOO............"
+    ]
+  }
+}
