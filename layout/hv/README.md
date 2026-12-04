@@ -47,6 +47,34 @@ The antifuse integration bench drives VOUT from an external source with EN held 
 
 Run `ngspice -b disabled.cir` from `layout/hv/probes/external-vpp` with `PDK_ROOT` set. Remove `uic` from the transient command to reproduce the operating-point control. [Replay deck](probes/external-vpp/disabled.cir)
 
+## Five corners with routed capacitance
+
+These 24 µs transients use all 448 foundry device cards, the nominal GDS capacitance matrix and ideal conductors. Process, supply and temperature vary by corner. The loaded hold covers 10–20 µs, the settled interval covers 18–20 µs and the release peak covers 20–21 µs. Both 1 ns load edges start inside their measurement windows.
+
+| Corner | Whole hold at 250 µA (V) | Settled (V) | Release peak (V) | Forward failures | Reverse failures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| nominal | 8.23924–8.42015 | 8.28375–8.40879 | 8.45963 | 88 | 0 |
+| low_line | 7.99816–8.39687 | 7.99816–8.14287 | 8.43665 | 104 | 0 |
+| release | 8.33111–8.51127 | 8.38771–8.50793 | 8.60167 | 104 | 0 |
+| high_cold | 8.01812–8.18642 | 8.04987–8.17797 | 8.21298 | 88 | 8 |
+| high_hot | 8.16388–8.39248 | 8.17851–8.29513 | 8.41397 | 104 | 4 |
+
+Four corners stay in the 8.0–9.0 V sizing band. At low line VOUT reaches 7.99816 V, 1.84 mV below the floor. The largest output including startup is 9.02037 V.
+
+Across the five 250 µA transients the screen counts 488 forward and 12 reverse-bound exceedances. The largest forward junction excursion is 0.98541 V at high cold on `xdut.xm257`, against 0.30 V. At high cold, gate-to-body voltage reaches 6.12108 V against a 6.00 V limit on `xdut.xm254` (nfet_06v0, gb). At high hot, gate-to-body voltage reaches 6.02672 V on `xdut.xm254` (nfet_06v0, gb).
+
+With no load, the pump enables at 0.100–0.102 µs and EN falls at 1.000–1.002 µs. All five corners charge to at least 8 V, discharge through 0.1 V by 100 µs after EN reaches zero and hold below 0.1 V during the following 50 µs.
+
+| Corner | Charged VOUT (V) | Last falling 0.1 V crossing after EN reaches zero (µs) | Maximum 100–150 µs after disable (V) | Supply current in that window (mA) |
+| --- | ---: | ---: | ---: | ---: |
+| nominal | 8.35230 | 21.792 | 0.03418 | 0.6087 |
+| low_line | 8.29248 | 31.021 | 0.03903 | 0.4652 |
+| release | 8.52134 | 31.082 | 0.03324 | 0.3955 |
+| high_cold | 8.16948 | 14.159 | 0.03340 | 0.8601 |
+| high_hot | 8.28396 | 26.089 | 0.03703 | 0.7171 |
+
+Replay the ten archived logs with `python3 layout/hv/probes/routed-corners/bench.py check`. [Measurements and logs](probes/routed-corners/results) · [Fleet bench](probes/routed-corners/bench.py)
+
 ## Physical verification
 
 | Check | Result |

@@ -1,0 +1,223 @@
+"""Render or collect routed-capacitance load and charged-shutdown simulations."""
+
+import argparse
+from hashlib import sha256
+import math
+import gzip
+import json
+from pathlib import Path
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[3] / "sim/hv-variant"))
+import compare
+
+
+DUT = "xdut vdd 0 en out pgood charge_pump_hv"
+NETLIST = HERE.parent / "interconnect/capacitance.spice.gz"
+CASES = {f"{mode}-{corner}" for mode in ("load", "shutdown") for corner in compare.SENTINELS}
+
+
+def physical_pairs():
+    netlist = gzip.decompress(NETLIST.read_bytes()).decode()
+    pairs = compare.well_pairs(compare.TerminalPairs.of(netlist, DUT, reverse_pnp=True))
+    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != (267, 144, 10):
+        raise ValueError("unexpected foundry MOS, MIM or PNP inventory")
+    return pairs
+
+
+def deck(corner, mode):
+    point = compare.Point(*compare.SENTINELS[corner])
+    lines = [*compare.header(point, mode), '.include "charge_pump_hv.spice"',
+             DUT, f"vinput vdd 0 {point.vin:g}"]
+    if mode == "load":
+        pairs = physical_pairs()
+        lines.extend([
+            f"ven en 0 pwl(0 0 100n 0 102n {point.vin:g})",
+            "iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)",
+            ".control", "set num_threads=1", "set numdgt=10",
+            "save " + " ".join(sorted({f"v({n})" for p in pairs.pairs for n in p if n != "0"})),
+            "tran 0.2n 24u 0 0.2n",
+            "meas tran hold_min MIN v(out) from=10u to=20u",
+            "meas tran hold_max MAX v(out) from=10u to=20u",
+            "meas tran settled_min MIN v(out) from=18u to=20u",
+            "meas tran settled_max MAX v(out) from=18u to=20u",
+            "meas tran release_peak MAX v(out) from=20u to=21u",
+            "meas tran all_max MAX v(out) from=0 to=24u",
+            *pairs.lines,
+        ])
+    elif mode == "shutdown":
+        lines.extend([
+            f"ven en 0 pwl(0 0 100n 0 102n {point.vin:g} 1u {point.vin:g} 1.002u 0)",
+            ".control", "set num_threads=1", "set numdgt=10",
+            "save v(out) v(en) i(vinput)",
+            "tran 0.5n 151.002u 0 1n",
+            "meas tran charged_v FIND v(out) at=1u",
+            "meas tran off_0p5us FIND v(out) at=1.502u",
+            "meas tran off_1us FIND v(out) at=2.002u",
+            "meas tran off_10us FIND v(out) at=11.002u",
+            "meas tran off_50us FIND v(out) at=51.002u",
+            "meas tran off_100us FIND v(out) at=101.002u",
+            "meas tran last_crossing_s WHEN v(out)=0.1 FALL=LAST TD=1.002u",
+            "meas tran end_hold_max MAX v(out) from=101.002u to=151.002u",
+            "meas tran end_supply_current AVG i(vinput) from=101.002u to=151.002u",
+        ])
+    else:
+        raise ValueError(mode)
+    return "\n".join([*lines, "let end_time=vecmax(time)", "print end_time", "quit", ".endc", ".end", ""])
+
+
+def render(destination, units=()):
+    folder = destination / "decks"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "charge_pump_hv.spice").write_bytes(gzip.decompress(NETLIST.read_bytes()))
+    entries = []
+    for mode in ("load", "shutdown"):
+        for corner in compare.SENTINELS:
+            name = f"{mode}-{corner}"
+            if not units or name in units:
+                entries.append({"id": name, "text": deck(corner, mode), "inputs": [],
+                                "outputs": [], "timeout_s": 3600})
+    if units and {r["id"] for r in entries} != set(units):
+        raise ValueError("unknown case name")
+    compare.render_deck_request(destination, entries, model_sha={**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+                                timeout_s=3600, job_timeout_s=4000, max_concurrent_jobs=3)
+    path = destination / "request.json"
+    req = json.loads(path.read_text())
+    req["batch"].update(max_units_per_job=1, interrupted_grace_s=180)
+    path.write_text(json.dumps(req, indent=2) + "\n")
+
+
+def read_case(corner, mode, log):
+    if mode == "load":
+        pairs = physical_pairs()
+        required = {"hold_min", "hold_max", "settled_min", "settled_max", "release_peak", "all_max"}
+        values = compare.read_measurements(log, {"end_time", *required, *pairs.keys})
+        stresses = compare.stress(pairs, values)
+        forward = [e for e in stresses["exceedances"] if e["metric"] in compare.FORWARD_METRICS]
+        reverse = [e for e in stresses["exceedances"] if e["metric"] not in compare.FORWARD_METRICS]
+        result = {
+            "measurements": {key: values[key] for key in sorted(required)},
+            "forward_exceedances": len(forward),
+            "reverse_exceedances": len(reverse), "reverse_failures": reverse,
+            "worst_forward": max(forward, key=lambda e: e["value_v"], default=None),
+        }
+        end = 24e-6
+    else:
+        required = {"end_time", "charged_v", "off_0p5us", "off_1us", "off_10us", "off_50us",
+                    "off_100us", "end_hold_max", "end_supply_current"}
+        values = compare.read_measurements(log, required, {"last_crossing_s"})
+        crossing = values.get("last_crossing_s")
+        if values["charged_v"] > 0.1 and values["end_hold_max"] <= 0.1 and crossing is None:
+            raise ValueError(f"{corner}: missing discharge crossing")
+        discharge_us = None if crossing is None else (crossing - 1.002e-6) * 1e6
+        result = {
+            "measurements": dict(values), "discharge_to_0p1_us": discharge_us,
+            "shutdown_pass": (values["charged_v"] >= 8 and discharge_us is not None
+                              and 0 <= discharge_us <= 100 and values["end_hold_max"] <= 0.1),
+        }
+        end = 151.002e-6
+    if not math.isclose(values["end_time"], end, rel_tol=0, abs_tol=1e-14):
+        raise ValueError(f"{corner} {mode}: incomplete transient")
+    return result
+
+
+def input_hashes():
+    extraction = json.loads(NETLIST.with_name("measurements.json").read_text())
+    stream = HERE.parents[1] / "charge_pump_hv.gds"
+    gds_sha = sha256(stream.read_bytes()).hexdigest()
+    model_sha = sha256(gzip.decompress(NETLIST.read_bytes())).hexdigest()
+    if (extraction["gds_sha256"] != gds_sha
+            or extraction["results"]["capacitance"]["dut_sha256"] != model_sha):
+        raise ValueError("GDS or routed capacitance circuit differs from the extraction record")
+    return {"gds_sha256": gds_sha, "device_and_capacitance_netlist_sha256": model_sha}
+
+
+def check(directory):
+    document = json.loads((directory / "measurements.json").read_text())
+    if (any(document.get(k) != v for k, v in input_hashes().items())
+            or set(document["results"]) != CASES):
+        raise ValueError("recorded inputs or case list differ")
+    for uid, recorded in document["results"].items():
+        mode, corner = uid.split("-", 1)
+        raw = gzip.decompress((directory / f"{uid}.log.gz").read_bytes())
+        measured = read_case(corner, mode, raw.decode())
+        measured["deck_sha256"] = sha256(deck(corner, mode).encode()).hexdigest()
+        measured["log_sha256"] = sha256(raw).hexdigest()
+        if measured != recorded:
+            raise ValueError(f"{uid}: archived log, deck or measurements differ")
+    print(f"Verified {len(CASES)} routed simulations against the GDS, model, decks and logs.")
+
+
+def collect(runs, output):
+    model = gzip.decompress(NETLIST.read_bytes())
+    sha = sha256(model).hexdigest()
+    cases = {}
+    logs = {}
+    for run, modes in runs:
+        report = compare.load_deck_report(run)
+        if report["backend"] != "batch":
+            raise ValueError("a batch fleet report is required")
+        for unit in report["units"]:
+            uid = unit["id"]
+            if uid not in CASES:
+                raise ValueError(f"unknown unit {uid}")
+            if unit["status"] != "pass":
+                continue
+            mode, corner = uid.split("-", 1)
+            if mode not in modes:
+                continue
+            spec = deck(corner, mode).encode()
+            record = json.loads((run / uid / "unit.json").read_text())
+            if (unit["deck_sha256"] != sha256(spec).hexdigest()
+                    or record["key"]["includes"].get("charge_pump_hv.spice") != sha
+                    or (run / uid / unit["deck"]).read_bytes() != spec
+                    or (run / uid / "charge_pump_hv.spice").read_bytes() != model
+                    or str(unit["engine_version"]) != "47"):
+                raise ValueError(f"{uid}: deck, device model or engine differs")
+            raw = (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
+            cases[uid] = {**read_case(corner, mode, raw.decode()),
+                          "deck_sha256": unit["deck_sha256"], "log_sha256": sha256(raw).hexdigest()}
+            logs[uid] = raw
+    if cases.keys() != CASES:
+        raise ValueError(f"incomplete cases: {sorted(CASES - cases.keys())}")
+    result = {
+        **input_hashes(), "wire_resistance": "ideal", "wire_capacitance_corner": "nominal",
+        "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": {**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+        "results": dict(sorted(cases.items())),
+    }
+    # Publish the complete directory only after all the deck bindings and measurements verify.
+    if output.exists():
+        raise ValueError(f"output already exists: {output}")
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        staged = Path(tmp) / "results"
+        staged.mkdir()
+        for uid, raw in logs.items():
+            (staged / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
+        (staged / "measurements.json").write_text(json.dumps(result, indent=2) + "\n")
+        staged.rename(output)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    maker = commands.add_parser("render")
+    maker.add_argument("directory", type=Path)
+    maker.add_argument("--unit", action="append", default=[])
+    reader = commands.add_parser("collect")
+    reader.add_argument("runs", type=Path, nargs="*")
+    reader.add_argument("--load-run", type=Path, action="append", default=[])
+    reader.add_argument("--shutdown-run", type=Path, action="append", default=[])
+    reader.add_argument("--output", type=Path, required=True)
+    replay = commands.add_parser("check")
+    replay.add_argument("directory", type=Path, nargs="?", default=HERE / "results")
+    args = parser.parse_args()
+    if args.command == "render":
+        render(args.directory, args.unit)
+    elif args.command == "check":
+        check(args.directory)
+    else:
+        collect([(p, ("load", "shutdown")) for p in args.runs]
+                + [(p, ("load",)) for p in args.load_run]
+                + [(p, ("shutdown",)) for p in args.shutdown_run], args.output)
