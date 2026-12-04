@@ -39,6 +39,24 @@ def _failure_text(decorator, env):
     return _run(decorator, env).failures[0][1]
 
 
+def _failing_case(decorator):
+    """A test whose body fails, so an ``ok`` result proves the body never ran."""
+
+    class Case(unittest.TestCase):
+        @decorator
+        def test_body(self):
+            self.fail("the body ran")
+
+    return Case("test_body")
+
+
+def _failing_counts(decorator):
+    """``(skipped, failures, errors)`` for a test whose body fails if it runs."""
+    r = unittest.TestResult()
+    _failing_case(decorator).run(r)
+    return len(r.skipped), len(r.failures), len(r.errors)
+
+
 class SimGate(unittest.TestCase):
     def test_missing_sim_skips_without_env(self):
         r = _run(simgate.requires_sim(lambda: False), {})
@@ -165,6 +183,86 @@ class DefaultGates(unittest.TestCase):
             self.assertEqual(_counts(simgate.requires_pdk(), {"REQUIRE_SIM": "1"}), (0, 1, 0))
         with mock.patch.object(pdk, "find_pdk", return_value=object()):
             self.assertEqual(_counts(simgate.requires_pdk(), {"REQUIRE_SIM": "1"}), (0, 0, 0))
+
+
+class BareGates(unittest.TestCase):
+    """A bare gate takes the test method as its probe and reports ``ok`` without running the body (#252)."""
+
+    GATES = ("requires_sim", "requires_layout", "requires_pdk")
+
+    def test_bare_gate_is_refused_at_declaration(self):
+        for gate in self.GATES:
+            with self.subTest(gate=gate):
+                with self.assertRaises(TypeError) as refused:
+                    _failing_case(getattr(simgate, gate))
+                self.assertIn(f"bare @{gate}", str(refused.exception))
+                self.assertIn(f"@{gate}()", str(refused.exception))
+
+    def test_parenthesised_gate_with_a_positional_probe_runs_the_failing_body(self):
+        for gate in self.GATES:
+            decorated = getattr(simgate, gate)(lambda: True)
+            with self.subTest(gate=gate):
+                self.assertEqual(_failing_counts(decorated), (0, 1, 0))
+
+    def test_bare_gate_on_a_variadic_wrapper_runs_the_gated_body(self):
+        def wrap(fn):
+            def wrapped(*args, **kwargs):
+                return fn(*args, **kwargs)
+
+            return wrapped
+
+        for name in self.GATES:
+            gate = getattr(simgate, name)
+
+            class Case(unittest.TestCase):
+                @gate
+                @wrap
+                def test_body(self):
+                    self.fail("wrapped body ran")
+
+            with (
+                self.subTest(gate=name),
+                mock.patch.object(pdk, "find_pdk", return_value=object()) as find_pdk,
+                mock.patch("shutil.which", return_value="/bin/tool") as which,
+                mock.patch("importlib.util.find_spec", return_value=object()),
+            ):
+                result = Case("test_body").run()
+                self.assertEqual(len(result.failures), 1)
+                self.assertIn("AssertionError: wrapped body ran", result.failures[0][1])
+
+                find_pdk.side_effect = pdk.PdkNotFound("missing")
+                which.return_value = None
+                with mock.patch.dict(os.environ, {"REQUIRE_SIM": "0"}):
+                    self.assertEqual(len(Case("test_body").run().skipped), 1)
+
+    def test_positional_mock_probe_is_deferred_until_the_test_runs(self):
+        for name in self.GATES:
+            with self.subTest(gate=name):
+                probe = mock.Mock(spec=lambda: True, return_value=True)
+                case = _failing_case(getattr(simgate, name)(probe))
+                probe.assert_not_called()
+                result = case.run()
+                probe.assert_called_once_with()
+                self.assertEqual(len(result.failures), 1)
+                self.assertIn("AssertionError: the body ran", result.failures[0][1])
+
+    def test_named_probe_is_evaluated_when_the_test_runs(self):
+        seen = []
+
+        def _can_simulate():
+            seen.append("probe")
+            return True
+
+        class Case(unittest.TestCase):
+            @simgate.requires_sim(_can_simulate)
+            def test_body(self):
+                seen.append("body")
+
+        self.assertEqual(seen, [])
+        r = unittest.TestResult()
+        Case("test_body").run(r)
+        self.assertEqual(seen, ["probe", "body"])
+        self.assertTrue(r.wasSuccessful())
 
 
 class DemoVariantPdkTest(unittest.TestCase):
