@@ -6,7 +6,7 @@ The routed macro uses a 60:10 shunt divider and 18 MIM units in each half of the
 
 ## Electrical results
 
-The simulations use the foundry device cards from the published Linux container and run for 24 µs in ngspice 47. The load switches on at 10 µs and releases at 20 µs. Each of the 448 foundry-extracted devices has its own PDK subcircuit call. This preserves each 10 V finger’s drift resistance, terminal capacitance and measured junction geometry. Three clock-wire capacitances and two flying-plate capacitances use the schematic estimates. Routed interconnect RC remains unmeasured. [Simulated netlist](extracted.spice) · [Electrical measurements](electrical.json) · [Controlled comparison of 10 V device models](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
+The simulations use the foundry device cards from the published Linux container and run for 24 µs in ngspice 47. The load switches on at 10 µs and releases at 20 µs. Each of the 448 foundry-extracted devices has its own PDK subcircuit call. This preserves each 10 V finger’s drift resistance, terminal capacitance and measured junction geometry. Three clock-wire capacitances and two flying-plate capacitances use the schematic estimates. The routed-capacitance comparison below replaces those five estimates. [Simulated netlist](extracted.spice) · [Electrical measurements](electrical.json) · [Controlled comparison of 10 V device models](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
 
 | Load | Whole hold, 10–20 µs | Settled, 18–20 µs | Release peak | Maximum including startup |
 | --- | ---: | ---: | ---: | ---: |
@@ -16,6 +16,28 @@ The simulations use the foundry device cards from the published Linux container 
 The largest nominal forward body-junction excursion is **0.912 V** at `xdut.xn2.xm` (nfet_06v0, db_forward). The screening limit is **0.30 V**. The proposed pump specification calls for 8.0–9.0 V at 250 µA. The antifuse C1 working contract asks for 9.50–9.70 V at ≤10 µA and a 0.030 mm² integration budget when the VPP pad is removed. This macro occupies **0.852973 mm²** including its five pads. Its 144 MIM plates alone occupy **0.222468 mm²**. The 1052 × 1647 µm core of the smallest standalone shuttle slot accommodates the outline. [Pump specification](../../spec/hv-variant.md) · [Schematic corner sweep](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639) · [Shuttle dimensions](../../spec/run3-demo-variant.md)
 
 A second run of the 250 µA extracted circuit measures **26.89 mA** through XN2’s two drain junctions at 102.336 ns, just after enable rises. XP2’s drain reaches **0.352 V above its well** during the settled 18–20 µs window. Both startup and periodic pumping exceed the 0.30 V forward-bias limit. To replay the probe, set `PDK_ROOT` and run `ngspice -b forward-bias.cir` from `layout/hv/probes`. [Probe deck](probes/forward-bias.cir) · [Raw ngspice 47 log](probes/forward-bias.log.gz)
+
+### Routed interconnect at 250 µA
+
+With capacitance extracted from all 56 GDS nets, the typical 250 µA run settled at **8.284–8.409 V**. The wiring model contains 14.423 pF to substrate and 2.535 pF between nets. This run uses ideal conductors. Both experiments keep the same 448 foundry device cards and remove the five schematic wiring and plate estimates. [Simulation inputs, output hashes and measurements](probes/interconnect/measurements.json) · [Extracted SPEF](probes/interconnect/wires.spef.gz)
+
+| Wiring model | Whole hold, 10–20 µs | Settled, 18–20 µs | Maximum including startup |
+| --- | ---: | ---: | ---: |
+| Routed capacitance with ideal conductors | 8.239 to 8.420 V | 8.284 to 8.409 V | 8.979 V |
+| Distributed resistance approximation with routed capacitance | −0.536 to 0.313 V | −0.536 to −0.458 V | 0.936 V |
+
+The second simulation loses pumping. Its resistance model adds all conductor fragments on a net and distributes the sum along an approximate terminal chain. A separate resistance-graph extraction fell back on all 56 nets. Thirty-four graphs exceeded the size limit, 20 lacked contact resistance data and two lacked the required terminal count. The negative output comes from the testbench’s ideal current sink continuing to draw current after the modeled pump collapses. The layout’s loaded voltage with physical wire resistance remains unresolved. [Contact extraction](https://github.com/2AMLogic/klayout-tools/issues/8907) · [Graph terminals](https://github.com/2AMLogic/klayout-tools/issues/8909)
+
+To replay either case, set `PDK_ROOT` to the pinned GF180D installation’s parent directory. From the repository root, run the following with `model=capacitance` or `model=distributed`.
+
+```sh
+model=capacitance
+probe=layout/hv/probes/interconnect
+work=$(mktemp -d)
+cp "$probe/loaded.cir" "$work/"
+gzip -dc "$probe/$model.spice.gz" > "$work/charge_pump_hv.spice"
+(cd "$work" && ngspice -b loaded.cir)
+```
 
 ## Physical verification
 

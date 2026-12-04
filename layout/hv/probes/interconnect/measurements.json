@@ -1,0 +1,150 @@
+{
+  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "foundry_device_netlist_sha256": "7ac4ca36b1ba88c975db129c7bcc1e89ee62be342a111e0219d771b7a84eba3e",
+  "extraction_tool": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@57e1fcf7be4a4252944f7ce7554072b501dbd42b",
+  "klayout_version": "0.30.13",
+  "deck": {
+    "name": "gf180mcu",
+    "content_hash": "sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9",
+    "released": true,
+    "options": {
+      "metal_top": "9K",
+      "mim_cap": "cap_mim_2f0_m4m5_noshield",
+      "parasitic_corner": "nominal",
+      "poly_res": "1k"
+    },
+    "options_explicit": {
+      "metal_top": false,
+      "mim_cap": false,
+      "parasitic_corner": false,
+      "poly_res": false
+    },
+    "options_hash": "sha256:37e7e5ceccfed70a69315452320ddf7b5e64db419f06833c80a71e6236549e07"
+  },
+  "physical_device_calls": 448,
+  "net_count": 56,
+  "substrate_tie_ohm": 0.001,
+  "ground_capacitance_ff": 14423.264489,
+  "coupling_capacitance_ff": 2535.484581,
+  "distributed_element_counts": {
+    "r_count": 1411,
+    "c_count": 1467,
+    "cc_count": 371
+  },
+  "graph_fallbacks": {
+    "graph_too_large": 34,
+    "terminal_count_not_two": 2,
+    "via_resistance_unknown": 20
+  },
+  "integrity_nets_with_findings": 0,
+  "spef_sha256": "a31bfc010cf93c90add5c1c5c6b2ba151cd976d72d291b1701d3219af988fe79",
+  "net_name_mapping": {
+    "en": "en",
+    "pgood": "pgood",
+    "vdd": "vdd",
+    "vout": "vout",
+    "vss": "vss",
+    "\\$2": "ref",
+    "\\$12": "xdrv_xerr_s",
+    "\\$7": "xdrv_pg",
+    "\\$40": "xref_xctl_m",
+    "\\$22": "xpg_m",
+    "\\$8": "vr",
+    "\\$25": "xpg_pd",
+    "\\$31": "xsh2_xerr_m",
+    "\\$33": "xsh2_gate",
+    "\\$30": "xsh1_xerr_m",
+    "\\$21": "xsh1_gate",
+    "\\$48": "xosc_buf",
+    "\\$46": "xosc_a1",
+    "\\$54": "xosc_ib",
+    "\\$49": "xosc_b1",
+    "\\$6": "clka",
+    "\\$39": "xref_err",
+    "\\$41": "xref_gate",
+    "\\$14": "clkb",
+    "\\$56": "xosc_r0",
+    "\\$27": "v1",
+    "\\$29": "xsh2_cas",
+    "\\$1": "c1a",
+    "\\$47": "v2",
+    "\\$17": "c2a",
+    "\\$13": "c1b",
+    "\\$32": "c2b",
+    "\\$50": "c3a",
+    "\\$51": "c3b",
+    "\\$5": "xdrv_fb",
+    "\\$10": "xdrv_xerr_m",
+    "\\$53": "xosc_nstack",
+    "\\$55": "xosc_r2",
+    "\\$52": "xosc_r1",
+    "\\$42": "xref_big",
+    "\\$43": "xref_vf",
+    "\\$38": "xref_small",
+    "\\$3": "com",
+    "\\$19": "xpg_fb",
+    "\\$24": "xpg_s",
+    "\\$15": "c3am",
+    "\\$16": "c3bm",
+    "\\$36": "v2m",
+    "\\$35": "xsh2_xerr_s",
+    "\\$34": "xsh1_xerr_s",
+    "\\$44": "xref_xctl_s",
+    "\\$37": "xref_ptat",
+    "\\$20": "xsh1_fb",
+    "\\$26": "xsh2_xhi_m",
+    "\\$23": "xsh2_fb",
+    "\\$28": "xpg_xhi_m"
+  },
+  "bench_sha256": "27c82a7cb4cc553e90dd6d11b94a5b9f59bd8b38c39d1a3112a37fad2859787f",
+  "simulator": "ngspice 47",
+  "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "process": "typical",
+  "temperature_c": 25,
+  "supply_v": 3.3,
+  "load_a": 0.00025,
+  "hold_us": [
+    10,
+    20
+  ],
+  "settled_us": [
+    18,
+    20
+  ],
+  "results": {
+    "capacitance": {
+      "dut_sha256": "589280fb171f2b24d85bba59e8a6d8e73bc3194decfc8f499b992314b93329d0",
+      "log_sha256": "ef427283b8dadab19257ba38bf47e39bb5ee408a9a8317abcb71b3c68861f05b",
+      "measurements": {
+        "vout_peak": 8.97926,
+        "hold_min": 8.23924,
+        "hold_max": 8.42014,
+        "settled_min": 8.28375,
+        "settled_max": 8.40879,
+        "release_peak": 8.45961,
+        "clk_min": 0.0835413,
+        "clk_max": 2.90742,
+        "clkb_min": -0.0488901,
+        "clkb_max": 2.94192,
+        "input_current": -0.0179892
+      }
+    },
+    "distributed": {
+      "dut_sha256": "3e131b81ed799ef7801d1686f4d6947d85fb5fa15a7fa4d02c7f80b384bb922d",
+      "log_sha256": "a5a076d27da5c7c0e40f3a027f434743a00ab34882979e481ef9c2ad8dfd6ebf",
+      "measurements": {
+        "vout_peak": 0.936219,
+        "hold_min": -0.536374,
+        "hold_max": 0.31303,
+        "settled_min": -0.536341,
+        "settled_max": -0.457558,
+        "release_peak": 0.0965327,
+        "clk_min": 0.625505,
+        "clk_max": 2.09432,
+        "clkb_min": 0.521662,
+        "clkb_max": 1.96128,
+        "input_current": -0.00105849
+      }
+    }
+  }
+}
