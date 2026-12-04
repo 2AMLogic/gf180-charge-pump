@@ -10,6 +10,11 @@ _None yet._
 
 ### 2026-12-04
 
+- **PR #238**: Install Repo Skills v0.27.8
+- **PR #234**: docs(hv): tabulate current 42-case stress and control bounds
+- **Issue #236** (closed): Derive HV precheck marker summaries and TSV from one die/frame join
+- **PR #237**: refactor(precheck): derive marker summaries and TSV from one join
+- **PR #235**: feat(layout): verify HV pump quarter-slot die on precheck 1.8.2
 - **PR #221**: feat(layout): route the 10 V charge pump and verify extracted devices
 - **Issue #231** (closed): Simplify the HV figures formatter by skipping dictionary values
 - **PR #232**: fix: skip dictionary values in HV figures
