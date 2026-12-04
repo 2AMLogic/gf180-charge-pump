@@ -32,7 +32,7 @@ TERMINALS = (
     ("db", 0, 3),
     ("sb", 2, 3),
 )
-MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0")
+MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0", "nfet_10v0_asym", "pfet_10v0_asym")
 MIM_MODEL = "cap_mim_2f0_m4m5_noshield"
 #: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
 MOS_MIM_PNP_BOUNDS = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}

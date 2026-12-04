@@ -16,6 +16,7 @@ active-regulation and topology-compare stress accounting.
 | `load-step/` | Vout min and max during and after the 10 µs resistive load ramp, settled mean, and per-device terminal stress throughout startup, the ramp and settling | `testbench/` |
 | `startup/` | enable-to-4.5 V time at full load | `testbench/` |
 | `cap-model/` | flying-cap model extraction (MIM vs MOS cap); `records/` is append-only | `extract.py` |
+| `hv-variant/` | the high-voltage variant (#147): load line 0.1-1 mA at the five sentinels, clamp negative control, PGOOD thresholds, EN-low standby, and the per-instance stress screen incl. PMOS wells; `compare.py figures` prints the record's key figures | `compare.py`, `records/` |
 
 All four benches share one corner set: `mos_mimcap` (tt/ff/ss/fs/sf; `tt` maps
 to the PDK's `typical` section) x (`mimcap_typical`/`mimcap_ss`/`mimcap_ff`) x
@@ -31,6 +32,13 @@ means editing `dut_reference.spice` and `DEVICES`.
 Placeholders (flagged in `generate.py`; change a value when #1 ratifies): 6.0 V
 device rating (**unconfirmed**; the PDK names these "6.0V" devices and carries no numeric rating, so the name-plate is used unpadded), ripple limit,
 start-up time limit.
+
+The 10 V asymmetric-drain devices (`nfet_10v0_asym` / `pfet_10v0_asym`) live in
+the PDK's own model file `smbb000149.ngspice`, selected with `.lib ... <mos
+section>` beside the `sm141064.ngspice` sections; their card is binned to
+4-50 um of width per instance, so parallel width comes from `m=`. The PDK
+carries no numeric rating for them either: `hv-variant/compare.py` scores the
+10 V drain and 6 V gate figures as name-plates and reports them as unconfirmed.
 
 The [clock and capacitor feasibility experiment](clock-cap-screen/README.md) measures an enabled transistor oscillator, flying-plate and reservoir stress, and a GF180D capacitor packing coupon against proposed S7/S8.
 

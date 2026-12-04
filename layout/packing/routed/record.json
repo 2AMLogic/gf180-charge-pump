@@ -1,0 +1,497 @@
+{
+  "stream_sha256": "31946a6a8d38c7b4ad8a9be88f824aefffaeb79e0d06b8b322991e4a10ea6955",
+  "source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+  "route_plan_sha256": "e1f936f4059fbc5cc6db032420634fea027a13c7f58c66ce322dcff4f850c305",
+  "routed_def_sha256": "088f0ff51bf3c25019c6bcb3cf0def2349dffb83f00232b38b8b3461481de4c7",
+  "klayout": "0.30.14",
+  "klayout_tools": "0.9.2",
+  "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "geometry": {
+    "native_instances": 564,
+    "logical_device_owners": 83,
+    "native_masters": 35,
+    "source": {
+      "device_bounds_um": [
+        -0.6,
+        -0.6,
+        847.9,
+        673.03
+      ],
+      "device_rectangle_um2": 571575.0549999999,
+      "all_polygons": {
+        "open_um2": 101041.61,
+        "open_fraction": 0.17677750125047006
+      },
+      "conducting_layers": {
+        "open_um2": 103319.2808,
+        "open_fraction": 0.18076240363568702
+      },
+      "whole_stream": {
+        "open_um2": 108242.843,
+        "open_fraction": 0.18638660358398904
+      }
+    },
+    "routed": {
+      "device_bounds_um": [
+        0.3,
+        3.65,
+        978.42,
+        535.05
+      ],
+      "device_rectangle_um2": 519772.968,
+      "all_polygons": {
+        "open_um2": 38180.931375,
+        "open_fraction": 0.073456939328557
+      },
+      "conducting_layers": {
+        "open_um2": 41879.273525,
+        "open_fraction": 0.08057224231214732
+      },
+      "whole_stream": {
+        "open_um2": 60056.829475,
+        "open_fraction": 0.10995159164810311
+      }
+    }
+  },
+  "project_drc": {
+    "deck_sha256": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+    "violations": 0,
+    "checked_rules": 89,
+    "negative_control": "passed"
+  },
+  "native_drc": {
+    "decks": [
+      "mim",
+      "metaltop"
+    ],
+    "rules": [
+      "MIMTM.1",
+      "MIMTM.10",
+      "MIMTM.11",
+      "MIMTM.2",
+      "MIMTM.3",
+      "MIMTM.4",
+      "MIMTM.5",
+      "MIMTM.6",
+      "MIMTM.7",
+      "MIMTM.8a",
+      "MIMTM.8b",
+      "MIMTM.9",
+      "MT.1",
+      "MT.2a",
+      "MT.2b",
+      "MT.4"
+    ],
+    "markers": 0
+  },
+  "lvs": {
+    "whole": {
+      "nets": 39,
+      "devices": 564,
+      "pins": 5
+    },
+    "body_verification": "verified",
+    "subcircuits": {
+      "XCORE_XREF_XCTL_XTAIL": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF_XCTL_XP1": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XREF_XCTL_XP2": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XREF_XCTL_XN1": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XREF_XCTL_XN2": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF_XCTL": {
+        "nets": 7,
+        "devices": 5,
+        "pins": 5
+      },
+      "XCORE_XREF_XPD": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF_XND": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF_XSTART": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XREF_XP1": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF_XP2": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF_XP3": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF_XR1": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF_XR2": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XREF": {
+        "nets": 11,
+        "devices": 26,
+        "pins": 3
+      },
+      "XCORE_XDRV_XTOP": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XDRV_XBOT": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XDRV_XERR_XTAIL": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XDRV_XERR_XN1": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XDRV_XERR_XN2": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XDRV_XERR_XP1": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XDRV_XERR_XP2": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XDRV_XERR": {
+        "nets": 7,
+        "devices": 5,
+        "pins": 5
+      },
+      "XCORE_XDRV_XPASS": {
+        "nets": 3,
+        "devices": 40,
+        "pins": 3
+      },
+      "XCORE_XDRV": {
+        "nets": 8,
+        "devices": 64,
+        "pins": 4
+      },
+      "XCORE_XSH_XHI": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XSH_XLO": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XSH_XERR_XTAIL": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XSH_XERR_XN1": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XSH_XERR_XN2": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XSH_XERR_XP1": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XSH_XERR_XP2": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XSH_XERR": {
+        "nets": 7,
+        "devices": 5,
+        "pins": 5
+      },
+      "XCORE_XSH_XCLAMP": {
+        "nets": 3,
+        "devices": 40,
+        "pins": 3
+      },
+      "XCORE_XSH": {
+        "nets": 8,
+        "devices": 49,
+        "pins": 4
+      },
+      "XCORE_XPG_XHI": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XPG_XLO": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XPG_XN1": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XPG_XN2": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XPG_XP1": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XPG_XP2": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XPG_XTAIL": {
+        "nets": 2,
+        "devices": 1,
+        "pins": 2
+      },
+      "XCORE_XPG_XINV": {
+        "nets": 4,
+        "devices": 2,
+        "pins": 4
+      },
+      "XCORE_XPG": {
+        "nets": 9,
+        "devices": 9,
+        "pins": 5
+      },
+      "XCORE_XOSC_XNAND1": {
+        "nets": 4,
+        "devices": 1,
+        "pins": 4
+      },
+      "XCORE_XOSC_XNAND2": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XOSC_XPAND1": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XOSC_XPAND2": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XOSC_XRING1_XN": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XOSC_XRING1_XP": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XOSC_XRING1": {
+        "nets": 4,
+        "devices": 2,
+        "pins": 4
+      },
+      "XCORE_XOSC_XRING2_XN": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XOSC_XRING2_XP": {
+        "nets": 3,
+        "devices": 1,
+        "pins": 3
+      },
+      "XCORE_XOSC_XRING2": {
+        "nets": 4,
+        "devices": 2,
+        "pins": 4
+      },
+      "XCORE_XOSC_XSENSE": {
+        "nets": 4,
+        "devices": 2,
+        "pins": 4
+      },
+      "XCORE_XOSC_XTRUE": {
+        "nets": 4,
+        "devices": 10,
+        "pins": 4
+      },
+      "XCORE_XOSC_XTRUEOUT": {
+        "nets": 4,
+        "devices": 60,
+        "pins": 4
+      },
+      "XCORE_XOSC_XCOMP": {
+        "nets": 4,
+        "devices": 2,
+        "pins": 4
+      },
+      "XCORE_XOSC_XCOMP2": {
+        "nets": 4,
+        "devices": 10,
+        "pins": 4
+      },
+      "XCORE_XOSC_XCOMPOUT": {
+        "nets": 4,
+        "devices": 60,
+        "pins": 4
+      },
+      "XCORE_XOSC": {
+        "nets": 13,
+        "devices": 155,
+        "pins": 5
+      },
+      "XCORE_XN1": {
+        "nets": 4,
+        "devices": 10,
+        "pins": 4
+      },
+      "XCORE_XN2": {
+        "nets": 4,
+        "devices": 10,
+        "pins": 4
+      },
+      "XCORE_XP1": {
+        "nets": 3,
+        "devices": 10,
+        "pins": 3
+      },
+      "XCORE_XP2": {
+        "nets": 3,
+        "devices": 10,
+        "pins": 3
+      },
+      "XCORE": {
+        "nets": 39,
+        "devices": 343,
+        "pins": 9
+      }
+    },
+    "reference_sha256": "e542775dc29bbe98cc4f1b7a90ce68f9ecc684382fd77655788281b34db88517",
+    "cells_spice_sha256": "188ddd44a215498ba59852699ed6f1de35a3a6d71615e0fe1a2917bbce7a2bc9"
+  },
+  "erc": {
+    "status": "clean",
+    "supply_islands": {
+      "vdd": 1,
+      "vss": 1,
+      "vout": 1,
+      "xcore_vr": 1,
+      "cfa": 1,
+      "cfb": 1,
+      "cfa_clk": 1,
+      "cfb_clk": 1
+    },
+    "well_assignments": "verified",
+    "vdd_open_control": {
+      "removed_via4_cuts": 16,
+      "vdd_islands": 2,
+      "findings": [
+        [
+          "erc.unconnected_net",
+          "vdd"
+        ]
+      ]
+    }
+  },
+  "taps": {
+    "status": "pass",
+    "mos_rings": 49,
+    "distance_rules": [
+      "DF.13_LV",
+      "DF.13_MV",
+      "DF.14_LV",
+      "DF.14_MV"
+    ]
+  },
+  "power_route_sizing": {
+    "cfa": {
+      "added_metal_um2": 3932.8308,
+      "redundant_cuts": 8
+    },
+    "cfb": {
+      "added_metal_um2": 6842.2784,
+      "redundant_cuts": 4
+    },
+    "cfa_clk": {
+      "added_metal_um2": 4100.2976,
+      "redundant_cuts": 4
+    },
+    "cfb_clk": {
+      "added_metal_um2": 3746.6918,
+      "redundant_cuts": 7
+    },
+    "vout": {
+      "added_metal_um2": 8239.89955,
+      "redundant_cuts": 16
+    },
+    "xcore_vr": {
+      "added_metal_um2": 2980.57985,
+      "redundant_cuts": 6
+    },
+    "vss": {
+      "added_metal_um2": 7599.0522,
+      "redundant_cuts": 14
+    },
+    "vdd": {
+      "added_metal_um2": 3241.5195,
+      "redundant_cuts": 5
+    }
+  }
+}

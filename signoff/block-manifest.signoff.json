@@ -33,13 +33,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:06958e6ba7320f06e45fc303aff19cfff7683c688bb9cb13adad834c38ec4fcf",
+        "content_hash": "sha256:c17e3b7a0a67bd01cf65148ec3b371817fba395a6d175a20d6dac0361f87473e",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 1,
           "path": null,
-          "content_hash": "sha256:06958e6ba7320f06e45fc303aff19cfff7683c688bb9cb13adad834c38ec4fcf",
+          "content_hash": "sha256:c17e3b7a0a67bd01cf65148ec3b371817fba395a6d175a20d6dac0361f87473e",
           "input_verified": true,
           "members": [
             {
@@ -55,7 +55,7 @@
                 "path": "design/generate_netlist.py",
                 "scope": "repo"
               },
-              "content_hash": "sha256:b7a7afb3b407c99ed9c9825b6c0e4376e7cdc718d027d397a3a447092623347e",
+              "content_hash": "sha256:d6b09b545602e4626c7c8decbb7231e5b7fe9239649caa8afd93e173a6730192",
               "status": "verified"
             },
             {
@@ -93,7 +93,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+        "content_hash": "sha256:abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -102,7 +102,7 @@
             "path": "layout/charge_pump.gds",
             "scope": "repo"
           },
-          "content_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+          "content_hash": "sha256:abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
           "input_verified": true,
           "summary": "T1 item 2 (Layout): 4/4 attestation checks passed (klt signoff --attest)",
           "source": "layout/charge_pump.gds",
@@ -114,7 +114,7 @@
           },
           "regeneration": {
             "generator": "python3 layout/generate_layout.py",
-            "regenerated_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+            "regenerated_hash": "sha256:abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
             "executed_by_klt": false
           }
         }
@@ -135,7 +135,7 @@
         "command": null,
         "kind": "drc",
         "check_status": "clean",
-        "content_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+        "content_hash": "sha256:abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
         "input_verified": true,
         "exit_status": 0,
         "coverage": {
@@ -222,7 +222,7 @@
         "command": null,
         "kind": "lvs",
         "check_status": "match",
-        "content_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+        "content_hash": "sha256:abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
         "input_verified": true,
         "exit_status": 0
       }
@@ -374,7 +374,7 @@
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
-        "content_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+        "content_hash": "sha256:abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
         "input_verified": true,
         "exit_status": 0,
         "parts": [
@@ -383,7 +383,7 @@
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
-            "content_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+            "content_hash": "sha256:abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
             "input_verified": true,
             "exit_status": 0
           },
@@ -392,7 +392,7 @@
             "command": null,
             "kind": "lvs",
             "check_status": "match",
-            "content_hash": "sha256:de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108",
+            "content_hash": "sha256:abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
             "input_verified": true,
             "exit_status": 0
           }
@@ -411,9 +411,7 @@
           "power_connectivity_status": "unchecked",
           "ties_checked_by_assertion": [],
           "ties_checked_by_well_assertion": [
-            "erc.missing_tie:[\"driver_wells\"]",
-            "erc.missing_tie:[\"substrate\"]",
-            "erc.missing_tie:[\"vdd_wells\"]"
+            "erc.missing_tie:[\"substrate\"]"
           ],
           "supply_unlabelled_islands": {},
           "substrate_continuity": {

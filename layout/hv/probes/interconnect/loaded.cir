@@ -1,0 +1,33 @@
+* HV variant: load typical/typical/typical/typical/25C/3.3V
+.include "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/design.ngspice"
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" typical
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" mimcap_typical
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" res_typical
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" bjt_typical
+.temp 25
+.options method=gear maxord=2
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/smbb000149.ngspice" typical
+.include "charge_pump_hv.spice"
+xdut vdd 0 en out pgood charge_pump_hv
+vinput vdd 0 3.3
+ven en 0 pwl(0 0 1e-07 0 1.02e-07 3.3)
+iload out 0 pwl(0 0 1e-05 0 1.0001e-05 0.00025 2e-05 0.00025 2.0001e-05 0)
+.control
+set num_threads=1
+set numdgt=10
+save v(en) v(out) v(pgood) v(xdut.vr) v(xdut.clka) v(xdut.clkb) i(vinput)
+tran 0.2n 24u 0 0.2n
+meas tran vout_peak MAX v(out) from=0 to=24u
+meas tran hold_min MIN v(out) from=10u to=20u
+meas tran hold_max MAX v(out) from=10u to=20u
+meas tran settled_min MIN v(out) from=18u to=20u
+meas tran settled_max MAX v(out) from=18u to=20u
+meas tran release_peak MAX v(out) from=20.001u to=21u
+meas tran clk_min MIN v(xdut.clka) from=18u to=20u
+meas tran clk_max MAX v(xdut.clka) from=18u to=20u
+meas tran clkb_min MIN v(xdut.clkb) from=18u to=20u
+meas tran clkb_max MAX v(xdut.clkb) from=18u to=20u
+meas tran input_current AVG i(vinput) from=18u to=20u
+quit
+.endc
+.end

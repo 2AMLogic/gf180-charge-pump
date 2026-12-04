@@ -1,0 +1,68 @@
+{
+  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "consumer_revision": "730cd6f8cce67a5f048eeb1dd5f665fc9d2cf27a",
+  "consumer_deck_sha256": "95967da43df73ffad6a941e9b9ed6652e78389b529e282fea88ae8fc2a6fa564",
+  "simulator": "ngspice 47",
+  "supply_v": 3.3,
+  "temperature_c": 25,
+  "sample_us": 9.5,
+  "forced_10v_limit_a": 5e-05,
+  "cases": {
+    "backfeed-extracted": {
+      "operating_point": false,
+      "device_netlist_sha256": "7ac4ca36b1ba88c975db129c7bcc1e89ee62be342a111e0219d771b7a84eba3e",
+      "deck_sha256": "95967da43df73ffad6a941e9b9ed6652e78389b529e282fea88ae8fc2a6fa564",
+      "log_sha256": "9ddad32747153dd5861d0887b33263bfd6396ab518b43b0af8e35811366cf7bb",
+      "measurements": {
+        "i_backfeed_10v_ss": 0.0424337,
+        "i_backfeed_10v_pk": 0.0425561,
+        "i_backfeed_6v_ss": 0.000202981,
+        "i_backfeed_6v_pk": 0.00127073,
+        "vout_en_low_idle": 0.211988,
+        "idd_en_low": 0.000610356
+      }
+    },
+    "schematic-uic": {
+      "operating_point": false,
+      "device_netlist_sha256": "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca",
+      "deck_sha256": "95967da43df73ffad6a941e9b9ed6652e78389b529e282fea88ae8fc2a6fa564",
+      "log_sha256": "a5c32f5b737031b9405767dc56492d06cb57b0100c9ae9853cad6b9d3f81b97e",
+      "measurements": {
+        "i_backfeed_10v_ss": 0.0424189,
+        "i_backfeed_10v_pk": 0.0425221,
+        "i_backfeed_6v_ss": 0.00020298,
+        "i_backfeed_6v_pk": 0.00127038,
+        "vout_en_low_idle": 0.212152,
+        "idd_en_low": 0.000610315
+      }
+    },
+    "extracted-op": {
+      "operating_point": true,
+      "device_netlist_sha256": "7ac4ca36b1ba88c975db129c7bcc1e89ee62be342a111e0219d771b7a84eba3e",
+      "deck_sha256": "d5c06f9c909475d5c037b257edc12288ecee46e248439e9ded52c6346a60f62e",
+      "log_sha256": "83bbff35151d47af778d9360fd2f4756eca810ff0cfb47201b1aa9e9a117fb2f",
+      "measurements": {
+        "i_backfeed_10v_ss": 0.03485,
+        "i_backfeed_10v_pk": 0.0378324,
+        "i_backfeed_6v_ss": 0.000182394,
+        "i_backfeed_6v_pk": 0.00107645,
+        "vout_en_low_idle": 0.0328094,
+        "idd_en_low": 0.000608618
+      }
+    },
+    "schematic-op": {
+      "operating_point": true,
+      "device_netlist_sha256": "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca",
+      "deck_sha256": "d5c06f9c909475d5c037b257edc12288ecee46e248439e9ded52c6346a60f62e",
+      "log_sha256": "5999697494598ddb2337601c16db403b1cadfe92757d86efedb996d5f3f0e9dc",
+      "measurements": {
+        "i_backfeed_10v_ss": 0.03485,
+        "i_backfeed_10v_pk": 0.0378625,
+        "i_backfeed_6v_ss": 0.000182387,
+        "i_backfeed_6v_pk": 0.00107738,
+        "vout_en_low_idle": 0.0328152,
+        "idd_en_low": 0.000608618
+      }
+    }
+  }
+}
