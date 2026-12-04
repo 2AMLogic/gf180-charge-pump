@@ -41,11 +41,15 @@ def iter_marker_rows(die_run: Path, frame_run: Path):
             yield [stage, rule, cell, die[key], frame[key], json.dumps(values)]
 
 
-def compare(die_run: Path, frame_run: Path, stream=None) -> None:
+def write_marker_rows(rows, stream=None) -> None:
     writer = csv.writer(stream or sys.stdout, delimiter="\t", lineterminator="\n")
     writer.writerow(["stage", "rule", "cell", "with_pump", "frame_only", "values_um"])
-    for row in iter_marker_rows(die_run, frame_run):
+    for row in rows:
         writer.writerow(row)
+
+
+def compare(die_run: Path, frame_run: Path, stream=None) -> None:
+    write_marker_rows(iter_marker_rows(die_run, frame_run), stream)
 
 
 def main() -> None:
