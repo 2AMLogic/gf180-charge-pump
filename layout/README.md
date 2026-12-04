@@ -66,9 +66,8 @@ Every cell below the top is wired inside itself, bottom-up:
   spine per net in the cell's left margin joins the trunks across the rows.
   Wires of different nets cross only as Metal2 over Metal3, and no wire of a
   cell enters a child. Each port is a labelled 0.5 um Metal1 pin pad on the
-  cell's top edge; a cell taller than wide is built with its pins on its
-  right edge and placed turned 90 degrees, so its pins end up on top like
-  every other child's.
+  cell's top edge. Most tall cells put their pins on the right edge so a
+  90-degree turn presents those pins to the routing channel above the row.
 - **Pin labels** are the design's flattened net the pin connects to, with
   `.` written as `_` (`xcore_xref_xctl_m`), the spelling klt writes LVS net
   names in. Every pad on a net therefore carries one name at every level, so
@@ -94,7 +93,7 @@ klayout-tools #8241.
   pad (`Metal5/LABEL`, 81/10), keeping each pad identifiable as one external
   pin. Each MOS guard ring connects to its design rail through this hierarchy.
 - **No area or density claim is made.** The outline in `record.json`
-  (`1260.37 x 935.88 um`, left `-8.0 um` for the top-cell spine margin) measures
+  (`1214.47 x 840.68 um`, left `-8.0 um` for the top-cell spine margin) measures
   the bounding box of this placement and routing.
 - **LVS has run and matches**: the whole-stream compare (`layout/lvs/report.json`)
   reports `status: match` (564 of 564 devices, 39 of 39 nets, 5 of 5 interface
@@ -102,11 +101,47 @@ klayout-tools #8241.
   subcircuit cells below the top still match (`layout/lvs/cells.json`,
   [lvs/README.md](lvs/README.md)). DRC (#55) has run and is clean within the
   curated deck's coverage (below). The [item 11 checks](#supply-continuity-and-well-ties-t1-item-11)
-  cover supply continuity and well ties on the #115 layout. Extraction is tracked in #59.
+  cover supply continuity and well ties on this layout. Extraction is tracked in #59.
 - Assumed parasitics (`cpa`, `cpb`, `cr0`-`cr2`) are not devices and are not
   drawn; `record.json` lists them under `undrawn`.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are refused by the generator; they need
   a decision record (CLAUDE.md).
+
+## Layout efficiency goal
+
+Reduce the routed `CHARGE_PUMP` bounding-box area from the published
+1.179555 mm² baseline, preserving the circuit, device dimensions and counts,
+five interface pins, and process rules. Compare candidate GDS files at the
+same scale and record their dimensions, physical verification results, and
+any change to critical routes that needs extracted simulation.
+
+When placement, routing, or verification needs a missing `klayout-tools` feature,
+check the upstream tracker for an existing issue. For each new gap, file a minimal
+reproducer with the tool version, observed result, and behavior needed to
+complete the layout work. [klayout-tools issues](https://github.com/2AMLogic/klayout-tools/issues)
+
+### Capacitor-bank floorplan
+
+The published layout at `d477d1e` placed both 56-unit flying banks eight capacitors
+across. Their row occupied only 756.90 µm of the 1260.37 µm block width. Above
+the output reservoir, a 495.47 × 458.78 µm rectangle contained no drawn shapes
+on any layer. The compact layout places 12 capacitors across in each flying bank. The 109-unit
+output reservoir uses ten columns and keeps its pins on the top edge. Its
+524.70 µm height now fits beside the 532.13 µm core. Both layouts use the same
+40 × 40 µm capacitor plates, unit pitches, 20 µm tile gaps, and core geometry.
+
+| Routed GDS | Width (µm) | Height (µm) | Bounding-box area (mm²) |
+|---|---:|---:|---:|
+| Published at `d477d1e` | 1260.37 | 935.88 | 1.179555 |
+| Compact banks | 1214.47 | 840.68 | 1.020981 |
+
+The routed outline shrinks by 13.44%. The five interface pads move down by
+95.20 µm with the top edge and retain their x coordinates and pin order.
+The longest Metal3 trunk inside either flying bank grows from 367.2 to
+550.8 µm. The effect of its resistance and capacitance on pump output and
+ripple awaits parasitic extraction and transient simulation (#59).
+
+![Published and compact GDS at the same physical scale](floorplan-comparison.png)
 
 ## MOS guard rings and body rails (#115)
 
@@ -275,7 +310,7 @@ a stream change, update the manifest's item 11 hashes along with item 4 and
 regenerate the grade. `bash signoff/check.sh` replays the evidence and
 requires item 11 to grade `met`.
 
-On the #115 guard-ring stream (`de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108`),
+On the compact stream (`69f7ab1693a7a7138a448c979096b484e0dff7026331f7eccf08428c7390f2cb`),
 VDD, VSS, VOUT and the regulated internal rail XCORE_VR each have one island.
 The ERC is clean. The item 4 LVS on those bytes pairs each rail to the
 same-named source net, including XCORE_VR as an internal net. Its subcircuit

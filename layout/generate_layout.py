@@ -89,6 +89,9 @@ MIM_OPTION, MIM_LEVEL = "MIM-B", "M5"
 #: routes (``channel``).
 UNIT_GAP = 1.0
 MIM_GAP = 1.2
+# The two flying banks share the upper shelf. The reservoir sits beside
+# XCORE on the lower shelf. These column counts use the existing unit pitch.
+TOP_MIM_COLUMNS = {"XCA": 12, "XCB": 12, "XCO": 10}
 CELL_GAP = (5.0, 8.0)
 BLOCK_GAP = (20.0, 20.0)
 UNITS_PER_ROW = 20
@@ -721,8 +724,11 @@ class Builder:
         terms = self.unit_pins[unit.name]
         names = list(TERMINALS[MODELS[device.model][0]])
         mim = MODELS[device.model][0] == "mim"
-        rows_n = math.ceil(math.sqrt(device.m)) if mim else math.ceil(device.m / UNITS_PER_ROW)
-        per_row = rows_n if mim else math.ceil(device.m / rows_n)
+        if mim:
+            per_row = TOP_MIM_COLUMNS.get(device.cell_name, math.ceil(math.sqrt(device.m)))
+        else:
+            rows_n = math.ceil(device.m / UNITS_PER_ROW)
+            per_row = math.ceil(device.m / rows_n)
         pitch = (on_grid(box.width() + to_dbu(MIM_GAP if mim else UNIT_GAP)), on_grid(box.height() + channel(len(names))))
         shelves: dict[int, list[Placed]] = {}
         for i in range(device.m):
@@ -744,6 +750,10 @@ class Builder:
             self.cell_pins[cell.name] = self.route(cell, rows, list(zip(names, names, device.nets, strict=True)), edge)
             self.cell_nets[cell.name] = sorted(set(device.nets))
 
+        if mim and device.cell_name in TOP_MIM_COLUMNS:
+            # Keep each bank's selected width and expose its pins to the channel above it.
+            build("top")
+            return device.cell_name
         return self.oriented(device.cell_name, build)
 
     def build(self, root: Node, pins: tuple[str, ...]) -> None:

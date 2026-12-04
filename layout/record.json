@@ -9,14 +9,14 @@
     "library": "CHARGE_PUMP",
     "dbu_um": 0.001,
     "write_timestamps": false,
-    "bytes": 1923992,
-    "sha256": "de29f870a29419d82ec931b5771ce0212230947511ad16467cc01c5f1c370108"
+    "bytes": 1923224,
+    "sha256": "69f7ab1693a7a7138a448c979096b484e0dff7026331f7eccf08428c7390f2cb"
   },
   "outline_um": {
     "left": -8.0,
     "bottom": 0.0,
-    "width": 1260.37,
-    "height": 935.88
+    "width": 1214.47,
+    "height": 840.68
   },
   "interface": {
     "subckt": "charge_pump",
@@ -43,7 +43,7 @@
       ],
       "bbox_um": [
         0.0,
-        915.88,
+        820.68,
         20.0,
         20.0
       ],
@@ -64,7 +64,7 @@
       ],
       "bbox_um": [
         40.0,
-        915.88,
+        820.68,
         20.0,
         20.0
       ],
@@ -85,7 +85,7 @@
       ],
       "bbox_um": [
         80.0,
-        915.88,
+        820.68,
         20.0,
         20.0
       ],
@@ -106,7 +106,7 @@
       ],
       "bbox_um": [
         120.0,
-        915.88,
+        820.68,
         20.0,
         20.0
       ],
@@ -127,7 +127,7 @@
       ],
       "bbox_um": [
         160.0,
-        915.88,
+        820.68,
         20.0,
         20.0
       ],
@@ -143,17 +143,17 @@
       "bbox_um": [
         0.0,
         552.13,
-        368.45,
-        334.3
+        552.05,
+        239.1
       ]
     },
     {
       "cell": "XCB",
       "bbox_um": [
-        388.45,
+        572.05,
         552.13,
-        368.45,
-        334.3
+        552.05,
+        239.1
       ]
     },
     {
@@ -161,8 +161,8 @@
       "bbox_um": [
         746.22,
         0.0,
-        506.15,
-        477.1
+        460.25,
+        524.7
       ]
     },
     {
@@ -178,7 +178,7 @@
   "hierarchy": {
     "cells": 185,
     "instances": 713,
-    "drawn_shapes": 29464
+    "drawn_shapes": 29452
   },
   "routing": {
     "scope": "intra-cell (#116) and top-cell inter-tile and interface-pad routing (#117): every cell below the top routes its own nets, and CHARGE_PUMP routes every inter-tile net and connects each interface net to its labelled Metal5 pad",
@@ -255,27 +255,27 @@
         [
           "vdd",
           10.0,
-          925.88
+          830.68
         ],
         [
           "vss",
           50.0,
-          925.88
+          830.68
         ],
         [
           "en",
           90.0,
-          925.88
+          830.68
         ],
         [
           "vout",
           130.0,
-          925.88
+          830.68
         ],
         [
           "pgood",
           170.0,
-          925.88
+          830.68
         ]
       ]
     },
@@ -5725,14 +5725,14 @@
             "cfa",
             "cfa",
             -2.2,
-            334.05
+            238.85
           ],
           [
             "B",
             "cfa_clk",
             "cfa_clk",
             -1.4,
-            334.05
+            238.85
           ]
         ]
       },
@@ -5749,14 +5749,14 @@
             "cfb",
             "cfb",
             -2.2,
-            334.05
+            238.85
           ],
           [
             "B",
             "cfb_clk",
             "cfb_clk",
             -1.4,
-            334.05
+            238.85
           ]
         ]
       },
@@ -5773,14 +5773,14 @@
             "vout",
             "vout",
             -2.2,
-            476.85
+            524.45
           ],
           [
             "B",
             "vss",
             "vss",
             -1.4,
-            476.85
+            524.45
           ]
         ]
       }
@@ -6622,13 +6622,13 @@
       "layer": 42,
       "datatype": 0,
       "name": "Metal3",
-      "shapes": 761
+      "shapes": 755
     },
     {
       "layer": 38,
       "datatype": 0,
       "name": "Via2",
-      "shapes": 3325
+      "shapes": 3319
     },
     {
       "layer": 35,
@@ -6742,7 +6742,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "82de597070e734a9208d7675fd144739edad7e0d54bd8bb7607db7c8140a7572"
+      "sha256": "0d43ea42308d90789191beae834f10804c34e057dab96c4c0b31748ee7865bb2"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",
