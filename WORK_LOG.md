@@ -10,6 +10,9 @@ _None yet._
 
 ### 2026-12-04
 
+- **PR #226**: Show the redistributed 10 V layout and its device-extracted output
+- **Issue #223** (closed): Collect the five-corner HV fleet evidence for the 22-unit reservoir on PR #173
+- **PR #224**: docs: correct the extracted voltage and refresh the HV layout render
 - **PR #222**: docs: show the two routed pumps and their measured voltages
 - **Issue #212** (closed): Collect the 60:10 HV shunt matrix for PR #173 on a batch submit worker
 - **PR #220**: feat(layout): compact the charge pump and verify 7.35% open area
