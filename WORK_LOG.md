@@ -10,6 +10,11 @@ _None yet._
 
 ### 2026-12-04
 
+- **PR #222**: docs: show the two routed pumps and their measured voltages
+- **Issue #212** (closed): Collect the 60:10 HV shunt matrix for PR #173 on a batch submit worker
+- **PR #220**: feat(layout): compact the charge pump and verify 7.35% open area
+- **Issue #215** (closed): Choose the host PGOOD trip ranges and behavior during a program pulse
+- **PR #218**: docs(spec): define PGOOD trips and program pulse timing
 - **Issue #211** (closed): Decide whether selected-pump qualification must precede target-spec release
 
 ### 2026-12-03
