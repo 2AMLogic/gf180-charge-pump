@@ -29,6 +29,7 @@ COMPARE = SIM / "topology-compare"
 LATER = ACTIVE / "records/reverse-pnp"
 LATER_LOGS = LATER / "logs"
 COMPARE_LOGS = COMPARE / "records/logs"
+ROUTED = SIM.parent / "layout/hv/probes/routed-corners"
 RUNNERS = ((CLOCKS, "terminal_stress.py"), (ACTIVE, "host_pulses.py"), (ACTIVE, "cold_start.py"), (ACTIVE, "impedance.py"))
 TOOLS_NGSPICE = "/tools/ngspice"
 BANNER_46 = "** ngspice-46 : Circuit level simulation program"
@@ -534,11 +535,32 @@ class DeckList(unittest.TestCase):
                              {"a.cir": "* a\n", "b.cir": "* b\n"})
             tuned = ngspice_screen.write_deck_request(temp, decks, timeout_s=1, job_timeout_s=2,
                                                       max_concurrent_jobs=3, max_workers=5, max_units_per_job=6,
-                                                      capacity_wait_s=7)
+                                                      capacity_wait_s=7, interrupted_grace_s=180)
             self.assertEqual(tuned["options"], {"max_workers": 5, "timeout_s": 1})
             self.assertEqual(tuned["batch"], {"job_timeout_s": 2, "capacity_wait_s": 7, "max_units_per_job": 6,
-                                              "max_concurrent_jobs": 3})
+                                              "max_concurrent_jobs": 3, "interrupted_grace_s": 180})
             self.assertEqual(tuned["decks"], request["decks"])
+            self.assertEqual((Path(temp) / "request.json").read_text(), json.dumps(tuned, indent=2) + "\n")
+
+    def test_routed_bench_writes_one_fleet_request_holding_both_of_its_batch_settings(self):
+        """The routed bench's only ``request.json`` write carries its own unit limit and grace period."""
+        bench = load_script(ROUTED / "bench.py")
+        writes, plain = [], Path.write_text
+
+        def spy(self, data, *args, **kwargs):
+            if self.name == "request.json":
+                writes.append(json.loads(data))
+            return plain(self, data, *args, **kwargs)
+
+        with (tempfile.TemporaryDirectory() as temp,
+              patch.object(ngspice_screen, "verify_pdk"),
+              patch.object(Path, "write_text", spy)):
+            bench["render"](Path(temp))
+            written = (Path(temp) / "request.json").read_text()
+        self.assertEqual([request["batch"] for request in writes], [{
+            "job_timeout_s": 4000, "capacity_wait_s": 600, "max_units_per_job": 1,
+            "max_concurrent_jobs": 3, "interrupted_grace_s": 180}])
+        self.assertEqual(written, json.dumps(writes[0], indent=2) + "\n")
 
     def test_load_deck_report_refuses_anything_but_a_deck_list_report(self):
         with tempfile.TemporaryDirectory() as temp:
