@@ -10,6 +10,7 @@
     ],
     "ceiling_v": 9.5,
     "startup_max_s": 1e-05,
+    "off_max_v": 0.1,
     "s6_bounds_v": {
       "03v3": 3.63,
       "06v0": 6.0,
@@ -56,7 +57,14 @@
         "klt-sim-f00f605ad7bf",
         "klt-sim-89d0a070602f",
         "klt-sim-66959c39eecb",
-        "klt-sim-c2f95a1305bd"
+        "klt-sim-c2f95a1305bd",
+        "klt-sim-ef2538f70615",
+        "klt-sim-67cdd26a6ed1",
+        "klt-sim-6ae43f08f471",
+        "klt-sim-1448be4dd4fd",
+        "klt-sim-4845c26bc098",
+        "klt-sim-4bdb932f0df5",
+        "klt-sim-98d6f920900c"
       ],
       "instance_types": [],
       "runner_klt_version": "0.9.0",
@@ -83,7 +91,7 @@
       2e-05
     ],
     "release_window_s": [
-      2.0001e-05,
+      2e-05,
       2.1e-05
     ],
     "post_window_s": [
@@ -103,6 +111,25 @@
       5e-07,
       1e-05
     ]
+  },
+  "disable_timeline": {
+    "en_edge_s": [
+      1e-07,
+      1.02e-07
+    ],
+    "disable_edge_s": [
+      1e-06,
+      1.002e-06
+    ],
+    "off_window_s": [
+      0.000101002,
+      0.000151002
+    ],
+    "idle_window_s": [
+      8e-07,
+      1e-06
+    ],
+    "tstop_s": 0.000151002
   },
   "clamp_timeline": {
     "tstop_s": 0.0184,
@@ -134,6 +161,7 @@
   ],
   "sizing_load_a": 0.00025,
   "step_ns": 0.2,
+  "disable_step_ns": 2,
   "sentinels": {
     "nominal": "typical/typical/typical/typical/25C/3.3V",
     "low_line": "ss/ff/ss/ss/125C/2.97V",
@@ -144,7 +172,7 @@
   "inputs": {
     "design_netlist_sha256": "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca",
     "generator_sha256": "d6b09b545602e4626c7c8decbb7231e5b7fe9239649caa8afd93e173a6730192",
-    "compare_sha256": "ee24548cfa8231a4d965d72791d471141f511ccde53394cb131d900e31862981",
+    "compare_sha256": "586295f1d16c5b112de29d2c9246277d7d0d57b72b76db58602c1fc3557fc1b8",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
@@ -188,7 +216,7 @@
       "variant": "load",
       "load_a": 0.0001,
       "point": "typical/typical/typical/typical/25C/3.3V",
-      "deck_sha256": "018f0bdcfe54f4411b4c8e22b1cb3594bd0f416e8dcebb8350d09832d7e3226e",
+      "deck_sha256": "fd53ab9ea0d5ea2916678563b6fe6c67a7e941e0bdbbda7779be856c9b83d292",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -206,7 +234,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -986,8 +1014,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "bdf498dd511d5e0592c424ce9fc126c481216855d6a2ba4b829c89f10f094c57",
-      "fleet_engine_version": "47"
+      "log_sha256": "23ed49c5b694e046c272acf913fe622ce857e6ed31e0d92e6705599ab98e2053",
+      "fleet_engine_version": "47",
+      "log_file": "hv-nominal-i0p1.23ed49c5b694e046c272acf913fe622ce857e6ed31e0d92e6705599ab98e2053.log.gz"
     },
     {
       "id": "hv-nominal-i0p25",
@@ -995,7 +1024,7 @@
       "variant": "load",
       "load_a": 0.00025,
       "point": "typical/typical/typical/typical/25C/3.3V",
-      "deck_sha256": "1f397d2165ca896ccaec9e60e2f7b62d62f3be6eaa34b80ffabb55a4c4011cf5",
+      "deck_sha256": "33ab1e592219aee48f9339403f38a92640dd8bd6badb9cfa8ff77008519d59b3",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -1013,7 +1042,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -1793,8 +1822,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "0ed9d12567cf0deabf21e256800b7cddfab302477ec5138d1b0a46c6355f8afd",
-      "fleet_engine_version": "47"
+      "log_sha256": "87bbaa24eb5e9f08d670f3f5b1d5e9975f5ff61ad0c9c111384ca02f9778c9ac",
+      "fleet_engine_version": "47",
+      "log_file": "hv-nominal-i0p25.87bbaa24eb5e9f08d670f3f5b1d5e9975f5ff61ad0c9c111384ca02f9778c9ac.log.gz"
     },
     {
       "id": "hv-nominal-i0p5",
@@ -1802,7 +1832,7 @@
       "variant": "load",
       "load_a": 0.0005,
       "point": "typical/typical/typical/typical/25C/3.3V",
-      "deck_sha256": "c9d182094065eccb1e34b2b78d9be39f3e65417bcdf1aa98d95375eb13a01fcb",
+      "deck_sha256": "77199a3a10c02887338471806c483cd9f8f9c5da0c814430462696db091e2fa0",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -1820,7 +1850,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -2600,8 +2630,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "9f53223001e063840893c96fb9d6797160407a2e3640fd8dcd9f88f9796e9f0d",
-      "fleet_engine_version": "47"
+      "log_sha256": "8950064020f6784db20d302413e15f24a64379d6e4ef00a4be1d75cbb5d10d3b",
+      "fleet_engine_version": "47",
+      "log_file": "hv-nominal-i0p5.8950064020f6784db20d302413e15f24a64379d6e4ef00a4be1d75cbb5d10d3b.log.gz"
     },
     {
       "id": "hv-nominal-i1",
@@ -2609,7 +2640,7 @@
       "variant": "load",
       "load_a": 0.001,
       "point": "typical/typical/typical/typical/25C/3.3V",
-      "deck_sha256": "35f0a79add0a902ab67c7107b11a5d437a16cca9657f84b8dda3a2a977450f81",
+      "deck_sha256": "6e106c6cabae3a0d77e77a684c4d5649a84f41e616eaa73739f4365ab289f102",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -2627,7 +2658,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -2665,7 +2696,7 @@
         "settled_v2_max": 7.03928,
         "loaded_input_a": 0.0192581,
         "twenty_clka": 9.31935e-08,
-        "release_min": 8.06633,
+        "release_min": 8.03088,
         "release_max": 8.643,
         "post_min": 8.27673,
         "post_max": 8.43123,
@@ -3407,8 +3438,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "4c6c20663be5bcf7236ba89b5a8c202f2d7b02bce38c528bd6f9ac722604ff49",
-      "fleet_engine_version": "47"
+      "log_sha256": "e829e4cdd8fd21e7d8d653501593734ed27e6521585c3792a1be6c93410ae528",
+      "fleet_engine_version": "47",
+      "log_file": "hv-nominal-i1.e829e4cdd8fd21e7d8d653501593734ed27e6521585c3792a1be6c93410ae528.log.gz"
     },
     {
       "id": "hv-low_line-i0p1",
@@ -3416,7 +3448,7 @@
       "variant": "load",
       "load_a": 0.0001,
       "point": "ss/ff/ss/ss/125C/2.97V",
-      "deck_sha256": "6d66753f200c5370320912f3ac7814ee9d520b77bb162403e98557061683fe55",
+      "deck_sha256": "ea070a5b3ad9919c10ad0e8e3a79dcb4d8c48d963827fba97bc76b6792e9071a",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -3434,7 +3466,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -4326,8 +4358,9 @@
         "reverse_pass": true,
         "forward_exceedances": 100
       },
-      "log_sha256": "079499952df4deaeb910604c09376abb6acb2a0207929cf3611d775a02246a83",
-      "fleet_engine_version": "47"
+      "log_sha256": "84415d569f1df3dc9863178a210b7097ee0cd1c7e561d1ee331d804b5014ebfa",
+      "fleet_engine_version": "47",
+      "log_file": "hv-low_line-i0p1.84415d569f1df3dc9863178a210b7097ee0cd1c7e561d1ee331d804b5014ebfa.log.gz"
     },
     {
       "id": "hv-low_line-i0p25",
@@ -4335,7 +4368,7 @@
       "variant": "load",
       "load_a": 0.00025,
       "point": "ss/ff/ss/ss/125C/2.97V",
-      "deck_sha256": "63af7c8f4f17dbb7f475c2a7c1e5eebd964dd689ca1bf903b56ee5a43a7ae381",
+      "deck_sha256": "fdb24f95d47ab7270db990dc754722ad866a29c94c1164fe04f70eb705862d07",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -4353,7 +4386,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -5245,8 +5278,9 @@
         "reverse_pass": true,
         "forward_exceedances": 100
       },
-      "log_sha256": "efd0e0d93bfa5c184d626dec28d1a503aeea4d45618b15a35c19962a9bc24d38",
-      "fleet_engine_version": "47"
+      "log_sha256": "98b05649e4f654f9561f6db965dfa43ceb5cdf7e0c9b683692a56f88ced76f7a",
+      "fleet_engine_version": "47",
+      "log_file": "hv-low_line-i0p25.98b05649e4f654f9561f6db965dfa43ceb5cdf7e0c9b683692a56f88ced76f7a.log.gz"
     },
     {
       "id": "hv-low_line-i0p5",
@@ -5254,7 +5288,7 @@
       "variant": "load",
       "load_a": 0.0005,
       "point": "ss/ff/ss/ss/125C/2.97V",
-      "deck_sha256": "c407ce307c35c5d8ddfb0d776cd6b122b2cf090cebf66f45430ced8934aedcea",
+      "deck_sha256": "0762a07012d1f49ed6a19841db2844d136b927ba7106ecba59ad5a10191fe8d2",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -5272,7 +5306,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -6164,8 +6198,9 @@
         "reverse_pass": true,
         "forward_exceedances": 100
       },
-      "log_sha256": "ae2c47fe4d70d15523df3c74f59c2e80283cc11af25315d0d05a5d05499ad0bd",
-      "fleet_engine_version": "47"
+      "log_sha256": "9f85c122360effee4f04931300f48487450d985bb7b63ef4bb2072d0f05d5bb4",
+      "fleet_engine_version": "47",
+      "log_file": "hv-low_line-i0p5.9f85c122360effee4f04931300f48487450d985bb7b63ef4bb2072d0f05d5bb4.log.gz"
     },
     {
       "id": "hv-low_line-i1",
@@ -6173,7 +6208,7 @@
       "variant": "load",
       "load_a": 0.001,
       "point": "ss/ff/ss/ss/125C/2.97V",
-      "deck_sha256": "c392299dbdb60f603e16056d12c2f5e9a136f7a80941fac4cdcb53aba144a428",
+      "deck_sha256": "423f0d95c048db8684cec59beb02e5ef978f99d1f090e40a361467899905bcf5",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -6191,7 +6226,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -6229,7 +6264,7 @@
         "settled_v2_max": 6.28511,
         "loaded_input_a": 0.0135321,
         "twenty_clka": 1.40053e-07,
-        "release_min": 6.98089,
+        "release_min": 6.91305,
         "release_max": 8.48944,
         "post_min": 8.31346,
         "post_max": 8.48899,
@@ -7083,8 +7118,9 @@
         "reverse_pass": true,
         "forward_exceedances": 100
       },
-      "log_sha256": "71269d5fafd0dfb949eb0b61276ea0a7e419223944d61aac3a188727b98ce3e0",
-      "fleet_engine_version": "47"
+      "log_sha256": "23aafdcae06cb2cb8599e2e8fdb4c84a55ce136965cf3e422d915a71007c2e82",
+      "fleet_engine_version": "47",
+      "log_file": "hv-low_line-i1.23aafdcae06cb2cb8599e2e8fdb4c84a55ce136965cf3e422d915a71007c2e82.log.gz"
     },
     {
       "id": "hv-release-i0p1",
@@ -7092,7 +7128,7 @@
       "variant": "load",
       "load_a": 0.0001,
       "point": "ss/ss/ss/ss/25C/2.97V",
-      "deck_sha256": "1e9ee38a5a5d3a6c613fbefa68ffea84571873f84d4554ca02c2f7b563392e09",
+      "deck_sha256": "1159fb21778552a0f91387b80456a834dd2f9c960de09ab486fac9ee5da26f6a",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -7110,7 +7146,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -7890,8 +7926,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "566052a440477b83fa821f7df7d76d970d36d52bf12fd5aee89231297351edba",
-      "fleet_engine_version": "47"
+      "log_sha256": "d6a9e98890d26d0fb1a80126c79fc583bd222f38f87698568906488889447238",
+      "fleet_engine_version": "47",
+      "log_file": "hv-release-i0p1.d6a9e98890d26d0fb1a80126c79fc583bd222f38f87698568906488889447238.log.gz"
     },
     {
       "id": "hv-release-i0p25",
@@ -7899,7 +7936,7 @@
       "variant": "load",
       "load_a": 0.00025,
       "point": "ss/ss/ss/ss/25C/2.97V",
-      "deck_sha256": "8e9e41fa98d4b71b674701ac39a4e990ed019471213901e1e6e4106ee80dc2fc",
+      "deck_sha256": "8194dc23488e3f0df6a95f737883fb97762ba316748c468e1f549c3555f3b765",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -7917,7 +7954,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -8697,8 +8734,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "755cd1f43ea015c4db68afaed816d02962d81da069d790ba903bc2119b21a7d7",
-      "fleet_engine_version": "47"
+      "log_sha256": "35fe28421e2965fe6c558d467108d788bd65270ba7e403cdae0b3b75a577e9d3",
+      "fleet_engine_version": "47",
+      "log_file": "hv-release-i0p25.35fe28421e2965fe6c558d467108d788bd65270ba7e403cdae0b3b75a577e9d3.log.gz"
     },
     {
       "id": "hv-release-i0p5",
@@ -8706,7 +8744,7 @@
       "variant": "load",
       "load_a": 0.0005,
       "point": "ss/ss/ss/ss/25C/2.97V",
-      "deck_sha256": "68258d1b00914551c9952f7aef388469b0b8c917de629cb2b723c54101b67f9d",
+      "deck_sha256": "89d0928348b37f2b85474a356b8f5bd2dbd741bfa64797edac3bb07d2d8fd654",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -8724,7 +8762,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -9504,8 +9542,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "9ed26484d9f2ad7700ab611835351f2c6cb6ca98890e25366cd9ed7ce27626ad",
-      "fleet_engine_version": "47"
+      "log_sha256": "a0fb340c7bab341320f581fbd0c50adfe78d8b7663f06bb5da32173e3a038966",
+      "fleet_engine_version": "47",
+      "log_file": "hv-release-i0p5.a0fb340c7bab341320f581fbd0c50adfe78d8b7663f06bb5da32173e3a038966.log.gz"
     },
     {
       "id": "hv-release-i1",
@@ -9513,7 +9552,7 @@
       "variant": "load",
       "load_a": 0.001,
       "point": "ss/ss/ss/ss/25C/2.97V",
-      "deck_sha256": "7b9431469014de6c7b5383418450266057fad73533966f8e98c9905ee23ee872",
+      "deck_sha256": "57ce9b86341e3ef1e9ff1c423ce500d33b8173b545905066ad2f51047f0a1fdc",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -9531,7 +9570,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -9558,7 +9597,7 @@
         "vout_at_pgood": 8.2081,
         "idle_input_a": 0.0135688,
         "hold_min": 7.62039,
-        "hold_max": 8.47036,
+        "hold_max": 8.48066,
         "hold_pgood_min": 2.82791,
         "settled_min": 7.6245,
         "settled_max": 7.78389,
@@ -9569,7 +9608,7 @@
         "settled_v2_max": 6.70508,
         "loaded_input_a": 0.0145703,
         "twenty_clka": 1.3416e-07,
-        "release_min": 7.72485,
+        "release_min": 7.71185,
         "release_max": 8.70916,
         "post_min": 8.38731,
         "post_max": 8.53555,
@@ -10311,8 +10350,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "36cebc50f3e8443e02efd1e38e0b3c35833b39584c19a878758fa3225aa6c30f",
-      "fleet_engine_version": "47"
+      "log_sha256": "b1abdf002e3d096b67bb2c4d44134a4faf11c55f0d85f4cecb9297d45d4d3611",
+      "fleet_engine_version": "47",
+      "log_file": "hv-release-i1.b1abdf002e3d096b67bb2c4d44134a4faf11c55f0d85f4cecb9297d45d4d3611.log.gz"
     },
     {
       "id": "hv-high_cold-i0p1",
@@ -10320,7 +10360,7 @@
       "variant": "load",
       "load_a": 0.0001,
       "point": "ff/ff/ff/ff/-40C/3.63V",
-      "deck_sha256": "d6b7aa1d22b72d0ecdc039cb5a3ac77abc601eb2f00d1771449f06ee6a6c5f00",
+      "deck_sha256": "b7b5b15a8cdfe1af967266d9b3cf253ea914a61fa7663a41693700f09ec6b144",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -10338,7 +10378,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -11118,8 +11158,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "dcec0b2608eb24372993c5dd6888728ab55a5b25018dd4e47f05c3827eb83c3b",
-      "fleet_engine_version": "47"
+      "log_sha256": "0b8b031d9759f356268f60a620c79faf9f51e4bcebc84230c674ff2ad5ecfc0f",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_cold-i0p1.0b8b031d9759f356268f60a620c79faf9f51e4bcebc84230c674ff2ad5ecfc0f.log.gz"
     },
     {
       "id": "hv-high_cold-i0p25",
@@ -11127,7 +11168,7 @@
       "variant": "load",
       "load_a": 0.00025,
       "point": "ff/ff/ff/ff/-40C/3.63V",
-      "deck_sha256": "0704d6fcc1f2a6465eca9911e77b7c88d0311618e439bf23debf080a18a682e1",
+      "deck_sha256": "a90c31fbdf595cc9730bff8a1cc9417383cc7a4c87364db08ee84d11c69fc213",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -11145,7 +11186,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -11925,8 +11966,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "15428c7b06058b0a18861a5c0a814d1e974c2fb9ce45efae30c5f033215362ab",
-      "fleet_engine_version": "47"
+      "log_sha256": "4c747264e5116b5d6f36fd7c9c21faa3ab190a1076f2743518e58c99f092b9d3",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_cold-i0p25.4c747264e5116b5d6f36fd7c9c21faa3ab190a1076f2743518e58c99f092b9d3.log.gz"
     },
     {
       "id": "hv-high_cold-i0p5",
@@ -11934,7 +11976,7 @@
       "variant": "load",
       "load_a": 0.0005,
       "point": "ff/ff/ff/ff/-40C/3.63V",
-      "deck_sha256": "7b668593794c383086c2d2c7f4d96790c8fca9c7ee060127e9e894930267d631",
+      "deck_sha256": "d2e8c2d4ff2f90f8404f3b8485c682b4072167779e123f701e995ee55d5f4a0d",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -11952,7 +11994,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -12732,8 +12774,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "75484c36c37f0d1f1921af04e7b6983e8c248c9655ce2e6283b127eafac43d2d",
-      "fleet_engine_version": "47"
+      "log_sha256": "bc3b7053002f90ecc25d0964baf1c58a10959e79843d6892b51871424df1e107",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_cold-i0p5.bc3b7053002f90ecc25d0964baf1c58a10959e79843d6892b51871424df1e107.log.gz"
     },
     {
       "id": "hv-high_cold-i1",
@@ -12741,7 +12784,7 @@
       "variant": "load",
       "load_a": 0.001,
       "point": "ff/ff/ff/ff/-40C/3.63V",
-      "deck_sha256": "e2d53392b61629cc97e5792c272cbb956738d3fb07fac98ad6ce0029feced697",
+      "deck_sha256": "f909cc543c2b6d3c383d6583a524ff59454c03b17eb9428655ab8fe084a248f4",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -12759,7 +12802,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -12797,7 +12840,7 @@
         "settled_v2_max": 6.95623,
         "loaded_input_a": 0.0284516,
         "twenty_clka": 5.80737e-08,
-        "release_min": 7.98147,
+        "release_min": 7.91721,
         "release_max": 8.35564,
         "post_min": 8.04121,
         "post_max": 8.2015,
@@ -13539,8 +13582,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "62bcbf5cf2049518ada3d4a304dc95dc0c5f954aca3525e3d0169c8ff004c870",
-      "fleet_engine_version": "47"
+      "log_sha256": "7ded925e53e1445d0aee8f213adeddc38fe420085a4a91d6cb24fd6869c6b7bb",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_cold-i1.7ded925e53e1445d0aee8f213adeddc38fe420085a4a91d6cb24fd6869c6b7bb.log.gz"
     },
     {
       "id": "hv-high_hot-i0p1",
@@ -13548,7 +13592,7 @@
       "variant": "load",
       "load_a": 0.0001,
       "point": "sf/ss/typical/typical/125C/3.63V",
-      "deck_sha256": "e3c89d057ab335689b86064020ff048dd5201ba5d21c47bca0fff3b904423966",
+      "deck_sha256": "a7c0a0f872ac7d72250120005384b47b62b8db2b20170814f678d6af44aab63b",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -13566,7 +13610,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -13593,7 +13637,7 @@
         "vout_at_pgood": 8.05319,
         "idle_input_a": 0.0172707,
         "hold_min": 8.27007,
-        "hold_max": 8.43006,
+        "hold_max": 8.44105,
         "hold_pgood_min": 2.77849,
         "settled_min": 8.28487,
         "settled_max": 8.42769,
@@ -13604,7 +13648,7 @@
         "settled_v2_max": 7.27713,
         "loaded_input_a": 0.0172816,
         "twenty_clka": 1.20798e-07,
-        "release_min": 8.29639,
+        "release_min": 8.29163,
         "release_max": 8.46791,
         "post_min": 8.2994,
         "post_max": 8.44183,
@@ -14458,8 +14502,9 @@
         "reverse_pass": true,
         "forward_exceedances": 100
       },
-      "log_sha256": "f137e8330ad1a4399446c36147aaf6cf2c8d2294df21a1dd4a192ccfec7fe0ee",
-      "fleet_engine_version": "47"
+      "log_sha256": "146d38ed6aa72396e15edbaefae51115cdd4411aa56fced6aabbe17f554787fd",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_hot-i0p1.146d38ed6aa72396e15edbaefae51115cdd4411aa56fced6aabbe17f554787fd.log.gz"
     },
     {
       "id": "hv-high_hot-i0p25",
@@ -14467,7 +14512,7 @@
       "variant": "load",
       "load_a": 0.00025,
       "point": "sf/ss/typical/typical/125C/3.63V",
-      "deck_sha256": "c61fb329f8b08a8b8836f1e71f0380ccbe5b7d4062ebabe555e31b884eb0baeb",
+      "deck_sha256": "2da4ff4e006502b6fd3d984441e50706b28ac737f5d7dd4ea5a8c543754ab771",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -14485,7 +14530,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -14512,7 +14557,7 @@
         "vout_at_pgood": 8.05319,
         "idle_input_a": 0.0172707,
         "hold_min": 8.21109,
-        "hold_max": 8.41226,
+        "hold_max": 8.44052,
         "hold_pgood_min": 2.77718,
         "settled_min": 8.22346,
         "settled_max": 8.36686,
@@ -14523,7 +14568,7 @@
         "settled_v2_max": 7.2439,
         "loaded_input_a": 0.0173302,
         "twenty_clka": 1.20793e-07,
-        "release_min": 8.2507,
+        "release_min": 8.23863,
         "release_max": 8.47885,
         "post_min": 8.2994,
         "post_max": 8.44183,
@@ -15377,8 +15422,9 @@
         "reverse_pass": true,
         "forward_exceedances": 100
       },
-      "log_sha256": "4379c59309a32d93042a39d21fd78cd727e85832637d8b11ef9f5549e89ea4d2",
-      "fleet_engine_version": "47"
+      "log_sha256": "ecd6123bf2668fb2050b584fa7ea94cdcc461c692a3392fa397218ad33a93aca",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_hot-i0p25.ecd6123bf2668fb2050b584fa7ea94cdcc461c692a3392fa397218ad33a93aca.log.gz"
     },
     {
       "id": "hv-high_hot-i0p5",
@@ -15386,7 +15432,7 @@
       "variant": "load",
       "load_a": 0.0005,
       "point": "sf/ss/typical/typical/125C/3.63V",
-      "deck_sha256": "a81238328549d9b79090e12d61f4c67ffc47a55123846ec24992463ba0206f55",
+      "deck_sha256": "7e79686ad35ec2318c13af41ff50415ac0972633cb638c97b7f98f4f9e395161",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -15404,7 +15450,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -15431,7 +15477,7 @@
         "vout_at_pgood": 8.05319,
         "idle_input_a": 0.0172707,
         "hold_min": 8.09212,
-        "hold_max": 8.38252,
+        "hold_max": 8.43964,
         "hold_pgood_min": 2.7761,
         "settled_min": 8.11766,
         "settled_max": 8.26234,
@@ -15442,7 +15488,7 @@
         "settled_v2_max": 7.18632,
         "loaded_input_a": 0.0174106,
         "twenty_clka": 1.208e-07,
-        "release_min": 8.16518,
+        "release_min": 8.11713,
         "release_max": 8.49349,
         "post_min": 8.2994,
         "post_max": 8.44183,
@@ -16296,8 +16342,9 @@
         "reverse_pass": true,
         "forward_exceedances": 100
       },
-      "log_sha256": "15eb050355e2a331e945ecb8ad9299663e9acf8db518c1915aaca09c939bcfdf",
-      "fleet_engine_version": "47"
+      "log_sha256": "ddd0b6b505e442ebe28ea98ca856ff8fa9ca0918ae102d8f39bb3fa7f818680d",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_hot-i0p5.ddd0b6b505e442ebe28ea98ca856ff8fa9ca0918ae102d8f39bb3fa7f818680d.log.gz"
     },
     {
       "id": "hv-high_hot-i1",
@@ -16305,7 +16352,7 @@
       "variant": "load",
       "load_a": 0.001,
       "point": "sf/ss/typical/typical/125C/3.63V",
-      "deck_sha256": "6cc10092e100275217491654cf354722796f3becb23f9debcfe32d7267f92d22",
+      "deck_sha256": "6f75578ed5280d76893ee9beb4e3cd81f95904042af6575a1e5f208709a5fdeb",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -16323,7 +16370,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -16350,7 +16397,7 @@
         "vout_at_pgood": 8.05319,
         "idle_input_a": 0.0172707,
         "hold_min": 7.80792,
-        "hold_max": 8.35297,
+        "hold_max": 8.43788,
         "hold_pgood_min": 2.77459,
         "settled_min": 7.82255,
         "settled_max": 7.97057,
@@ -16361,7 +16408,7 @@
         "settled_v2_max": 6.99731,
         "loaded_input_a": 0.0176762,
         "twenty_clka": 1.20803e-07,
-        "release_min": 7.84319,
+        "release_min": 7.83177,
         "release_max": 8.562,
         "post_min": 8.2994,
         "post_max": 8.44183,
@@ -17215,8 +17262,9 @@
         "reverse_pass": true,
         "forward_exceedances": 100
       },
-      "log_sha256": "822a57dcf324c449c6dc2d5cf7d1f21ac7861f0c72b1df5eacfc5ec4b2b8edc8",
-      "fleet_engine_version": "47"
+      "log_sha256": "2bee44066c33549320db39bad767bd2faddf4e912baee65ddd78c4f602438fd7",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_hot-i1.2bee44066c33549320db39bad767bd2faddf4e912baee65ddd78c4f602438fd7.log.gz"
     },
     {
       "id": "hv-release-open_clamp",
@@ -17224,7 +17272,7 @@
       "variant": "open_clamp",
       "load_a": 0.00025,
       "point": "ss/ss/ss/ss/25C/2.97V",
-      "deck_sha256": "f313e74e49a4fad3f896a120f19fd92af20a3a38f0f42cc25d8b76b799ff1d2d",
+      "deck_sha256": "abee194daed38b112248870fc459dcaa6c6797891ccae8165ff16cd724f12a0f",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -17242,7 +17290,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -18022,8 +18070,9 @@
         "reverse_pass": true,
         "forward_exceedances": 84
       },
-      "log_sha256": "2bab730730d145afee357d26018849b2a0d2e78e52672e7357718b8b6a534914",
-      "fleet_engine_version": "47"
+      "log_sha256": "65fca8f92e2c2487393427bb2f07a59574d7d793ebb5da639552e2c618f8b678",
+      "fleet_engine_version": "47",
+      "log_file": "hv-release-open_clamp.65fca8f92e2c2487393427bb2f07a59574d7d793ebb5da639552e2c618f8b678.log.gz"
     },
     {
       "id": "hv-high_cold-open_clamp",
@@ -18031,7 +18080,7 @@
       "variant": "open_clamp",
       "load_a": 0.00025,
       "point": "ff/ff/ff/ff/-40C/3.63V",
-      "deck_sha256": "455207e81efa96b36eb1b6f35e853268aada63deee5aee934a2db937935ae215",
+      "deck_sha256": "e127a6b6bd89620e1c4b0058f6b5d1641e61fcc3c526f75288a0dffdafc515f8",
       "timeline": {
         "en_edge_s": [
           1e-07,
@@ -18049,7 +18098,7 @@
           2e-05
         ],
         "release_window_s": [
-          2.0001e-05,
+          2e-05,
           2.1e-05
         ],
         "post_window_s": [
@@ -18087,7 +18136,7 @@
         "settled_v2_max": 7.11221,
         "loaded_input_a": 0.0280075,
         "twenty_clka": 5.80747e-08,
-        "release_min": 8.2069,
+        "release_min": 8.19089,
         "release_max": 8.42215,
         "post_min": 8.26338,
         "post_max": 8.42106,
@@ -18717,8 +18766,9 @@
         "reverse_pass": true,
         "forward_exceedances": 68
       },
-      "log_sha256": "24645df60defec7926142eebc34e64742e49b278b82f2b90abbb96b7b27af8ed",
-      "fleet_engine_version": "47"
+      "log_sha256": "baa3ce1d5c04f1ae74c3b76603415822d533d13501bb1b28a879f40420d7f3a0",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_cold-open_clamp.baa3ce1d5c04f1ae74c3b76603415822d533d13501bb1b28a879f40420d7f3a0.log.gz"
     },
     {
       "id": "hv-nominal-en_low",
@@ -19483,6 +19533,888 @@
       },
       "log_sha256": "c3c94720349b19cd433e70ad51ebdfaac7eaaf64b9ba6d665931695e29958b7f",
       "fleet_engine_version": "47"
+    },
+    {
+      "id": "hv-nominal-disable",
+      "sentinel": "nominal",
+      "variant": "disable",
+      "load_a": 0.0,
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "deck_sha256": "2d47463607b579645f1d3c0fa5992b5b6a58942a57b352710fb06e976d1d492f",
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "disable_edge_s": [
+          1e-06,
+          1.002e-06
+        ],
+        "off_window_s": [
+          0.000101002,
+          0.000151002
+        ],
+        "idle_window_s": [
+          8e-07,
+          1e-06
+        ],
+        "tstop_s": 0.000151002
+      },
+      "measurements": {
+        "end_time": 0.000151002,
+        "all_max": 8.68917,
+        "idle_min": 8.27685,
+        "idle_max": 8.43272,
+        "idle_v1_min": 5.29151,
+        "idle_v1_max": 5.42451,
+        "idle_v2_max": 7.21468,
+        "idle_pgood_min": 2.76147,
+        "pgood_high": 3.16471,
+        "ref_v": 1.20819,
+        "t_en_half": 1.01e-07,
+        "pre_disable_v": 8.3559,
+        "t_discharged": 2.2676e-05,
+        "disabled_max": 0.0341076
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.1648890086,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gd": [
+            3.164839602,
+            "xdut.xosc.xcomp.xn"
+          ],
+          "gb": [
+            3.1648890086,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "ds": [
+            3.1648890086,
+            "xdut.xosc.xcomp.xn"
+          ],
+          "db": [
+            3.1648890086,
+            "xdut.xosc.xcomp.xn"
+          ],
+          "db_forward": [
+            0.22709526834,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.057001214,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.006019493932,
+            "xdut.xsh2.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.218815038,
+            "xdut.xn1.xm"
+          ],
+          "gd": [
+            4.932269842,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.8436910568,
+            "xdut.xn1.xm"
+          ],
+          "ds": [
+            5.5505884749,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.8436910568,
+            "xdut.xn2.xm"
+          ],
+          "db_forward": [
+            0.9188150382,
+            "xdut.xn2.xm"
+          ],
+          "sb": [
+            3.3,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.09857432415,
+            "xdut.xosc.xnand1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            2.56051161,
+            "xdut.xp5.xm"
+          ],
+          "gd": [
+            3.590996836,
+            "xdut.xsh2.xclamp_lo.xm"
+          ],
+          "gb": [
+            5.5505884749,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            4.908219253,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db": [
+            8.689172714,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db_forward": [
+            0.82639122375,
+            "xdut.xp3.xm"
+          ],
+          "sb": [
+            4.0019830157,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.79744098822,
+            "xdut.xp3.xm"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          3.3,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.5505884749,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          8.689172714,
+          "xdut.xp10.xm"
+        ]
+      },
+      "max_mim_v": [
+        5.5505884749,
+        "xdut.xv1"
+      ],
+      "max_pnp_eb_v": [
+        0.72642996667,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.67173515,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.4626758462,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.9188150382,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.87697320323,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.85105111934,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.79744098822,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82639122375,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.5840801133,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.72170508367,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63446043802,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.80830748245,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "discharge_us": 21.674,
+        "discharged": true
+      },
+      "log_sha256": "9deba2bd89f2b5fd62f1fcd4f46453ca4cc4b41988ac47020819b5ec1f8c7cfa",
+      "fleet_engine_version": "47",
+      "log_file": "hv-nominal-disable.9deba2bd89f2b5fd62f1fcd4f46453ca4cc4b41988ac47020819b5ec1f8c7cfa.log.gz"
     },
     {
       "id": "pgood_dc-nominal",
@@ -20571,6 +21503,888 @@
       "fleet_engine_version": "47"
     },
     {
+      "id": "hv-low_line-disable",
+      "sentinel": "low_line",
+      "variant": "disable",
+      "load_a": 0.0,
+      "point": "ss/ff/ss/ss/125C/2.97V",
+      "deck_sha256": "2be5a5c6e735ba843d0c1c3e8990dedb4eda31a3a2e6909a70662dbdfd7e53a5",
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "disable_edge_s": [
+          1e-06,
+          1.002e-06
+        ],
+        "off_window_s": [
+          0.000101002,
+          0.000151002
+        ],
+        "idle_window_s": [
+          8e-07,
+          1e-06
+        ],
+        "tstop_s": 0.000151002
+      },
+      "measurements": {
+        "end_time": 0.000151002,
+        "all_max": 8.48658,
+        "idle_min": 8.28503,
+        "idle_max": 8.48658,
+        "idle_v1_min": 5.1859,
+        "idle_v1_max": 5.35232,
+        "idle_v2_max": 7.2209,
+        "idle_pgood_min": 2.83297,
+        "pgood_high": 2.96667,
+        "ref_v": 1.23489,
+        "t_en_half": 1.01e-07,
+        "pre_disable_v": 8.41968,
+        "t_discharged": 3.21604e-05,
+        "disabled_max": 0.0394389
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.986828236,
+            "xdut.xosc.xsense.xn"
+          ],
+          "gd": [
+            2.9867372399,
+            "xdut.xosc.xsense.xn"
+          ],
+          "gb": [
+            2.986828236,
+            "xdut.xosc.xsense.xn"
+          ],
+          "ds": [
+            3.0612510438,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "db": [
+            3.0612510438,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "db_forward": [
+            0.24058299325,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            0.884532554,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.004555380215,
+            "xdut.xsh2.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.751201203,
+            "xdut.xn1.xm"
+          ],
+          "gd": [
+            4.9973608,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.5725872522,
+            "xdut.xn1.xm"
+          ],
+          "ds": [
+            5.4758656803,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.5725872522,
+            "xdut.xn2.xm"
+          ],
+          "db_forward": [
+            0.7812012032,
+            "xdut.xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.03567418305,
+            "xdut.xosc.xnand1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            2.617889264,
+            "xdut.xp5.xm"
+          ],
+          "gd": [
+            3.626592287,
+            "xdut.xsh2.xclamp_lo.xm"
+          ],
+          "gb": [
+            5.4758656803,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            4.7692416716,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db": [
+            8.4865818582,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db_forward": [
+            0.70896913531,
+            "xdut.xp3.xm"
+          ],
+          "sb": [
+            3.8596574112,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.63937898308,
+            "xdut.xp3.xm"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          2.97,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.4758656803,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          8.4865818582,
+          "xdut.xp10.xm"
+        ]
+      },
+      "max_mim_v": [
+        5.4758656803,
+        "xdut.xv1"
+      ],
+      "max_pnp_eb_v": [
+        0.57120951987,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.498508132,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.4863833219,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.7812012032,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.73005676708,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.69784265882,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63937898308,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70896913531,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.35641429641,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.64268399202,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.42219563297,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.66529286978,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "discharge_us": 31.158399999999997,
+        "discharged": true
+      },
+      "log_sha256": "5e7151bb5b03ed9f7c8781d6932b3ea8a862e0fc0b09023f95a5177da0d0a4d2",
+      "fleet_engine_version": "47",
+      "log_file": "hv-low_line-disable.5e7151bb5b03ed9f7c8781d6932b3ea8a862e0fc0b09023f95a5177da0d0a4d2.log.gz"
+    },
+    {
       "id": "pgood_dc-low_line",
       "sentinel": "low_line",
       "variant": "dc",
@@ -21545,6 +23359,888 @@
       "fleet_engine_version": "47"
     },
     {
+      "id": "hv-release-disable",
+      "sentinel": "release",
+      "variant": "disable",
+      "load_a": 0.0,
+      "point": "ss/ss/ss/ss/25C/2.97V",
+      "deck_sha256": "ed631126f612f5561466871916f26c0e476a70c1abb96bb6855fb56dc81970a2",
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "disable_edge_s": [
+          1e-06,
+          1.002e-06
+        ],
+        "off_window_s": [
+          0.000101002,
+          0.000151002
+        ],
+        "idle_window_s": [
+          8e-07,
+          1e-06
+        ],
+        "tstop_s": 0.000151002
+      },
+      "measurements": {
+        "end_time": 0.000151002,
+        "all_max": 8.71459,
+        "idle_min": 8.39021,
+        "idle_max": 8.56384,
+        "idle_v1_min": 5.21307,
+        "idle_v1_max": 5.3533,
+        "idle_v2_max": 7.22048,
+        "idle_pgood_min": 2.83795,
+        "pgood_high": 2.96783,
+        "ref_v": 1.2225,
+        "t_en_half": 1.01e-07,
+        "pre_disable_v": 8.467,
+        "t_discharged": 3.21651e-05,
+        "disabled_max": 0.0332452
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9709808972,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "gd": [
+            2.967834557,
+            "xdut.xosc.xcomp.xn"
+          ],
+          "gb": [
+            2.9709808972,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "ds": [
+            3.0342293911,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "db": [
+            3.0342293911,
+            "xdut.xosc.xcompout.xn"
+          ],
+          "db_forward": [
+            0.23098545763,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            0.7556212087,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.005115033189,
+            "xdut.xsh2.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.884721102,
+            "xdut.xn1.xm"
+          ],
+          "gd": [
+            5.039651888,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.6224472049,
+            "xdut.xn1.xm"
+          ],
+          "ds": [
+            5.4158552923,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.6224472049,
+            "xdut.xn2.xm"
+          ],
+          "db_forward": [
+            0.9147211016,
+            "xdut.xn2.xm"
+          ],
+          "sb": [
+            2.97,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01196188052,
+            "xdut.xosc.xnand1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            2.690094559,
+            "xdut.xp5.xm"
+          ],
+          "gd": [
+            3.535934187,
+            "xdut.xsh2.xclamp_lo.xm"
+          ],
+          "gb": [
+            5.4158552923,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            5.221565046,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db": [
+            8.7145924776,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db_forward": [
+            0.841816008,
+            "xdut.xp3.xm"
+          ],
+          "sb": [
+            3.7356368293,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.80775746052,
+            "xdut.xp3.xm"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          2.97,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.4158552923,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          8.7145924776,
+          "xdut.xp10.xm"
+        ]
+      },
+      "max_mim_v": [
+        5.4158552923,
+        "xdut.xv1"
+      ],
+      "max_pnp_eb_v": [
+        0.73061940031,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6762470856,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.5331376108,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.9147211016,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.86905056532,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.8423667319,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.80775746052,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.841816008,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.58013673099,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76623352294,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.63005886416,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.82289265837,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "discharge_us": 31.1631,
+        "discharged": true
+      },
+      "log_sha256": "e6cf94d44d700163208bc1e7113ef2027b0d3d69804ae7dda97e1ccf5e0c8f84",
+      "fleet_engine_version": "47",
+      "log_file": "hv-release-disable.e6cf94d44d700163208bc1e7113ef2027b0d3d69804ae7dda97e1ccf5e0c8f84.log.gz"
+    },
+    {
       "id": "pgood_dc-release",
       "sentinel": "release",
       "variant": "dc",
@@ -22517,6 +25213,888 @@
       },
       "log_sha256": "1767e41f9fad6071d46622af2cf73f62b63781c96fc549141734c3e122b46d1d",
       "fleet_engine_version": "47"
+    },
+    {
+      "id": "hv-high_cold-disable",
+      "sentinel": "high_cold",
+      "variant": "disable",
+      "load_a": 0.0,
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "deck_sha256": "b204660ee2f2996fd0539a08ac05c4e5b6c10edb5c22e4cf32e590c68c066a6f",
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "disable_edge_s": [
+          1e-06,
+          1.002e-06
+        ],
+        "off_window_s": [
+          0.000101002,
+          0.000151002
+        ],
+        "idle_window_s": [
+          8e-07,
+          1e-06
+        ],
+        "tstop_s": 0.000151002
+      },
+      "measurements": {
+        "end_time": 0.000151002,
+        "all_max": 8.51776,
+        "idle_min": 8.04122,
+        "idle_max": 8.20156,
+        "idle_v1_min": 5.14984,
+        "idle_v1_max": 5.27228,
+        "idle_v2_max": 7.02835,
+        "idle_pgood_min": 2.71189,
+        "pgood_high": 3.15079,
+        "ref_v": 1.18551,
+        "t_en_half": 1.01e-07,
+        "pre_disable_v": 8.13059,
+        "t_discharged": 1.47809e-05,
+        "disabled_max": 0.0333646
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.151406356,
+            "xdut.xosc.xcomp.xp"
+          ],
+          "gd": [
+            3.151520102,
+            "xdut.xosc.xcomp.xn"
+          ],
+          "gb": [
+            3.151406356,
+            "xdut.xosc.xcomp.xp"
+          ],
+          "ds": [
+            3.151406356,
+            "xdut.xosc.xsense.xp"
+          ],
+          "db": [
+            3.220457123,
+            "xdut.xdrv.xerr.xn2.xt"
+          ],
+          "db_forward": [
+            0.21366658718,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.292274471,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.007262162268,
+            "xdut.xsh2.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.625200872,
+            "xdut.xn1.xm"
+          ],
+          "gd": [
+            4.78229733,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.8778666434,
+            "xdut.xn1.xm"
+          ],
+          "ds": [
+            5.451934183,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.8778666434,
+            "xdut.xn2.xm"
+          ],
+          "db_forward": [
+            0.9952008718,
+            "xdut.xn2.xm"
+          ],
+          "sb": [
+            3.63,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01299199973,
+            "xdut.xosc.xnand1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            2.467574971,
+            "xdut.xp5.xm"
+          ],
+          "gd": [
+            3.665442259,
+            "xdut.xsh2.xclamp_lo.xm"
+          ],
+          "gb": [
+            5.451934183,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            4.6391072204,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db": [
+            8.5177559106,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db_forward": [
+            0.87962729011,
+            "xdut.xp3.xm"
+          ],
+          "sb": [
+            4.14053447,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.82351747946,
+            "xdut.xp3.xm"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          3.63,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.451934183,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          8.5177559106,
+          "xdut.xp10.xm"
+        ]
+      },
+      "max_mim_v": [
+        5.451934183,
+        "xdut.xv1"
+      ],
+      "max_pnp_eb_v": [
+        0.82817872326,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.7848511769,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.4961349615,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.9952008718,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.9599023275,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.93795785413,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.82351747946,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87962729011,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.71867710798,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.76397192146,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.76686321262,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.87459058836,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "discharge_us": 13.7789,
+        "discharged": true
+      },
+      "log_sha256": "8088b12a36a914e74e0db23c28d04c11a9af1f244703e404d61fcd18a1e08382",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_cold-disable.8088b12a36a914e74e0db23c28d04c11a9af1f244703e404d61fcd18a1e08382.log.gz"
     },
     {
       "id": "pgood_dc-high_cold",
@@ -23605,6 +27183,888 @@
       "fleet_engine_version": "47"
     },
     {
+      "id": "hv-high_hot-disable",
+      "sentinel": "high_hot",
+      "variant": "disable",
+      "load_a": 0.0,
+      "point": "sf/ss/typical/typical/125C/3.63V",
+      "deck_sha256": "925f24e883f94dde16c6f39a37961d589f40a538173e2fc6f19a568de49bb75d",
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "disable_edge_s": [
+          1e-06,
+          1.002e-06
+        ],
+        "off_window_s": [
+          0.000101002,
+          0.000151002
+        ],
+        "idle_window_s": [
+          8e-07,
+          1e-06
+        ],
+        "tstop_s": 0.000151002
+      },
+      "measurements": {
+        "end_time": 0.000151002,
+        "all_max": 8.5744,
+        "idle_min": 8.29921,
+        "idle_max": 8.44735,
+        "idle_v1_min": 5.32232,
+        "idle_v1_max": 5.44565,
+        "idle_v2_max": 7.29177,
+        "idle_pgood_min": 2.77912,
+        "pgood_high": 3.22829,
+        "ref_v": 1.20963,
+        "t_en_half": 1.01e-07,
+        "pre_disable_v": 8.35806,
+        "t_discharged": 2.7409e-05,
+        "disabled_max": 0.0373988
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.229476973,
+            "xdut.xosc.xsense.xn"
+          ],
+          "gd": [
+            3.2299778161,
+            "xdut.xosc.xsense.xn"
+          ],
+          "gb": [
+            3.229476973,
+            "xdut.xosc.xsense.xn"
+          ],
+          "ds": [
+            3.2292966736,
+            "xdut.xosc.xcomp.xn"
+          ],
+          "db": [
+            3.308849396,
+            "xdut.xdrv.xerr.xn2.xt"
+          ],
+          "db_forward": [
+            0.21403688177,
+            "xdut.xosc.xcompout.xp"
+          ],
+          "sb": [
+            1.480563419,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.005083513973,
+            "xdut.xsh2.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            4.413122141,
+            "xdut.xn1.xm"
+          ],
+          "gd": [
+            4.882141438,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.8943526174,
+            "xdut.xn1.xm"
+          ],
+          "ds": [
+            5.5595096561,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.8943526174,
+            "xdut.xn2.xm"
+          ],
+          "db_forward": [
+            0.7831221411,
+            "xdut.xn2.xm"
+          ],
+          "sb": [
+            3.63,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.01296928468,
+            "xdut.xosc.xnand1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            2.364929965,
+            "xdut.xp5.xm"
+          ],
+          "gd": [
+            3.507915064,
+            "xdut.xsh2.xclamp_lo.xm"
+          ],
+          "gb": [
+            5.5595096561,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            4.8954703794,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db": [
+            8.5744018644,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db_forward": [
+            0.70226856071,
+            "xdut.xp7.xm"
+          ],
+          "sb": [
+            3.8960014972,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.47486781964,
+            "xdut.xp3.xm"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          3.63,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.5595096561,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          8.5744018644,
+          "xdut.xp10.xm"
+        ]
+      },
+      "max_mim_v": [
+        5.5595096561,
+        "xdut.xv1"
+      ],
+      "max_pnp_eb_v": [
+        0.56415355862,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.4915208354,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [
+        {
+          "instance": "xdut.xn1.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.556937572,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xn2.xm",
+          "model": "nfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.7831221411,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp1.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.74131435971,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp10.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp2.xm",
+          "model": "pfet_06v0",
+          "metric": "db_forward",
+          "value_v": 0.69528598688,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp3.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp4.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.47486781964,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp5.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.69281090077,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp6.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.36372515866,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp7.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.67354556201,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp8.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "sb_forward",
+          "value_v": 0.43038345702,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm2",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm3",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm4",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm5",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm6",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm7",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        },
+        {
+          "instance": "xdut.xp9.xm8",
+          "model": "pfet_10v0_asym",
+          "metric": "db_forward",
+          "value_v": 0.70226856071,
+          "bound_v": 0.3
+        }
+      ],
+      "derived": {
+        "discharge_us": 26.407,
+        "discharged": true
+      },
+      "log_sha256": "f14b2f83df2d964175ef0d0f876ac85343fd26fcd39d4f9ddc76362b383e06de",
+      "fleet_engine_version": "47",
+      "log_file": "hv-high_hot-disable.f14b2f83df2d964175ef0d0f876ac85343fd26fcd39d4f9ddc76362b383e06de.log.gz"
+    },
+    {
       "id": "pgood_dc-high_hot",
       "sentinel": "high_hot",
       "variant": "dc",
@@ -23967,6 +28427,38 @@
         8.27673,
         8.43123
       ]
+    },
+    "disable_by_corner": {
+      "nominal": {
+        "pre_disable_v": 8.3559,
+        "discharge_us": 21.674,
+        "off_max_v": 0.0341076,
+        "discharged": true
+      },
+      "low_line": {
+        "pre_disable_v": 8.41968,
+        "discharge_us": 31.158399999999997,
+        "off_max_v": 0.0394389,
+        "discharged": true
+      },
+      "release": {
+        "pre_disable_v": 8.467,
+        "discharge_us": 31.1631,
+        "off_max_v": 0.0332452,
+        "discharged": true
+      },
+      "high_cold": {
+        "pre_disable_v": 8.13059,
+        "discharge_us": 13.7789,
+        "off_max_v": 0.0333646,
+        "discharged": true
+      },
+      "high_hot": {
+        "pre_disable_v": 8.35806,
+        "discharge_us": 26.407,
+        "off_max_v": 0.0373988,
+        "discharged": true
+      }
     },
     "pgood_dc": {
       "rise_v": [
