@@ -116,7 +116,7 @@ def run_container(input_name: str, out_dir: Path, *, threads: int, workers: int)
     (out_dir / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
-def summarize_run(input_path: Path, out_dir: Path) -> dict:
+def verify_run(input_path: Path, out_dir: Path) -> dict:
     run_dir = out_dir / RUN_PATH
     record = json.loads((out_dir / "provenance.json").read_text())
     if not isinstance(record, dict):
@@ -133,7 +133,11 @@ def summarize_run(input_path: Path, out_dir: Path) -> dict:
         raise SystemExit(f"Invalid archived exit code for {input_path.name}")
     if record.get("report_sha256") != report_hashes(run_dir):
         raise SystemExit(f"Archived reports for {input_path.name} differ from the completed run")
+    return record
 
+
+def summarize_run(input_path: Path, out_dir: Path, record: dict, rule_counts: dict) -> dict:
+    run_dir = out_dir / RUN_PATH
     state = json.loads((run_dir / FINAL_STATE).read_text())
     warnings = [
         line for line in (run_dir / "warning.log").read_text().splitlines() if line.strip()
@@ -141,16 +145,10 @@ def summarize_run(input_path: Path, out_dir: Path) -> dict:
     errors = [
         line for line in (run_dir / "error.log").read_text().splitlines() if line.strip()
     ]
-    rule_counts = {}
-    for stage, rel in compare_markers.REPORTS.items():
-        counts = Counter()
-        for (rule, _cell, _vals), n in compare_markers.read_markers(run_dir / rel).items():
-            counts[rule] += n
-        rule_counts[stage] = dict(sorted(counts.items()))
     return {
         "input_sha256": record["input_sha256"],
         "input_bytes": input_path.stat().st_size,
-        "exit_code": exit_code,
+        "exit_code": record["exit_code"],
         "metrics": state["metrics"],
         "rule_counts": rule_counts,
         "warnings": warnings,
@@ -158,27 +156,37 @@ def summarize_run(input_path: Path, out_dir: Path) -> dict:
     }
 
 
-def build_attribution(die_run: Path, frame_run: Path) -> dict:
-    density_die = compare_markers.read_markers(die_run / compare_markers.REPORTS["density"])
-    density_frame = compare_markers.read_markers(frame_run / compare_markers.REPORTS["density"])
-    density_by_rule = {}
-    for rule in sorted({k[0] for k in density_die} | {k[0] for k in density_frame}):
-        shared = sum(v for k, v in (density_die & density_frame).items() if k[0] == rule)
-        pump_only = sum(v for k, v in (density_die - density_frame).items() if k[0] == rule)
-        frame_only = sum(v for k, v in (density_frame - density_die).items() if k[0] == rule)
-        density_by_rule[rule] = {
-            "shared": shared,
-            "with_pump_only": pump_only,
-            "frame_only_only": frame_only,
-        }
+def rule_counts_by_stage(rows: list[list]) -> tuple[dict, dict]:
+    die_counts = {stage: Counter() for stage in compare_markers.REPORTS}
+    frame_counts = {stage: Counter() for stage in compare_markers.REPORTS}
+    for stage, rule, _cell, with_pump, frame_only, _values in rows:
+        if with_pump:
+            die_counts[stage][rule] += with_pump
+        if frame_only:
+            frame_counts[stage][rule] += frame_only
+    return (
+        {stage: dict(sorted(counts.items())) for stage, counts in die_counts.items()},
+        {stage: dict(sorted(counts.items())) for stage, counts in frame_counts.items()},
+    )
 
-    kdrc_die = compare_markers.read_markers(die_run / compare_markers.REPORTS["klayout_drc"])
+
+def build_attribution(rows: list[list]) -> dict:
+    density_by_rule = {}
     kdrc_by_cell = Counter()
-    for (rule, cell, _vals), n in kdrc_die.items():
-        kdrc_by_cell[(rule, cell)] += n
+    for stage, rule, cell, with_pump, frame_only, _values in rows:
+        if stage == "density":
+            shared = min(with_pump, frame_only)
+            bucket = density_by_rule.setdefault(
+                rule, {"shared": 0, "with_pump_only": 0, "frame_only_only": 0}
+            )
+            bucket["shared"] += shared
+            bucket["with_pump_only"] += with_pump - shared
+            bucket["frame_only_only"] += frame_only - shared
+        elif stage == "klayout_drc" and with_pump:
+            kdrc_by_cell[(rule, cell)] += with_pump
 
     return {
-        "density": density_by_rule,
+        "density": dict(sorted(density_by_rule.items())),
         "klayout_drc": [
             {"rule": rule, "cell": cell, "count": count}
             for (rule, cell), count in sorted(kdrc_by_cell.items())
@@ -186,9 +194,13 @@ def build_attribution(die_run: Path, frame_run: Path) -> dict:
     }
 
 
-def collect_results(die_work: Path, frame_work: Path) -> dict:
+def collect_results(die_work: Path, frame_work: Path) -> tuple[dict, list[list]]:
     die_input = HERE / "charge_pump_hv_quarter.oas"
     frame_input = HERE / "frame_only.oas"
+    die_record = verify_run(die_input, die_work)
+    frame_record = verify_run(frame_input, frame_work)
+    rows = list(compare_markers.iter_marker_rows(die_work / RUN_PATH, frame_work / RUN_PATH))
+    die_rules, frame_rules = rule_counts_by_stage(rows)
     return {
         "shuttle_image": IMAGE,
         "precheck_commit": PRECHECK_COMMIT,
@@ -253,11 +265,15 @@ def collect_results(die_work: Path, frame_work: Path) -> dict:
         },
         "stages_run": STAGES,
         "runs": {
-            "charge_pump_hv_quarter.oas": summarize_run(die_input, die_work),
-            "frame_only.oas": summarize_run(frame_input, frame_work),
+            "charge_pump_hv_quarter.oas": summarize_run(
+                die_input, die_work, die_record, die_rules
+            ),
+            "frame_only.oas": summarize_run(
+                frame_input, frame_work, frame_record, frame_rules
+            ),
         },
-        "attribution": build_attribution(die_work / RUN_PATH, frame_work / RUN_PATH),
-    }
+        "attribution": build_attribution(rows),
+    }, rows
 
 
 def main() -> None:
@@ -295,7 +311,7 @@ def main() -> None:
                 run_container(
                     out_dir.name + ".oas", out_dir, threads=args.threads, workers=args.workers
                 )
-        results = collect_results(die_work, frame_work)
+        results, rows = collect_results(die_work, frame_work)
     except FileExistsError as exc:
         raise SystemExit(f"{exc.filename} already exists. Choose a fresh --work directory.") from exc
     except (OSError, ValueError) as exc:
@@ -305,7 +321,7 @@ def main() -> None:
     from io import StringIO
 
     buf = StringIO()
-    compare_markers.compare(die_work / RUN_PATH, frame_work / RUN_PATH, stream=buf)
+    compare_markers.write_marker_rows(rows, stream=buf)
     markers_text = buf.getvalue()
 
     if args.write:
