@@ -1,0 +1,30 @@
+{
+  "gds_sha256": "84682206911e5b2192e771895c57d266c98c2ca9b91b532faff9b8d18849fb35",
+  "engine": "KLayout 0.30.13, arm64 macOS",
+  "pdk": "2fdf40d5736413bb321c31418462aefc17b919b8",
+  "correction": {
+    "pull_request": "https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55",
+    "head": "0626045aeebcb94ea1bd45c8a537fb17e6fd9f37"
+  },
+  "options": [
+    "variant=gf180mcuD",
+    "decks=all,-antenna,-density,-cup",
+    "workers=1",
+    "threads=2"
+  ],
+  "rule_file_sha256": {
+    "comp.rb": {
+      "published": "2f0235387e796a96158b681201d852c1c2bd093cec2f14fd15ef803cda4bd061",
+      "corrected": "c906e7d390e1cb00e7883a1241cdbcb3c4f6b073d68871bc4242b02a652da9bd"
+    },
+    "ldnmos.rb": {
+      "published": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
+      "corrected": "e1b4fc5f1209b9641229ab9ab6b8c6faaac5e2d48aaec177ba5c7a629e13e2e1"
+    }
+  },
+  "published_rule_counts": {
+    "DF.13_MV": 3,
+    "MDN.17": 3
+  },
+  "corrected_rule_counts": {}
+}
