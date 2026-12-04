@@ -297,8 +297,9 @@ class Record(unittest.TestCase):
                     self.assertLessEqual(row["measurements"]["hold_max"], compare.BAND[1])
 
     def test_summary_conclusions(self):
-        summary = record()["summary"]
-        holds = [r["measurements"] for r in record()["records"]
+        data = record()
+        summary = data["summary"]
+        holds = [r["measurements"] for r in data["records"]
                  if r["variant"] == "load" and r["load_a"] == compare.SIZING_LOAD_A]
         within_band = sum(m["hold_min"] >= compare.BAND[0] and m["hold_max"] <= compare.BAND[1] for m in holds)
         self.assertEqual(len(holds), len(compare.SENTINELS))
@@ -325,15 +326,27 @@ class Record(unittest.TestCase):
             line = [summary["load_line_v"][f"{sentinel} @ {ma:g} mA"] for ma in (0.1, 0.25, 0.5, 1.0)]
             self.assertEqual(line, sorted(line, reverse=True), sentinel)
             self.assertGreaterEqual(line[1], compare.BAND[0], sentinel)
-            self.assertLess(line[3], compare.BAND[0], sentinel)  # a 1 mA program current needs more bank
             self.assertAlmostEqual(summary["output_impedance_kohm"][sentinel], (line[0] - line[3]) / 0.9, places=3)
             self.assertLess(summary["output_impedance_kohm"][sentinel], 2.0)
+        # The nominal 1 mA midpoint is above 8 V, but the whole hold crosses below it.
+        full_load = [r for r in data["records"] if r["variant"] == "load" and r["load_a"] == 1e-3]
+        self.assertEqual({r["sentinel"] for r in full_load}, set(compare.SENTINELS))
+        for row in full_load:
+            self.assertLess(row["measurements"]["hold_min"], compare.BAND[0], row["id"])
         self.assertLess(summary["pgood_dc"]["fall_v"][0], compare.BAND[0])
         self.assertGreater(summary["pgood_dc"]["fall_v"][0], compare.BAND[0] - 1.0)
         self.assertEqual(summary["open_clamp_reverse_exceedances"],
                          {uid: 0 for uid in summary["open_clamp_vout_max_v"]})
         self.assertGreater(summary["open_clamp_vout_max_v"]["hv-release-open_clamp"], summary["all_max_v"])
         # EN low: the ungated 5 V bias (0.608 mA there), the output discharged, a recovery into band
+        standby = summary["en_low_by_corner"]
+        self.assertEqual(set(standby), set(compare.SENTINELS))
+        self.assertEqual(standby["nominal"], summary["en_low"])
+        for corner, values in standby.items():
+            measurements = next(row["measurements"] for row in data["records"]
+                                if row["id"] == f"hv-{corner}-en_low")
+            self.assertEqual(values["standby_input_a"], measurements["standby_input_a"])
+            self.assertEqual(values["out_max_v"], measurements["standby_out_max"])
         self.assertGreater(summary["en_low"]["standby_input_a"], 0.5e-3)
         self.assertLess(summary["en_low"]["standby_input_a"], 2e-3)
         self.assertLess(summary["en_low"]["out_max_v"], 0.1)
