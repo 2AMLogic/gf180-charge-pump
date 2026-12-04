@@ -12,7 +12,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 import generate as hv
-from simulate_extracted import simulation_netlist
+from simulate_extracted import foundry_device_cards
 
 
 def verify_terminals(devices, netmap):
@@ -123,13 +123,7 @@ def write_circuit(work):
     ):
         raise ValueError("Require the reported SPICE file and the 11K top metal stack")
     caps, totals = read_caps(spice, extract["parasitics"], netmap)
-    calls = [
-        line
-        for line in simulation_netlist(work).splitlines()
-        if line.lower().startswith("x")
-    ]
-    if len(calls) != 448:
-        raise ValueError("Unexpected foundry device count")
+    calls = list(foundry_device_cards(work).values())
     text = "\n".join(
         [
             "* Native foundry devices with actual routed capacitance and ideal conductors.",
