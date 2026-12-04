@@ -101,7 +101,7 @@ edges at 10 mA. The final column gives mean input current at zero load.
 | `cross_coupled` | high_cold | 1.186 | 4.801–4.834 | 4.715–4.833 | 4.799–4.832 | 33.7 | 4.918 | 0.093 | 344 | 19.1 | 69.4 |
 | `cross_coupled` | high_hot | 1.209 | 4.953–4.981 | 4.788–4.982 | 4.947–4.975 | 27.6 | 5.155 | 0.149 | 165 | 37.7 | 36.2 |
 
-An em dash means the output never reached 4.5 V.
+An em dash means the output never reached 4.5 V. The archived ripple column reports the span of the saved samples. The 18 µs start can fall between samples, and the full flat-top span exceeds 100 mV in each of the 22 archived load runs. Their closed-window S5 grades are unknown. The nominal 1 µs host pulse has a separate endpoint-inclusive measurement in [spec 0001 §5](../spec/0001-target-spec.md#candidate-measurements-and-remaining-acceptance-tests).
 
 ### Supply headroom (zero load, shunt removed)
 

@@ -240,11 +240,7 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
         if not fixed and margin is not None:
             limit = Decimal(str(bound))
             excess = Decimal(str(value)) - limit
-            # A coarser timestep can miss a peak. Above a positive rating
-            # only crossings within the deck's default voltage tolerance are unresolved.
-            resolution = Decimal("1e-6") + Decimal("1e-3") * limit
-            upper = margin if bound == 0 else resolution
-            if -margin <= excess <= upper:
+            if abs(excess) <= margin:
                 pending.append(finding)
 
     devices = sorted(pairs.devices.items()) if sort_devices else pairs.devices.items()

@@ -4,9 +4,39 @@ import re
 from decimal import Decimal
 
 
-def voltage_extremum(commands, required, name, op, node, start, stop, *, waveform):
+def voltage_precision(waveform, closed):
+    if waveform and closed:
+        return ["set numdgt=17", "set measureprec=17"]
+    return ["set numdgt=10", "set measureprec=14"] if waveform else ["set numdgt=10"]
+
+
+def closed_window(name, node, start, stop):
+    """Clip the saved piecewise-linear waveform to both inclusive time bounds."""
+    first, last = f"{name}_first", f"{name}_last"
+    signal = f"v({node})"
+    # Bracket the requested interval. A plain [[start,stop]] slice discards
+    # the segments crossing its ends, including windows between two samples.
+    lines = [f"let {first} = length(time[[0,{start}]]) - 1",
+             f"let {last} = length(time) - length(time[[{stop},vecmax(time)]])",
+             f"let {name} = {signal}[{first},{last}]"]
+    for index, neighbor, slot, t in ((first, f"{first}+1", "0", start),
+                                     (last, f"{last}-1", f"{last}-{first}", stop)):
+        # Use the original vector for both interpolations, even when both
+        # endpoints fall in the same segment. Keep exact samples verbatim.
+        delta_t = f"(time[{neighbor}] - time[{index}])"
+        delta_v = f"({signal}[{neighbor}] - {signal}[{index}])"
+        lines.append(f"let {name}[{slot}] = time[{index}] eq {t} ? {signal}[{index}] : "
+                     f"{signal}[{index}] + {delta_v} * (({t} - time[{index}]) / {delta_t})")
+    return lines
+
+
+def voltage_extremum(commands, required, name, op, node, start, stop, *, waveform, closed=True):
     """Use the saved transient in new decks. Reproduce archived meas commands byte for byte."""
-    if waveform:
+    if waveform and closed:
+        window = f"{name}_window"
+        commands.extend(closed_window(window, node, start, stop))
+        commands.extend([f"let {name} = vec{op.lower()}({window})", f"print {name}"])
+    elif waveform:
         commands.extend([f"let {name} = vec{op.lower()}(v({node})[[{start},{stop}]])", f"print {name}"])
     else:
         commands.append(f"meas tran {name} {op} v({node}) from={start} to={stop}")
@@ -15,7 +45,7 @@ def voltage_extremum(commands, required, name, op, node, start, stop, *, wavefor
 
 def precise_find_output(log, name):
     """Older ngspice versions ignore measureprec. Check the actual FIND output."""
-    return re.search(rf"(?m)^{name}\s*=\s*[-+]?\d\.\d{{9,}}[eE][-+]?\d+", log) is not None
+    return re.search(rf"(?m)^{name}\s*=\s*[-+]?\d\.\d{{16,}}[eE][-+]?\d+", log) is not None
 
 
 def half_ulp(value):

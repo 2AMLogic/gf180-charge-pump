@@ -162,10 +162,13 @@ class SentinelSimulation(unittest.TestCase):
 
 class ComparisonRecord(unittest.TestCase):
     def voltage_control(self, timeline, pwl, keys, crossings, *, pgood="0 0 24u 0"):
+        if "ripple_pp" in keys:
+            keys = keys | {"settled_min", "settled_max"}
         source, *_ = compare.build_deck("cross_coupled", compare.Point(*compare.SENTINELS["nominal"]),
                                         timeline=timeline)
         measures = [line for line in source.splitlines()
                     if line.startswith(("set numdgt=", "set measureprec=")) or
+                    line.startswith(tuple(f"let {k}_window" for k in keys)) or
                     (line.startswith(("let ", "print ")) and line.split()[1] in keys) or
                     ("s5_wave_pp" in keys and line.startswith(("let s5_", "print s5_wave_pp"))) or
                     (line.startswith("meas tran ") and line.split()[2] in keys | crossings)]
@@ -206,7 +209,8 @@ class ComparisonRecord(unittest.TestCase):
                 m = self.voltage_control(timeline, f"0 5 {dip} 24u 5", keys, set())
                 self.assertAlmostEqual(m["ripple_pp"], 0)
                 self.assertEqual((m["settled_min"], m["settled_max"]), (5, 5))
-                result = compare.derive({**row, "measurements": {**row["measurements"], **m}}, timeline)
+                result = compare.derive({**row, "waveform_voltages": True,
+                                         "measurements": {**row["measurements"], **m}}, timeline)
                 self.assertAlmostEqual(result["s5_ripple_pp_v"], 0 if expected else 0.2, places=4)
                 self.assertIs(result["checks"]["s5_ripple"], expected)
 
@@ -217,14 +221,18 @@ class ComparisonRecord(unittest.TestCase):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         for dip, ripple, grade in (("4.899996", 0.100004, False), ("4.900000", 0.100000, True),
                                    ("4.900004", 0.099996, True), ("4.89999996", 0.10000004, False),
-                                   ("4.90000004", 0.09999996, True)):
+                                   ("4.90000004", 0.09999996, True), ("4.8999999999999", 0.1000000000001, False)):
             with self.subTest(dip=dip):
                 m = self.voltage_control(timeline, f"0 5 2.4u 5 2.5u {dip} 2.6u 5 24u 5", keys, set())
                 self.assertEqual((m["hold_max"], m["ripple_pp"]), (5.0, 0.0))
-                self.assertEqual(m["hold_min"], float(dip))
+                self.assertAlmostEqual(m["hold_min"], float(dip), places=14)
                 measurements = {**row["measurements"], **m}
-                result = compare.derive({**row, "measurements": measurements}, timeline)
-                self.assertEqual(result["s5_ripple_pp_v"], ripple)
+                result = compare.derive({**row, "waveform_voltages": True, "measurements": measurements}, timeline)
+                self.assertAlmostEqual(result["s5_ripple_pp_v"], ripple, places=14)
+                # The engine's decimal PWL parser can put the nominal 100 mV
+                # control one binary step on either side of the limit.
+                if ripple == compare.RIPPLE_MAX_V:
+                    grade = m["hold_max"] - m["hold_min"] <= compare.RIPPLE_MAX_V
                 self.assertIs(result["checks"]["s5_ripple"], grade)
 
     def test_archived_short_s5_uses_the_precision_of_both_extrema(self):
@@ -233,12 +241,26 @@ class ComparisonRecord(unittest.TestCase):
                 m = {"end_time": 4e-6, "hold_max": hi, "hold_min": lo, "ripple_pp": 0.0}
                 self.assertEqual(compare.s5_ripple_pp(m, compare.SHORT_TIMELINE), expected)
 
+    @requires_sim()
+    def test_s5_includes_both_interpolated_window_endpoints(self):
+        timeline = compare.FULL_TIMELINE
+        for ramp in ("17.8u 5 17.9u 4.799975 18.1u 4.999975 18.2u 5",
+                     "19.8u 5 19.9u 4.999975 20.1u 4.799975 20.2u 5"):
+            with self.subTest(ramp=ramp):
+                m = self.voltage_control(timeline, f"0 5 {ramp} 24u 5", {"s5_wave_pp"}, set())
+                self.assertAlmostEqual(compare.s5_ripple_pp(m, timeline), 0.100025, places=10)
+
     def test_archived_pp_at_the_limit_is_inconclusive(self):
         for timeline, key in ((compare.SHORT_TIMELINE, "s5_pp"), (compare.FULL_TIMELINE, "ripple_pp")):
             for ripple, expected in ((0.0999999, 0.0999999), (0.1, None), (0.100001, 0.100001)):
                 with self.subTest(key=key, ripple=ripple):
                     m = {"end_time": timeline["tstop_s"], key: ripple}
                     self.assertEqual(compare.s5_ripple_pp(m, timeline), expected)
+
+    def test_archived_settled_window_needs_an_independent_upper_bound(self):
+        for trough, expected in ((4.89, None), (4.90, None), (4.91, True)):
+            m = {"hold_max": 5, "hold_min": trough}
+            self.assertIs(compare.ripple_grade(0.09, m, compare.FULL_TIMELINE, rounded=True), expected)
 
     def test_s5_withholds_grade_when_only_part_of_the_required_window_was_observed(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
@@ -272,7 +294,7 @@ class ComparisonRecord(unittest.TestCase):
         keys = {"pulse_min", "pulse_max", "hold_min", "hold_max", "all_max", "idle_min", "post_max"}
         crossings = {"t_rise_first", "t_rise_last", "t_fall_last", "t_above_5v5"}
         for edge in (timeline["load_on_s"], timeline["load_off_s"]):
-            for extreme in (4.4, 4.499999, 4.5, 5.0, 5.5, 5.500001, 5.6):
+            for extreme in (4.4, 4.499999, 4.499999999999, 4.5, 5.0, 5.5, 5.500001, 5.6):
                 with self.subTest(edge=edge, extreme=extreme):
                     # A second excursion after release makes the whole-run maximum
                     # insufficient to place an upper-limit violation on the edge.
@@ -280,8 +302,10 @@ class ComparisonRecord(unittest.TestCase):
                     pwl = (f"0 0 1u 5 {edge_us:g}u 5 {edge_us+0.0005:.4f}u {extreme} {edge_us+0.001:.3f}u 5 "
                            "22u 5 23u 5.7")
                     m = self.voltage_control(timeline, pwl, keys, crossings)
-                    self.assertEqual((m["hold_min"], m["hold_max"]), (5, 5))
-                    self.assertEqual((m["pulse_min"], m["pulse_max"]), (min(5, extreme), max(5, extreme)))
+                    self.assertAlmostEqual(m["hold_min"], 5, places=10)
+                    self.assertAlmostEqual(m["hold_max"], 5, places=10)
+                    self.assertAlmostEqual(m["pulse_min"], min(5, extreme), places=14)
+                    self.assertAlmostEqual(m["pulse_max"], max(5, extreme), places=14)
                     self.assertIs(compare.loaded_band(m, timeline, rounded=False), 4.5 <= extreme <= 5.5)
                     del m["pulse_min"], m["pulse_max"]
                     replay = compare.loaded_band(m, timeline)
@@ -329,13 +353,24 @@ class ComparisonRecord(unittest.TestCase):
                 self.assertIsNone(checks["pgood_single_rise_and_fall"])
                 self.assertIsNone(checks["pgood_ramp_rate_converged"])
 
+    def test_replay_recognizes_the_previous_waveform_decks_and_trip_precision(self):
+        point = compare.Point(*compare.SENTINELS["nominal"])
+        load, *_ = compare.build_deck("cross_coupled", point, closed_windows=False)
+        ramp, *_ = compare.build_pgood_deck(point, closed_windows=False)
+        self.assertEqual(digest(load.encode()), "d7c8cd27d3e093614dc8bb148b6492c24ec8190104ae8c6ff8b9e2de8def2038")
+        self.assertEqual(digest(ramp.encode()), "7a4e88a7a9b3840099ba9b5a74c7b319e403bcd92e64b7875e68ac0acc885b95")
+        for decimals in (5, 9, 14, 16, 17):
+            log = f"vout_pgood_rise = {4.7:.{decimals}e}"
+            self.assertEqual(compare.precise_find_output(log, "vout_pgood_rise"), decimals >= 16)
+
     @requires_sim()
     def test_pgood_trip_precision_uses_the_digits_the_engine_printed(self):
         deck, *_ = compare.build_pgood_deck(compare.Point(*compare.SENTINELS["nominal"]))
         commands = [line for line in deck.splitlines() if line.startswith(("set ", "meas tran vout_pgood_"))]
         names = {"vout_pgood_rise", "vout_pgood_fall"}
         row = next(r for r in record()["records"] if r["id"] == "pgood_dc-nominal")
-        for rise, fall, expected in ((4.700000, 4.560000, True), (4.699999, 4.560001, False)):
+        for rise, fall, expected in ((4.70000000000001, 4.55999999999999, True), (4.699999, 4.560001, False),
+                                     (4.699999999999998, 4.560000000000002, False)):
             with self.subTest(rise=rise), tempfile.TemporaryDirectory() as tmp:
                 probe = "\n".join(["* Trip voltage control",
                                    f"vout out 0 pwl(0 {rise} 2u {rise} 3u {fall} 5u {fall})",
@@ -373,7 +408,8 @@ class ComparisonRecord(unittest.TestCase):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         timeline = compare.FULL_TIMELINE
         keys = {"all_max", "release_max", "post_max", "hold_min", "hold_max", "hold_pgood_min"}
-        for peak, logic, grade in ((5.500001, 1.499999, False), (5.5, 1.5, True)):
+        for peak, logic, grade in ((5.500001, 1.499999, False), (5.5, 1.5, True),
+                                   (5.500000000001, 1.499999999999, False)):
             with self.subTest(peak=peak):
                 pwl = f"0 5 20u 5 20.0005u {peak} 20.001u 5 24u 5"
                 m = self.voltage_control(timeline, pwl, keys, set(), pgood=f"0 {logic} 24u {logic}")
@@ -404,7 +440,8 @@ class ComparisonRecord(unittest.TestCase):
             with self.subTest(extreme=extreme):
                 pwl = f"0 0 0.102u 0 1u 5 9u 5 9.1u {extreme} 9.2u 5 22u 5 23u 5.7"
                 m = self.voltage_control(timeline, pwl, keys, crossings)
-                self.assertEqual((m["wake_min"], m["wake_max"]), (min(5, extreme), max(5, extreme)))
+                self.assertAlmostEqual(m["wake_min"], min(5, extreme), places=14)
+                self.assertAlmostEqual(m["wake_max"], max(5, extreme), places=14)
                 control = dict(row, measurements={**row["measurements"], **m}, waveform_voltages=True)
                 self.assertIs(compare.derive(control, timeline)["checks"]["s4_entry_and_hold"],
                               True if 4.5 <= extreme <= 5.5 else None)
@@ -460,6 +497,10 @@ class ComparisonRecord(unittest.TestCase):
                 pwl = f"0 0 0.102u 0 10u {plateau} 11u {plateau} 11.1u 5"
                 m = self.voltage_control(timeline, pwl, keys, {"t_rise_first"})
                 self.assertIs(compare.wake_hold(m, timeline, None, rounded=False), expected)
+        m = self.voltage_control(timeline, "0 0 0.102u 0 10.001u 4.399975 10.201u 4.599975 11u 5 24u 5",
+                                 keys, {"t_rise_first"})
+        self.assertAlmostEqual(m["wake_min"], 4.499975, places=10)
+        self.assertIs(compare.wake_hold(m, timeline, None, rounded=False), False)
 
     def test_unmeasured_resistor_terminals_preclude_an_s6_pass(self):
         row = next(r for r in record()["records"] if r["id"] == "dickson1-high_cold-open_shunt")
@@ -484,11 +525,18 @@ class ComparisonRecord(unittest.TestCase):
         failed = rows["cross_coupled-nominal-soft_start"]
         self.assertGreater(len(failed["exceedances"]), 0)
         self.assertIs(failed["derived"]["s6_pass"], False)
+        for uid in ("cross_coupled-nominal-soft_start", "dickson1-nominal", "dickson1-low_line"):
+            with self.subTest(uid=uid):
+                row = rows[uid]
+                self.assertIs(row["derived"]["s6_pass"], False)
+                self.assertTrue(any(p["metric"] == "db_forward" and p in row["exceedances"]
+                                    for p in row["unrefined_peaks"]))
 
     def test_s6_retains_an_unresolved_dynamic_drain_crossing(self):
         pairs = compare.TerminalPairs.of("xm drain 0 0 0 nfet_03v3", reverse_pnp=True)
         row = next(r for r in record()["records"] if r["id"] == "dickson1-nominal")
-        for peak, grade in ((3.6300001, None), (3.633631, None), (3.633632, False), (3.64835, False), (3.68, False)):
+        for peak, grade in ((3.6300001, None), (3.633631, None), (3.633632, False), (3.64835, False),
+                            (3.68, False), (3.680001, False)):
             with self.subTest(peak=peak):
                 voltages = {"0": 0, "drain": peak}
                 m = {f"pair{i}_{op}": voltages[a] - voltages[b]
@@ -497,7 +545,7 @@ class ComparisonRecord(unittest.TestCase):
                 crossing = {"instance": "xm", "model": "nfet_03v3", "metric": "ds",
                             "value_v": peak, "bound_v": 3.63}
                 self.assertIn(crossing, scored["exceedances"])
-                self.assertEqual(crossing in scored["unrefined_peaks"], grade is None)
+                self.assertEqual(crossing in scored["unrefined_peaks"], peak <= 3.68)
                 self.assertIs(compare.derive({**row, **scored}, compare.FULL_TIMELINE)["s6_pass"], grade)
 
     @requires_sim()
@@ -544,7 +592,8 @@ class ComparisonRecord(unittest.TestCase):
         comparison, *_ = compare.build_deck("cross_coupled", point)
         for source, start in [(comparison, 20e-6), (pulse_energy.deck(), 20.001e-6)]:
             measures = [line for line in source.splitlines() if
-                        any(line.startswith((f"meas tran {k} ", f"let {k} =", f"print {k}")) for k in keys)]
+                        any(line.startswith((f"meas tran {k} ", f"let {k} =", f"let {k}_window", f"print {k}"))
+                            for k in keys)]
             stimulus = f"vrail out 0 pwl(0 5 {start:g} 5 {start+0.5e-9:g} 5.6 {start+1e-9:g} 5)"
             deck = "\n".join(["* falling-edge control", stimulus, ".control", "tran 0.2n 24u",
                                *measures, "quit", ".endc", ".end"])

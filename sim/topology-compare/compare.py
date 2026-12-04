@@ -51,7 +51,8 @@ from harness.ngspice_screen import (
     pdk_pin, read_measurements, read_unit_log, run_spice, verify_pdk, write_deck_request,
 )
 from harness.voltage_grading import (
-    above_floor, at_least, at_most, half_ulp, in_band, pgood_low_until, precise_find_output, voltage_extremum,
+    above_floor, at_least, at_most, closed_window, half_ulp, in_band, pgood_low_until, precise_find_output,
+    voltage_extremum, voltage_precision,
 )
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import FORWARD_METRICS, S6, TERMINALS, TerminalPairs, score_stress
@@ -105,6 +106,7 @@ SHORT_TIMELINE = {
     "idle_window_s": (1e-6, 2e-6),
     "settle_window_s": (3e-6, 4e-6),
 }
+ONE_US_TIMELINE = {**SHORT_TIMELINE, "load_off_s": 3.001e-6, "settle_window_s": (2.001e-6, 3.001e-6)}
 #: PGOOD DC control: VOUT ramps 0 -> 6 V -> 0 at 3 mV/us on each slope.
 PGOOD_TIMELINE = {"tstop_s": 4.6e-3, "ramp_s": (0.5e-3, 2.5e-3, 2.6e-3, 4.6e-3), "peak_v": 6.0,
                   "step_s": 0.5e-6}
@@ -235,7 +237,7 @@ def header(candidate, point, variant):
             '.include "charge_pump.spice"']
 
 
-def build_pgood_deck(point, *, measure_poly=True, measure_wells=True, waveform_voltages=True):
+def build_pgood_deck(point, *, measure_poly=True, measure_wells=True, waveform_voltages=True, closed_windows=True):
     """The PGOOD comparator under a slow VOUT ramp: rising and falling DC thresholds."""
     dut = ["xref vdd ref 0 bandgap", "xdrv vdd ref vr 0 regdriver", "xpg ref vr out pgood 0 pgood"]
     pairs = TerminalPairs.of(DESIGN_NETLIST.read_text(), "\n".join(dut), reverse_pnp=True,
@@ -244,8 +246,7 @@ def build_pgood_deck(point, *, measure_poly=True, measure_wells=True, waveform_v
     up0, up1, down0, down1 = t["ramp_s"]
     stimulus = [f"vinput vdd 0 {point.vin:g}",
                 f"vramp out 0 pwl(0 0 {up0:g} 0 {up1:g} {t['peak_v']:g} {down0:g} {t['peak_v']:g} {down1:g} 0)"]
-    commands = [".control", "set num_threads=1", "set numdgt=10",
-                *(["set measureprec=14"] if waveform_voltages else []),
+    commands = [".control", "set num_threads=1", *voltage_precision(waveform_voltages, closed_windows),
                 "save " + " ".join([f"v({n})" for n in sorted(set(pairs.nodes) | {"out", "pgood"})]),
                 f"tran {t['step_s']:g} {t['tstop_s']:g} 0 {t['step_s']:g}",
                 "let end_time = vecmax(time)", "print end_time",
@@ -265,7 +266,7 @@ def s5_window(timeline):
 
 def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True,
                measure_load_edges=True, measure_wake_hold=True, measure_discharge=True, measure_pgood_edges=True,
-               measure_s5=True, waveform_s5=True, waveform_voltages=True):
+               measure_s5=True, waveform_s5=True, waveform_voltages=True, closed_windows=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
@@ -273,7 +274,7 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
         if variant != "dc":
             raise ValueError(f"unsupported variant {variant!r} for pgood_dc")
         return build_pgood_deck(point, measure_poly=measure_poly, measure_wells=measure_wells,
-                                waveform_voltages=waveform_voltages)
+                                waveform_voltages=waveform_voltages, closed_windows=closed_windows)
     timeline = timeline or FULL_TIMELINE
     design = DESIGN_NETLIST.read_text()
     extra = {"open_shunt": no_shunt_netlist, "soft_start": soft_start_netlist}.get(variant)
@@ -310,8 +311,7 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
             stimulus.append("bsoft vsoft 0 v='min(max(time-100n,0),1u)/1u*v(xdut.xcore.vr)'")
     saved = sorted(set(pairs.nodes) | {"en", "vdd", "out", "pgood"} | set(internal_nodes(candidate).values()))
     required, optional = ["end_time"], []
-    commands = [".control", "set num_threads=1", "set numdgt=10",
-                *(["set measureprec=14"] if waveform_voltages else []),
+    commands = [".control", "set num_threads=1", *voltage_precision(waveform_voltages, closed_windows),
                 "save " + " ".join([f"v({n})" for n in saved] + ["i(vinput)"]),
                 f"tran 0.2n {timeline['tstop_s']:g} 0 0.2n",
                 "let end_time = vecmax(time)", "print end_time"]
@@ -321,7 +321,8 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
         (optional if opt else required).append(name)
 
     def extreme(name, op, node, start, stop):
-        voltage_extremum(commands, required, name, op, node, start, stop, waveform=waveform_voltages)
+        voltage_extremum(commands, required, name, op, node, start, stop, waveform=waveform_voltages,
+                         closed=closed_windows)
 
     tstop = timeline["tstop_s"]
     idle_lo, idle_hi = timeline["idle_window_s"]
@@ -374,7 +375,11 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
         extreme("hold_pgood_min", "MIN", "pgood", f"{load_on + LOAD_EDGE_S:g}", f"{load_off:g}")
         extreme("settled_min", "MIN", "out", f"{settle_lo:g}", f"{settle_hi:g}")
         extreme("settled_max", "MAX", "out", f"{settle_lo:g}", f"{settle_hi:g}")
-        meas("ripple_pp", f"PP v(out) from={settle_lo:g} to={settle_hi:g}")
+        if closed_windows and waveform_voltages:
+            commands += ["let ripple_pp = settled_max - settled_min", "print ripple_pp"]
+            required.append("ripple_pp")
+        else:
+            meas("ripple_pp", f"PP v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("loaded_input_a", f"AVG i(vinput) from={settle_lo:g} to={settle_hi:g}")
         nodes = internal_nodes(candidate)
         for name in ("clka", "clkb"):
@@ -393,8 +398,11 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
             if waveform_s5:
                 # meas PP rounds its result on ngspice 45.2. Use the transient samples
                 # and print the difference at the deck's numdgt precision.
-                commands += [f"let s5_window_v = v(out)[[{s5_start:.15g},{s5_end:.15g}]]",
-                             "let s5_wave_pp = vecmax(s5_window_v) - vecmin(s5_window_v)",
+                if closed_windows and waveform_voltages:
+                    commands += closed_window("s5_window_v", "out", f"{s5_start:.15g}", f"{s5_end:.15g}")
+                else:
+                    commands.append(f"let s5_window_v = v(out)[[{s5_start:.15g},{s5_end:.15g}]]")
+                commands += ["let s5_wave_pp = vecmax(s5_window_v) - vecmin(s5_window_v)",
                              "print s5_wave_pp"]
                 required.append("s5_wave_pp")
             else:  # Reconstruct the earlier direct probe for hash-checked log replay.
@@ -486,6 +494,19 @@ def s5_ripple_pp(m, timeline):
     return float(span)
 
 
+def ripple_grade(ripple, m, timeline, *, rounded):
+    if ripple is None:
+        return None
+    grade = at_most(ripple, RIPPLE_MAX_V, rounded=rounded)
+    if grade is not True or not rounded or s5_window(timeline)[0] == timeline["load_on_s"] + LOAD_EDGE_S:
+        return grade
+    # Archived PP may omit the interpolated start of a settled window.
+    # The complete flat top, bounded by the two load breakpoints, contains it.
+    hi, lo = (Decimal(str(m[k])) for k in ("hold_max", "hold_min"))
+    upper = hi - lo + half_ulp(hi) + half_ulp(lo)
+    return True if upper <= Decimal(str(RIPPLE_MAX_V)) else None
+
+
 def wake_hold(m, timeline, dwell_start, *, rounded=True):
     """Grade time to sustained entry into the inclusive band on a discharged start."""
     load = timeline["load_on_s"]
@@ -502,17 +523,20 @@ def wake_hold(m, timeline, dwell_start, *, rounded=True):
     start = min(deadline, load - ZERO_LOAD_HOLD_MIN_S)
     if "wake_min" in m:
         band = in_band(m["wake_min"], m["wake_max"], *BAND, rounded=rounded)
-        if band is True:
+        if band is True and not rounded:
             return True
         # An early load can cut short the observation of a timely recovery.
         # Only a strict excursion at or after the deadline proves failure.
-        if start == deadline:
+        if start == deadline and band is not True:
             return band
         if "wake_deadline_min" in m:
             after = in_band(m["wake_deadline_min"], m["wake_deadline_max"], *BAND, rounded=rounded)
             if after is False:
                 return False
-        return None
+        if band is not True:
+            return None
+        # An archived sample slice can miss the wake deadline between saved
+        # samples. Seek independent bounds in the older probes below.
 
     # Archived extrema/crossings can bound the hold, given measured discharge.
     idle_start, idle_end = timeline["idle_window_s"]
@@ -520,7 +544,7 @@ def wake_hold(m, timeline, dwell_start, *, rounded=True):
     first = m["t_rise_first"]
     if deadline <= idle_start and idle_end <= load and idle_ok is False:
         return False
-    if idle_start <= start and idle_end >= load and idle_ok and first is not None and first >= en:
+    if idle_start < start and idle_end >= load and idle_ok and first is not None and first >= en:
         return True
     if (dwell_start is not None and dwell_start <= en + STARTUP_MAX_S
             and load >= dwell_start + ZERO_LOAD_HOLD_MIN_S):
@@ -585,7 +609,7 @@ def derive(record, timeline):
     checks = {
         "s4_entry_and_hold": wake_hold(m, timeline, dwell_start, rounded=rounded),
         "s2_loaded_band": loaded_band(m, timeline, rounded=rounded),
-        "s5_ripple": None if ripple is None else ripple <= RIPPLE_MAX_V,
+        "s5_ripple": ripple_grade(ripple, m, timeline, rounded=rounded),
         "pgood_low_until_4v5": pgood_low_until(first_assertion, m["pgood_high"], BAND[0], PGOOD_LOGIC_V,
                                              rounded=rounded, rounded_trip=rounded_trip),
         "pgood_high_during_in_band_flat_top": flat_top_pgood,
@@ -607,7 +631,16 @@ def derive(record, timeline):
             checks["s8_release"] = True if at_most(upper, BAND[1], rounded=rounded) else None
     out["checks"] = checks
     pending = record.get("unrefined_peaks")
-    if any(peak not in (pending or ()) for peak in record["exceedances"]):
+
+    def decisive(peak):
+        if peak not in (pending or ()):
+            return True
+        limit = Decimal(str(peak["bound_v"]))
+        resolution = Decimal("1e-6") + Decimal("1e-3") * limit
+        # The signed PNP zero screen awaits refinement throughout the 50 mV window.
+        return limit > 0 and Decimal(str(peak["value_v"])) - limit > resolution
+
+    if any(decisive(peak) for peak in record["exceedances"]):
         out["s6_pass"] = False
     else:
         groups = [record.get("poly_substrate"), record.get("well_substrate")]
@@ -759,8 +792,8 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
         # Replay the original measurement layout only when the submitted hash proves it.
         # Walk back through the probes in reverse order of introduction.
         disabled = {}
-        for probe in ("waveform_voltages", "waveform_s5", "measure_s5", "measure_pgood_edges", "measure_discharge", "measure_wake_hold",
-                      "measure_load_edges", "measure_wells", "measure_poly"):
+        for probe in ("closed_windows", "waveform_voltages", "waveform_s5", "measure_s5", "measure_pgood_edges",
+                      "measure_discharge", "measure_wake_hold", "measure_load_edges", "measure_wells", "measure_poly"):
             disabled[probe] = False
             if probe == "measure_wells" and timeline == FULL_TIMELINE:
                 timeline = ARCHIVED_TIMELINE
@@ -843,7 +876,7 @@ def collect(run_dir=None):
     document = {
         "schema_version": 1,
         "description": "Dickson versus cross-coupled charge pumps at sentinel corners on the pinned GF180D models",
-        "grading": "New decks print graded voltage extrema from the saved transient. Archived readings whose six-digit rounding interval crosses a limit are inconclusive. "
+        "grading": "New decks include interpolated endpoints and all interior samples in each graded voltage window and print at round-trip precision. Archived readings whose rounding interval crosses a limit are inconclusive. "
                    "S4 requires a measured discharged reservoir before EN, sustained entry by the wake deadline and a full unloaded dwell. "
                    "Archived floor crossings can include touches. preload_in_band_us is a proven minimum "
                    "from a recorded crossing, and a null S4 grade means insufficient evidence. "
@@ -856,10 +889,10 @@ def collect(run_dir=None):
                    "S5 uses the last 2 us of the flat top or the entire flat top if shorter. "
                    "New decks compute s5_wave_pp from the transient samples and retain ripple_pp for the settled window. "
                    "On replay, s5_ripple_pp_v is null if coverage is missing, a rounded PP equals the limit, "
-                   "or rounded hold extrema straddle it. "
+                   "or rounded hold extrema straddle it. An archived settled-window span below the limit needs a bounding flat-top span for a pass. "
                    "S2 includes both load edges. Archived grades use the flat top, whole-run maximum and "
                    "crossings. A null grade means the pulse cannot be bounded. S6 reports every measured exceedance. "
-                   "Dynamic peaks up to 50 mV below a positive limit await refinement. Above it, an excess beyond the default solver voltage tolerance fails. The PNP zero screen uses 50 mV in either direction. A pass "
+                   "Dynamic peaks within 50 mV on either side of a limit await refinement, including decisive failures. An excess above a positive limit beyond the default solver voltage tolerance fails. The PNP zero screen awaits refinement within 50 mV of zero. A pass "
                    "requires complete terminal coverage and no dynamic peak awaiting timestep refinement. "
                    "The provisional PNP screen flags positive Vbase - Vemitter against zero. "
                    "Per-row release_window_s records the "
@@ -923,7 +956,9 @@ def main(argv=None):
     parser.add_argument("path", type=Path, nargs="?",
                         help="render: output directory; collect: the klt sim run directory")
     parser.add_argument("--unit", action="append", help="render/probe only these unit ids")
-    parser.add_argument("--short", action="store_true", help="probe: use the short timeline")
+    widths = parser.add_mutually_exclusive_group()
+    widths.add_argument("--short", action="store_true", help="probe: use the 1.999 us diagnostic flat top")
+    widths.add_argument("--one-us", action="store_true", help="probe: apply a full 1 us flat top at 10 mA")
     args = parser.parse_args(argv)
     if args.command == "render":
         request = render(args.path, args.unit)
@@ -938,7 +973,8 @@ def main(argv=None):
     else:
         if not args.unit:
             parser.error("probe needs --unit UNIT_ID")
-        record, _ = run_unit(args.unit[0], SHORT_TIMELINE if args.short else None)
+        timeline = ONE_US_TIMELINE if args.one_us else SHORT_TIMELINE if args.short else None
+        record, _ = run_unit(args.unit[0], timeline)
         print(json.dumps(record, indent=2, allow_nan=False))
 
 

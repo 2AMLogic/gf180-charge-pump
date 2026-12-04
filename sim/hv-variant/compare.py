@@ -77,7 +77,7 @@ from harness.ngspice_screen import (
     verify_pdk,
 )
 from harness.voltage_grading import (
-    at_least, at_most, both_grades, in_band, pgood_low_until, precise_find_output, voltage_extremum,
+    at_least, at_most, both_grades, in_band, pgood_low_until, precise_find_output, voltage_extremum, voltage_precision,
 )
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import TERMINALS, TerminalPairs, mos_peaks, nonnegative_mos_peaks
@@ -114,6 +114,7 @@ S6 = {"03v3": 3.63, "06v0": 6.0, "10v0_asym_drain": 10.0, "10v0_asym_gate": 6.0,
       "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
 WELL_BOUND = {"03v3": 3.63, "06v0": 6.0, "10v0_asym": 10.0}
 WAVEFORM_PROBE_MARKER = "HV waveform voltage probes"
+CLOSED_WINDOW_MARKER = "HV closed voltage windows at round-trip precision"
 CURRENT_KEYS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a", "standby_input_max")
 SHUNT2_LINE = "xsh2 ref vr v1 vout vss regshunt2"
 
@@ -209,7 +210,7 @@ def well_pairs(pairs):
     return replace(pairs, pairs=tuple(sorted(set(pairs.pairs) | extra)))
 
 
-def build_ramp_deck(point, variant):
+def build_ramp_deck(point, variant, *, precise=True):
     """Drive VOUT independently of pump headroom to measure the selected feedback circuit."""
     design = DESIGN_NETLIST.read_text()
     dut = ["xref vdd ref 0 bandgap", "xdrv vdd ref vr 0 regdriver"]
@@ -234,7 +235,9 @@ def build_ramp_deck(point, variant):
     stimulus = [f"vinput vdd 0 {point.vin:g}",
                 f"vramp out 0 pwl(0 0 {up0:g} 0 {up1:g} {t['peak_v']:g} {down0:g} {t['peak_v']:g} {down1:g} 0)"]
     measures["ref_v"] = "AVG v(ref) from=1u to=4u"
-    commands = [".control", "set num_threads=1", "set numdgt=10", "save " + " ".join(saved),
+    precise = precise and variant == "dc"
+    commands = [".control", "set num_threads=1", *voltage_precision(precise, precise),
+                *([f"echo {CLOSED_WINDOW_MARKER}"] if precise else []), "save " + " ".join(saved),
                 f"tran {t['step_s']:g} {t['tstop_s']:g} 0 {t['step_s']:g}",
                 "let end_time = vecmax(time)", "print end_time",
                 *(f"meas tran {name} {args}" for name, args in measures.items()),
@@ -244,11 +247,11 @@ def build_ramp_deck(point, variant):
     return deck, pairs, required, []
 
 
-def build_deck(sentinel, variant, load_a, timeline=None, point=None, *, waveform_voltages=True):
+def build_deck(sentinel, variant, load_a, timeline=None, point=None, *, waveform_voltages=True, closed_windows=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     point = point or Point(*SENTINELS[sentinel])
     if variant in ("dc", "clamp_dc"):
-        return build_ramp_deck(point, variant)
+        return build_ramp_deck(point, variant, precise=waveform_voltages and closed_windows)
     design = DESIGN_NETLIST.read_text()
     top = "charge_pump_hv"
     extra = no_clamp_netlist(design) if variant == "open_clamp" else []
@@ -281,8 +284,9 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None, *, waveform
     required, optional = ["end_time"], []
     waveform_voltages = waveform_voltages and variant in ("load", "open_clamp")
     step = "2n" if variant == "disable" else "0.2n"
-    commands = [".control", "set num_threads=1", "set numdgt=10",
-                *(["set measureprec=14", f"echo {WAVEFORM_PROBE_MARKER}"] if waveform_voltages else []),
+    marker = CLOSED_WINDOW_MARKER if closed_windows else WAVEFORM_PROBE_MARKER
+    commands = [".control", "set num_threads=1", *voltage_precision(waveform_voltages, closed_windows),
+                *([f"echo {marker}"] if waveform_voltages else []),
                 "save " + " ".join([f"v({n})" for n in saved] + ["i(vinput)"]),
                 f"tran {step} {timeline['tstop_s']:g} 0 {step}",
                 "let end_time = vecmax(time)", "print end_time"]
@@ -292,7 +296,8 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None, *, waveform
         (optional if opt else required).append(name)
 
     def extreme(name, op, node, start, stop):
-        voltage_extremum(commands, required, name, op, node, start, stop, waveform=waveform_voltages)
+        voltage_extremum(commands, required, name, op, node, start, stop, waveform=waveform_voltages,
+                         closed=closed_windows)
 
     tstop = timeline["tstop_s"]
     idle_lo, idle_hi = timeline["idle_window_s"]
@@ -328,10 +333,17 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None, *, waveform
         meas("idle_input_a", f"AVG i(vinput) from={idle_lo + 0.5e-6:g} to={idle_hi:g}")
         extreme("hold_min", "MIN", "out", f"{load_on:g}", f"{load_off:g}")
         extreme("hold_max", "MAX", "out", f"{load_on:g}", f"{load_off:g}")
-        meas("hold_pgood_min", f"MIN v(pgood) from={load_on:g} to={load_off:g}")
-        meas("settled_min", f"MIN v(out) from={settle_lo:g} to={settle_hi:g}")
-        meas("settled_max", f"MAX v(out) from={settle_lo:g} to={settle_hi:g}")
-        meas("ripple_pp", f"PP v(out) from={settle_lo:g} to={settle_hi:g}")
+        if waveform_voltages and closed_windows:
+            extreme("hold_pgood_min", "MIN", "pgood", f"{load_on:g}", f"{load_off:g}")
+            extreme("settled_min", "MIN", "out", f"{settle_lo:g}", f"{settle_hi:g}")
+            extreme("settled_max", "MAX", "out", f"{settle_lo:g}", f"{settle_hi:g}")
+            commands += ["let ripple_pp = settled_max - settled_min", "print ripple_pp"]
+            required.append("ripple_pp")
+        else:
+            meas("hold_pgood_min", f"MIN v(pgood) from={load_on:g} to={load_off:g}")
+            meas("settled_min", f"MIN v(out) from={settle_lo:g} to={settle_hi:g}")
+            meas("settled_max", f"MAX v(out) from={settle_lo:g} to={settle_hi:g}")
+            meas("ripple_pp", f"PP v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("settled_v1_min", f"MIN v({nodes['v1']}) from={settle_lo:g} to={settle_hi:g}")
         meas("settled_v1_max", f"MAX v({nodes['v1']}) from={settle_lo:g} to={settle_hi:g}")
         meas("settled_v2_min", f"MIN v({nodes['v2']}) from={settle_lo:g} to={settle_hi:g}")
@@ -424,7 +436,7 @@ def stress(pairs, result):
 def derive(record):
     """Band entry, hold, efficiency, PGOOD threshold and the pass/fail checks."""
     m, out = record["measurements"], {}
-    rounded = not record.get("waveform_voltages", False)
+    rounded = not record.get("closed_windows", False)
     point = Point.parse(record["point"])
     if "clamp_balance_v" in m:
         return {"divider_ratio": m["clamp_balance_v"] / m["ref_v"]}
@@ -456,11 +468,19 @@ def derive(record):
     out["eta_pct"] = 100 * record["load_a"] * (m["settled_min"] + m["settled_max"]) / 2 / power_in if power_in > 0 else None
     out["fclk_mhz"] = 20 / m["twenty_clka"] / 1e6 if m.get("twenty_clka") else None
     out["pgood_threshold_v"] = m["vout_at_pgood"]
+    idle_band = in_band(m["idle_min"], m["idle_max"], *BAND, rounded=rounded)
+    if rounded and idle_band is True:
+        # The archived idle window starts between breakpoints. A last rise
+        # before it and an above-floor idle sample exclude an intervening dip.
+        idle_start = record["timeline"]["idle_window_s"][0]
+        if not (last is not None and last < idle_start and m["idle_min"] > BAND[0]
+                and at_most(m["all_max"], BAND[1]) is True):
+            idle_band = None
     out["checks"] = {
         # HV4 uses the 8–9 V band. These probes establish timing and idle
         # extrema. Reservoir discharge before EN requires separate evidence.
         "hv4_entry_and_idle_band": (entry is not None and 0 <= entry - m["t_en_half"] <= STARTUP_MAX_S
-                                    and in_band(m["idle_min"], m["idle_max"], *BAND, rounded=rounded)),
+                                    and idle_band),
         "loaded_band": in_band(m["hold_min"], m["hold_max"], *BAND, rounded=rounded),
         "clamp_ceiling": at_most(m["all_max"], min(CEILING_V, S6["10v0_asym_drain"]), rounded=rounded),
         "pgood_low_until_8v": pgood_low_until(m["vout_at_pgood"], m["pgood_high"], BAND[0], 1.5, rounded=rounded,
@@ -475,7 +495,7 @@ def derive(record):
 
 
 def make_record(unit_id, point, measurements, pairs, timeline, load_a, deck_sha256=None, *,
-                waveform_voltages=False, precise_trip_voltages=False):
+                waveform_voltages=False, closed_windows=False, precise_trip_voltages=False):
     sentinel, variant, amps = parse_unit(unit_id)
     record = {"id": unit_id, "sentinel": sentinel, "variant": variant, "load_a": amps,
               "point": point.key(), "deck_sha256": deck_sha256,
@@ -483,6 +503,8 @@ def make_record(unit_id, point, measurements, pairs, timeline, load_a, deck_sha2
               "measurements": measurements, **stress(pairs, measurements)}
     if waveform_voltages:
         record["waveform_voltages"] = True
+    if closed_windows:
+        record["closed_windows"] = True
     if precise_trip_voltages:
         record["precise_trip_voltages"] = True
     record["derived"] = derive(record)
@@ -721,9 +743,11 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256=None):
     point = Point(*SENTINELS[sentinel])
     timeline = timeline or {"dc": PGOOD_TIMELINE, "clamp_dc": CLAMP_TIMELINE,
                             "en_low": EN_LOW_TIMELINE, "disable": DISABLE_TIMELINE}.get(variant, FULL_TIMELINE)
-    # Standalone probe logs can predate deck hashes. Only new load decks emit the marker.
-    waveform = WAVEFORM_PROBE_MARKER in log.splitlines()
-    deck, pairs, required, optional = build_deck(sentinel, variant, amps, timeline, waveform_voltages=waveform)
+    # Standalone probe logs can predate deck hashes. Retain both marked deck generations.
+    closed = CLOSED_WINDOW_MARKER in log.splitlines()
+    waveform = closed or WAVEFORM_PROBE_MARKER in log.splitlines()
+    deck, pairs, required, optional = build_deck(sentinel, variant, amps, timeline, waveform_voltages=waveform,
+                                                 closed_windows=closed)
     actual_hash = hashlib.sha256(deck.encode()).hexdigest()
     if deck_sha256 is not None and actual_hash != deck_sha256:
         raise ValueError(f"{unit_id}: the as-run deck differs from the renderer")
@@ -734,8 +758,8 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256=None):
     if not math.isclose(measurements["end_time"], timeline["tstop_s"], abs_tol=1e-15):
         raise ValueError(f"{unit_id}: incomplete transient, end_time {measurements['end_time']}")
     return make_record(unit_id, point, measurements, pairs, timeline, amps,
-                       actual_hash, waveform_voltages=waveform,
-                       precise_trip_voltages=waveform and precise_find_output(log, "vout_at_pgood"))
+                       actual_hash, waveform_voltages=waveform, closed_windows=closed,
+                       precise_trip_voltages=closed and precise_find_output(log, "vout_at_pgood"))
 
 
 def run_unit(unit_id, timeline=None):
@@ -807,7 +831,8 @@ def _collect(stage, run_dirs):
             raise SystemExit("previous PDK revision, variant or model hashes differ; a complete fleet run is required")
         for uid in missing:
             prior_row = prior_rows[uid]
-            deck, *_ = build_deck(*parse_unit(uid), waveform_voltages=prior_row.get("waveform_voltages", False))
+            deck, *_ = build_deck(*parse_unit(uid), waveform_voltages=prior_row.get("waveform_voltages", False),
+                                  closed_windows=prior_row.get("closed_windows", False))
             if prior_row["deck_sha256"] != hashlib.sha256(deck.encode()).hexdigest():
                 raise SystemExit(f"{uid}: the previous deck differs from the current renderer")
     for uid, (base, unit) in by_id.items():
