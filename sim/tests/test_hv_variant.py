@@ -174,6 +174,7 @@ class NetlistInterface(unittest.TestCase):
 
     def test_well_pairs_are_screened(self):
         _, pairs, *_ = compare.build_deck("nominal", "load", 0.25e-3)
+        self.assertEqual(pairs.resistors["xdut.xrcoa.xr"], ("ppolyf_u_1k_6p0", ["out", "xdut.com", "0"]))
         wells = {pair for pair in pairs.pairs if pair[1] == "0"}
         self.assertIn(("out", "0"), wells)  # the vout pin is `out` in the deck
         self.assertIn(("xdut.v2", "0"), wells)

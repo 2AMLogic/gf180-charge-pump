@@ -51,6 +51,7 @@ import runpy
 import shutil
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -201,8 +202,7 @@ def no_clamp_netlist(design_text):
 def well_pairs(pairs):
     """The (body, ground) pair of every MOSFET whose body is not ground, as extra screened pairs."""
     extra = {(nets[3], "0") for _, (_, nets) in pairs.devices.items() if nets[3] != "0"}
-    return TerminalPairs(pairs.devices, pairs.caps, pairs.bipolar,
-                         tuple(sorted(set(pairs.pairs) | extra)))
+    return replace(pairs, pairs=tuple(sorted(set(pairs.pairs) | extra)))
 
 
 def build_ramp_deck(point, variant):
