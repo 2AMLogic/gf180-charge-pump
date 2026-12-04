@@ -1,0 +1,26 @@
+name: Published shuttle block checks
+on:
+  push:
+    branches: [verify/shuttle-1.8.2]
+permissions:
+  contents: read
+jobs:
+  shuttle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install klayout==0.30.13
+      - name: Compare the published rules, the foundry correction and a disconnected pad
+        run: python layout/hv/.linux-check/run.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shuttle-block-check
+          path: shuttle-results/
+          retention-days: 14

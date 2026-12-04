@@ -12,7 +12,7 @@ from xml.etree import ElementTree
 from klayout import db
 
 HERE = Path(__file__).resolve().parent
-IMAGE = "ghcr.io/wafer-space/gf180mcu-precheck@sha256:028c5d4d09c95f4cc0f2ab4134997a180afa4154461b4e83691bfffd219fb97e"
+IMAGE = "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14"
 TECH = "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech"
 
 
@@ -47,7 +47,15 @@ def native(scratch, name, runset, options):
         f"{HERE}:/design:ro",
         "-v",
         f"{scratch}:/results",
+        "--workdir",
+        "/tmp",
+        "--entrypoint",
+        "nix",
         IMAGE,
+        "develop",
+        "--offline",
+        "/nix/var/nix/profiles/dev-profile",
+        "--command",
         "klayout",
         "-b",
         "-r",
@@ -184,7 +192,7 @@ def verify(scratch, lvs_klt):
     return {
         "gds_sha256": digest,
         "shuttle_image": IMAGE,
-        "shuttle_pdk": "2fdf40d5736413bb321c31418462aefc17b919b8",
+        "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
         "native_drc": {
             "markers": len(items),
             "rule_counts": dict(sorted(rules.items())),
