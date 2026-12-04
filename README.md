@@ -72,6 +72,23 @@ and whole-block LVS. Extracted analog verification is pending.
 The rolling release identifies the GDS and commit used for the published `main`
 preview. [Release preview and provenance](https://github.com/2AMLogic/gf180-charge-pump/releases/tag/layout-latest)
 
+### High-voltage pump (10 V devices, Run 3)
+
+![Routed high-voltage pump with its 18-unit reservoir halves](layout/hv/charge_pump_hv.png)
+
+The routed `CHARGE_PUMP_HV` macro occupies **966.29 × 882.73 µm** (**0.852973 mm²**
+including its five pads, **55.51%** functional open area inside the device bounds)
+and matches all 448 devices, 56 nets, and five pins in both foundry and project LVS.
+Placed in the standalone wafer.space `slot_0p5x0p5` quarter-slot frame
+(`charge_pump_hv_quarter.oas`, `0` XOR differences across 29 layers), it passes
+`CheckTopLevel`, `CheckSize`, CoB `CheckPadMask`, `ZeroAreaPolygons` (0), and
+`Antenna` (0) on published precheck 1.8.2 (PDK `90e033b`). Gating `KLayout.DRC`
+reproduces the same **6 PFET markers** (`3 × DF.13_MV`, `3 × MDN.17`, zero
+macro-to-frame findings); unfilled `KLayout.Density` reports 125 markers (vs 62 on
+the empty frame control), and non-gating `Magic.DRC` logs 1,004 warnings. Whole-chip
+fill, electrical stress disposition, and the December 10 precheck decision remain open.
+[HV macro GDS](layout/hv/charge_pump_hv.gds) · [Block verification](layout/hv/README.md) · [Quarter-slot precheck](layout/hv/precheck/README.md)
+
 ## CI
 
 The `sim-tests` workflow runs the whole `sim/tests` suite with ngspice and the
