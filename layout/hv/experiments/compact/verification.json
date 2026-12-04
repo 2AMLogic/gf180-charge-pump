@@ -155,5 +155,13 @@
     "corrected_rule_counts": {},
     "run": "https://github.com/2AMLogic/gf180-charge-pump/actions/runs/47325224294",
     "matched_device_cards_across_platforms": 448
+  },
+  "render": {
+    "gds_sha256": "6275b38f762eaa83b74ecf0c1b7a2b50b8e7624938770d00783cad162abf6889",
+    "png_sha256": "8546d0a6bf96a0b3d4d8e50ca2b4020150d25bfe1f8801fd04dd7a47c0480d69",
+    "size_px": [
+      1250,
+      1150
+    ]
   }
 }
