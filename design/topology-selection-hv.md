@@ -121,6 +121,17 @@ Reproduce with `python3 sim/hv-variant/compare.py probe --unit clamp_dc-nominal`
 With the original 10-unit reservoir halves, the short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
 settled at **8.237–8.447 V at 0.25 mA** over 3–4 µs. The fleet measurements below cover the full timeline.
 
+## Light-load output with the shunt removed
+
+Can raising the shunt threshold alone reach the antifuse C1 floor of 9.50 V? With the output shunt removed, the three-stage pump still settles below 8.46 V at 10 µA in both tested corners. This control uses the 22-unit reservoir, one PDK subcircuit per 10 V finger, the 24 µs load stimulus and ngspice 47. The circuit is at `99dbb00`.
+
+| Corner | Settled output, 18–20 µs | Maximum including startup |
+| --- | ---: | ---: |
+| Nominal, 3.30 V, 25 °C | 8.26005–8.39150 V | 8.47872 V |
+| Low supply, 2.97 V | 8.31036–8.45976 V | 8.48620 V |
+
+Reproduce either deck with `compare.build_deck(corner, "open_clamp", 10e-6)` from `sim/hv-variant/compare.py` and run its first return value as the ngspice batch deck. [Nominal log](../sim/hv-variant/records/probes/99dbb00-open-light-nominal-10uA.log.gz) · [Low-supply log](../sim/hv-variant/records/probes/99dbb00-open-light-low_line-10uA.log.gz)
+
 ## Cold load step with the larger output reservoir
 
 At fast process, 3.63 V and −40 °C, the earlier reservoir dipped to 7.96521 V
