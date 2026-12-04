@@ -316,7 +316,9 @@ HV = {
     "hv_flying_units": 8,
     "stage2_reservoir_units": 4,
     "stage3_flying_units": 8,
-    "output_reservoir_units": 10,
+    # Units per half of the series output bank. The reservoir supplies the
+    # load between pump phases and through the initial 0.25 mA load step.
+    "output_reservoir_units": 22,
     # Two MIM in series where the plate differential exceeds the 6 V class
     # (the v2 reservoir, the stage-3 flying banks and the output reservoir); a
     # matched pair of high-voltage poly resistors fixes the midpoint at half
