@@ -6,7 +6,7 @@ changes no row of the 5 V design (`design/topology-selection.md` is
 untouched, and `design/charge_pump.spice` is byte-identical to its last
 commit).
 
-The output reservoir now uses 22 MIM units per half of its series stack. The last complete fleet record, at `0d8e3d3`, covers the 10-unit halves and the same 60:10 clamp divider. The 70:10 measurements describe the earlier design at `dfb683c`.
+The current circuit uses one PDK subcircuit per physical 10 V finger and 22 MIM units in each half of the output reservoir. With the earlier multiplier model, the channel and drift networks scaled differently. The historical grouped-device results below identify their circuit revisions. [Device-level DC comparison](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
 
 Decision: build the variant as a **three-stage cascade of cross-coupled
 doublers on one clock**: the 5 V core's doubler (6 V devices) feeding two
@@ -55,13 +55,12 @@ its gate from the previous stage's flying plate of the same phase**, which
 sits one clock swing below the stage input while the plate charges and one
 above it while it boosts. The output-side PMOS cross-couples to the other
 flying plate as in the 5 V core, and **every PMOS of a stage shares the well
-on that stage's output**, the highest node it touches, so no body diode of a
-pumping device is forward-biased in steady state. The cost is the same
-boost-edge forward drain-well excursion the 5 V design carries (gap 1 below).
+on that stage's output**. A flying plate can rise above that well during a
+clock transition. The device-stress screen measures the resulting forward bias.
 
-| Stage | Input | Switches | Wells | Flying banks | Gain (zero load, 0.25 mA loaded) |
+| Stage | Input | Switches | Wells | Flying banks | Historical 70:10 stage voltages |
 |---|---|---|---|---|---|
-| 1 | `vdd` 2.97–3.63 V | `xn1`/`xn2` `nfet_06v0` 40 µm × 2, `xp1`/`xp2` `pfet_06v0` 80 µm × 2 | `v1` / ground | 8 + 8 units, 6-unit reservoir, 1 % plate parasitic | `v1` 4.93–5.30 V (shunt-regulated, the 5 V tap) |
+| 1 | `vdd` 2.97–3.63 V | `xn1`/`xn2` `nfet_06v0` 40 µm × 2, `xp1`/`xp2` `pfet_06v0` 80 µm × 2 | `v1` / ground | 6 + 6 units, 6-unit reservoir, 1 % plate parasitic | `v1` 4.93–5.30 V (shunt-regulated, the 5 V tap) |
 | 2 | `v1` | `xp3`–`xp6` `pfet_10v0_asym` 40 µm × 8 | `v2` | 8 + 8 units, 8-unit stacked reservoir | `v2` 6.37–7.17 V |
 | 3 | `v2` | `xp7`–`xp10` `pfet_10v0_asym` 40 µm × 8 | `vout` | 8 + 8 units, each two MIM in series, 22 units per half of the stacked reservoir | `vout` 8.20–8.96 V in the historical 70:10 screen |
 
@@ -132,7 +131,33 @@ Can raising the shunt threshold alone reach the antifuse C1 floor of 9.50 V? Wit
 
 Reproduce either deck with `compare.build_deck(corner, "open_clamp", 10e-6)` from `sim/hv-variant/compare.py` and run its first return value as the ngspice batch deck. [Nominal log](../sim/hv-variant/records/probes/99dbb00-open-light-nominal-10uA.log.gz) · [Low-supply log](../sim/hv-variant/records/probes/99dbb00-open-light-low_line-10uA.log.gz)
 
-## Cold load step with the larger output reservoir
+## Five-corner schematic results with explicit 10 V fingers
+
+The 33 ngspice 47 decks use netlist SHA-256 `aaf1cc98d77f58cdd7527a9b25796a444bda19f095a2ab4f4c81c807268c36e3` and the pinned GF180D models. The settled interval is 18–20 µs.
+
+| Corner | Whole hold at 250 µA (V) | Settled (V) | Release peak (V) | Clamp balance (V) | 0.5 mA shunt crossing (V) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| nominal | 8.09462–8.32374 | 8.09921–8.23170 | 8.34789 | 8.37573 | 8.35030 |
+| low_line | 7.93956–8.36562 | 7.93956–8.09236 | 8.38445 | 8.58987 | 8.56367 |
+| release | 8.26237–8.50480 | 8.27603–8.40105 | 8.56209 | 8.48156 | 8.46399 |
+| high_cold | 7.87655–8.08473 | 7.87939–8.01574 | 8.09829 | 8.14369 | 8.11699 |
+| high_hot | 7.97052–8.17710 | 7.97830–8.10024 | 8.21210 | 8.41007 | 8.37475 |
+
+2 of five corners meet the proposed 8.0–9.0 V range throughout the 10–20 µs hold, including the load step. Across four loads and all five corners, the maximum closed-loop release peak is 8.660 V and the maximum including startup is **8.665 V**. With the output clamp removed, the release and high-cold controls peak at 8.722 V and 8.187 V respectively.
+
+The 20 load transients record 0 reverse-stress exceedances and 1936 forward-junction exceedances. The worst forward excursion is **0.994 V**, at `xdut.xn2.xm` (db_forward) in `hv-high_cold-i1`, against the 0.30 V limit. The maximum 10 V-device drain stress is 8.665 V and the maximum gate stress is 5.379 V. The 10 V device ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [33 original ngspice logs](../sim/hv-variant/records/logs)
+
+Settled load line, using the midpoint of the measured voltage limits in the settled interval.
+
+| Corner | 0.1 mA (V) | 0.25 mA (V) | 0.5 mA (V) | 1.0 mA (V) | Output impedance (kΩ) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| nominal | 8.233 | 8.165 | 8.048 | 7.798 | 0.484 |
+| low_line | 8.199 | 8.016 | 7.681 | 6.850 | 1.498 |
+| release | 8.429 | 8.339 | 8.169 | 7.576 | 0.949 |
+| high_cold | 7.996 | 7.948 | 7.865 | 7.691 | 0.339 |
+| high_hot | 8.102 | 8.039 | 7.933 | 7.705 | 0.442 |
+
+## Historical cold load step using the grouped 10 V model
 
 At fast process, 3.63 V and −40 °C, the earlier reservoir dipped to 7.96521 V
 on the 1 ns step to 0.25 mA. Increasing each half of the output reservoir
@@ -148,15 +173,14 @@ divider still sets the nominal feedback balance at seven times the reference.
 The cold hold clears the 8.0 V floor by 27.68 mV.
 The 24 µs probe recorded 0 reverse exceedances and 14
 forward-junction exceedances. The largest forward excursion was 1.22462 V
-against the 0.30 V screening limit. Five-corner qualification and the revised
-load-line and stress results await the 33-deck fleet run.
+against the 0.30 V screening limit. This probe used the grouped switch model at circuit commit `ade64ff`.
 
 Reproduce on the pinned GF180D models at circuit commit `ade64ff` with
 `python3 sim/hv-variant/compare.py probe --unit hv-high_cold-i0p25`.
 The deck SHA-256 is `0704d6fcc1f2a6465eca9911e77b7c88d0311618e439bf23debf080a18a682e1` and its included pump netlist
 SHA-256 is `321c0f9f83ddd94d0a325340645415dae9f54df76479d01f03c7e951315bebdd`. [Raw probe log](../sim/hv-variant/records/probes/ade64ff-hv-high_cold-i0p25.log.gz)
 
-## Baseline fleet measurements with 10-unit reservoir halves
+## Historical grouped-model fleet measurements with 10-unit reservoir halves
 
 The 33 ngspice 47 fleet decks cover five process, supply and temperature combinations, four load steps per corner, two open-clamp controls, five forced-output shunt ramps, five PGOOD ramps and one enable-low transient. The source netlist SHA-256 is `ab00cff52c1f795818fa07dee7d26d26c65ccd3beba30e685e4c488014598160`. The loaded hold runs from 10 to 20 µs and the settled interval from 18 to 20 µs. The release peak below covers the first microsecond after the load drops to zero.
 
@@ -170,7 +194,7 @@ The 33 ngspice 47 fleet decks cover five process, supply and temperature combina
 
 Four of five corners meet the 8.0–9.0 V whole-hold requirement. At high supply, fast process and −40 °C, VOUT dips **34.79 mV below 8.0 V** during the step. Across the four loads and five corners, the largest closed-loop release peak is 8.85429 V and the largest output anywhere is **8.874 V**. The two open-clamp controls peak at 9.17087 V at `release` and 8.50463 V at `high_cold`.
 
-All reverse terminal, well and MIM checks pass against their stated screening limits. Forward junction stress peaks at **1.22653 V** against the 0.30 V screening limit. The isolated PGOOD comparator rises at 7.356–7.665 V, below the 8.0 V program floor. The 10 V drain and 6 V gate and MIM ratings remain unconfirmed. [Fleet record and model hashes](../sim/hv-variant/records/hv-variant.json) · [Raw simulator logs](../sim/hv-variant/records/logs)
+All reverse terminal, well and MIM checks pass against their stated screening limits. Forward junction stress peaks at **1.22653 V** against the 0.30 V screening limit. The isolated PGOOD comparator rises at 7.356–7.665 V, below the 8.0 V program floor. The 10 V drain and 6 V gate and MIM ratings remain unconfirmed. [Historical fleet record and model hashes](https://github.com/2AMLogic/gf180-charge-pump/tree/0d8e3d3/sim/hv-variant/records/hv-variant.json) · [Historical simulator logs](https://github.com/2AMLogic/gf180-charge-pump/tree/0d8e3d3/sim/hv-variant/records/logs)
 
 ## Historical 70:10 fleet results
 
@@ -407,4 +431,31 @@ ten_v_drain_max_v = 8.87406
 ten_v_gate_max_v = 5.37345
 forward_junction_max_v = 1.22653
 max_mim_plate_v = 5.37345
+```
+
+## Current 22-unit key figures
+
+Generated by `python3 sim/hv-variant/compare.py figures`.
+
+```text
+sizing_load_ma = 0.25000
+loaded_min_v = 7.87939
+loaded_max_v = 8.40105
+hold_min_v = 7.87655
+hold_max_v = 8.50480
+zero_load_min_v = 7.95994
+zero_load_max_v = 8.51953
+release_peak_v = 8.65988
+ripple_max_v = 0.16787
+band_entry_max_us = 0.52162
+sizing_band_pass_sentinels = 2
+all_max_v = 8.66533
+reverse_exceedances = 0
+forward_exceedances = 1936
+thin_oxide_max_v = 3.19619
+six_v_max_v = 5.70819
+ten_v_drain_max_v = 8.66533
+ten_v_gate_max_v = 5.37940
+forward_junction_max_v = 0.99400
+max_mim_plate_v = 5.37940
 ```
