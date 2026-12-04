@@ -134,9 +134,12 @@ def input_hashes():
     return {"gds_sha256": gds_sha, "device_and_capacitance_netlist_sha256": model_sha}
 
 
-def check(directory):
+def check(directory, expected_inputs=None):
+    expected = input_hashes() if expected_inputs is None else expected_inputs
     document = json.loads((directory / "measurements.json").read_text())
-    if (any(document.get(k) != v for k, v in input_hashes().items())
+    if (any(document.get(k) != v for k, v in expected.items())
+            or document["engine"] != "ngspice 47"
+            or document["pdk_model_hashes_on_submit_host"] != {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
             or set(document["results"]) != CASES):
         raise ValueError("recorded inputs or case list differ")
     for uid, recorded in document["results"].items():
