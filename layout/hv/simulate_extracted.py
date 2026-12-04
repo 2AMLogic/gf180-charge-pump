@@ -61,7 +61,10 @@ def simulation_netlist(work):
         if name in devices:
             raise ValueError(f"duplicate extracted device: {name}")
         devices[name] = f"{name} {call}"
-    expected = json.loads((HERE / "record.json").read_text())["instances"]
+    record = json.loads((HERE / "record.json").read_text())
+    if sha256(compare.DESIGN_NETLIST.read_bytes()).hexdigest() != record["netlist_sha256"]:
+        raise ValueError("schematic differs from the extracted layout's source netlist")
+    expected = record["instances"]
     if len(devices) != expected:
         raise ValueError(f"extracted {len(devices)} devices, expected {expected}")
     rows = [
@@ -69,10 +72,15 @@ def simulation_netlist(work):
         ".subckt charge_pump_hv vdd vss en vout pgood",
         *devices.values(),
     ]
-    rows.extend(f"cr{i} xosc_r{i} vss 5f" for i in range(3))
-    rows.extend(
-        ["cpa c1a vss 0.1932p", "cpb c1b vss 0.1932p", ".ends charge_pump_hv", ""]
-    )
+    for owner, card in record["omitted_parasitics"]:
+        name, pos, neg, value = card.split()
+        if owner == "oscillator" and value == "{wire_c}" and neg == "vss":
+            rows.append(f"{name} xosc_{pos} vss {compare.HV['wire_c']}")
+        elif owner == "charge_pump_hv":
+            rows.append(card)
+        else:
+            raise ValueError(f"unresolved schematic parasitic in {owner}: {card}")
+    rows.extend([".ends charge_pump_hv", ""])
     return "\n".join(rows)
 
 
