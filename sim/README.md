@@ -36,7 +36,7 @@ start-up time limit.
 The 10 V asymmetric-drain devices (`nfet_10v0_asym` / `pfet_10v0_asym`) live in
 the PDK's own model file `smbb000149.ngspice`, selected with `.lib ... <mos
 section>` beside the `sm141064.ngspice` sections; their card is binned to
-4-50 um of width per instance, so parallel width comes from `m=`. The PDK
+4-50 um of width per instance, and `design/generate_netlist.py` instantiates one PDK subcircuit per finger (`_ldmos_bank`) rather than scaling with `m=` because `smbb000149.ngspice` applies `m` only to the core MOSFET `m0` and not to its drift resistors or extrinsic capacitors. The PDK
 carries no numeric rating for them either: `hv-variant/compare.py` scores the
 10 V drain and 6 V gate figures as name-plates and reports them as unconfirmed.
 
