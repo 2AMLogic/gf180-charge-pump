@@ -19,7 +19,6 @@
     "hv-high_cold-disable",
     "hv-high_cold-en_low",
     "hv-high_cold-i0p1",
-    "hv-high_cold-i0p25",
     "hv-high_cold-i0p5",
     "hv-high_cold-i1",
     "hv-high_hot-disable",
@@ -29,7 +28,6 @@
     "hv-high_hot-i1",
     "hv-low_line-disable",
     "hv-low_line-en_low",
-    "hv-low_line-i1",
     "hv-nominal-disable",
     "hv-nominal-en_low",
     "hv-nominal-i0p1",
@@ -40,6 +38,221 @@
     "hv-release-i1"
   ],
   "cases": {
+    "hv-high_cold-i0p25": {
+      "deck_sha256": "11270c655ab76a89d6c3b2449a0b63026e8075b44679aa91dfed66ea7674a7ff",
+      "log_sha256": "3edf30fe638a663d1e5004ee0e93958b432e915ab7addef88e1cf18994d90acb",
+      "measurements": {
+        "all_max": 8.614,
+        "hold_min": 8.01871,
+        "hold_max": 8.33428,
+        "settled_min": 8.04384,
+        "settled_max": 8.32978,
+        "release_max": 8.35828
+      },
+      "derived": {
+        "band_entry_us": 0.192835,
+        "idle_power_w": 0.153212862,
+        "eta_pct": 1.3358776919473985,
+        "fclk_mhz": 345.41479135219527,
+        "pgood_threshold_v": 8.32076,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "loaded_band": true,
+          "clamp_ceiling": true,
+          "pgood_low_until_8v": true,
+          "release_ceiling": true
+        },
+        "reverse_pass": true,
+        "forward_exceedances": 0
+      },
+      "device_stress_v": {
+        "03v3": {
+          "gs": [
+            3.1028803066,
+            "xdut.xosc.xqinva.xn"
+          ],
+          "gd": [
+            3.0930412955,
+            "xdut.xosc.xqinva.xn"
+          ],
+          "gb": [
+            3.1028803066,
+            "xdut.xosc.xqinva.xn"
+          ],
+          "ds": [
+            3.040974417,
+            "xdut.xosc.xauxbufa.xp"
+          ],
+          "db": [
+            3.040974417,
+            "xdut.xosc.xauxbufa.xp"
+          ],
+          "db_forward": [
+            0.13403719713,
+            "xdut.xosc.xauxbufa.xp"
+          ],
+          "sb": [
+            1.292274964,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.003754093938,
+            "xdut.xsh2.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.679250923,
+            "xdut.xprehigh.xm"
+          ],
+          "gd": [
+            4.842352128,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.8195830851,
+            "xdut.xn2.xm"
+          ],
+          "ds": [
+            5.5566893155,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.8195830851,
+            "xdut.xn1.xm"
+          ],
+          "db_forward": [
+            0.24502108809,
+            "xdut.xp1.xm"
+          ],
+          "sb": [
+            3.63,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.17732910344,
+            "xdut.xp1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            2.275648747,
+            "xdut.xp6.xm"
+          ],
+          "gd": [
+            3.738899381,
+            "xdut.xsh2.xclamp_lo.xm"
+          ],
+          "gb": [
+            5.5566893155,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            4.6836694783,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db": [
+            8.6139955801,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db_forward": [
+            0.24236450394,
+            "xdut.xp3.xm"
+          ],
+          "sb": [
+            4.2383557623,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.20383359558,
+            "xdut.xp5.xm"
+          ]
+        }
+      },
+      "well_reverse_v": {
+        "03v3": [
+          3.63,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.7293394671,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          8.9207178829,
+          "xdut.xp10.xm"
+        ]
+      },
+      "mim_plate_v": [
+        5.5566893155,
+        "xdut.xv1"
+      ],
+      "pnp_reverse_v": [
+        -0.7848512169,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "diode_measurements_v": {
+        "rev_dpr1a": 2.32715,
+        "neg_dpr1a": -1.06869,
+        "rev_dwl1a": 2.31791,
+        "neg_dwl1a": -0.996764,
+        "rev_dpr1b": 2.177,
+        "neg_dpr1b": -0.99137,
+        "rev_dwl1b": 2.45423,
+        "neg_dwl1b": -1.05428,
+        "rev_dinit1": 2.1096,
+        "neg_dinit1": -1.02977,
+        "rev_dpr2a": 1.93931,
+        "neg_dpr2a": -0.794895,
+        "rev_dwl2a": 1.98902,
+        "neg_dwl2a": -0.739463,
+        "rev_dpr2b": 2.14187,
+        "neg_dpr2b": -0.922683,
+        "rev_dwl2b": 2.03378,
+        "neg_dwl2b": -0.935917,
+        "rev_dinit2": 3.59804,
+        "neg_dinit2": -1.01825,
+        "rev_dpr3a": 1.80772,
+        "neg_dpr3a": -0.794655,
+        "rev_dwl3a": 2.28748,
+        "neg_dwl3a": -0.75647,
+        "rev_dpr3b": 2.24801,
+        "neg_dpr3b": -0.739328,
+        "rev_dwl3b": 2.26625,
+        "neg_dwl3b": -0.773622,
+        "rev_dinit3": 5.30194,
+        "neg_dinit3": -1.12282,
+        "rev_dv1feed": 1.7782,
+        "neg_dv1feed": -0.177329,
+        "rev_dfeed2a": 2.46295,
+        "neg_dfeed2a": -0.387729,
+        "rev_dfeed3a": 2.69874,
+        "neg_dfeed3a": -0.510691,
+        "rev_dfeed2b": 2.3797,
+        "neg_dfeed2b": -0.509856,
+        "rev_dfeed3b": 2.94558,
+        "neg_dfeed3b": -0.492469,
+        "dw_aux1a_max": 5.95726,
+        "dw_aux1a_min": -0.000148903,
+        "dw_aux1b_max": 5.82863,
+        "dw_aux1b_min": -0.31274,
+        "dw_aux2a_max": 7.53151,
+        "dw_aux2a_min": -0.000105032,
+        "dw_aux2b_max": 7.39442,
+        "dw_aux2b_min": -0.158857,
+        "dw_aux3a_max": 8.88626,
+        "dw_aux3a_min": -9.86091e-05,
+        "dw_aux3b_max": 8.99029,
+        "dw_aux3b_min": -0.19475,
+        "dw_well1_max": 5.72934,
+        "dw_well1_min": -0.000191914,
+        "dw_well2_max": 7.21765,
+        "dw_well2_min": -0.000197457,
+        "dw_well3_max": 8.92072,
+        "dw_well3_min": -8.61418e-05
+      }
+    },
     "hv-high_hot-i0p25": {
       "deck_sha256": "a0e7b78c68b346350b86e7d363c5c0c8004fc2d6c1427135e22f5237fac51b00",
       "log_sha256": "c7dbf15dfeadedc4e830946a2d625c406a92b51342a90ec94e4e060d5ff32650",
@@ -891,6 +1104,221 @@
         "dw_aux3a_max": 9.37222,
         "dw_aux3a_min": -0.000130555,
         "dw_aux3b_max": 9.30394,
+        "dw_aux3b_min": -0.00583645,
+        "dw_well1_max": 5.47404,
+        "dw_well1_min": -0.000274705,
+        "dw_well2_max": 7.37521,
+        "dw_well2_min": -0.000279595,
+        "dw_well3_max": 9.23697,
+        "dw_well3_min": -0.000125926
+      }
+    },
+    "hv-low_line-i1": {
+      "deck_sha256": "0e4539e70d34ae938150e9ddaed57bbf51c1e85e42bba35a2dd40af6034d5672",
+      "log_sha256": "8d14c6d543346939640594ab2b272dee4840bad90405a3e0847dda07afcf3c31",
+      "measurements": {
+        "all_max": 8.52734,
+        "hold_min": 6.52287,
+        "hold_max": 8.41262,
+        "settled_min": 6.52287,
+        "settled_max": 6.74875,
+        "release_max": 8.52733
+      },
+      "derived": {
+        "band_entry_us": 0.451091,
+        "idle_power_w": 0.051973218,
+        "eta_pct": 11.643239590815087,
+        "fclk_mhz": 141.75449538943502,
+        "pgood_threshold_v": 8.14768,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "loaded_band": false,
+          "clamp_ceiling": true,
+          "pgood_low_until_8v": true,
+          "release_ceiling": true
+        },
+        "reverse_pass": true,
+        "forward_exceedances": 0
+      },
+      "device_stress_v": {
+        "03v3": {
+          "gs": [
+            3.1057583734,
+            "xdut.xosc.xqinva.xn"
+          ],
+          "gd": [
+            3.1046578916,
+            "xdut.xosc.xqinva.xn"
+          ],
+          "gb": [
+            3.1057583734,
+            "xdut.xosc.xqinva.xn"
+          ],
+          "ds": [
+            2.972864188,
+            "xdut.xsh1.xerr.xp2.xt"
+          ],
+          "db": [
+            2.972864188,
+            "xdut.xsh1.xerr.xp2.xt"
+          ],
+          "db_forward": [
+            0.1379909302,
+            "xdut.xosc.xoutnb.xt"
+          ],
+          "sb": [
+            0.8845327894,
+            "xdut.xref.xctl.xp1.xt"
+          ],
+          "sb_forward": [
+            0.03396239506,
+            "xdut.xsh1.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.0478292,
+            "xdut.xprehigh.xm"
+          ],
+          "gd": [
+            4.884155051,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.5059332868,
+            "xdut.xn2.xm"
+          ],
+          "ds": [
+            5.3291175133,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.5059332868,
+            "xdut.xn1.xm"
+          ],
+          "db_forward": [
+            0.24283740074,
+            "xdut.xp1.xm"
+          ],
+          "sb": [
+            2.97,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.21622388023,
+            "xdut.xp1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            2.476191522,
+            "xdut.xp4.xm"
+          ],
+          "gd": [
+            3.434792981,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "gb": [
+            5.3291175133,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            4.8366891682,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db": [
+            8.5273415552,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db_forward": [
+            0.046179378317,
+            "xdut.xp4.xm"
+          ],
+          "sb": [
+            3.6908733432,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.034043550368,
+            "xdut.xp5.xm"
+          ]
+        }
+      },
+      "well_reverse_v": {
+        "03v3": [
+          2.97,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.4740388196,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          9.2369704511,
+          "xdut.xp10.xm"
+        ]
+      },
+      "mim_plate_v": [
+        5.3291175133,
+        "xdut.xv1"
+      ],
+      "pnp_reverse_v": [
+        -0.4985082017,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "diode_measurements_v": {
+        "rev_dpr1a": 2.59536,
+        "neg_dpr1a": -0.655337,
+        "rev_dwl1a": 2.48252,
+        "neg_dwl1a": -0.641208,
+        "rev_dpr1b": 2.41812,
+        "neg_dpr1b": -0.571626,
+        "rev_dwl1b": 2.64158,
+        "neg_dwl1b": -0.638859,
+        "rev_dinit1": 2.52127,
+        "neg_dinit1": -0.519931,
+        "rev_dpr2a": 2.13959,
+        "neg_dpr2a": -0.600331,
+        "rev_dwl2a": 2.1823,
+        "neg_dwl2a": -0.521563,
+        "rev_dpr2b": 2.31629,
+        "neg_dpr2b": -0.646693,
+        "rev_dwl2b": 2.29777,
+        "neg_dwl2b": -0.655472,
+        "rev_dinit2": 4.42189,
+        "neg_dinit2": -0.522585,
+        "rev_dpr3a": 2.09114,
+        "neg_dpr3a": -0.519236,
+        "rev_dwl3a": 2.13461,
+        "neg_dwl3a": -0.49665,
+        "rev_dpr3b": 2.39298,
+        "neg_dpr3b": -0.507744,
+        "rev_dwl3b": 2.1604,
+        "neg_dwl3b": -0.503008,
+        "rev_dinit3": 6.28069,
+        "neg_dinit3": -0.529831,
+        "rev_dv1feed": 1.71999,
+        "neg_dv1feed": -0.216224,
+        "rev_dfeed2a": 2.30587,
+        "neg_dfeed2a": -0.354416,
+        "rev_dfeed3a": 2.71604,
+        "neg_dfeed3a": -0.165696,
+        "rev_dfeed2b": 2.27615,
+        "neg_dfeed2b": -0.283981,
+        "rev_dfeed3b": 2.97431,
+        "neg_dfeed3b": -0.166755,
+        "dw_aux1a_max": 5.56173,
+        "dw_aux1a_min": -0.000228387,
+        "dw_aux1b_max": 5.40534,
+        "dw_aux1b_min": -0.0880912,
+        "dw_aux2a_max": 7.51605,
+        "dw_aux2a_min": -0.000138026,
+        "dw_aux2b_max": 7.31051,
+        "dw_aux2b_min": -0.00616741,
+        "dw_aux3a_max": 9.37222,
+        "dw_aux3a_min": -0.000130555,
+        "dw_aux3b_max": 9.30364,
         "dw_aux3b_min": -0.00583645,
         "dw_well1_max": 5.47404,
         "dw_well1_min": -0.000274705,
