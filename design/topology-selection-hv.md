@@ -66,7 +66,7 @@ boost-edge forward drain-well excursion the 5 V design carries (gap 1 below).
 | 3 | `v2` | `xp7`–`xp10` `pfet_10v0_asym` 40 µm × 8 | `vout` | 8 + 8 units, each two MIM in series, 22 units per half of the stacked reservoir | `vout` 8.20–8.96 V in the historical 70:10 screen |
 
 The model card of the 10 V devices is binned to 4–50 µm of width per
-instance, so every 10 V device is `w=40u` with its width in `m=`.
+instance. Each high-voltage finger has its own 40 µm model call, including its drift network.
 
 ## Device classes and where their bounds come from
 
