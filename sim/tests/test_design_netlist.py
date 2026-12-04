@@ -165,7 +165,8 @@ class ComparisonRecord(unittest.TestCase):
         source, *_ = compare.build_deck("cross_coupled", compare.Point(*compare.SENTINELS["nominal"]),
                                         timeline=timeline)
         measures = [line for line in source.splitlines()
-                    if line.startswith("meas tran ") and line.split()[2] in keys | crossings]
+                    if line.startswith("set measureprec=") or
+                    (line.startswith("meas tran ") and line.split()[2] in keys | crossings)]
         on, off = timeline["en_edge_s"]
         deck = "\n".join(["* inclusive band control", f"vout out 0 pwl({pwl})",
                           f"ven en 0 pwl(0 0 {on:g} 0 {off:g} 3.3)", f"vpg pgood 0 pwl({pgood})", ".control",
@@ -196,7 +197,7 @@ class ComparisonRecord(unittest.TestCase):
     @requires_sim()
     def test_s5_includes_an_early_dip_only_when_it_is_in_the_grading_window(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
-        keys = {"hold_min", "hold_max", "ripple_pp", "settled_min", "settled_max"}
+        keys = {"hold_min", "hold_max", "s5_pp", "ripple_pp", "settled_min", "settled_max"}
         for timeline, dip, expected in ((compare.SHORT_TIMELINE, "2.4u 5 2.5u 4.8 2.6u 5", False),
                                         (compare.FULL_TIMELINE, "10.4u 5 10.5u 4.8 10.6u 5", True)):
             with self.subTest(dip=dip):
@@ -206,6 +207,30 @@ class ComparisonRecord(unittest.TestCase):
                 result = compare.derive({**row, "measurements": {**row["measurements"], **m}}, timeline)
                 self.assertAlmostEqual(result["s5_ripple_pp_v"], 0 if expected else 0.2, places=4)
                 self.assertIs(result["checks"]["s5_ripple"], expected)
+
+    @requires_sim()
+    def test_short_s5_resolves_either_side_of_the_inclusive_limit(self):
+        timeline = compare.SHORT_TIMELINE
+        keys = {"hold_min", "hold_max", "s5_pp", "ripple_pp"}
+        row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
+        for dip, ripple, grade in (("4.899996", 0.100004, False), ("4.900000", 0.100000, True),
+                                   ("4.900004", 0.099996, True), ("4.89999996", 0.10000004, False)):
+            with self.subTest(dip=dip):
+                m = self.voltage_control(timeline, f"0 5 2.4u 5 2.5u {dip} 2.6u 5 24u 5", keys, set())
+                self.assertEqual((m["hold_max"], m["hold_min"], m["ripple_pp"]), (5.0, 4.9, 0.0))
+                measurements = {**row["measurements"], **m}
+                result = compare.derive({**row, "measurements": measurements}, timeline)
+                self.assertEqual(result["s5_ripple_pp_v"], ripple)
+                self.assertIs(result["checks"]["s5_ripple"], grade)
+                del measurements["s5_pp"]
+                replay = compare.derive({**row, "measurements": measurements}, timeline)
+                self.assertIsNone(replay["checks"]["s5_ripple"])
+
+    def test_archived_short_s5_uses_the_precision_of_both_extrema(self):
+        for hi, lo, expected in ((5, 4.89, 0.11), (5, 4.91, 0.09), (10.0, 9.89999, None)):
+            with self.subTest(hi=hi, lo=lo):
+                m = {"end_time": 4e-6, "hold_max": hi, "hold_min": lo, "ripple_pp": 0.0}
+                self.assertEqual(compare.s5_ripple_pp(m, compare.SHORT_TIMELINE), expected)
 
     def test_s5_withholds_grade_when_only_part_of_the_required_window_was_observed(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
@@ -493,7 +518,7 @@ class ComparisonRecord(unittest.TestCase):
                              (candidate, sentinel, variant))
             deck, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant,
                                           compare.ARCHIVED_TIMELINE, measure_poly=False, measure_wells=False,
-                                          measure_load_edges=False, measure_discharge=False)
+                                          measure_load_edges=False, measure_discharge=False, measure_s5=False)
             self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
             windows = {"release_window_s"} if "release_max" in row["measurements"] else set()

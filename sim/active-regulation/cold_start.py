@@ -9,7 +9,7 @@ from pathlib import Path
 import tempfile
 
 from screen import (  # noqa: F401
-    MODEL_SHA, ORIGINAL, Point, REGULATORS, TerminalPairs, grouped_stress, header, integrated, preflight,
+    MODEL_SHA, ORIGINAL, PNP_REVERSE_MAX_V, Point, REGULATORS, TerminalPairs, grouped_stress, header, integrated, preflight,
     read_measurements, replace_once, run_spice, voltage,
 )
 from harness.ngspice_screen import SENTINEL_POINTS, s9_points
@@ -156,7 +156,7 @@ def main():
             rows = list(pool.map(measure, cases))
     report = {"ngspice": 46, "model_sha256": MODEL_SHA, "core_sha256": sha256(ORIGINAL.read_bytes()).hexdigest(),
               "regulator_sha256": sha256(REGULATORS.read_bytes()).hexdigest(), "step_ns": 0.2,
-              "pgood_implemented": False, "records": rows}
+              "pnp_reverse_bound_v": PNP_REVERSE_MAX_V, "pgood_implemented": False, "records": rows}
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
 
 

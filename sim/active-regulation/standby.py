@@ -108,9 +108,9 @@ BAND = (4.5, 5.5)
 STARTUP_MAX_S = 10e-6
 
 
-def stress(pairs, result):
+def stress(pairs, result, bounds=S6):
     """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
-    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"))
+    scored = score_stress(pairs, result, bounds, families=("03v3", "06v0"))
     return {**scored, **{k: list(scored[k]) for k in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v")}}
 
 
@@ -323,7 +323,7 @@ def deck(point, models, step_ns=STEP_NS, variant=MEASURED):
     return text, pairs, {"end_time", *required} | pairs.keys, set(optional)
 
 
-def parse(point, step_ns, pairs, required, optional, output):
+def parse(point, step_ns, pairs, required, optional, output, *, bounds=S6):
     """Parse one run's log into its record row; an incomplete transient raises ``ValueError``."""
     try:
         result = read_measurements(output, required, optional)
@@ -331,7 +331,7 @@ def parse(point, step_ns, pairs, required, optional, output):
         raise ValueError(f"Incomplete {point.key()} standby transient: {exc}") from exc
     if not math.isclose(result["end_time"], END * 1e-6):
         raise ValueError(f"Incomplete {point.key()} transient, end_time {result['end_time']}\n{output[-700:]}")
-    row = {"point": point.key(), "step_ns": step_ns, "measurements": result, **stress(pairs, result)}
+    row = {"point": point.key(), "step_ns": step_ns, "measurements": result, **stress(pairs, result, bounds)}
     return {**row, **verdict(row)}
 
 

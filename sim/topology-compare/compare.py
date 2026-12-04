@@ -254,8 +254,14 @@ def build_pgood_deck(point, *, measure_poly=True, measure_wells=True):
     return deck, pairs, required, []
 
 
+def s5_window(timeline):
+    end = timeline["load_off_s"]
+    return max(timeline["load_on_s"] + LOAD_EDGE_S, end - RIPPLE_WINDOW_S), end
+
+
 def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True,
-               measure_load_edges=True, measure_wake_hold=True, measure_discharge=True, measure_pgood_edges=True):
+               measure_load_edges=True, measure_wake_hold=True, measure_discharge=True, measure_pgood_edges=True,
+               measure_s5=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
@@ -370,6 +376,11 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
             meas("post_min", f"MIN v(out) from={lo:g} to={hi:g}")
             meas("post_max", f"MAX v(out) from={lo:g} to={hi:g}")
             meas("post_input_a", f"AVG i(vinput) from={(lo + hi) / 2:g} to={hi:g}")
+        s5_start, s5_end = s5_window(timeline)
+        if measure_s5 and s5_start < s5_end:
+            # Keep sub-microvolt excursions visible at the inclusive 100 mV limit.
+            commands.append("set measureprec=12")
+            meas("s5_pp", f"PP v(out) from={s5_start:.15g} to={s5_end:.15g}")
     commands += pairs.lines + ["quit", ".endc", ".end", ""]
     required += sorted(pairs.keys)
     deck = "\n".join([*header(candidate, point, variant), *extra, *dut, *stimulus, *commands])
@@ -433,18 +444,25 @@ def loaded_band(m, timeline):
 
 def s5_ripple_pp(m, timeline):
     """Peak-to-peak VOUT over the final 2 µs of the flat top, or all of a shorter one."""
-    end = timeline["load_off_s"]
-    flat_start = timeline["load_on_s"] + LOAD_EDGE_S
-    start = max(flat_start, end - RIPPLE_WINDOW_S)
-    if m["end_time"] < end or flat_start >= end:
+    start, end = s5_window(timeline)
+    if m["end_time"] < end or start >= end:
         return None
-    if math.isclose(start, flat_start, rel_tol=0, abs_tol=1e-15):
-        # Use the precision of the logged extrema at the inclusive 100 mV limit.
-        return float(Decimal(str(m["hold_max"])) - Decimal(str(m["hold_min"])))
+    if "s5_pp" in m:
+        return m["s5_pp"]
     settle_lo, settle_hi = timeline["settle_window_s"]
     if math.isclose(settle_lo, start, rel_tol=0, abs_tol=1e-15) and settle_hi == end:
         return m["ripple_pp"]
-    return None
+    if start != timeline["load_on_s"] + LOAD_EDGE_S:
+        return None
+
+    # Older short decks printed hold extrema to six significant digits. Each
+    # can be off by half its last place, including zeros lost by float parsing.
+    hi, lo = (Decimal(str(m[k])) for k in ("hold_max", "hold_min"))
+    span = hi - lo
+    error = sum(Decimal(1).scaleb(v.adjusted() - 5) for v in (hi, lo) if v) / 2
+    if span - error <= Decimal(str(RIPPLE_MAX_V)) < span + error:
+        return None
+    return float(span)
 
 
 def wake_hold(m, timeline, dwell_start):
@@ -705,15 +723,14 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
     deck, pairs, required, optional = build_deck(candidate, point, variant, timeline)
     if hashlib.sha256(deck.encode()).hexdigest() != deck_sha256:
         # Replay the original measurement layout only when the submitted hash proves it.
-        legacy = ARCHIVED_TIMELINE if timeline == FULL_TIMELINE else timeline
-        for timeline, poly, wells, edges, wake, discharge in (
-                (timeline, True, True, True, True, True), (timeline, True, True, True, True, False),
-                (timeline, True, True, True, False, False), (timeline, True, True, False, False, False),
-                (legacy, True, False, False, False, False), (legacy, False, False, False, False, False)):
-            deck, pairs, required, optional = build_deck(candidate, point, variant, timeline, measure_poly=poly,
-                                                         measure_wells=wells, measure_load_edges=edges,
-                                                         measure_wake_hold=wake, measure_discharge=discharge,
-                                                         measure_pgood_edges=False)
+        # Walk back through the probes in reverse order of introduction.
+        disabled = {}
+        for probe in ("measure_s5", "measure_pgood_edges", "measure_discharge", "measure_wake_hold",
+                      "measure_load_edges", "measure_wells", "measure_poly"):
+            disabled[probe] = False
+            if probe == "measure_wells" and timeline == FULL_TIMELINE:
+                timeline = ARCHIVED_TIMELINE
+            deck, pairs, required, optional = build_deck(candidate, point, variant, timeline, **disabled)
             if hashlib.sha256(deck.encode()).hexdigest() == deck_sha256:
                 break
         else:
@@ -800,10 +817,12 @@ def collect(run_dir=None):
                    "Transition counts and convergence at halved ramp rates are unmeasured. "
                    "A null flat-top indication means VOUT was outside the band during that window. "
                    "S5 uses the last 2 us of the flat top or the entire flat top if shorter. "
-                   "s5_ripple_pp_v is null if the log lacks that window. ripple_pp covers the settled window. "
+                   "New decks measure s5_pp directly and retain ripple_pp for the settled window. On replay, "
+                   "s5_ripple_pp_v is null if coverage is missing or rounded hold extrema straddle the limit. "
                    "S2 includes both load edges. Archived grades use the flat top, whole-run maximum and "
                    "crossings. A null grade means the pulse cannot be bounded. S6 fails on any exceedance. A pass "
                    "requires complete terminal coverage and no dynamic peak awaiting timestep refinement. "
+                   "The provisional PNP screen flags positive Vbase - Vemitter against zero. "
                    "Per-row release_window_s records the "
                    "actual probe window. An omitted release edge is bounded by the whole-run maximum. "
                    "A null S8 grade means the available extrema cannot locate the overshoot.",

@@ -184,6 +184,23 @@ class ScoreStress(unittest.TestCase):
         metrics = {e["metric"] for e in full["exceedances"]}
         self.assertLessEqual({"eb_reverse", "plate", "gs", "db_forward"}, metrics)
 
+    def test_s6_pnp_screen_uses_the_signed_base_minus_emitter_voltage(self):
+        pairs = terminal_stress.TerminalPairs.of("xp 0 base 0 pnp_05p00x05p00", reverse_pnp=True)
+        for bias in (-0.7, 0.0, 0.001, 3.0):
+            result = {}
+            for i, (a, _) in enumerate(pairs.pairs):
+                value = bias if a == "base" else -bias
+                result.update({f"pair{i}_min": value, f"pair{i}_max": value})
+            with self.subTest(bias=bias):
+                scored = terminal_stress.score_stress(pairs, result.copy(), terminal_stress.S6,
+                                                      dc_rails={"0": 0, "base": bias}, refinement_margin_v=0.05)
+                self.assertEqual(scored["max_pnp_be_v"], (bias, "xp"))
+                reverse = [e for e in scored["exceedances"] if e["metric"] == "eb_reverse"]
+                self.assertEqual([e["bound_v"] for e in reverse], [0.0] if bias > 0 else [])
+                dynamic = terminal_stress.score_stress(pairs, result, terminal_stress.S6, refinement_margin_v=0.05)
+                self.assertEqual(any(e["metric"] == "eb_reverse" for e in dynamic["unrefined_peaks"]),
+                                 abs(bias) <= 0.05)
+
     def test_sort_devices_picks_the_tie_break_winner(self):
         deck = "xz o1 g 0 0 nfet_03v3\nxa o1 g 0 0 nfet_03v3\nxc o1 0 cap_mim_2f0_m4m5_noshield\nxq 0 b o1 pnp_05p00x05p00\n"
         pairs = terminal_stress.TerminalPairs.of(deck, reverse_pnp=True)

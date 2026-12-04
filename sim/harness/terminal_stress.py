@@ -34,8 +34,8 @@ TERMINALS = (
 )
 MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0", "nfet_10v0_asym", "pfet_10v0_asym")
 MIM_MODEL = "cap_mim_2f0_m4m5_noshield"
-#: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
-MOS_MIM_PNP_BOUNDS = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
+#: Proposed 5 V S6 screens (spec/0001-target-spec.md §4). A positive PNP reverse allowance is open.
+MOS_MIM_PNP_BOUNDS = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 0.0}
 POLY_BOUNDS_V = {"ppolyf_u_1k": 3.63, "ppolyf_u_1k_6p0": 6.0}
 # An ordinary well uses the reverse limit of its device's voltage class.
 WELL_CLASS = {"pfet_03v3": "03v3", "pfet_06v0": "06v0", "pnp_05p00x05p00": "03v3"}
@@ -215,11 +215,14 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
     def check(instance, model, metric, value, bound, node_a, node_b):
         if bound is None:
             return
-        if value > bound:
+        fixed = node_a == node_b or (dc_rails and node_a in dc_rails and node_b in dc_rails)
+        near = refinement_margin_v is not None and abs(value - bound) <= refinement_margin_v
+        if metric == "eb_reverse" and near and not fixed:
+            # Either sign near zero needs a resolved waveform before S6 can pass or fail.
+            findings = pending
+        elif value > bound:
             findings = exceedances
-        elif (refinement_margin_v is not None and value >= bound - refinement_margin_v
-              and not (dc_rails and node_a in dc_rails and node_b in dc_rails)):
-            # A pair wired directly across ideal supplies has an exact differential (§4).
+        elif near and not fixed:
             findings = pending
         else:
             return
@@ -250,10 +253,10 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
         for name, value in mims.items():
             check(name, MIM_MODEL, "plate", value, bounds["mim"], *pairs.caps[name])
     if pnps and "pnp_reverse" in bounds:
-        # Preserve the historical worst-exceedance report, while checking every
-        # in-limit PNP for a dynamic peak hidden by another PNP on a fixed rail.
+        # The baseline reports the worst excursion. When refinement is enabled,
+        # every instance matters because a fixed and a dynamic pair can grade differently.
         for name, (_, value) in pnps.items():
-            if value <= bounds["pnp_reverse"] or name == max_pnp_rev[1]:
+            if refinement_margin_v is not None or name == max_pnp_rev[1]:
                 _, base, emitter = pairs.bipolar[name]
                 check(name, "pnp_05p00x05p00", "eb_reverse", value, bounds["pnp_reverse"], base, emitter)
 

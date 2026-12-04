@@ -161,11 +161,12 @@ class Standby(unittest.TestCase):
         self.assertEqual([row["point"] for row in rows], [p.key() for p in b["points"]()])
         self.assertEqual(report["summary"]["corners"], 135)
         self.assertEqual(report["area_delta"], b["area_delta"]("base"))
-        self.assertEqual(report["s6_bounds_v"], b["S6"])
+        self.assertEqual(report["s6_bounds_v"], {**b["S6"], "pnp_reverse": 3.63})
         nominal = next(row for row in rows if row["point"] == b["NOMINAL"].key())
         point = b["NOMINAL"]
         _, pairs, required, optional = b["deck"](point, b["MODELS"], variant="base")
-        replay = b["parse"](point, 0.2, pairs, required, optional, unit_log(point, 0.2, b["slug"]))
+        replay = b["parse"](point, 0.2, pairs, required, optional, unit_log(point, 0.2, b["slug"]),
+                            bounds=report["s6_bounds_v"])
         for key in PROVENANCE:
             self.assertIn(key, nominal)
             del nominal[key]
@@ -266,7 +267,7 @@ class GatedRailExcursions(unittest.TestCase):
             point = b["NOMINAL"]
             _, pairs, required, optional = b["deck"](point, b["MODELS"], variant=variant)
             with gzip.open(logs / f"standby-{b['slug'](point, 0.2)}.log.gz", "rt") as log:
-                replay = b["parse"](point, 0.2, pairs, required, optional, log.read())
+                replay = b["parse"](point, 0.2, pairs, required, optional, log.read(), bounds=report["s6_bounds_v"])
             row = dict(next(r for r in rows if r["point"] == point.key()))
             for key in PROVENANCE:
                 del row[key]

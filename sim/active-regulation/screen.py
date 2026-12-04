@@ -22,9 +22,7 @@ ORIGINAL = HERE.parent / "clock-cap-screen" / "candidate.spice"
 REGULATORS = HERE / "regulators.spice"
 SHUNT_BIASES_MA = (5, 15, 30)
 FREQ_HZ = (1e3, 1e5, 1e6, 1e7, 1e8, 3e8)
-#: The proposed S6 bound the reverse PNP emitter-base junction is scored against,
-#: the value topology-compare/compare.py scores it with (PR #6,
-#: spec/0001-target-spec.md @ 06ee017). Not a spec row of this record.
+#: Provisional 5 V screen for new runs. Each archived suite records its own bound.
 PNP_REVERSE_MAX_V = S6["pnp_reverse"]
 
 
@@ -240,6 +238,7 @@ def main():
                 "core_sha256": sha256(ORIGINAL.read_bytes()).hexdigest(),
                 "regulator_sha256": sha256(REGULATORS.read_bytes()).hexdigest(),
                 "order": "MOS/MIM/resistor/bipolar/temperature/input",
+                "pnp_reverse_bound_v": PNP_REVERSE_MAX_V,
                 "records": rows,
             },
             indent=2,
