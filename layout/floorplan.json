@@ -1,0 +1,97 @@
+{
+  "CHARGE_PUMP": {
+    "rows": [
+      ["XCA"],
+      ["XCB", "XCO"],
+      ["XCORE"]
+    ],
+    "rotate": ["XCORE"],
+    "span": {"XCO": 2}
+  },
+  "XCORE": {
+    "rows": [
+      ["XOSC"],
+      ["XP1", "XP2"],
+      ["XN1", "XN2", "XPG"],
+      ["XDRV", "XREF"],
+      ["XSH"]
+    ],
+    "rotate": ["XOSC", "XP1", "XP2", "XPG", "XDRV"],
+    "span": {"XPG": 3, "XREF": 4}
+  },
+  "XCORE_XDRV": {
+    "rows": [
+      ["XTOP", "XBOT"],
+      ["XCROSS", "XERR"],
+      ["XPASS", "XDEC"]
+    ],
+    "rotate": ["XTOP", "XBOT", "XCROSS", "XERR", "XDEC"],
+    "span": {"XERR": 2, "XDEC": 3}
+  },
+  "XCORE_XDRV_XERR": {
+    "rows": [
+      ["XTAIL"],
+      ["XN1", "XN2", "XP1", "XP2"]
+    ],
+    "rotate": ["XN1", "XN2", "XP1", "XP2"],
+    "span": {"XP1": 2, "XP2": 2}
+  },
+  "XCORE_XOSC": {
+    "rows": [
+      ["XTIME0", "XTIME1", "XTIME2", "XNAND2", "XPAND1", "XPAND2", "XNAND1", "XRING1", "XRING2"],
+      ["XCOMP", "XSENSE"],
+      ["XCOMP2", "XTRUE", "XTRUEOUT", "XCOMPOUT"]
+    ],
+    "rotate": ["XTIME0", "XTIME1", "XTIME2", "XNAND2", "XPAND1", "XPAND2", "XNAND1", "XRING1", "XRING2"],
+    "span": {"XTRUEOUT": 2, "XCOMPOUT": 2}
+  },
+  "XCORE_XPG": {
+    "rows": [
+      ["XLO", "XTAIL", "XP1", "XP2"],
+      ["XHI", "XINV", "XN1", "XN2"]
+    ],
+    "rotate": ["XINV", "XN1", "XN2"],
+    "span": {"XINV": 2, "XN1": 2, "XN2": 2}
+  },
+  "XCORE_XREF": {
+    "rows": [
+      ["XP1", "XP2", "XP3"],
+      ["XCOMP"],
+      ["XLARGE0", "XLARGE1", "XLARGE2"],
+      ["XLARGE3", "XSMALL", "XLARGE4"],
+      ["XLARGE5", "XLARGE6", "XLARGE7"],
+      ["XDEC"],
+      ["XCTL"],
+      ["XPD"],
+      ["XND", "XR2", "XR1"],
+      ["XOUT", "XSTART"]
+    ],
+    "rotate": ["XCOMP", "XLARGE0", "XLARGE1", "XLARGE2", "XLARGE3", "XSMALL", "XLARGE4", "XLARGE5", "XLARGE6", "XLARGE7", "XPD", "XND", "XR2", "XR1", "XSTART"],
+    "span": {"XR2": 2, "XR1": 2, "XSTART": 9}
+  },
+  "XCORE_XREF_XCTL": {
+    "rows": [
+      ["XTAIL"],
+      ["XP1", "XP2"],
+      ["XN1", "XN2"]
+    ],
+    "rotate": ["XP1", "XP2", "XN1", "XN2"],
+    "span": {}
+  },
+  "XCORE_XSH": {
+    "rows": [
+      ["XHI"],
+      ["XLO", "XCLAMP", "XERR", "XCOMP"]
+    ],
+    "rotate": ["XHI", "XLO", "XERR", "XCOMP"],
+    "span": {"XCLAMP": 2, "XERR": 2, "XCOMP": 2}
+  },
+  "XCORE_XSH_XERR": {
+    "rows": [
+      ["XTAIL"],
+      ["XN1", "XN2", "XP1", "XP2"]
+    ],
+    "rotate": ["XN1", "XN2", "XP1", "XP2"],
+    "span": {"XP1": 2, "XP2": 2}
+  }
+}

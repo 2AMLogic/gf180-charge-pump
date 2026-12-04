@@ -9,14 +9,14 @@
     "library": "CHARGE_PUMP",
     "dbu_um": 0.001,
     "write_timestamps": false,
-    "bytes": 1923224,
-    "sha256": "69f7ab1693a7a7138a448c979096b484e0dff7026331f7eccf08428c7390f2cb"
+    "bytes": 1932324,
+    "sha256": "ca61933605a774431e1de65f98a46fedc0f7dabbd5dfac835e0979731804ea30"
   },
   "outline_um": {
     "left": -8.0,
     "bottom": 0.0,
-    "width": 1214.47,
-    "height": 840.68
+    "width": 1040.3,
+    "height": 874.07
   },
   "interface": {
     "subckt": "charge_pump",
@@ -43,7 +43,7 @@
       ],
       "bbox_um": [
         0.0,
-        820.68,
+        854.07,
         20.0,
         20.0
       ],
@@ -64,7 +64,7 @@
       ],
       "bbox_um": [
         40.0,
-        820.68,
+        854.07,
         20.0,
         20.0
       ],
@@ -85,7 +85,7 @@
       ],
       "bbox_um": [
         80.0,
-        820.68,
+        854.07,
         20.0,
         20.0
       ],
@@ -106,7 +106,7 @@
       ],
       "bbox_um": [
         120.0,
-        820.68,
+        854.07,
         20.0,
         20.0
       ],
@@ -127,7 +127,7 @@
       ],
       "bbox_um": [
         160.0,
-        820.68,
+        854.07,
         20.0,
         20.0
       ],
@@ -142,7 +142,7 @@
       "cell": "XCA",
       "bbox_um": [
         0.0,
-        552.13,
+        0.0,
         552.05,
         239.1
       ]
@@ -150,8 +150,8 @@
     {
       "cell": "XCB",
       "bbox_um": [
-        572.05,
-        552.13,
+        0.0,
+        259.1,
         552.05,
         239.1
       ]
@@ -159,7 +159,7 @@
     {
       "cell": "XCO",
       "bbox_um": [
-        746.22,
+        572.05,
         0.0,
         460.25,
         524.7
@@ -169,16 +169,16 @@
       "cell": "XCORE",
       "bbox_um": [
         0.0,
-        0.0,
-        726.22,
-        532.13
+        544.7,
+        865.41,
+        279.92
       ]
     }
   ],
   "hierarchy": {
     "cells": 185,
     "instances": 713,
-    "drawn_shapes": 29452
+    "drawn_shapes": 29588
   },
   "routing": {
     "scope": "intra-cell (#116) and top-cell inter-tile and interface-pad routing (#117): every cell below the top routes its own nets, and CHARGE_PUMP routes every inter-tile net and connects each interface net to its labelled Metal5 pad",
@@ -255,27 +255,27 @@
         [
           "vdd",
           10.0,
-          830.68
+          864.07
         ],
         [
           "vss",
           50.0,
-          830.68
+          864.07
         ],
         [
           "en",
           90.0,
-          830.68
+          864.07
         ],
         [
           "vout",
           130.0,
-          830.68
+          864.07
         ],
         [
           "pgood",
           170.0,
-          830.68
+          864.07
         ]
       ]
     },
@@ -386,7 +386,7 @@
       },
       {
         "cell": "XCORE_XREF_XCTL_XP1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vdd",
           "xcore.xref.small",
@@ -398,29 +398,29 @@
             "d",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
-            -2.2,
-            17.29
+            68.09,
+            14.64
           ],
           [
             "g",
             "xcore.xref.small",
             "xcore_xref_small",
-            -3.0,
-            17.29
+            68.09,
+            13.84
           ],
           [
             "s",
             "xcore.xref.xctl.s",
             "xcore_xref_xctl_s",
-            -1.4,
-            17.29
+            68.09,
+            15.44
           ],
           [
             "b",
             "vdd",
             "vdd",
-            -3.8,
-            17.29
+            68.09,
+            13.04
           ]
         ]
       },
@@ -466,7 +466,7 @@
       },
       {
         "cell": "XCORE_XREF_XCTL_XP2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vdd",
           "xcore.xref.err",
@@ -478,29 +478,29 @@
             "d",
             "xcore.xref.err",
             "xcore_xref_err",
-            -3.0,
-            17.29
+            68.09,
+            13.84
           ],
           [
             "g",
             "xcore.xref.ptat",
             "xcore_xref_ptat",
-            -2.2,
-            17.29
+            68.09,
+            14.64
           ],
           [
             "s",
             "xcore.xref.xctl.s",
             "xcore_xref_xctl_s",
-            -1.4,
-            17.29
+            68.09,
+            15.44
           ],
           [
             "b",
             "vdd",
             "vdd",
-            -3.8,
-            17.29
+            68.09,
+            13.04
           ]
         ]
       },
@@ -544,7 +544,7 @@
       },
       {
         "cell": "XCORE_XREF_XCTL_XN1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xref.xctl.m"
@@ -554,29 +554,29 @@
             "d",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
-            -1.4,
-            15.53
+            37.73,
+            13.68
           ],
           [
             "g",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
-            -1.4,
-            15.53
+            37.73,
+            13.68
           ],
           [
             "s",
             "vss",
             "vss",
-            -2.2,
-            15.53
+            37.73,
+            12.88
           ],
           [
             "b",
             "vss",
             "vss",
-            -2.2,
-            15.53
+            37.73,
+            12.88
           ]
         ]
       },
@@ -621,7 +621,7 @@
       },
       {
         "cell": "XCORE_XREF_XCTL_XN2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xref.err",
@@ -632,35 +632,35 @@
             "d",
             "xcore.xref.err",
             "xcore_xref_err",
-            -2.2,
-            16.33
+            37.73,
+            13.68
           ],
           [
             "g",
             "xcore.xref.xctl.m",
             "xcore_xref_xctl_m",
-            -1.4,
-            16.33
+            37.73,
+            14.48
           ],
           [
             "s",
             "vss",
             "vss",
-            -3.0,
-            16.33
+            37.73,
+            12.88
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.0,
-            16.33
+            37.73,
+            12.88
           ]
         ]
       },
       {
         "cell": "XCORE_XREF_XCTL",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "vdd",
           "vss",
@@ -675,36 +675,36 @@
             "plus",
             "xcore.xref.small",
             "xcore_xref_small",
-            72.14,
-            92.04
+            -3.0,
+            145.97
           ],
           [
             "minus",
             "xcore.xref.ptat",
             "xcore_xref_ptat",
-            72.14,
-            91.24
+            -3.8,
+            145.97
           ],
           [
             "out",
             "xcore.xref.err",
             "xcore_xref_err",
-            72.14,
-            90.44
+            -4.6,
+            145.97
           ],
           [
             "vin",
             "vdd",
             "vdd",
-            72.14,
-            88.84
+            -6.2,
+            145.97
           ],
           [
             "vss",
             "vss",
             "vss",
-            72.14,
-            89.64
+            -5.4,
+            145.97
           ]
         ]
       },
@@ -749,7 +749,7 @@
       },
       {
         "cell": "XCORE_XREF_XPD",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vdd",
           "xcore.xref.err",
@@ -760,29 +760,29 @@
             "d",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            -1.4,
-            15.49
+            16.09,
+            13.64
           ],
           [
             "g",
             "xcore.xref.err",
             "xcore_xref_err",
-            -2.2,
-            15.49
+            16.09,
+            12.84
           ],
           [
             "s",
             "vdd",
             "vdd",
-            -3.0,
-            15.49
+            16.09,
+            12.04
           ],
           [
             "b",
             "vdd",
             "vdd",
-            -3.0,
-            15.49
+            16.09,
+            12.04
           ]
         ]
       },
@@ -827,7 +827,7 @@
       },
       {
         "cell": "XCORE_XREF_XND",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xref.err",
@@ -838,29 +838,29 @@
             "d",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            -1.4,
-            15.33
+            15.73,
+            13.48
           ],
           [
             "g",
             "xcore.xref.err",
             "xcore_xref_err",
-            -2.2,
-            15.33
+            15.73,
+            12.68
           ],
           [
             "s",
             "vss",
             "vss",
-            -3.0,
-            15.33
+            15.73,
+            11.88
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.0,
-            15.33
+            15.73,
+            11.88
           ]
         ]
       },
@@ -897,7 +897,7 @@
       },
       {
         "cell": "XCORE_XREF_XSTART",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xref.gate"
@@ -907,22 +907,22 @@
             "a",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            -1.4,
-            10.15
+            707.32,
+            8.3
           ],
           [
             "b",
             "vss",
             "vss",
-            -2.2,
-            10.15
+            707.32,
+            7.5
           ],
           [
             "vss",
             "vss",
             "vss",
-            -2.2,
-            10.15
+            707.32,
+            7.5
           ]
         ]
       },
@@ -1194,7 +1194,7 @@
       },
       {
         "cell": "XCORE_XREF_XR1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xref.big",
@@ -1205,22 +1205,22 @@
             "a",
             "xcore.xref.ptat",
             "xcore_xref_ptat",
-            -1.4,
-            10.95
+            12.32,
+            9.1
           ],
           [
             "b",
             "xcore.xref.big",
             "xcore_xref_big",
-            -2.2,
-            10.95
+            12.32,
+            8.3
           ],
           [
             "vss",
             "vss",
             "vss",
-            -3.0,
-            10.95
+            12.32,
+            7.5
           ]
         ]
       },
@@ -1258,7 +1258,7 @@
       },
       {
         "cell": "XCORE_XREF_XR2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.ref",
@@ -1269,22 +1269,22 @@
             "a",
             "xcore.ref",
             "xcore_ref",
-            -2.2,
-            10.95
+            55.32,
+            8.3
           ],
           [
             "b",
             "xcore.xref.vf",
             "xcore_xref_vf",
-            -1.4,
-            10.95
+            55.32,
+            9.1
           ],
           [
             "vss",
             "vss",
             "vss",
-            -3.0,
-            10.95
+            55.32,
+            7.5
           ]
         ]
       },
@@ -1569,7 +1569,7 @@
       },
       {
         "cell": "XCORE_XREF_XOUT",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "vss",
           "xcore.xref.vf"
@@ -1579,28 +1579,28 @@
             "C",
             "vss",
             "vss",
-            9.53,
-            10.08
+            -2.2,
+            12.73
           ],
           [
             "B",
             "vss",
             "vss",
-            9.53,
-            9.28
+            -3.0,
+            12.73
           ],
           [
             "E",
             "xcore.xref.vf",
             "xcore_xref_vf",
-            9.53,
-            10.88
+            -1.4,
+            12.73
           ]
         ]
       },
       {
         "cell": "XCORE_XREF_XCOMP",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "xcore.xref.err",
           "xcore.xref.gate"
@@ -1610,21 +1610,21 @@
             "A",
             "xcore.xref.err",
             "xcore_xref_err",
-            -2.2,
-            48.45
+            91.85,
+            45.8
           ],
           [
             "B",
             "xcore.xref.gate",
             "xcore_xref_gate",
-            -1.4,
-            48.45
+            91.85,
+            46.6
           ]
         ]
       },
       {
         "cell": "XCORE_XREF_XDEC",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "vss",
           "xcore.ref"
@@ -1634,15 +1634,15 @@
             "A",
             "xcore.ref",
             "xcore_ref",
-            31.95,
-            31.8
+            -2.2,
+            34.45
           ],
           [
             "B",
             "vss",
             "vss",
-            31.95,
-            32.6
+            -1.4,
+            34.45
           ]
         ]
       },
@@ -1666,21 +1666,21 @@
             "vdd",
             "vdd",
             -7.8,
-            106.84
+            744.36
           ],
           [
             "ref",
             "xcore.ref",
             "xcore_ref",
             -6.2,
-            106.84
+            744.36
           ],
           [
             "vss",
             "vss",
             "vss",
             -7.0,
-            106.84
+            744.36
           ]
         ]
       },
@@ -1718,7 +1718,7 @@
       },
       {
         "cell": "XCORE_XDRV_XTOP",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.vr",
@@ -1729,22 +1729,22 @@
             "a",
             "xcore.vr",
             "xcore_vr",
-            -2.2,
-            10.95
+            21.32,
+            8.3
           ],
           [
             "b",
             "xcore.xdrv.fb",
             "xcore_xdrv_fb",
-            -1.4,
-            10.95
+            21.32,
+            9.1
           ],
           [
             "vss",
             "vss",
             "vss",
-            -3.0,
-            10.95
+            21.32,
+            7.5
           ]
         ]
       },
@@ -1781,7 +1781,7 @@
       },
       {
         "cell": "XCORE_XDRV_XBOT",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xdrv.fb"
@@ -1791,22 +1791,22 @@
             "a",
             "xcore.xdrv.fb",
             "xcore_xdrv_fb",
-            -1.4,
-            10.15
+            17.32,
+            8.3
           ],
           [
             "b",
             "vss",
             "vss",
-            -2.2,
-            10.15
+            17.32,
+            7.5
           ],
           [
             "vss",
             "vss",
             "vss",
-            -2.2,
-            10.15
+            17.32,
+            7.5
           ]
         ]
       },
@@ -1843,7 +1843,7 @@
       },
       {
         "cell": "XCORE_XDRV_XERR_XTAIL",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "vss",
           "xcore.xdrv.xerr.s"
@@ -1853,22 +1853,22 @@
             "a",
             "xcore.xdrv.xerr.s",
             "xcore_xdrv_xerr_s",
-            8.57,
-            8.3
+            -1.4,
+            10.15
           ],
           [
             "b",
             "vss",
             "vss",
-            8.57,
-            7.5
+            -2.2,
+            10.15
           ],
           [
             "vss",
             "vss",
             "vss",
-            8.57,
-            7.5
+            -2.2,
+            10.15
           ]
         ]
       },
@@ -1914,7 +1914,7 @@
       },
       {
         "cell": "XCORE_XDRV_XERR_XN1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xdrv.fb",
@@ -1926,29 +1926,29 @@
             "d",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
-            -2.2,
-            16.13
+            43.73,
+            13.48
           ],
           [
             "g",
             "xcore.xdrv.fb",
             "xcore_xdrv_fb",
-            -3.0,
-            16.13
+            43.73,
+            12.68
           ],
           [
             "s",
             "xcore.xdrv.xerr.s",
             "xcore_xdrv_xerr_s",
-            -1.4,
-            16.13
+            43.73,
+            14.28
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.8,
-            16.13
+            43.73,
+            11.88
           ]
         ]
       },
@@ -1994,7 +1994,7 @@
       },
       {
         "cell": "XCORE_XDRV_XERR_XN2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.ref",
@@ -2006,29 +2006,29 @@
             "d",
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
-            -2.2,
-            16.13
+            43.73,
+            13.48
           ],
           [
             "g",
             "xcore.ref",
             "xcore_ref",
-            -3.0,
-            16.13
+            43.73,
+            12.68
           ],
           [
             "s",
             "xcore.xdrv.xerr.s",
             "xcore_xdrv_xerr_s",
-            -1.4,
-            16.13
+            43.73,
+            14.28
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.8,
-            16.13
+            43.73,
+            11.88
           ]
         ]
       },
@@ -2072,7 +2072,7 @@
       },
       {
         "cell": "XCORE_XDRV_XERR_XP1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vdd",
           "xcore.xdrv.xerr.m"
@@ -2082,29 +2082,29 @@
             "d",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
-            -1.4,
-            14.69
+            68.09,
+            12.84
           ],
           [
             "g",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
-            -1.4,
-            14.69
+            68.09,
+            12.84
           ],
           [
             "s",
             "vdd",
             "vdd",
-            -2.2,
-            14.69
+            68.09,
+            12.04
           ],
           [
             "b",
             "vdd",
             "vdd",
-            -2.2,
-            14.69
+            68.09,
+            12.04
           ]
         ]
       },
@@ -2149,7 +2149,7 @@
       },
       {
         "cell": "XCORE_XDRV_XERR_XP2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vdd",
           "xcore.xdrv.pg",
@@ -2160,29 +2160,29 @@
             "d",
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
-            -2.2,
-            15.49
+            68.09,
+            12.84
           ],
           [
             "g",
             "xcore.xdrv.xerr.m",
             "xcore_xdrv_xerr_m",
-            -1.4,
-            15.49
+            68.09,
+            13.64
           ],
           [
             "s",
             "vdd",
             "vdd",
-            -3.0,
-            15.49
+            68.09,
+            12.04
           ],
           [
             "b",
             "vdd",
             "vdd",
-            -3.0,
-            15.49
+            68.09,
+            12.04
           ]
         ]
       },
@@ -2203,36 +2203,36 @@
             "plus",
             "xcore.xdrv.fb",
             "xcore_xdrv_fb",
-            71.34,
-            105.26
+            72.29,
+            74.94
           ],
           [
             "minus",
             "xcore.ref",
             "xcore_ref",
-            71.34,
-            104.46
+            72.29,
+            74.14
           ],
           [
             "out",
             "xcore.xdrv.pg",
             "xcore_xdrv_pg",
-            71.34,
-            106.06
+            72.29,
+            75.74
           ],
           [
             "vin",
             "vdd",
             "vdd",
-            71.34,
-            102.86
+            72.29,
+            72.54
           ],
           [
             "vss",
             "vss",
             "vss",
-            71.34,
-            103.66
+            72.29,
+            73.34
           ]
         ]
       },
@@ -2378,29 +2378,29 @@
             "vin",
             "vdd",
             "vdd",
-            190.9,
-            382.81
+            305.29,
+            187.3
           ],
           [
             "ref",
             "xcore.ref",
             "xcore_ref",
-            190.9,
-            384.41
+            305.29,
+            188.9
           ],
           [
             "vr",
             "xcore.vr",
             "xcore_vr",
-            190.9,
-            385.21
+            305.29,
+            189.7
           ],
           [
             "vss",
             "vss",
             "vss",
-            190.9,
-            383.61
+            305.29,
+            188.1
           ]
         ]
       },
@@ -2438,7 +2438,7 @@
       },
       {
         "cell": "XCORE_XSH_XHI",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vout",
           "vss",
@@ -2449,22 +2449,22 @@
             "a",
             "vout",
             "vout",
-            -3.0,
-            10.95
+            38.82,
+            7.5
           ],
           [
             "b",
             "xcore.xsh.fb",
             "xcore_xsh_fb",
-            -1.4,
-            10.95
+            38.82,
+            9.1
           ],
           [
             "vss",
             "vss",
             "vss",
-            -2.2,
-            10.95
+            38.82,
+            8.3
           ]
         ]
       },
@@ -2501,7 +2501,7 @@
       },
       {
         "cell": "XCORE_XSH_XLO",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xsh.fb"
@@ -2511,22 +2511,22 @@
             "a",
             "xcore.xsh.fb",
             "xcore_xsh_fb",
-            -1.4,
-            10.15
+            17.32,
+            8.3
           ],
           [
             "b",
             "vss",
             "vss",
-            -2.2,
-            10.15
+            17.32,
+            7.5
           ],
           [
             "vss",
             "vss",
             "vss",
-            -2.2,
-            10.15
+            17.32,
+            7.5
           ]
         ]
       },
@@ -2563,7 +2563,7 @@
       },
       {
         "cell": "XCORE_XSH_XERR_XTAIL",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "vss",
           "xcore.xsh.xerr.s"
@@ -2573,22 +2573,22 @@
             "a",
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
-            8.12,
-            8.3
+            -1.4,
+            10.15
           ],
           [
             "b",
             "vss",
             "vss",
-            8.12,
-            7.5
+            -2.2,
+            10.15
           ],
           [
             "vss",
             "vss",
             "vss",
-            8.12,
-            7.5
+            -2.2,
+            10.15
           ]
         ]
       },
@@ -2634,7 +2634,7 @@
       },
       {
         "cell": "XCORE_XSH_XERR_XN1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xsh.fb",
@@ -2646,29 +2646,29 @@
             "d",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
-            -2.2,
-            16.13
+            43.73,
+            13.48
           ],
           [
             "g",
             "xcore.xsh.fb",
             "xcore_xsh_fb",
-            -3.0,
-            16.13
+            43.73,
+            12.68
           ],
           [
             "s",
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
-            -1.4,
-            16.13
+            43.73,
+            14.28
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.8,
-            16.13
+            43.73,
+            11.88
           ]
         ]
       },
@@ -2714,7 +2714,7 @@
       },
       {
         "cell": "XCORE_XSH_XERR_XN2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.ref",
@@ -2726,29 +2726,29 @@
             "d",
             "xcore.xsh.gate",
             "xcore_xsh_gate",
-            -2.2,
-            16.13
+            43.73,
+            13.48
           ],
           [
             "g",
             "xcore.ref",
             "xcore_ref",
-            -3.0,
-            16.13
+            43.73,
+            12.68
           ],
           [
             "s",
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
-            -1.4,
-            16.13
+            43.73,
+            14.28
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.8,
-            16.13
+            43.73,
+            11.88
           ]
         ]
       },
@@ -2792,7 +2792,7 @@
       },
       {
         "cell": "XCORE_XSH_XERR_XP1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "xcore.vr",
           "xcore.xsh.xerr.m"
@@ -2802,29 +2802,29 @@
             "d",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
-            -1.4,
-            14.69
+            68.09,
+            12.84
           ],
           [
             "g",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
-            -1.4,
-            14.69
+            68.09,
+            12.84
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
-            -2.2,
-            14.69
+            68.09,
+            12.04
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
-            -2.2,
-            14.69
+            68.09,
+            12.04
           ]
         ]
       },
@@ -2869,7 +2869,7 @@
       },
       {
         "cell": "XCORE_XSH_XERR_XP2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "xcore.vr",
           "xcore.xsh.gate",
@@ -2880,29 +2880,29 @@
             "d",
             "xcore.xsh.gate",
             "xcore_xsh_gate",
-            -2.2,
-            15.49
+            68.09,
+            12.84
           ],
           [
             "g",
             "xcore.xsh.xerr.m",
             "xcore_xsh_xerr_m",
-            -1.4,
-            15.49
+            68.09,
+            13.64
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
-            -3.0,
-            15.49
+            68.09,
+            12.04
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
-            -3.0,
-            15.49
+            68.09,
+            12.04
           ]
         ]
       },
@@ -2923,36 +2923,36 @@
             "plus",
             "xcore.xsh.fb",
             "xcore_xsh_fb",
-            71.34,
-            104.81
+            72.29,
+            74.94
           ],
           [
             "minus",
             "xcore.ref",
             "xcore_ref",
-            71.34,
-            103.21
+            72.29,
+            73.34
           ],
           [
             "out",
             "xcore.xsh.gate",
             "xcore_xsh_gate",
-            71.34,
-            105.61
+            72.29,
+            75.74
           ],
           [
             "vin",
             "xcore.vr",
             "xcore_vr",
-            71.34,
-            104.01
+            72.29,
+            74.14
           ],
           [
             "vss",
             "vss",
             "vss",
-            71.34,
-            102.41
+            72.29,
+            72.54
           ]
         ]
       },
@@ -3036,7 +3036,7 @@
       },
       {
         "cell": "XCORE_XSH_XCOMP",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vout",
           "xcore.xsh.gate"
@@ -3046,21 +3046,21 @@
             "A",
             "xcore.xsh.gate",
             "xcore_xsh_gate",
-            -2.2,
-            48.45
+            91.85,
+            45.8
           ],
           [
             "B",
             "vout",
             "vout",
-            -1.4,
-            48.45
+            91.85,
+            46.6
           ]
         ]
       },
       {
         "cell": "XCORE_XSH",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "vout",
           "vss",
@@ -3074,29 +3074,29 @@
             "ref",
             "xcore.ref",
             "xcore_ref",
-            108.66,
-            237.77
+            -3.8,
+            101.35
           ],
           [
             "vr",
             "xcore.vr",
             "xcore_vr",
-            108.66,
-            238.57
+            -3.0,
+            101.35
           ],
           [
             "vout",
             "vout",
             "vout",
-            108.66,
-            236.17
+            -5.4,
+            101.35
           ],
           [
             "vss",
             "vss",
             "vss",
-            108.66,
-            236.97
+            -4.6,
+            101.35
           ]
         ]
       },
@@ -3268,7 +3268,7 @@
       },
       {
         "cell": "XCORE_XPG_XN1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xpg.fb",
@@ -3280,29 +3280,29 @@
             "d",
             "xcore.xpg.pd",
             "xcore_xpg_pd",
-            -2.2,
-            16.13
+            17.73,
+            13.48
           ],
           [
             "g",
             "xcore.xpg.fb",
             "xcore_xpg_fb",
-            -3.0,
-            16.13
+            17.73,
+            12.68
           ],
           [
             "s",
             "xcore.xpg.s",
             "xcore_xpg_s",
-            -1.4,
-            16.13
+            17.73,
+            14.28
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.8,
-            16.13
+            17.73,
+            11.88
           ]
         ]
       },
@@ -3348,7 +3348,7 @@
       },
       {
         "cell": "XCORE_XPG_XN2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.ref",
@@ -3360,29 +3360,29 @@
             "d",
             "xcore.xpg.m",
             "xcore_xpg_m",
-            -2.2,
-            16.13
+            17.73,
+            13.48
           ],
           [
             "g",
             "xcore.ref",
             "xcore_ref",
-            -3.0,
-            16.13
+            17.73,
+            12.68
           ],
           [
             "s",
             "xcore.xpg.s",
             "xcore_xpg_s",
-            -1.4,
-            16.13
+            17.73,
+            14.28
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.8,
-            16.13
+            17.73,
+            11.88
           ]
         ]
       },
@@ -3682,7 +3682,7 @@
       },
       {
         "cell": "XCORE_XPG_XINV",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "pgood",
           "vss",
@@ -3694,35 +3694,35 @@
             "a",
             "xcore.xpg.pd",
             "xcore_xpg_pd",
-            -1.4,
-            30.13
+            28.09,
+            28.28
           ],
           [
             "z",
             "pgood",
             "pgood",
-            -3.8,
-            30.13
+            28.09,
+            25.88
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            -2.2,
-            30.13
+            28.09,
+            27.48
           ],
           [
             "vss",
             "vss",
             "vss",
-            -3.0,
-            30.13
+            28.09,
+            26.68
           ]
         ]
       },
       {
         "cell": "XCORE_XPG",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "pgood",
           "vout",
@@ -3739,36 +3739,36 @@
             "ref",
             "xcore.ref",
             "xcore_ref",
-            -5.4,
-            78.03
+            367.16,
+            38.74
           ],
           [
             "vr",
             "xcore.vr",
             "xcore_vr",
-            -4.6,
-            78.03
+            367.16,
+            39.54
           ],
           [
             "vout",
             "vout",
             "vout",
-            -7.0,
-            78.03
+            367.16,
+            37.14
           ],
           [
             "out",
             "pgood",
             "pgood",
-            -7.8,
-            78.03
+            367.16,
+            36.34
           ],
           [
             "vss",
             "vss",
             "vss",
-            -6.2,
-            78.03
+            367.16,
+            37.94
           ]
         ]
       },
@@ -3814,7 +3814,7 @@
       },
       {
         "cell": "XCORE_XOSC_XNAND1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "vss",
           "xcore.xosc.nstack",
@@ -3826,29 +3826,29 @@
             "d",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            -2.2,
-            15.95
+            16.12,
+            13.3
           ],
           [
             "g",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
-            -1.4,
-            15.95
+            16.12,
+            14.1
           ],
           [
             "s",
             "xcore.xosc.nstack",
             "xcore_xosc_nstack",
-            -3.0,
-            15.95
+            16.12,
+            12.5
           ],
           [
             "b",
             "vss",
             "vss",
-            -3.8,
-            15.95
+            16.12,
+            11.7
           ]
         ]
       },
@@ -3893,7 +3893,7 @@
       },
       {
         "cell": "XCORE_XOSC_XNAND2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "en",
           "vss",
@@ -3904,29 +3904,29 @@
             "d",
             "xcore.xosc.nstack",
             "xcore_xosc_nstack",
-            -1.4,
-            15.15
+            16.12,
+            13.3
           ],
           [
             "g",
             "en",
             "en",
-            -3.0,
-            15.15
+            16.12,
+            11.7
           ],
           [
             "s",
             "vss",
             "vss",
-            -2.2,
-            15.15
+            16.12,
+            12.5
           ],
           [
             "b",
             "vss",
             "vss",
-            -2.2,
-            15.15
+            16.12,
+            12.5
           ]
         ]
       },
@@ -3971,7 +3971,7 @@
       },
       {
         "cell": "XCORE_XOSC_XPAND1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "xcore.vr",
           "xcore.xosc.r0",
@@ -3982,29 +3982,29 @@
             "d",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            -2.2,
-            15.31
+            16.28,
+            12.66
           ],
           [
             "g",
             "xcore.xosc.r2",
             "xcore_xosc_r2",
-            -1.4,
-            15.31
+            16.28,
+            13.46
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
-            -3.0,
-            15.31
+            16.28,
+            11.86
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
-            -3.0,
-            15.31
+            16.28,
+            11.86
           ]
         ]
       },
@@ -4049,7 +4049,7 @@
       },
       {
         "cell": "XCORE_XOSC_XPAND2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "en",
           "xcore.vr",
@@ -4060,29 +4060,29 @@
             "d",
             "xcore.xosc.r0",
             "xcore_xosc_r0",
-            -1.4,
-            15.31
+            16.28,
+            13.46
           ],
           [
             "g",
             "en",
             "en",
-            -3.0,
-            15.31
+            16.28,
+            11.86
           ],
           [
             "s",
             "xcore.vr",
             "xcore_vr",
-            -2.2,
-            15.31
+            16.28,
+            12.66
           ],
           [
             "b",
             "xcore.vr",
             "xcore_vr",
-            -2.2,
-            15.31
+            16.28,
+            12.66
           ]
         ]
       },
@@ -4676,7 +4676,7 @@
       },
       {
         "cell": "XCORE_XOSC_XTRUE",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "vss",
           "xcore.vr",
@@ -4688,29 +4688,29 @@
             "a",
             "xcore.xosc.buf",
             "xcore_xosc_buf",
-            28.09,
-            52.05
+            -1.4,
+            53.9
           ],
           [
             "z",
             "xcore.xosc.a1",
             "xcore_xosc_a1",
-            28.09,
-            51.25
+            -2.2,
+            53.9
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            28.09,
-            50.45
+            -3.0,
+            53.9
           ],
           [
             "vss",
             "vss",
             "vss",
-            28.09,
-            49.65
+            -3.8,
+            53.9
           ]
         ]
       },
@@ -4794,7 +4794,7 @@
       },
       {
         "cell": "XCORE_XOSC_XTRUEOUT",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "cfa_clk",
           "vss",
@@ -4806,29 +4806,29 @@
             "a",
             "xcore.xosc.a1",
             "xcore_xosc_a1",
-            64.72,
-            95.96
+            -1.4,
+            97.81
           ],
           [
             "z",
             "cfa_clk",
             "cfa_clk",
-            64.72,
-            93.56
+            -3.8,
+            97.81
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            64.72,
-            95.16
+            -2.2,
+            97.81
           ],
           [
             "vss",
             "vss",
             "vss",
-            64.72,
-            94.36
+            -3.0,
+            97.81
           ]
         ]
       },
@@ -5030,7 +5030,7 @@
       },
       {
         "cell": "XCORE_XOSC_XCOMP2",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "vss",
           "xcore.vr",
@@ -5042,29 +5042,29 @@
             "a",
             "xcore.xosc.ib",
             "xcore_xosc_ib",
-            28.09,
-            52.05
+            -1.4,
+            53.9
           ],
           [
             "z",
             "xcore.xosc.b1",
             "xcore_xosc_b1",
-            28.09,
-            51.25
+            -2.2,
+            53.9
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            28.09,
-            50.45
+            -3.0,
+            53.9
           ],
           [
             "vss",
             "vss",
             "vss",
-            28.09,
-            49.65
+            -3.8,
+            53.9
           ]
         ]
       },
@@ -5148,7 +5148,7 @@
       },
       {
         "cell": "XCORE_XOSC_XCOMPOUT",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "cfb_clk",
           "vss",
@@ -5160,29 +5160,29 @@
             "a",
             "xcore.xosc.b1",
             "xcore_xosc_b1",
-            64.72,
-            95.96
+            -1.4,
+            97.81
           ],
           [
             "z",
             "cfb_clk",
             "cfb_clk",
-            64.72,
-            93.56
+            -3.8,
+            97.81
           ],
           [
             "vp",
             "xcore.vr",
             "xcore_vr",
-            64.72,
-            95.16
+            -2.2,
+            97.81
           ],
           [
             "vss",
             "vss",
             "vss",
-            64.72,
-            94.36
+            -3.0,
+            97.81
           ]
         ]
       },
@@ -5281,36 +5281,36 @@
             "en",
             "en",
             "en",
-            97.46,
-            372.58
+            219.48,
+            136.04
           ],
           [
             "vr",
             "xcore.vr",
             "xcore_vr",
-            97.46,
-            374.18
+            219.48,
+            137.64
           ],
           [
             "clk",
             "cfa_clk",
             "cfa_clk",
-            97.46,
-            370.98
+            219.48,
+            134.44
           ],
           [
             "clkb",
             "cfb_clk",
             "cfb_clk",
-            97.46,
-            371.78
+            219.48,
+            135.24
           ],
           [
             "vss",
             "vss",
             "vss",
-            97.46,
-            373.38
+            219.48,
+            136.84
           ]
         ]
       },
@@ -5356,7 +5356,7 @@
       },
       {
         "cell": "XCORE_XN1",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "cfa",
           "cfb",
@@ -5368,29 +5368,29 @@
             "d",
             "cfa",
             "cfa",
-            50.46,
-            49.72
+            -3.8,
+            53.97
           ],
           [
             "g",
             "cfb",
             "cfb",
-            50.46,
-            50.52
+            -3.0,
+            53.97
           ],
           [
             "s",
             "vdd",
             "vdd",
-            50.46,
-            51.32
+            -2.2,
+            53.97
           ],
           [
             "b",
             "vss",
             "vss",
-            50.46,
-            52.12
+            -1.4,
+            53.97
           ]
         ]
       },
@@ -5436,7 +5436,7 @@
       },
       {
         "cell": "XCORE_XN2",
-        "pins_on": "right",
+        "pins_on": "top",
         "nets": [
           "cfa",
           "cfb",
@@ -5448,29 +5448,29 @@
             "d",
             "cfb",
             "cfb",
-            50.46,
-            50.52
+            -3.0,
+            53.97
           ],
           [
             "g",
             "cfa",
             "cfa",
-            50.46,
-            49.72
+            -3.8,
+            53.97
           ],
           [
             "s",
             "vdd",
             "vdd",
-            50.46,
-            51.32
+            -2.2,
+            53.97
           ],
           [
             "b",
             "vss",
             "vss",
-            50.46,
-            52.12
+            -1.4,
+            53.97
           ]
         ]
       },
@@ -5515,7 +5515,7 @@
       },
       {
         "cell": "XCORE_XP1",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "cfa",
           "cfb",
@@ -5526,29 +5526,29 @@
             "d",
             "cfa",
             "cfa",
-            -3.0,
-            55.27
+            88.28,
+            51.82
           ],
           [
             "g",
             "cfb",
             "cfb",
-            -2.2,
-            55.27
+            88.28,
+            52.62
           ],
           [
             "s",
             "vout",
             "vout",
-            -1.4,
-            55.27
+            88.28,
+            53.42
           ],
           [
             "b",
             "vout",
             "vout",
-            -1.4,
-            55.27
+            88.28,
+            53.42
           ]
         ]
       },
@@ -5593,7 +5593,7 @@
       },
       {
         "cell": "XCORE_XP2",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "cfa",
           "cfb",
@@ -5604,35 +5604,35 @@
             "d",
             "cfb",
             "cfb",
-            -2.2,
-            55.27
+            88.28,
+            52.62
           ],
           [
             "g",
             "cfa",
             "cfa",
-            -3.0,
-            55.27
+            88.28,
+            51.82
           ],
           [
             "s",
             "vout",
             "vout",
-            -1.4,
-            55.27
+            88.28,
+            53.42
           ],
           [
             "b",
             "vout",
             "vout",
-            -1.4,
-            55.27
+            88.28,
+            53.42
           ]
         ]
       },
       {
         "cell": "XCORE",
-        "pins_on": "top",
+        "pins_on": "right",
         "nets": [
           "cfa",
           "cfa_clk",
@@ -5651,64 +5651,64 @@
             "vdd",
             "vdd",
             "vdd",
-            -4.6,
-            531.88
+            270.07,
+            862.01
           ],
           [
             "vss",
             "vss",
             "vss",
-            -3.0,
-            531.88
+            270.07,
+            863.61
           ],
           [
             "en",
             "en",
             "en",
-            -6.2,
-            531.88
+            270.07,
+            860.41
           ],
           [
             "vout",
             "vout",
             "vout",
-            -3.8,
-            531.88
+            270.07,
+            862.81
           ],
           [
             "pgood",
             "pgood",
             "pgood",
-            -5.4,
-            531.88
+            270.07,
+            861.21
           ],
           [
             "cfa",
             "cfa",
             "cfa",
-            -9.4,
-            531.88
+            270.07,
+            857.21
           ],
           [
             "cfa_clk",
             "cfa_clk",
             "cfa_clk",
-            -8.6,
-            531.88
+            270.07,
+            858.01
           ],
           [
             "cfb",
             "cfb",
             "cfb",
-            -7.8,
-            531.88
+            270.07,
+            858.81
           ],
           [
             "cfb_clk",
             "cfb_clk",
             "cfb_clk",
-            -7.0,
-            531.88
+            270.07,
+            859.61
           ]
         ]
       },
@@ -6622,13 +6622,13 @@
       "layer": 42,
       "datatype": 0,
       "name": "Metal3",
-      "shapes": 755
+      "shapes": 736
     },
     {
       "layer": 38,
       "datatype": 0,
       "name": "Via2",
-      "shapes": 3319
+      "shapes": 3387
     },
     {
       "layer": 35,
@@ -6640,7 +6640,7 @@
       "layer": 36,
       "datatype": 0,
       "name": "Metal2",
-      "shapes": 3163
+      "shapes": 3250
     },
     {
       "layer": 34,
@@ -6742,7 +6742,11 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "0d43ea42308d90789191beae834f10804c34e057dab96c4c0b31748ee7865bb2"
+      "sha256": "7169ed50d0d04d7e3f2061567f213d85f9dd4603050b9f95438667e0dd3430fc"
+    },
+    "floorplan": {
+      "path": "layout/floorplan.json",
+      "sha256": "a1c41b717919b498d9e3db6f7817eae7534f4ce131ff7859bcebf517d805655a"
     },
     "toolchain_pin": {
       "path": "layout/toolchain_pin.py",

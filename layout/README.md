@@ -6,6 +6,7 @@ generated from the #53 design and bound by hash in the T1 item 2 attestation.
 | File | What it is |
 |---|---|
 | `generate_layout.py` | generator: flattens `design/charge_pump.spice` to its drawn devices, places one pinned GF180D PCell per unit device, surrounds each MOS array with a contacted body ring, keeps every origin on the 0.005 um manufacturing grid, routes every cell inside itself (#116), and routes inter-tile nets and interface pads at the top cell (#117); `--check` regenerates in memory and exits 3 on any byte drift |
+| `floorplan.json` | row membership, row spans and quarter turns for the core circuits and top-level tiles |
 | `charge_pump.gds` | the GDSII stream (top cell and library `CHARGE_PUMP`, dbu 1 nm, no timestamps); generated, never edited by hand |
 | `record.json` | the record derived with the stream: cell, outline, interface and pins, tiles, device inventory, unit PCells, the routing of every cell (`routing`), layer map, input hashes, tool versions, stream sha256 and the explicit claims section |
 | `toolchain.json` | the layout toolchain pin (`klt` release and commit, required subcommands, exact `klayout` package, open_pdks revision, DRC deck content hash) |
@@ -66,8 +67,8 @@ Every cell below the top is wired inside itself, bottom-up:
   spine per net in the cell's left margin joins the trunks across the rows.
   Wires of different nets cross only as Metal2 over Metal3, and no wire of a
   cell enters a child. Each port is a labelled 0.5 um Metal1 pin pad on the
-  cell's top edge. Most tall cells put their pins on the right edge so a
-  90-degree turn presents those pins to the routing channel above the row.
+  cell's top edge. Cells selected for a 90-degree turn put their pins on the
+  right edge so the turn presents them to the routing channel above the row.
 - **Pin labels** are the design's flattened net the pin connects to, with
   `.` written as `_` (`xcore_xref_xctl_m`), the spelling klt writes LVS net
   names in. Every pad on a net therefore carries one name at every level, so
@@ -93,7 +94,7 @@ klayout-tools #8241.
   pad (`Metal5/LABEL`, 81/10), keeping each pad identifiable as one external
   pin. Each MOS guard ring connects to its design rail through this hierarchy.
 - **No area or density claim is made.** The outline in `record.json`
-  (`1214.47 x 840.68 um`, left `-8.0 um` for the top-cell spine margin) measures
+  (`1040.30 x 874.07 um`, left `-8.0 um` for the top-cell spine margin) measures
   the bounding box of this placement and routing.
 - **LVS has run and matches**: the whole-stream compare (`layout/lvs/report.json`)
   reports `status: match` (564 of 564 devices, 39 of 39 nets, 5 of 5 interface
@@ -142,6 +143,52 @@ The longest Metal3 trunk inside either flying bank grows from 367.2 to
 ripple awaits parasitic extraction and transient simulation (#59).
 
 ![Published and compact GDS at the same physical scale](floorplan-comparison.png)
+
+### Control core and pump switches
+
+The capacitor-only pass left each row as tall as its tallest block. The new
+core stacks shorter blocks beside the clock regulator and reference. The
+700 µm startup resistor runs along the reference's edge. The input pairs
+and mirror pairs have matching orientations. The eight large-branch PNP
+units surround the small-branch unit in a 3 × 3 array with coincident centroids.
+
+| Routed GDS footprint | Capacitor-only pass (mm²) | Repacked core (mm²) |
+|---|---:|---:|
+| Reference | 0.076737 | 0.053850 |
+| Clock regulator | 0.075987 | 0.059583 |
+| Oscillator and clock drivers | 0.041209 | 0.032570 |
+| Shunt regulator | 0.027433 | 0.025527 |
+| PGOOD | 0.023591 | 0.016120 |
+| Entire `XCORE`, including pump switches | 0.386443 | 0.242246 |
+| Entire `CHARGE_PUMP`, including its five interface pads | 1.020981 | 0.909295 |
+
+The core footprint shrinks by 37.3%. Its immediate child bounding boxes occupy
+83.9% of the core, up from 67.5%. This measure includes the wiring and
+isolation inside each child. The reference and PGOOD still have the most
+space between their immediate children, with 39.9% and 47.1% occupancy.
+Moving the core above the banks brings the whole routed block to
+1040.30 × 874.07 µm, 10.9% smaller in area than the capacitor-only pass and
+22.9% smaller than the published baseline. All three main capacitor-bank
+cells compare identically, including their internal routing.
+
+![Control core and pump switch GDS before and after repacking](core-floorplan-comparison.png)
+
+Each array in `floorplan.json` under `rows` lists the children reached by one
+routing channel, from left to right. The rows run from bottom to top. A child
+with a `span` of three extends down across two earlier rows. Its left edge
+clears both rows and their metal trunks. A child in `rotate` exposes its
+pins on its right edge before a 90-degree turn brings them up to the channel.
+The GDS regression checks child footprints against each other and against
+the parent’s Metal3 trunks. Smaller subcircuits use the existing shelf packer.
+The upstream feature request includes a three-rectangle reproducer for
+automatic mixed-size placement. [klayout-tools #8880](https://github.com/2AMLogic/klayout-tools/issues/8880)
+
+The five interface pads keep their x coordinates and move up 33.39 µm from
+the capacitor-only pass. Measured on the top cell alone, the Metal2 and Metal3
+centerline length of `cfa_clk` grows from 279.30 to 612.07 µm, while
+`cfb_clk` falls from 852.95 to 351.37 µm. These totals include branches
+to the routing spines. Pump output, ripple, and phase balance still need
+extracted transient simulation. [Extraction and simulation tracking](https://github.com/2AMLogic/gf180-charge-pump/issues/59)
 
 ## MOS guard rings and body rails (#115)
 
@@ -310,7 +357,7 @@ a stream change, update the manifest's item 11 hashes along with item 4 and
 regenerate the grade. `bash signoff/check.sh` replays the evidence and
 requires item 11 to grade `met`.
 
-On the compact stream (`69f7ab1693a7a7138a448c979096b484e0dff7026331f7eccf08428c7390f2cb`),
+On the repacked core stream (`ca61933605a774431e1de65f98a46fedc0f7dabbd5dfac835e0979731804ea30`),
 VDD, VSS, VOUT and the regulated internal rail XCORE_VR each have one island.
 The ERC is clean. The item 4 LVS on those bytes pairs each rail to the
 same-named source net, including XCORE_VR as an internal net. Its subcircuit
@@ -342,8 +389,9 @@ substrate tap. Each ERC tap also requires a drawn 33/0 contact reaching
 Metal1. The generator selects `deepnwell=False` for these MOS devices. The
 checker verifies that DNwell (12/0) and LVPwell (204/0) are absent. The
 substrate region is asserted as the complement of drawn Nwell within the top
-cell. Two placement windows distinguish VDD from VR where the same PMOS
-PCell is used on both rails. Taps use drawn geometry throughout. [Pinned
+cell. The VDD well selector names the nine MOS array cells that draw their own
+Nwell guard rings. The VR selector excludes these VDD cells and the pump
+PMOS wells. These selectors follow the devices through rotations and moves. Taps use drawn geometry throughout. [Pinned
 gf180mcu extraction deck](https://github.com/2AMLogic/klayout-tools/blob/046ba74652fc096bd97071fc3237f7159dd40183/src/klayout_tools/decks/gf180mcu.py)
 · [Supply spec and well selectors](erc/supply-spec.json)
 

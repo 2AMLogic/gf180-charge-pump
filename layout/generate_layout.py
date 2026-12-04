@@ -89,8 +89,7 @@ MIM_OPTION, MIM_LEVEL = "MIM-B", "M5"
 #: routes (``channel``).
 UNIT_GAP = 1.0
 MIM_GAP = 1.2
-# The two flying banks share the upper shelf. The reservoir sits beside
-# XCORE on the lower shelf. These column counts use the existing unit pitch.
+# Use the capacitor-only pass's bank geometries at their original unit pitch.
 TOP_MIM_COLUMNS = {"XCA": 12, "XCB": 12, "XCO": 10}
 CELL_GAP = (5.0, 8.0)
 BLOCK_GAP = (20.0, 20.0)
@@ -411,7 +410,7 @@ class Placed:
 
 @dataclass
 class Row:
-    """One shelf of placed children: its bottom and top edges in the parent's coordinates."""
+    """One routing row. A child spanning earlier rows can extend below its nominal bottom."""
 
     bottom: int
     top: int
@@ -427,7 +426,7 @@ def pack(db, children: dict[str, object], pins: dict[str, list[Pin]], gap: tuple
     ``rotated`` is turned 90 degrees, so the tall cells lie flat; such a child
     is built with its pins on its right edge, which the turn puts on top, where
     the routing channel above the row reaches the pins of every child. With
-    ``square`` (the top cell, whose outline is the stream's) the row width is
+    ``square`` (used for a top cell without a prescribed floorplan) the row width is
     chosen among the widths a row of the first k children would need: the one
     whose packing has the shortest long side, then the smallest area.
     """
@@ -476,6 +475,43 @@ def place_trans(db, box, x: int, y: int, rotate: bool):
     return db.Trans(x - box.left, y - box.bottom)
 
 
+def floorplan_rows(db, plan, children, pins, rotated, gap) -> list[Row]:
+    """Reserve a channel above each row. A spanning child sits to the right
+    of every earlier row it crosses, beyond both its devices and its trunks.
+    """
+    names = [name for row in plan["rows"] for name in row]
+    overrides = set(plan["span"]) | set(plan["rotate"])
+    if sorted(names) != sorted(children) or overrides.difference(names) or not all(plan["rows"]):
+        raise DesignError(f"floorplan and children disagree: {names}, expected {sorted(children)}")
+    rows: list[Row] = []
+    widths: list[int] = []
+    gx, gy = gap
+    for index, names in enumerate(plan["rows"]):
+        bottom = on_grid(rows[-1].top + gy) if rows else 0
+        row = Row(bottom, bottom, [])
+        right = 0
+        for name in names:
+            child = children[name]
+            box = child.bbox()
+            turn = child.name in rotated
+            width, height = (box.height(), box.width()) if turn else (box.width(), box.height())
+            span = plan["span"].get(name, 1)
+            if not 1 <= span <= index + 1:
+                raise DesignError(f"{child.name}: invalid row span {span} at row {index + 1}")
+            first = index + 1 - span
+            x = on_grid(right + gx) if row.items else 0
+            if first < index:
+                x = max(x, on_grid(max(widths[first:]) + gx))
+            y = rows[first].bottom if first < index else bottom
+            trans = place_trans(db, box, x, y, turn)
+            row.items.append(Placed(child.name, child, trans, [(p.net, p.x, p.y) for p in pins[child.name]]))
+            right = x + width
+            row.top = max(row.top, y + height)
+        rows.append(row)
+        widths.append(right)
+    return rows
+
+
 class Builder:
     """Build the GDS hierarchy of a flattened design from the PDK's PCells, and route it cell by cell."""
 
@@ -508,6 +544,11 @@ class Builder:
         self.cell_nets: dict[str, list[str]] = {}
         self.top_pins: list[Pin] = []  # top cell's routed interface spines, wired to the Metal5 pads
         self.rotated: set[str] = set()  # cells built with their pins on the right edge, placed turned 90 degrees
+        self.floorplan = json.loads((HERE / "floorplan.json").read_text())
+        self.planned_rotation = {
+            (name if parent == TOP_CELL else f"{parent}_{name}"): name in plan["rotate"]
+            for parent, plan in self.floorplan.items() for row in plan["rows"] for name in row
+        }
         self.pin_boxes: list = []
 
     def cell(self, name: str):
@@ -668,12 +709,18 @@ class Builder:
 
     # -- cells --------------------------------------------------------------
     def oriented(self, name: str, build) -> str:
-        """Build the cell ``name`` upright; if it is taller than wide, rebuild it to be placed turned.
+        """Use the parent's planned orientation or turn a tall cell for the default shelf packer.
 
         A cell built for the turn carries its pins on its right edge, which the
         90-degree turn of ``pack`` puts on top, where the parent's channel
         reaches them like those of any upright child.
         """
+        if name in self.planned_rotation:
+            turn = self.planned_rotation[name]
+            if turn:
+                self.rotated.add(name)
+            build("right" if turn else "top")
+            return name
         build("top")
         box = self.cell(name).bbox()
         if box.height() > box.width():
@@ -750,10 +797,6 @@ class Builder:
             self.cell_pins[cell.name] = self.route(cell, rows, list(zip(names, names, device.nets, strict=True)), edge)
             self.cell_nets[cell.name] = sorted(set(device.nets))
 
-        if mim and device.cell_name in TOP_MIM_COLUMNS:
-            # Keep each bank's selected width and expose its pins to the channel above it.
-            build("top")
-            return device.cell_name
         return self.oriented(device.cell_name, build)
 
     def build(self, root: Node, pins: tuple[str, ...]) -> None:
@@ -770,7 +813,11 @@ class Builder:
         # BLOCK_GAP/CELL_GAP are um: a gap read as database units left the cells 0.005-0.02 um apart (#55).
         block_x, block_y = gap_dbu(BLOCK_GAP)
         gap = (block_x, max(block_y, channel(len(nets)))) if top else (gap_dbu(CELL_GAP)[0], channel(len(nets)))
-        rows = pack(self.db, children, self.cell_pins, gap, self.rotated, top)
+        if node.cell_name in self.floorplan:
+            by_instance = {name if top else name.removeprefix(node.cell_name + "_"): cell for name, cell in children.items()}
+            rows = floorplan_rows(self.db, self.floorplan[node.cell_name], by_instance, self.cell_pins, self.rotated, gap)
+        else:
+            rows = pack(self.db, children, self.cell_pins, gap, self.rotated, top)
         ports = list(zip(self.ports[node.model], node.nets, node.nets, strict=True))
 
         def build(edge: str) -> str:
@@ -1085,6 +1132,7 @@ def generate(pdk: Path, pins: dict, pdk_report: dict) -> tuple[bytes, dict]:
                 ("design_netlist", NETLIST),
                 ("netlist_generator", ROOT / "design/generate_netlist.py"),
                 ("layout_generator", HERE / "generate_layout.py"),
+                ("floorplan", HERE / "floorplan.json"),
                 ("toolchain_pin", HERE / "toolchain_pin.py"),
                 ("layout_toolchain", HERE / "toolchain.json"),
                 ("harness_toolchain", ROOT / "sim/harness/toolchain.py"),

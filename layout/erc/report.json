@@ -151,9 +151,7 @@
     "missing_tie_checked": true,
     "checked_by_assertion": [],
     "checked_by_well_assertion": [
-      "erc.missing_tie:[\"driver_wells\"]",
-      "erc.missing_tie:[\"substrate\"]",
-      "erc.missing_tie:[\"vdd_wells\"]"
+      "erc.missing_tie:[\"substrate\"]"
     ],
     "layers_in_stream_without_declaration": [],
     "well_assertion_coverage": []
@@ -171,11 +169,11 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:69f7ab1693a7a7138a448c979096b484e0dff7026331f7eccf08428c7390f2cb",
+      "content_hash": "sha256:ca61933605a774431e1de65f98a46fedc0f7dabbd5dfac835e0979731804ea30",
       "role": "layout"
     },
     "spec": {
-      "content_hash": "sha256:88e6de5d78b68c8ba6b67da294aaa8f53c5bec3d2da2c1a7b071dd7ab750b4cf"
+      "content_hash": "sha256:2b29dc082238ab98155f7d878d2469446c4b36596bb549c1066d800f9f9eea6b"
     },
     "devices": [
       {
@@ -226,252 +224,252 @@
       },
       {
         "kind": "well",
-        "id": "101000,337840,109460,402950",
+        "id": "347670,689330,412780,696790",
         "ties": [
           "vdd_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "109630,444830,134740,452290",
-        "ties": [
-          "driver_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "116730,263690,130030,270970",
-        "ties": [
-          "driver_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "120640,10580,201480,101360",
+        "id": "348470,670440,413580,677900",
         "ties": [
           "vdd_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "130190,223730,136930,248840",
+        "id": "35440,683660,42900,748770",
         "ties": [
           "driver_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "143920,444830,169030,452290",
-        "ties": [
-          "driver_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "152110,245830,177220,268170",
-        "ties": [
-          "driver_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "174130,281030,180870,306140",
-        "ties": [
-          "driver_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "196050,245830,221160,268170",
-        "ties": [
-          "driver_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "23480,444830,48590,451570",
-        "ties": [
-          "driver_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "239990,263380,301330,314160",
-        "ties": [
-          "driver_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "257420,327740,270530,336200",
+        "id": "357170,577940,447950,658780",
         "ties": [
           "vdd_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "280510,327740,293620,336200",
+        "id": "400800,762840,407600,769640",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "457470,763200,470580,770660",
         "ties": [
           "vdd_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "303600,327740,316710,336200",
-        "ties": [
-          "vdd_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "31950,57560,97060,65020",
-        "ties": [
-          "vdd_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "320560,263380,381900,314160",
+        "id": "532640,712440,539380,737550",
         "ties": [
           "driver_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "321000,444830,406300,492070",
+        "id": "534250,558650,619550,605890",
         "ties": [
           "pump_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "326690,327740,339800,335200",
-        "ties": [
-          "vdd_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "32750,35020,97860,42480",
-        "ties": [
-          "vdd_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "371120,329600,377920,336400",
-        "ties": [
-          "bandgap_base"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "387250,329600,394050,336400",
-        "ties": [
-          "bandgap_base"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "403380,329600,410180,336400",
-        "ties": [
-          "bandgap_base"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "416280,444830,501580,492070",
+        "id": "534250,617320,619550,664560",
         "ties": [
           "pump_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "419510,329600,426310,336400",
+        "id": "541290,770450,606400,778910",
         "ties": [
-          "bandgap_base"
+          "vdd_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "435640,329600,442440,336400",
+        "id": "541290,791140,606400,799600",
         "ties": [
-          "bandgap_base"
+          "vdd_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "451770,329600,458570,336400",
-        "ties": [
-          "bandgap_base"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "467900,329600,474700,336400",
-        "ties": [
-          "bandgap_base"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "478660,57110,543770,64570",
+        "id": "54330,684460,61790,749570",
         "ties": [
           "driver_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "479460,34570,544570,42030",
+        "id": "605990,733740,631100,741200",
         "ties": [
           "driver_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "484030,329600,490830,336400",
+        "id": "641080,733740,666190,741200",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "642390,609180,703730,659960",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "658030,673060,665310,686360",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "683870,762440,690670,769240",
         "ties": [
           "bandgap_base"
         ]
       },
       {
         "kind": "well",
-        "id": "500160,329600,506960,336400",
+        "id": "683870,778570,690670,785370",
         "ties": [
           "bandgap_base"
         ]
       },
       {
         "kind": "well",
-        "id": "516290,329600,523090,336400",
+        "id": "683870,794700,690670,801500",
         "ties": [
           "bandgap_base"
         ]
       },
       {
         "kind": "well",
-        "id": "52290,266700,59570,280000",
+        "id": "702210,673060,709490,686360",
         "ties": [
           "driver_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "52290,289980,59570,303280",
+        "id": "705250,762440,712050,769240",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "705250,778570,712050,785370",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "705250,794700,712050,801500",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "714910,609180,776250,659960",
         "ties": [
           "driver_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "74750,227800,88050,235080",
+        "id": "726630,762440,733430,769240",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "726630,778570,733430,785370",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "726630,794700,733430,801500",
+        "ties": [
+          "bandgap_base"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "745770,677110,753050,690410",
         "ties": [
           "driver_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "76660,337840,85120,402950",
+        "id": "764480,677110,771760,690410",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "787430,593560,812540,615900",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "787430,651140,812540,657880",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "823320,593560,848430,615900",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "823320,651140,848430,657880",
+        "ties": [
+          "driver_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "854870,763830,863330,776940",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "854870,786920,863330,800030",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "854870,810010,863330,823120",
         "ties": [
           "vdd_wells"
         ]

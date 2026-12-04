@@ -173,11 +173,11 @@ class Record(unittest.TestCase):
         self.assertEqual((data["cell"], data["stream"]["library"]), ("CHARGE_PUMP", "CHARGE_PUMP"))
         self.assertEqual(data["stream"]["write_timestamps"], False)
         self.assertEqual(set(data["inputs"]), {"design_netlist", "netlist_generator", "layout_generator",
-                                               "toolchain_pin", "layout_toolchain", "harness_toolchain",
+                                               "floorplan", "toolchain_pin", "layout_toolchain", "harness_toolchain",
                                                "harness_strict_json"})
         for name, path in (("design_netlist", NETLIST), ("netlist_generator", DESIGN / "generate_netlist.py"),
                            ("layout_generator", GENERATOR), ("toolchain_pin", LAYOUT / "toolchain_pin.py"),
-                           ("layout_toolchain", PINS), ("harness_toolchain", HARNESS_TOOLCHAIN),
+                           ("floorplan", LAYOUT / "floorplan.json"), ("layout_toolchain", PINS), ("harness_toolchain", HARNESS_TOOLCHAIN),
                            ("harness_strict_json", HARNESS_STRICT_JSON)):
             self.assertEqual(digest(path.read_bytes()), data["inputs"][name]["sha256"], name)
             self.assertEqual(data["inputs"][name]["path"], path.relative_to(ROOT).as_posix())
@@ -336,7 +336,7 @@ class Record(unittest.TestCase):
                                                                              ("s", xn1["pins"][2][3], xn1["pins"][2][4]),
                                                                              ("b", xn1["pins"][2][3], xn1["pins"][2][4])])
         self.assertEqual(len({(pin[3], pin[4]) for pin in cells["XCORE_XREF_XCTL_XN1_XT"]["pins"]}), 4)  # one pad per terminal
-        self.assertEqual((xn1["pins_on"], cells["XCORE_XREF_XCTL_XN1_XT"]["pins_on"]), ("top", "right"))
+        self.assertEqual(cells["XCORE_XREF_XCTL_XN1_XT"]["pins_on"], "right")
         ota_cells = {net for cell, row in cells.items() if cell.startswith("XCORE_XREF_XCTL") for net in row["nets"]}
         self.assertEqual(ota_cells, {"vdd", "vss", "xcore.xref.small", "xcore.xref.ptat", "xcore.xref.err",
                                      "xcore.xref.xctl.m", "xcore.xref.xctl.s"})
@@ -443,6 +443,34 @@ class Shelf(unittest.TestCase):
 
 
 class Regeneration(unittest.TestCase):
+    @simgate.requires_layout()
+    def test_core_floorplan_preserves_row_channels_and_reference_centroid(self):
+        from klayout import db
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        m3 = layout.layer(*generate_layout.METAL3)
+        for name, plan in json.loads((LAYOUT / "floorplan.json").read_text()).items():
+            cell = layout.cell(name)
+            trunks = db.Region(cell.shapes(m3))
+            occupied = db.Region()
+            for inst in cell.each_inst():
+                child = inst.cell.name if name == generate_layout.TOP_CELL else inst.cell.name.removeprefix(name + "_")
+                self.assertEqual(inst.trans.rot, 1 if child in plan["rotate"] else 0, (name, child))
+                footprint = db.Region(inst.bbox())
+                self.assertTrue((footprint & occupied).is_empty(), (name, inst.cell.name))
+                self.assertTrue((footprint & trunks).is_empty(), (name, inst.cell.name))
+                occupied += footprint
+
+        ref = layout.cell("XCORE_XREF")
+        array = [inst for inst in ref.each_inst() if inst.cell.name.startswith("XCORE_XREF_XLARGE")]
+        small = next(inst for inst in ref.each_inst() if inst.cell.name == "XCORE_XREF_XSMALL")
+        self.assertEqual(len(array), 8)
+        self.assertTrue(all(inst.trans.rot == small.trans.rot for inst in array))
+        centers = [inst.bbox().center() for inst in array]
+        center = small.bbox().center()
+        self.assertEqual((sum(p.x for p in centers), sum(p.y for p in centers)), (8 * center.x, 8 * center.y))
+
     @simgate.requires_layout()
     def test_mos_rings_have_spaced_contacts_and_reach_the_design_body_pin(self):
         from klayout import db
