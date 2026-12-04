@@ -15,13 +15,13 @@ The placement search evaluates 6,000 seeded row arrangements with the routed sub
 
 Foundry and project LVS match 448 devices, 56 nets and five pins. Removing the VOUT via fails both comparisons. All eight 10 V NFET fingers and 64 PFET fingers retain 37.60 µm² drain area and 41.88 µm drain perimeter. Project DRC reports zero violations. The published wafer.space precheck 1.8.2 Linux image and a macOS replay with KLayout 0.30.13 both find three DF.13_MV and three MDN.17 markers. Applying the two rule files from foundry PR #55 clears all six. Linux and macOS also agree on the terminal connections and device parameters for all 448 extracted cards. Full-die precheck, output with physical wire resistance and reliability qualification remain open. [Published Linux run](https://github.com/2AMLogic/gf180-charge-pump/actions/runs/47325224294) · [Verification record](verification.json) · [Foundry rule change](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55)
 
-The electrical model uses all 448 foundry device cards and 377 distinct capacitors between the mapped GDS nets. The extraction totals are 14.929 pF to substrate and 1.535 pF between nets. The simulation input carries 13.007 pF to `vss` and 0.791 pF between nets, because `vss` is shorted to the substrate and the capacitance between them is dropped. The simulations below treat the wires as ideal conductors, so output with physical wire resistance remains unverified. [Capacitance simulation input](capacitance.spice.gz) · [Extracted SPEF](wires.spef.gz)
+The electrical model uses all 448 foundry device cards and 377 distinct capacitors between the mapped GDS nets. The extraction totals are 14.929 pF to substrate and 1.535 pF between nets. Tying the substrate to `vss` drops 2.666 pF between them. The model keeps 0.744 pF of coupling from other nets to `vss` and counts it toward the 13.007 pF to `vss`. The remaining 0.791 pF couples pairs of non-`vss` nets. The simulations below treat the wires as ideal conductors, so output with physical wire resistance remains unverified. [Capacitance simulation input](capacitance.spice.gz) · [Extracted SPEF](wires.spef.gz)
 
 ## Electrical results
 
-**The compact layout exceeds device ratings at every corner, so these are failing results.** They use the same benches, limits and five sentinel corners as the reference layout, with 448 foundry-extracted devices, routed capacitance at the nominal corner and ideal conductors, on ngspice 47.
+**The compact layout exceeds device ratings in all five load runs.** The load and shutdown runs use the reference benches, limits and five sentinel corners, with 448 foundry-extracted devices, nominal routed capacitance and ideal conductors. All ten logs identify ngspice 47.
 
-At **250 µA** the output stays inside the proposed 8.0–9.0 V band at all five corners over the 10–20 µs hold, spanning **8.02063–8.51572 V**. The reference layout spans 7.99816–8.51127 V on the same bench and misses the floor at low line.
+At **250 µA** the four batch load runs stayed within the proposed 8.0–9.0 V band during the 10–20 µs hold. The local `low_line` load run measured 8.02063–8.42304 V with compatibility modes `hs a`. The other nine compact load and shutdown runs and all ten reference runs used no compatibility mode. A low-line layout comparison requires a compact load run under the reference configuration.
 
 | Corner | 250 µA hold (V) | Settled, 18–20 µs (V) | Forward-junction exceedances | Worst forward junction (V, limit 0.30) | Reverse or terminal exceedances | Discharge to 0.1 V (µs) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -31,9 +31,9 @@ At **250 µA** the output stays inside the proposed 8.0–9.0 V band at all five
 | `high_cold` | 8.02288–8.18371 | 8.05396–8.17516 | 88 | 0.98403 | 4 | 14.19 |
 | `high_hot` | 8.18650–8.38232 | 8.20023–8.31107 | 88 | 0.77004 | 4 | 26.09 |
 
-The worst forward junction at every corner is the drain-body junction of `xdut.xm254`, an `nfet_06v0`. The eight reverse or terminal exceedances reach 6.05415 V at `high_cold` and 6.00882 V at `high_hot` against the 6.0 V limit. The reference layout shows the same class of exceedance, up to 0.98541 V forward and 6.12108 V. Compacting the layout does not resolve the stress gap tracked in #147.
+At every corner the drain-body junction of `xdut.xm254`, an `nfet_06v0`, reaches the reported forward maximum. The eight reverse or terminal exceedances reach 6.05415 V at `high_cold` and 6.00882 V at `high_hot` against the 6.0 V limit. The reference layout shows the same class of exceedance, up to 0.98541 V forward and 6.12108 V. Compacting the layout does not resolve the stress gap tracked in #147.
 
-After a charged output is disabled, all five corners fall to 0.1 V within 31.13 µs and stay below it over the final 50 µs of the run. With EN low and 10 V applied externally at the nominal corner, the pump sinks **42.42 mA** against the antifuse fallback budget of 50 µA.
+After a charged output is disabled, all five corners fall to 0.1 V within 31.13 µs and stay below it over the final 50 µs of the run. With EN low and 10 V applied externally at the nominal corner, the pump sinks **42.42 mA** against the antifuse fallback budget of 50 µA. This local external-VPP log reports compatibility modes `hs a` and omits the simulator version. Device stress during shutdown and external drive remains unmeasured.
 
 [Raw logs and measurements](results) · [Decks and replay](simulate.py) · [Reference results](../../probes/routed-corners/results)
 
