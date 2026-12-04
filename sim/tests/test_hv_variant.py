@@ -246,6 +246,112 @@ class SentinelSimulation(unittest.TestCase):
         self.assertEqual(row["exceedances"], [])
 
 
+class LoadEdge(unittest.TestCase):
+    @requires_sim(_can_simulate)
+    def test_excursions_confined_to_the_ramps_fail_the_band_and_release_checks(self):
+        row = next(r for r in record()["records"] if r["id"] == "hv-nominal-i0p25")
+        deck, *_ = compare.build_deck(*compare.parse_unit(row["id"]))
+        names = {"hold_min", "hold_max", "hold_pgood_min", "release_min", "release_max"}
+        measures = [line for line in deck.splitlines()
+                    if line.startswith("meas tran ") and line.split()[2] in names]
+        probe = "\n".join([
+            "* Excursions inside the 1 ns ramps only",
+            "vout out 0 pwl(0 8.2 10u 8.2 10.00025u 7.9 10.00075u 9.1 10.001u 8.2 "
+            "20u 8.2 20.00025u 9.6 20.00075u 7.8 20.001u 8.2)",
+            "vpg pgood 0 pwl(0 3 10u 3 10.0005u 0 10.001u 3)",
+            ".control", "tran 0.05n 21u", *measures, "quit", ".endc", ".end", "",
+        ])
+        with tempfile.TemporaryDirectory() as temp:
+            log = compare.run_spice(probe, Path(temp), "ngspice")
+        m = compare.read_measurements(log, names)
+        self.assertLess(m["hold_min"], compare.BAND[0])
+        self.assertGreater(m["hold_max"], compare.BAND[1])
+        self.assertLess(m["hold_pgood_min"], 1.5)
+        self.assertGreater(m["release_max"], compare.CEILING_V)
+        self.assertLess(m["release_min"], compare.BAND[0])
+        row["measurements"].update(m)
+        checks = compare.derive(row)["checks"]
+        self.assertFalse(checks["loaded_band"])
+        self.assertFalse(checks["release_ceiling"])
+
+
+class Collection(unittest.TestCase):
+    """Exercise the public collector with two unchanged DC decks and real archived stdout."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.record_path = root / "hv-variant.json"
+        self.logs = root / "logs"
+        self.logs.mkdir()
+        self.run_dir = root / "run"
+        self.run_dir.mkdir()
+        prior = record()
+        rows = [r for r in prior["records"] if r["id"] in ("pgood_dc-nominal", "pgood_dc-low_line")]
+        units = [u for u in compare.unit_ids() if u[0] in {r["id"] for r in rows}]
+        prior["records"] = rows
+        self.record_path.write_text(json.dumps(prior))
+        for row in rows:
+            src = compare.archive_path(row)
+            shutil.copy(src, self.logs / src.name)
+        first = rows[0]
+        uid = first["id"]
+        directory = self.run_dir / uid
+        directory.mkdir()
+        deck, *_ = compare.build_deck(*compare.parse_unit(uid))
+        (directory / f"{uid}.cir").write_text(deck)
+        shutil.copy(NETLIST, directory / NETLIST.name)
+        with gzip.open(compare.archive_path(first), "rb") as handle:
+            self.raw = handle.read()
+        self.stdout = directory / "stdout"
+        self.stdout.write_bytes(self.raw)
+        (directory / "stderr").write_bytes(b"")
+        unit = {"id": uid, "status": "pass", "engine_version": 47, "deck_sha256": digest(deck.encode()),
+                "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"}
+        (self.run_dir / "report.json").write_text(json.dumps(
+            {"mode": "decks", "backend": "batch", "units": [unit], "environment": {"engine_version": 47}}))
+        for replacement in (patch.object(compare, "RECORD", self.record_path), patch.object(compare, "LOGS", self.logs),
+                            patch.object(compare, "unit_ids", return_value=units),
+                            patch.object(compare, "summarize", return_value={})):
+            replacement.start()
+            self.addCleanup(replacement.stop)
+
+    def test_rejected_retry_preserves_the_record_and_each_log(self):
+        initial = compare.collect()
+        original = self.record_path.read_bytes()
+        archives = {p.name: p.read_bytes() for p in self.logs.iterdir()}
+        self.stdout.write_bytes(b"truncated stdout")
+        with self.assertRaisesRegex(ValueError, "Missing or non-finite"):
+            compare.collect(self.run_dir)
+        self.assertEqual(self.record_path.read_bytes(), original)
+        self.assertEqual({p.name: p.read_bytes() for p in self.logs.iterdir()}, archives)
+        self.assertEqual(compare.collect(), initial)
+        self.stdout.write_bytes(self.raw + b"\nvalid retry\n")
+        refreshed = compare.collect(self.run_dir)
+        self.assertEqual(compare.collect(), refreshed)
+        self.assertEqual(refreshed["records"][0]["log_sha256"], digest(self.stdout.read_bytes()))
+        self.assertEqual(refreshed["records"][1], initial["records"][1])
+
+    def test_replay_and_partial_collection_reject_changed_pdk_inputs(self):
+        for change in (patch.dict(compare.HV_MODEL_SHA, {compare.HV_MODELS: "0" * 64}),
+                       patch.object(compare, "PDK_REV", "other-revision")):
+            with change:
+                for source in (None, self.run_dir):
+                    with self.subTest(source=source), self.assertRaisesRegex(SystemExit, "previous PDK"):
+                        compare.collect(source)
+        for section in ("inputs", "pdk"):
+            with self.subTest(section=section):
+                original = self.record_path.read_text()
+                prior = json.loads(original)
+                provenance = prior["inputs"] if section == "inputs" else prior["environment"]["pdk"]
+                del provenance["model_sha256"][compare.HV_MODELS]
+                self.record_path.write_text(json.dumps(prior))
+                with self.assertRaisesRegex(SystemExit, "previous PDK"):
+                    compare.collect()
+                self.record_path.write_text(original)
+
+
 class Record(unittest.TestCase):
     def test_forced_clamp_measurements_at_every_sentinel(self):
         rows = {r["sentinel"]: r for r in record()["records"] if r["variant"] == "clamp_dc"}
@@ -282,11 +388,11 @@ class Record(unittest.TestCase):
     def test_committed_logs_replay_every_record(self):
         for row in record()["records"]:
             with self.subTest(unit=row["id"]):
-                with gzip.open(SIM / f"hv-variant/records/logs/{row['id']}.log.gz", "rb") as log:
+                with gzip.open(compare.archive_path(row), "rb") as log:
                     raw = log.read()
                 self.assertEqual(row["log_sha256"], digest(raw))
                 replayed = compare.record_from_log(row["id"], raw.decode())
-                committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256")}
+                committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256", "log_file")}
                 self.assertEqual(replayed, committed)
 
     def test_hv2_whole_hold_at_every_sentinel(self):
@@ -295,6 +401,31 @@ class Record(unittest.TestCase):
                 with self.subTest(sentinel=row["sentinel"]):
                     self.assertGreaterEqual(row["measurements"]["hold_min"], compare.BAND[0])
                     self.assertLessEqual(row["measurements"]["hold_max"], compare.BAND[1])
+
+    def test_nominal_charged_disable_probe_replays(self):
+        probe = RECORD.parent / "probes" / "61f5300-hv-nominal-disable"
+        unit = "hv-nominal-disable"
+        deck, *_ = compare.build_deck(*compare.parse_unit(unit))
+        with gzip.open(probe.with_suffix(".cir.gz"), "rt") as saved:
+            self.assertEqual(saved.read(), deck)
+        with gzip.open(probe.with_suffix(".log.gz"), "rt") as saved:
+            row = compare.record_from_log(unit, saved.read())
+        self.assertTrue(row["derived"]["discharged"], row["measurements"])
+        self.assertAlmostEqual(row["derived"]["discharge_us"], 21.674, places=3)
+        self.assertEqual(digest(NETLIST.read_bytes()),
+                         "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca")
+
+    def test_hv8_charged_disable_at_every_sentinel(self):
+        rows = {r["sentinel"]: r for r in record()["records"] if r["variant"] == "disable"}
+        self.assertEqual(set(rows), set(compare.SENTINELS))
+        for corner, row in rows.items():
+            with self.subTest(corner=corner):
+                off = row["timeline"]["disable_edge_s"][1]
+                start, end = row["timeline"]["off_window_s"]
+                self.assertAlmostEqual((start - off) * 1e6, 100)
+                self.assertAlmostEqual((end - off) * 1e6, 150)
+                self.assertTrue(row["derived"]["discharged"], row["measurements"])
+                self.assertLessEqual(row["measurements"]["disabled_max"], compare.OFF_MAX_V)
 
     def test_summary_conclusions(self):
         data = record()
@@ -347,6 +478,7 @@ class Record(unittest.TestCase):
                                 if row["id"] == f"hv-{corner}-en_low")
             self.assertEqual(values["standby_input_a"], measurements["standby_input_a"])
             self.assertEqual(values["out_max_v"], measurements["standby_out_max"])
+            self.assertLessEqual(values["out_max_v"], compare.OFF_MAX_V, corner)
         self.assertGreater(summary["en_low"]["standby_input_a"], 0.5e-3)
         self.assertLess(summary["en_low"]["standby_input_a"], 2e-3)
         self.assertLess(summary["en_low"]["out_max_v"], 0.1)

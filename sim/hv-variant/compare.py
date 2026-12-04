@@ -14,7 +14,7 @@ the 5 V design, against the bounds that apply to its device classes:
 - the output clamp: a negative control with the output shunt removed at
   ``release`` and ``high_cold`` (the chain's unregulated headroom);
 - forced-VOUT ramps for the PGOOD thresholds and output shunt feedback and sink current;
-- the EN-low state at all five corners, including standby current, output voltage and recovery;
+- the EN-low state at all five corners, including cold-start standby and discharge from a charged output;
 - the signed extrema of all six MOS terminal pairs on every instance, every
   MIM plate, both PNP polarities and every PMOS well to substrate.
 
@@ -40,6 +40,7 @@ One unit may run locally as a probe (``probe --unit UNIT_ID [--short]``).
 from __future__ import annotations
 
 import argparse
+import fcntl
 import gzip
 import hashlib
 import json
@@ -60,6 +61,7 @@ sys.path.insert(0, str(ROOT / "design"))
 from harness.ngspice_screen import (
     FLEET_MODELS,
     MODEL_SHA,
+    PDK_VARIANT,
     SENTINELS,
     Point,
     archive_unit_log,
@@ -99,6 +101,7 @@ LOADS_A = (0.1e-3, 0.25e-3, 0.5e-3, 1.0e-3)
 #: ("well under 1 mA"); the whole load line is reported beside it.
 SIZING_LOAD_A = 0.25e-3
 STARTUP_MAX_S = 10e-6
+OFF_MAX_V = 0.1
 FORWARD_METRICS = ("db_forward", "sb_forward")
 FAMILIES = ("03v3", "06v0", "10v0_asym")
 #: Bound per device family for the reverse terminal pairs, MIM plates, PNP
@@ -119,7 +122,7 @@ FULL_TIMELINE = {
     "tstop_s": 24e-6,
     "idle_window_s": (2e-6, 10e-6),
     "settle_window_s": (18e-6, 20e-6),
-    "release_window_s": (20.001e-6, 21e-6),
+    "release_window_s": (20e-6, 21e-6),
     "post_window_s": (21e-6, 24e-6),
 }
 #: The same circuit shortened for a probe (CI): startup, then 2 us at the load.
@@ -138,6 +141,14 @@ EN_LOW_TIMELINE = {
     "load_off_s": 1e9,
     "tstop_s": 20e-6,
     "idle_window_s": (0.5e-6, 10e-6),
+}
+#: Zero external load. The discharge interval starts when the falling EN ramp reaches zero.
+DISABLE_TIMELINE = {
+    "en_edge_s": (100e-9, 102e-9),
+    "disable_edge_s": (1e-6, 1.002e-6),
+    "off_window_s": (101.002e-6, 151.002e-6),
+    "idle_window_s": (0.8e-6, 1e-6),
+    "tstop_s": 151.002e-6,
 }
 #: PGOOD DC control: VOUT ramps 0 -> 11 V -> 0 at 1.3 mV/us into the comparator.
 PGOOD_TIMELINE = {"tstop_s": 18.4e-3, "ramp_s": (0.5e-3, 9.5e-3, 9.6e-3, 18.4e-3), "peak_v": 11.0,
@@ -159,6 +170,7 @@ def unit_ids():
         yield f"hv-{sentinel}-open_clamp", sentinel, "open_clamp", SIZING_LOAD_A
     for sentinel in SENTINELS:
         yield f"hv-{sentinel}-en_low", sentinel, "en_low", 0.0
+        yield f"hv-{sentinel}-disable", sentinel, "disable", 0.0
         yield f"pgood_dc-{sentinel}", sentinel, "dc", 0.0
         yield f"clamp_dc-{sentinel}", sentinel, "clamp_dc", 0.0
 
@@ -236,18 +248,22 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
     design = DESIGN_NETLIST.read_text()
     top = "charge_pump_hv"
     extra = no_clamp_netlist(design) if variant == "open_clamp" else []
-    if variant not in ("load", "open_clamp", "en_low"):
+    if variant not in ("load", "open_clamp", "en_low", "disable"):
         raise ValueError(f"unsupported variant {variant!r}")
-    timeline = timeline or (EN_LOW_TIMELINE if variant == "en_low" else FULL_TIMELINE)
+    timeline = timeline or {"en_low": EN_LOW_TIMELINE, "disable": DISABLE_TIMELINE}.get(variant, FULL_TIMELINE)
     # The negative control is the whole design without its output shunt line,
     # so it replaces the design text rather than adding to it.
     text = "\n".join(extra) if extra else design
     dut = [f"xdut vdd 0 en out pgood {top}"]
     pairs = well_pairs(TerminalPairs.of(text, "\n".join(dut), reverse_pnp=True))
     vdd = f"{point.vin:g}"
-    if variant == "en_low":
+    if variant in ("en_low", "disable"):
+        fall = ""
+        if variant == "disable":
+            fall_start, fall_end = timeline["disable_edge_s"]
+            fall = f" {fall_start:g} {vdd} {fall_end:g} 0"
         stimulus = [f"vinput vdd 0 {vdd}",
-                    f"ven en 0 pwl(0 0 {timeline['en_edge_s'][0]:g} 0 {timeline['en_edge_s'][1]:g} {vdd})",
+                    f"ven en 0 pwl(0 0 {timeline['en_edge_s'][0]:g} 0 {timeline['en_edge_s'][1]:g} {vdd}{fall})",
                     "iload out 0 0"]
     else:
         on, off = timeline["en_edge_s"]
@@ -259,9 +275,10 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
     nodes = {"ref": "xdut.ref", "vr": "xdut.vr", "v1": "xdut.v1", "v2": "xdut.v2", "clka": "xdut.clka"}
     saved = sorted(set(pairs.nodes) | {"en", "vdd", "out", "pgood"} | set(nodes.values()))
     required, optional = ["end_time"], []
+    step = "2n" if variant == "disable" else "0.2n"
     commands = [".control", "set num_threads=1", "set numdgt=10",
                 "save " + " ".join([f"v({n})" for n in saved] + ["i(vinput)"]),
-                f"tran 0.2n {timeline['tstop_s']:g} 0 0.2n",
+                f"tran {step} {timeline['tstop_s']:g} 0 {step}",
                 "let end_time = vecmax(time)", "print end_time"]
 
     def meas(name, rest, opt=False):
@@ -280,7 +297,12 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
     meas("pgood_high", f"MAX v(pgood) from=0 to={tstop:g}")
     meas("ref_v", f"AVG v({nodes['ref']}) from={idle_lo:g} to={idle_hi:g}")
     meas("t_en_half", f"WHEN v(en)={point.vin / 2:g} RISE=1")
-    if variant == "en_low":
+    if variant == "disable":
+        meas("pre_disable_v", f"FIND v(out) AT={fall_start:g}")
+        meas("t_discharged", f"WHEN v(out)={OFF_MAX_V:g} FALL=LAST TD={fall_end:g}", True)
+        lo, hi = timeline["off_window_s"]
+        meas("disabled_max", f"MAX v(out) from={lo:g} to={hi:g}")
+    elif variant == "en_low":
         meas("standby_input_a", f"AVG i(vinput) from={idle_lo + 0.5e-6:g} to={idle_hi:g}")
         meas("standby_input_max", f"MIN i(vinput) from={idle_lo:g} to={idle_hi:g}")
         meas("standby_out_max", f"MAX v(out) from={idle_lo:g} to={idle_hi:g}")
@@ -295,9 +317,9 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
         meas("t_pgood", "WHEN v(pgood)=1.5 RISE=1", True)
         meas("vout_at_pgood", "FIND v(out) WHEN v(pgood)=1.5 RISE=1", True)
         meas("idle_input_a", f"AVG i(vinput) from={idle_lo + 0.5e-6:g} to={idle_hi:g}")
-        meas("hold_min", f"MIN v(out) from={load_on + 1e-9:g} to={load_off:g}")
-        meas("hold_max", f"MAX v(out) from={load_on + 1e-9:g} to={load_off:g}")
-        meas("hold_pgood_min", f"MIN v(pgood) from={load_on + 1e-9:g} to={load_off:g}")
+        meas("hold_min", f"MIN v(out) from={load_on:g} to={load_off:g}")
+        meas("hold_max", f"MAX v(out) from={load_on:g} to={load_off:g}")
+        meas("hold_pgood_min", f"MIN v(pgood) from={load_on:g} to={load_off:g}")
         meas("settled_min", f"MIN v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("settled_max", f"MAX v(out) from={settle_lo:g} to={settle_hi:g}")
         meas("ripple_pp", f"PP v(out) from={settle_lo:g} to={settle_hi:g}")
@@ -402,6 +424,15 @@ def derive(record):
     if "vout_pgood_rise" in m:
         return {"pgood_rise_v": m["vout_pgood_rise"], "pgood_fall_v": m["vout_pgood_fall"],
                 "ref_v": m["ref_v"], "divider_ratio": (m["vout_pgood_rise"] + m["vout_pgood_fall"]) / 2 / m["ref_v"]}
+    if "pre_disable_v" in m:
+        timeline = record["timeline"]
+        off = timeline["disable_edge_s"][1]
+        crossing = m["t_discharged"]
+        return {
+            "discharge_us": None if crossing is None else (crossing - off) * 1e6,
+            "discharged": (m["pre_disable_v"] >= BAND[0] and crossing is not None
+                           and off <= crossing <= timeline["off_window_s"][0] and m["disabled_max"] <= OFF_MAX_V),
+        }
     if "standby_input_a" in m:
         return {"standby_power_w": point.vin * m["standby_input_a"]}
     load_on = record["timeline"]["load_on_s"]
@@ -509,6 +540,12 @@ def summarize(records):
         } for row in standby}
         if "nominal" in summary["en_low_by_corner"]:
             summary["en_low"] = summary["en_low_by_corner"]["nominal"]
+    summary["disable_by_corner"] = {
+        r["sentinel"]: {"pre_disable_v": r["measurements"]["pre_disable_v"],
+                        "discharge_us": r["derived"]["discharge_us"], "off_max_v": r["measurements"]["disabled_max"],
+                        "discharged": r["derived"]["discharged"]}
+        for r in records if r["variant"] == "disable"
+    }
     dc = [r for r in records if r["variant"] == "dc"]
     if dc:
         summary["pgood_dc"] = {
@@ -669,7 +706,7 @@ def record_from_log(unit_id, log, timeline=None):
     sentinel, variant, amps = parse_unit(unit_id)
     point = Point(*SENTINELS[sentinel])
     timeline = timeline or {"dc": PGOOD_TIMELINE, "clamp_dc": CLAMP_TIMELINE,
-                            "en_low": EN_LOW_TIMELINE}.get(variant, FULL_TIMELINE)
+                            "en_low": EN_LOW_TIMELINE, "disable": DISABLE_TIMELINE}.get(variant, FULL_TIMELINE)
     deck, pairs, required, optional = build_deck(sentinel, variant, amps, timeline)
     measurements = read_measurements(log, set(required), set(optional))
     for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
@@ -695,7 +732,28 @@ def run_unit(unit_id, timeline=None):
     return record_from_log(unit_id, log, timeline), log
 
 
+def archive_path(row):
+    """Resolve immutable logs by digest and retain the original archive layout for older records."""
+    uid = row["id"]
+    filename = row.get("log_file", f"{uid}.log.gz")
+    if filename not in (f"{uid}.log.gz", f"{uid}.{row['log_sha256']}.log.gz"):
+        raise ValueError(f"{uid}: unexpected log filename")
+    return LOGS / filename
+
+
 def collect(run_dir=None, *additional_runs):
+    RECORD.parent.mkdir(parents=True, exist_ok=True)
+    # Partial retries must read the last published record after any concurrent collector.
+    directory = os.open(RECORD.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        with tempfile.TemporaryDirectory(dir=RECORD.parent) as stage:
+            return _collect(Path(stage), (run_dir, *additional_runs))
+    finally:
+        os.close(directory)
+
+
+def _collect(stage, run_dirs):
     prior = json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys) if RECORD.exists() else None
     prior_rows = {row["id"]: row for row in prior["records"]} if prior else {}
     fresh = {}
@@ -703,7 +761,8 @@ def collect(run_dir=None, *additional_runs):
     expected = [uid for uid, *_ in unit_ids()]
     reports = []
     by_id = {}
-    for directory in (run_dir, *additional_runs):
+    model_sha = {**MODEL_SHA, **HV_MODEL_SHA}
+    for directory in run_dirs:
         if directory is None:
             continue
         base = Path(directory)
@@ -722,6 +781,10 @@ def collect(run_dir=None, *additional_runs):
         if (prior is None or prior["inputs"]["design_netlist_sha256"] != digest(DESIGN_NETLIST)
                 or not missing.issubset(prior_rows)):
             raise SystemExit("collect requires a complete fleet run for the current netlist and unit list")
+        pdk = prior["environment"]["pdk"]
+        if (prior["inputs"].get("model_sha256") != model_sha or pdk.get("model_sha256") != model_sha
+                or pdk.get("revision") != PDK_REV or pdk.get("variant") != PDK_VARIANT):
+            raise SystemExit("previous PDK revision, variant or model hashes differ; a complete fleet run is required")
         for uid in missing:
             deck, *_ = build_deck(*parse_unit(uid))
             if prior_rows[uid]["deck_sha256"] != hashlib.sha256(deck.encode()).hexdigest():
@@ -736,13 +799,13 @@ def collect(run_dir=None, *additional_runs):
         if f'.include "{DESIGN_NETLIST.name}"' in text and digest(deck.with_name(DESIGN_NETLIST.name)) != digest(DESIGN_NETLIST):
             raise SystemExit(f"{uid}: the fleet simulated a different pump netlist")
     for uid, (base, unit) in by_id.items():
-        fresh[uid] = (archive_unit_log(base, unit, LOGS), unit["engine_version"])
+        fresh[uid] = (archive_unit_log(base, unit, stage), unit["engine_version"])
     records = []
     for uid in expected:
         if uid in fresh:
             log, engine_version = fresh[uid]
         else:
-            with gzip.open(LOGS / f"{uid}.log.gz", "rb") as handle:
+            with gzip.open(archive_path(prior_rows[uid]), "rb") as handle:
                 log = handle.read()
             if hashlib.sha256(log).hexdigest() != prior_rows[uid]["log_sha256"]:
                 raise SystemExit(f"{uid}: the archived log differs from the previous fleet record")
@@ -750,35 +813,45 @@ def collect(run_dir=None, *additional_runs):
         row = record_from_log(uid, log.decode())
         row["log_sha256"] = hashlib.sha256(log).hexdigest()
         row["fleet_engine_version"] = engine_version
+        if uid in fresh:
+            row["log_file"] = f"{uid}.{row['log_sha256']}.log.gz"
+        elif "log_file" in prior_rows[uid]:
+            row["log_file"] = prior_rows[uid]["log_file"]
         records.append(row)
-    if run_dir is None and prior is None:
-        raise SystemExit("collect without a run directory requires an existing record")
     partial = prior is not None and set(fresh) != set(expected)
     environment = prior["environment"] if partial else None
     for report in reports:
-        environment = fleet_environment(report, {**MODEL_SHA, **HV_MODEL_SHA}, pdk_revision=PDK_REV,
+        environment = fleet_environment(report, model_sha, pdk_revision=PDK_REV,
                                         prior=environment)
     document = {
         "schema_version": 1,
         "description": "High-voltage charge-pump variant (issue #147) at the sentinel corners on the pinned GF180D models",
         "spec": {"source": "design/topology-selection-hv.md and spec/hv-variant.md (proposed rows)",
                  "target_v": TARGET_V, "band_v": list(BAND), "ceiling_v": CEILING_V, "startup_max_s": STARTUP_MAX_S,
-                 "s6_bounds_v": S6, "well_bounds_v": WELL_BOUND},
+                 "off_max_v": OFF_MAX_V, "s6_bounds_v": S6, "well_bounds_v": WELL_BOUND},
         "environment": environment,
         "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in FULL_TIMELINE.items()},
         "en_low_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in EN_LOW_TIMELINE.items()},
+        "disable_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in DISABLE_TIMELINE.items()},
         "clamp_timeline": CLAMP_TIMELINE,
         "pgood_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PGOOD_TIMELINE.items()},
-        "loads_a": list(LOADS_A), "sizing_load_a": SIZING_LOAD_A, "step_ns": 0.2,
+        "loads_a": list(LOADS_A), "sizing_load_a": SIZING_LOAD_A, "step_ns": 0.2, "disable_step_ns": 2,
         "sentinels": {name: Point(*values).key() for name, values in SENTINELS.items()},
         "inputs": {"design_netlist_sha256": digest(DESIGN_NETLIST),
                    "generator_sha256": digest(ROOT / "design" / "generate_netlist.py"),
                    "compare_sha256": digest(Path(__file__).resolve()),
-                   "model_sha256": {**MODEL_SHA, **HV_MODEL_SHA}, "hv_design": HV},
+                   "model_sha256": model_sha, "hv_design": HV},
         "records": records,
         "summary": summarize(records),
     }
-    RECORD.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
+    pending = stage / RECORD.name
+    pending.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
+    # Publishing the JSON last makes it the commit point. Even an interruption
+    # during these renames leaves every log named by the previous JSON intact.
+    for row in records:
+        if row["id"] in fresh:
+            (stage / f"{row['id']}.log.gz").replace(archive_path(row))
+    pending.replace(RECORD)
     return document
 
 
@@ -788,7 +861,7 @@ def key_figures(document):
     for key, value in document["summary"].items():
         if key in ("load_line_v", "output_impedance_kohm", "eta_pct", "idle_input_ma", "fclk_mhz",
                    "pgood_threshold_v", "open_clamp_vout_max_v", "open_clamp_reverse_exceedances", "en_low",
-                   "pgood_dc", "max_well_v", "en_low_by_corner"):
+                   "pgood_dc", "max_well_v", "en_low_by_corner", "disable_by_corner"):
             continue
         lines.append(f"{key} = {value:.5f}" if isinstance(value, float) else f"{key} = {value}")
     return lines
