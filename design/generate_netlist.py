@@ -295,30 +295,24 @@ HV = {
     "switch_n_w": "40u",
     "switch_p_w": "80u",
     "switch_fingers": 2,
-    "flying_units": 6,
+    "flying_units": 8,
     "stage1_reservoir_units": 6,
-    # Intermediate-node shunt (the VDDH_I tap): 33:10 squares regulates v1 at
-    # 4.3 x ref, 5.1-5.4 V over the reference spread, so v1 stays a 6 V-class
-    # node and the stage-2 input PMOS keeps |Vgs| drive at high line.
-    "shunt1_hi_squares": 33,
+    # The intermediate 35:10 divider regulates the stage-1 tap at 4.5 x ref.
+    "shunt1_hi_squares": 35,
     "shunt_lo_squares": 10,
     # Stages 2 and 3: all-PMOS cross-coupled doublers on pfet_10v0_asym with
     # their wells on the stage output. The model card is binned to w <= 50 um
     # per instance, so each 40 um finger has its own PDK model call. The 10 V
-    # devices are about four times the specific on-resistance of the 6 V
-    # ones, and the PMOS of each upper stage also recharges its bank against
-    # the clock every half cycle, so the switches are 320 um wide and the
-    # upper-stage banks 8 units: at 0.5 mA the loaded output moved 7.86 ->
-    # 7.97 -> 8.06 V (mean) over 6, 5 and 8 units with these switches, the
-    # load drop 1/(C x f) dominating the recharge drop.
+    # switches are 320 um wide. Eight plates formerly in the output reservoir
+    # are shared equally between the two flying banks in each of stages 1 and 2.
     "hv_switch_w": "40u",
     "hv_fingers": 8,
-    "hv_flying_units": 8,
+    "hv_flying_units": 10,
     "stage2_reservoir_units": 4,
     "stage3_flying_units": 8,
     # Units per half of the series output bank. The reservoir supplies the
     # load between pump phases and through the initial 0.25 mA load step.
-    "output_reservoir_units": 22,
+    "output_reservoir_units": 18,
     # Two MIM in series where the plate differential exceeds the 6 V class
     # (the v2 reservoir, the stage-3 flying banks and the output reservoir); a
     # matched pair of high-voltage poly resistors fixes the midpoint at half
@@ -328,7 +322,7 @@ HV = {
     # to the nearest whole high-side square for the requested target.
     "nominal_ref_v": 1.20812,
     # The clamp is two nfet_10v0_asym in cascode: the amplifier drives the
-    # low device, the high device's gate is the v1 tap (5.1 V) and a 1 MOhm
+    # low device, the high device's gate is the v1 tap and a 1 MOhm
     # bleed holds the cascode node, so neither gate ever sees more than the
     # 6 V oxide class against its own drain (a single device would hold
     # VOUT - gate on its gate-drain pair).
@@ -340,7 +334,7 @@ HV = {
     "pgood_hi_squares": 520,
     "pgood_lo_squares": 100,
     # Oscillator and clock drivers: the same ring as the 5 V design, with the
-    # driver taper ending at 12 copies: each clock drives about 57 pF of
+    # driver taper ending at 12 copies: each clock drives about 71 pF of
     # plates (stage 1 + stage 2 + half the stage-3 stack) against the 5 V
     # design's 180 pF on 30 copies. At 8 copies the 344 MHz high_cold clock
     # did not swing the plates fully and the 0.25 mA output sat at 7.92 V.
@@ -348,8 +342,8 @@ HV = {
     "wire_c": "5f",
     "driver_taper": 5,
     "driver_copies": 12,
-    # Stage-1 plate parasitic, 1 % of a 6-unit bank (0.1929 pF per unit).
-    "plate_parasitic": "0.1932p",
+    # Stage-1 plate parasitic, 1% of eight nominal 3.22 pF units.
+    "plate_parasitic": "0.2576p",
 }
 
 HV_MIM_STACK_NOTE = (
@@ -408,7 +402,7 @@ def _hv_regulators(d: dict) -> list[str]:
     return [
         "* ---- HV shunts and PGOOD --------------------------------------------",
         "* Intermediate-node shunt: low-side 6 V NMOS, divider",
-        f"* {d['shunt1_hi_squares']}:{d['shunt_lo_squares']} squares (4.3 x ref) regulates v1, the 5 V tap.",
+        f"* {d['shunt1_hi_squares']}:{d['shunt_lo_squares']} squares regulate v1, the intermediate tap.",
         ".subckt regshunt1 ref vr vout vss",
         f"xhi vout fb vss hpoly units={d['shunt1_hi_squares']}",
         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
