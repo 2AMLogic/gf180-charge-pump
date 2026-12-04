@@ -8,11 +8,7 @@ changes none of the 5 V rows of
 (PR #6 head `97586f4`) or of `run3-demo-variant.md`; both the EE review and
 the market review apply (CLAUDE.md, Ratification). Design evidence:
 [`design/topology-selection-hv.md`](../design/topology-selection-hv.md).
-The 60:10 output divider has a nominal forced-output probe. Verification of
-HV2–HV8 at the specified loads and corners awaits its fleet matrix. The
-previous 70:10 matrix at `dfb683c` remains available with its raw logs and
-is identified below. Both use ngspice 47 and open_pdks
-`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The area estimate uses the
+All 33 decks for the 60:10 divider have completed on ngspice 47. HV2 fails at one of five sentinels and the forward-junction screen remains open. The 70:10 measurements are explicitly historical. Both runs use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The area estimate uses the
 first-order model in `run3-demo-variant.md`.
 
 ## 1. What this record proposes
@@ -34,6 +30,8 @@ not a redesign, inside 8.0–9.0 V. The 10 V figure at line needs a fourth stage
 (design record, "What must be redone if the target moves"). The antifuse access
 device's rating is an input this record does not guess: the clamp ceiling is
 proposed at 9.5 V and must be re-read against #637.
+
+The antifuse C1 working contract now asks for 9.50–9.70 V at ≤10 µA and a maximum transient of 10.0 V. It allocates 0.030 mm² to the pump when the VPP pad is removed. These are separate integration requirements and require a new design decision. [Antifuse working contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
 
 The load is 0.25 mA, a quarter of the demo's estimated 1 mA ballast current
 ("well under 1 mA", issue #147); the whole 0.1–1.0 mA load line is recorded.
@@ -68,14 +66,30 @@ calculated for the 60:10 design.
 | # | Parameter | Proposed target | Load / corner | Basis |
 |---|---|---|---|---|
 | HV1 | Input range | 2.97–3.63 V (the 5 V S1 range) | — | shared input, shared periphery with the 5 V design |
-| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 60:10 whole-hold measurements pending |
-| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | forced-output nominal probe draws 0.5 mA at 8.350 V; release peak and corner margin pending. The access-device rating comes from #637 |
-| HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; measured 0.147–0.338 µs |
-| HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.58–1.86 kΩ | five sentinels | §5 |
+| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 7.965–8.648 V over five sentinels, 4/5 in band |
+| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | Closed-loop release peak across all loads 8.854 V, maximum anywhere 8.874 V. The access-device rating comes from #637 |
+| HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; worst measured 0.345 µs |
+| HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.438–1.853 kΩ | five sentinels | §5 |
 | HV6 | Device stress | Zero exceedances of the reverse terminal, MIM-plate, well and PNP bounds on **every** instance, transients included; forward body junction **reported** (fails the 5 V 0.30 V bound, as the 5 V design does) | four loads × five sentinels | §6; the bounds and their sources in the design record |
 | HV7 | Ripple | **reported**, not gated | 0.25 mA, five sentinels | the program path has no ripple requirement until #637 |
-| HV8 | Off state | EN low: **VOUT discharged** (≤ 0.1 V over the hold) and standby current **reported** per corner; a gated bound is deferred to #144's cut | zero load, `nominal` | §5; measured ≤ 0.037 V and 0.609 mA (ungated bias) |
+| HV8 | Off state | EN low: **VOUT discharged** (≤ 0.1 V over the hold) and standby current **reported** per corner; a gated bound is deferred to #144's cut | zero load, `nominal` | §5; measured ≤ 0.033 V and 0.609 mA (ungated bias) |
 | HV9 | Area | **reported**: the variant does not fit the antifuse demo core | first-order model of `run3-demo-variant.md` | §7: 0.419122 mm² against 0.093632 mm² |
+
+## Measured 60:10 divider
+
+The 33 ngspice 47 fleet decks cover five process, supply and temperature combinations, four load steps per corner, two open-clamp controls, five forced-output shunt ramps, five PGOOD ramps and one enable-low transient. The source netlist SHA-256 is `ab00cff52c1f795818fa07dee7d26d26c65ccd3beba30e685e4c488014598160`. The loaded hold runs from 10 to 20 µs and the settled interval from 18 to 20 µs. The release peak below covers the first microsecond after the load drops to zero.
+
+| Sentinel | Whole hold at 0.25 mA (V) | Settled at 0.25 mA (V) | Release peak from 0.25 mA (V) | Clamp balance (V) | 0.5 mA shunt crossing (V) |
+| --- | --- | --- | ---: | ---: | ---: |
+| nominal | 8.18207–8.45838 | 8.23705–8.44746 | 8.51476 | 8.37573 | 8.35022 |
+| low_line | 8.23070–8.64780 | 8.24476–8.49009 | 8.77394 | 8.58987 | 8.56356 |
+| release | 8.28130–8.57711 | 8.34595–8.55763 | 8.62753 | 8.48156 | 8.46385 |
+| high_cold | 7.96521–8.22220 | 8.00629–8.21489 | 8.26730 | 8.14368 | 8.11693 |
+| high_hot | 8.18660–8.41961 | 8.19585–8.38253 | 8.55546 | 8.41007 | 8.37466 |
+
+Four of five corners meet the 8.0–9.0 V whole-hold requirement. At high supply, fast process and −40 °C, VOUT dips **34.79 mV below 8.0 V** during the step. Across the four loads and five corners, the largest closed-loop release peak is 8.85429 V and the largest output anywhere is **8.874 V**. The two open-clamp controls peak at 9.17087 V at `release` and 8.50463 V at `high_cold`.
+
+All reverse terminal, well and MIM checks pass against their stated screening limits. Forward junction stress peaks at **1.22653 V** against the 0.30 V screening limit. The isolated PGOOD comparator rises at 7.356–7.665 V, below the 8.0 V program floor. The 10 V drain and 6 V gate and MIM ratings remain unconfirmed. [Fleet record and model hashes](../sim/hv-variant/records/hv-variant.json) · [Raw simulator logs](../sim/hv-variant/records/logs)
 
 ## 5. Historical measurements with the 70:10 divider
 
@@ -105,7 +119,7 @@ clamp negative controls, one EN-low control, five PGOOD ramps.
   output rises by 70–80 mV at `release` and `high_cold` (8.834–9.043 V and
   8.271–8.478 V) and the peak reaches 9.171 V at `release`, still inside the
   10 V name-plate and with zero reverse exceedances: the chain's own impedance bounded the no-load output in the 70:10 run. The
-  60:10 design requires its own closed-loop and open-clamp comparison.
+  current 60:10 comparison appears above.
 - **Load line.** The 8.0 V floor holds over the whole hold to 0.25 mA at every
   sentinel, to 0.5 mA at `nominal` and `release`, and to about 0.4 mA at the
   other three; at 1.0 mA the output is 6.90–7.80 V. A 1 mA program current
