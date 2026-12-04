@@ -6,9 +6,13 @@ designed by AI agents driving
 flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
-The proposed high-voltage pump uses **10 V drain-extended transistors** and targets **8.0–9.0 V at 0.25 mA**. The previous schematic dipped to 7.965 V at 3.63 V and −40 °C during the load step. The larger reservoir held 8.028–8.171 V under the same 0.25 mA step in a local simulation. Five-corner verification is pending. The antifuse C1 working requirement is 9.50–9.70 V at ≤10 µA. [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
+The **5 V pump** settles at **4.934–4.963 V at 10 mA** in nominal schematic simulation. Its compact routed layout has **7.35% open area** inside the device bounds and is included on `main`.
 
-[High-voltage design and simulation](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Run 3 layout decision](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
+The **10 V-device pump** settles at **8.247–8.432 V at 250 µA** and **8.249–8.434 V at 10 µA** with foundry-extracted devices at 3.30 V and 25 °C. Interconnect RC is still estimated. The baseline schematic dipped to 7.965 V at 250 µA, 3.63 V and −40 °C. With a larger output reservoir, the schematic held 8.028–8.171 V throughout the same load step in a local simulation. The revised five-corner sweep is pending. The proposed pump band is 8.0–9.0 V at 250 µA. The antifuse C1 working target is **9.50–9.70 V at ≤10 µA**. [Schematic sweep](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse requirement](https://github.com/2AMLogic/gf180-antifuse/issues/639)
+
+![Routed high-voltage charge pump from the GDS in PR 221](https://raw.githubusercontent.com/2AMLogic/gf180-charge-pump/44eb88e1c7e3feda45ff64843e881f1ae30586ea/layout/hv/charge_pump_hv.png)
+
+The **high-voltage layout is in draft PR #221**. It measures 934.43 × 853.62 µm including pads, with 57.96% functional open area inside the device bounds. Foundry LVS matches all 424 devices, 56 nets and five pins. The published shuttle deck reports six PFET markers. A paired run with the proposed foundry correction clears all six. Forward junction stress reaches 1.193 V in nominal extraction against the 0.30 V screening limit. [Routed layout and verification](https://github.com/2AMLogic/gf180-charge-pump/pull/221) · [GDS and electrical records](https://github.com/2AMLogic/gf180-charge-pump/tree/44eb88e1c7e3feda45ff64843e881f1ae30586ea/layout/hv)
 
 ## Status
 
