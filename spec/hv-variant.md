@@ -63,30 +63,30 @@ HV2–HV8 below use the explicit-finger five-corner sweep. The separate historic
 | # | Parameter | Proposed target | Load / corner | Basis |
 |---|---|---|---|---|
 | HV1 | Input range | 2.97–3.63 V (the 5 V S1 range) | — | shared input, shared periphery with the 5 V design |
-| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 18-unit reservoir. High-cold measures 8.01166–8.20801 V over 10.001–20 µs. Crossings and full-transient peaks bound the preceding ramp at all five corners |
-| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | Maximum over 20.001–21 µs across all loads 8.709 V, maximum anywhere 8.715 V. The access-device rating comes from #637 |
+| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 18-unit reservoir. High-cold measures 8.01166–8.20801 V over 10–20 µs. All five corners meet HV2 |
+| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | Maximum over 20–21 µs across all loads 8.70916 V, maximum anywhere 8.715 V. The access-device rating comes from #637 |
 | HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; worst measured 0.487 µs |
-| HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.141–1.416 kΩ | five sentinels | current 37-deck sweep and load-line table in the design record |
+| HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.141–1.416 kΩ | five sentinels | current 42-case sweep and load-line table in the design record |
 | HV6 | Device stress | Zero exceedances of the reverse terminal, MIM-plate, well and PNP bounds on **every** instance, transients included; forward body junction **reported** (fails the 5 V 0.30 V bound, as the 5 V design does) | four loads × five sentinels | current five-corner screen below and device bounds in the design record. The forward limit remains open under #147 |
 | HV7 | Ripple | **reported**, not gated | 0.25 mA, five sentinels | the program path has no ripple requirement until #637 |
-| HV8 | Off state | **VOUT ≤ 0.1 V** over 0.5–10 µs from cold start with EN low, and over 100–150 µs after EN reaches zero with VOUT initially charged to ≥8 V. Report the last falling 0.1 V crossing and standby current | zero load, all five sentinels | cold-start maximum 0.03654 V, standby 0.3955–0.8600 mA across corners. Nominal charged output discharges in 21.674 µs. Gated current remains under #144 |
+| HV8 | Off state | **VOUT ≤ 0.1 V** over 0.5–10 µs from cold start with EN low, and over 100–150 µs after EN reaches zero with VOUT initially charged to ≥8 V. Report the last falling 0.1 V crossing and standby current | zero load, all five sentinels | cold-start maximum 0.03654 V, standby 0.3955–0.8600 mA across corners. All five charged-output cases pass the discharge and hold limits below. Gated current remains under #144 |
 | HV9 | Area | **reported**: the variant does not fit the antifuse demo core | first-order model of `run3-demo-variant.md` | first-order estimate of 0.460377 mm² against the earlier demo allocation of 0.093632 mm² |
 
 ## Five-corner schematic results with redistributed flying capacitors
 
-The 37 ngspice 47 decks use netlist SHA-256 `61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca` and the pinned GF180D models. The recorded hold spans 10.001–20 µs, the settled interval spans 18–20 µs and the release peak spans 20.001–21 µs.
+The 42 ngspice 47 cases use the pinned GF180D models and netlist SHA-256 `61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca`. The load steps from zero to 250 µA over 10.000–10.001 µs and releases over 20.000–20.001 µs. Both measurement windows start at the beginning of their respective ramps. The settled interval is 18–20 µs.
 
-| Corner | 10.001–20 µs at 250 µA (V) | Settled (V) | Release peak (V) | Clamp balance (V) | 0.5 mA shunt crossing (V) |
+| Corner | 10–20 µs at 250 µA (V) | Settled (V) | 20–21 µs peak (V) | Clamp balance (V) | 0.5 mA shunt crossing (V) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | nominal | 8.23437–8.43954 | 8.27449–8.42917 | 8.47407 | 8.37573 | 8.35030 |
 | low_line | 8.01637–8.46799 | 8.01648–8.19872 | 8.48899 | 8.58987 | 8.56367 |
 | release | 8.32854–8.54059 | 8.38325–8.53126 | 8.60329 | 8.48156 | 8.46399 |
 | high_cold | 8.01166–8.20801 | 8.03986–8.20019 | 8.23026 | 8.14369 | 8.11699 |
-| high_hot | 8.21109–8.41226 | 8.22346–8.36686 | 8.47885 | 8.41007 | 8.37475 |
+| high_hot | 8.21109–8.44052 | 8.22346–8.36686 | 8.47885 | 8.41007 | 8.37475 |
 
-The five 250 µA logs also bound the 1 ns load ramp. Each last falling 8 V crossing precedes 0.59 µs, each settled minimum exceeds 8 V and the largest full-transient maximum is 8.715 V. Exact 10–20 µs hold and 20–21 µs release extrema await the edge-inclusive fleet run. Across four loads and all five corners, the maximum over 20.001–21 µs is 8.709 V and the maximum including startup is **8.715 V**. With the output clamp removed, the release and high-cold controls peak at 8.888 V and 8.496 V respectively.
+At 250 µA, all five schematic corners hold 8.0–9.0 V throughout 10–20 µs. Across all four loads and five corners, the maximum over the release window is 8.70916 V and the maximum including startup is **8.71500 V**. Removing the output shunt gives 8.88824 V at release and 8.49607 V at high cold.
 
-The 20 load transients record 0 reverse-stress exceedances and 1808 forward-junction exceedances. The worst forward excursion is **0.995 V**, at `xdut.xn2.xm` (db_forward) in `hv-high_cold-i1`, against the 0.30 V limit. The maximum 10 V-device drain stress is 8.715 V and the maximum gate stress is 5.559 V. The 10 V device ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [37 original ngspice logs](../sim/hv-variant/records/logs)
+The 20 load transients record 0 reverse-stress exceedances and 1,808 forward-junction exceedances. The worst forward excursion is **0.99521 V** at `xdut.xn2.xm` (`db_forward` in `hv-high_cold-i0p1`), against the 0.30 V limit. The largest 10 V-device drain and gate stresses are 8.71500 V and 5.55944 V respectively. Their ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [Simulator logs](../sim/hv-variant/records/logs) · [Earlier 37-case sweep](https://github.com/2AMLogic/gf180-charge-pump/tree/bd9849b7fe089ffc03b1f96566cd8f3b91b09015/sim/hv-variant/records)
 
 The five cold-start EN-low controls hold the discharged pump disabled for 10 µs, then re-enable it for another 10 µs. The standby current is averaged over 1–10 µs, and peak VOUT is measured over 0.5–10 µs.
 
@@ -98,7 +98,15 @@ The five cold-start EN-low controls hold the discharged pump disabled for 10 µs
 | high_cold | 0.03203 | 0.8600 | 3.1219 | 8.0412–8.2015 |
 | high_hot | 0.03379 | 0.7170 | 2.6027 | 8.2994–8.4418 |
 
-The charged-output test enables the unloaded pump at 0.100–0.102 µs and lowers EN at 1.000–1.002 µs. At the nominal corner (3.30 V, 25 °C), VOUT measured 8.35590 V just before disable. Its last downward crossing of 0.1 V came 21.674 µs after EN reached zero. The maximum over 100–150 µs after disable was 0.03411 V. The proposed HV8 deadline is 100 µs with a further 50 µs of observation. Five-corner confirmation is pending. [Nominal deck](../sim/hv-variant/records/probes/61f5300-hv-nominal-disable.cir.gz) · [ngspice 47 log](../sim/hv-variant/records/probes/61f5300-hv-nominal-disable.log.gz)
+The unloaded pump enables at 0.100–0.102 µs and EN falls at 1.000–1.002 µs. The discharge interval starts when EN reaches zero. All five cases reach 0.1 V within the proposed 100 µs deadline and stay below it over the next 50 µs.
+
+| Corner | VOUT before disable (V) | Last falling 0.1 V crossing after EN reaches zero (µs) | Maximum 100–150 µs after disable (V) | HV8 |
+| --- | ---: | ---: | ---: | --- |
+| nominal | 8.35590 | 21.674 | 0.03411 | pass |
+| low_line | 8.41968 | 31.158 | 0.03944 | pass |
+| release | 8.46700 | 31.163 | 0.03325 | pass |
+| high_cold | 8.13059 | 13.779 | 0.03336 | pass |
+| high_hot | 8.35806 | 26.407 | 0.03740 | pass |
 
 ## Earlier explicit-finger circuit with 22-unit reservoir halves
 
