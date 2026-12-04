@@ -23,6 +23,7 @@ polarities against the S6 reverse bound.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 TERMINALS = (
     ("gs", 1, 2),
@@ -211,23 +212,18 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_ra
 
     groups, exceedances = {family: {} for family in families}, []
     pending = []
+    margin = Decimal(str(refinement_margin_v)) if refinement_margin_v is not None else None
 
     def check(instance, model, metric, value, bound, node_a, node_b):
         if bound is None:
             return
         fixed = node_a == node_b or (dc_rails and node_a in dc_rails and node_b in dc_rails)
-        near = refinement_margin_v is not None and abs(value - bound) <= refinement_margin_v
-        if metric == "eb_reverse" and near and not fixed:
-            # Either sign near zero needs a resolved waveform before S6 can pass or fail.
-            findings = pending
-        elif value > bound:
-            findings = exceedances
-        elif near and not fixed:
-            findings = pending
-        else:
-            return
-        findings.append({"instance": instance, "model": model, "metric": metric,
-                         "value_v": value, "bound_v": bound})
+        finding = {"instance": instance, "model": model, "metric": metric,
+                   "value_v": value, "bound_v": bound}
+        if value > bound:
+            exceedances.append(finding)
+        if not fixed and margin is not None and abs(Decimal(str(value)) - Decimal(str(bound))) <= margin:
+            pending.append(finding)
 
     devices = sorted(pairs.devices.items()) if sort_devices else pairs.devices.items()
     for instance, (model, nets) in devices:

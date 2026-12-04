@@ -5,9 +5,10 @@ import hashlib
 import json
 from pathlib import Path
 import unittest
+import zipfile
 
 from sim.tests.test_ngspice_screen import load_script
-from sim.harness.ngspice_screen import read_measurements
+from sim.harness.ngspice_screen import FLEET_MODELS, MODEL_SHA, pdk_pin, read_measurements
 from sim.harness.terminal_stress import TerminalPairs
 
 
@@ -20,6 +21,29 @@ def rows(name):
 
 
 class CandidateSpecTest(unittest.TestCase):
+    def test_flying_capacitor_sizing_uses_the_loaded_phase_swings(self):
+        screen = load_script(ART.parent / "screen.py")
+        point = screen["Point"]("ss", "ff", "ff", "ff", 125, 2.97)
+        deck, *_ = screen["deck"](point, FLEET_MODELS)
+        probes = [f"meas tran load_{net}_pp PP v({net}) from=12u to=22u" for net in ("clk", "clkb")]
+        with zipfile.ZipFile(ART / "loaded-clock-swing.zip") as archive:
+            saved_deck, log = archive.read("bench.cir"), archive.read("ngspice.log")
+            provenance = json.loads(archive.read("provenance.json"))
+        self.assertEqual(provenance["deck_sha256"], hashlib.sha256(saved_deck).hexdigest())
+        self.assertEqual(provenance["log_sha256"], hashlib.sha256(log).hexdigest())
+        self.assertEqual((provenance["pdk_revision"], provenance["model_sha256"]), (pdk_pin(), MODEL_SHA))
+        self.assertEqual(saved_deck.decode(), deck.replace("\nquit\n", "\n" + "\n".join(probes) + "\nquit\n"))
+        m = read_measurements(log.decode(), {"end_time", "load_clk_pp", "load_clkb_pp"})
+        self.assertEqual(m["end_time"], 24e-6)
+        spec = (ROOT / "spec/0001-target-spec.md").read_text()
+        swings = [m["load_clk_pp"], m["load_clkb_pp"]]
+        for swing in swings:
+            self.assertIn(f"{swing:.5f} V p-p", spec)
+        resistance = (point.vin + min(swings) - 4.5) / 0.010
+        self.assertIn(f"{resistance:.2f} Ω", spec)
+        flying_pf = 1e12 / (100e6 * resistance / 2)
+        self.assertIn(f"{flying_pf:.1f} pF flying and 500 pF output", spec)
+
     def test_stress_table_and_outlying_controls(self):
         spec = (ROOT / "spec/0001-target-spec.md").read_text()
         pvt = rows("pvt")

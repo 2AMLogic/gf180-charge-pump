@@ -165,7 +165,8 @@ class ComparisonRecord(unittest.TestCase):
         source, *_ = compare.build_deck("cross_coupled", compare.Point(*compare.SENTINELS["nominal"]),
                                         timeline=timeline)
         measures = [line for line in source.splitlines()
-                    if line.startswith("set measureprec=") or
+                    if line.startswith("set numdgt=") or
+                    ("s5_wave_pp" in keys and line.startswith(("let s5_", "print s5_wave_pp"))) or
                     (line.startswith("meas tran ") and line.split()[2] in keys | crossings)]
         on, off = timeline["en_edge_s"]
         deck = "\n".join(["* inclusive band control", f"vout out 0 pwl({pwl})",
@@ -197,7 +198,7 @@ class ComparisonRecord(unittest.TestCase):
     @requires_sim()
     def test_s5_includes_an_early_dip_only_when_it_is_in_the_grading_window(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
-        keys = {"hold_min", "hold_max", "s5_pp", "ripple_pp", "settled_min", "settled_max"}
+        keys = {"hold_min", "hold_max", "s5_wave_pp", "ripple_pp", "settled_min", "settled_max"}
         for timeline, dip, expected in ((compare.SHORT_TIMELINE, "2.4u 5 2.5u 4.8 2.6u 5", False),
                                         (compare.FULL_TIMELINE, "10.4u 5 10.5u 4.8 10.6u 5", True)):
             with self.subTest(dip=dip):
@@ -211,26 +212,33 @@ class ComparisonRecord(unittest.TestCase):
     @requires_sim()
     def test_short_s5_resolves_either_side_of_the_inclusive_limit(self):
         timeline = compare.SHORT_TIMELINE
-        keys = {"hold_min", "hold_max", "s5_pp", "ripple_pp"}
+        keys = {"hold_min", "hold_max", "s5_wave_pp", "ripple_pp"}
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
         for dip, ripple, grade in (("4.899996", 0.100004, False), ("4.900000", 0.100000, True),
-                                   ("4.900004", 0.099996, True), ("4.89999996", 0.10000004, False)):
+                                   ("4.900004", 0.099996, True), ("4.89999996", 0.10000004, False),
+                                   ("4.90000004", 0.09999996, True)):
             with self.subTest(dip=dip):
                 m = self.voltage_control(timeline, f"0 5 2.4u 5 2.5u {dip} 2.6u 5 24u 5", keys, set())
-                self.assertEqual((m["hold_max"], m["hold_min"], m["ripple_pp"]), (5.0, 4.9, 0.0))
+                self.assertEqual((m["hold_max"], m["ripple_pp"]), (5.0, 0.0))
+                # The separate meas MIN prints six or seven significant digits, depending on ngspice.
+                self.assertIn(m["hold_min"], {float(format(float(dip), fmt)) for fmt in (".6g", ".7g")})
                 measurements = {**row["measurements"], **m}
                 result = compare.derive({**row, "measurements": measurements}, timeline)
                 self.assertEqual(result["s5_ripple_pp_v"], ripple)
                 self.assertIs(result["checks"]["s5_ripple"], grade)
-                del measurements["s5_pp"]
-                replay = compare.derive({**row, "measurements": measurements}, timeline)
-                self.assertIsNone(replay["checks"]["s5_ripple"])
 
     def test_archived_short_s5_uses_the_precision_of_both_extrema(self):
-        for hi, lo, expected in ((5, 4.89, 0.11), (5, 4.91, 0.09), (10.0, 9.89999, None)):
+        for hi, lo, expected in ((5, 4.89, 0.11), (5, 4.91, 0.09), (5.0, 4.9, None), (10.0, 9.89999, None)):
             with self.subTest(hi=hi, lo=lo):
                 m = {"end_time": 4e-6, "hold_max": hi, "hold_min": lo, "ripple_pp": 0.0}
                 self.assertEqual(compare.s5_ripple_pp(m, compare.SHORT_TIMELINE), expected)
+
+    def test_archived_pp_at_the_limit_is_inconclusive(self):
+        for timeline, key in ((compare.SHORT_TIMELINE, "s5_pp"), (compare.FULL_TIMELINE, "ripple_pp")):
+            for ripple, expected in ((0.0999999, 0.0999999), (0.1, None), (0.100001, 0.100001)):
+                with self.subTest(key=key, ripple=ripple):
+                    m = {"end_time": timeline["tstop_s"], key: ripple}
+                    self.assertEqual(compare.s5_ripple_pp(m, timeline), expected)
 
     def test_s5_withholds_grade_when_only_part_of_the_required_window_was_observed(self):
         row = next(r for r in record()["records"] if r["id"] == "cross_coupled-nominal")
@@ -423,6 +431,21 @@ class ComparisonRecord(unittest.TestCase):
         self.assertGreater(len(failed["exceedances"]), 0)
         self.assertIs(failed["derived"]["s6_pass"], False)
 
+    def test_s6_retains_an_unresolved_dynamic_drain_crossing(self):
+        pairs = compare.TerminalPairs.of("xm drain 0 0 0 nfet_03v3", reverse_pnp=True)
+        row = next(r for r in record()["records"] if r["id"] == "dickson1-nominal")
+        for peak, grade in ((3.6300001, None), (3.68, None), (3.69, False)):
+            with self.subTest(peak=peak):
+                voltages = {"0": 0, "drain": peak}
+                m = {f"pair{i}_{op}": voltages[a] - voltages[b]
+                     for i, (a, b) in enumerate(pairs.pairs) for op in ("min", "max")}
+                scored = compare.stress(pairs, m, 3.63)
+                crossing = {"instance": "xm", "model": "nfet_03v3", "metric": "ds",
+                            "value_v": peak, "bound_v": 3.63}
+                self.assertIn(crossing, scored["exceedances"])
+                self.assertEqual(crossing in scored["unrefined_peaks"], grade is None)
+                self.assertIs(compare.derive({**row, **scored}, compare.FULL_TIMELINE)["s6_pass"], grade)
+
     @requires_sim()
     def test_well_to_substrate_controls_grade_both_polarities(self):
         # All PMOS terminals and the PNP emitter/base follow the well. Only
@@ -436,8 +459,8 @@ class ComparisonRecord(unittest.TestCase):
         row = next(r for r in record()["records"] if r["id"] == "dickson1-high_cold")
         for bias, collector, expected in (
                 (4.0, 0.0, {("xm", "well_reverse"), ("xq", "well_reverse")}),
-                (-0.35, 0.0, {(n, "well_forward") for n in ("xm", "xhv", "xq")}),
-                (0.0, 0.35, {("xq", "well_forward")}),
+                (-0.36, 0.0, {(n, "well_forward") for n in ("xm", "xhv", "xq")}),
+                (0.0, 0.36, {("xq", "well_forward")}),
                 (3.63, 0.0, set()), (3.50, 0.0, set())):
             with self.subTest(bias=bias, collector=collector), tempfile.TemporaryDirectory() as tmp:
                 # The PNP substrate is its collector pin, which has its own source.

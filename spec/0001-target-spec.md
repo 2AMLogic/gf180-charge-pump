@@ -56,17 +56,18 @@ coexist with them. They stay in the README as named, unsized stretch items.
 **The load row (S3) and ripple row (S5) govern; the area row moves.** The
 sizing below shows 10 mA at ≤ 100 mV ripple cannot fit 0.25 mm² at any clock
 rate this record considers reachable. S7 is left open. The operator
-withdrew the 0.50 mm² acceptance (2026-11-29): the number comes from the minimum demo-size variant that #86 defines, and moving the pump or reservoir capacitance off-die is an allowed route to minimum area, evaluated in #86. In §3.1's first-order example at 100 MHz, bare pump-only dielectric (`C / c_cox` for `C_fly + C_out`) is 0.357 mm² before PCell enclosures, spacing or regulator capacitors, whereas in physical GF180D layout the 246-unit M4/M5 MIM PCell array for the 135-case regulated candidate (`0.386868 mm²` active plates, including `0.033076 mm²` of regulator bypass and compensation MIMs, pitched at `42.4 µm` on `40 µm` units) already measures **0.442420 mm²** unwired, which is a measurement against an open row, not margin inside a ratified bound. For reference only, against the withdrawn 0.50 mm² figure it would have left 0.057580 mm² (`11.5%`) for switches, regulators, wells, guard rings, trunks and fill. A full routed implementation must meet S3 and S5 together with whatever S7 number #86 sets. A shortfall returns to the operator for disposition. [Candidate evidence](#candidate-measurements-and-remaining-acceptance-tests)
+withdrew the 0.50 mm² acceptance (2026-11-29): the number comes from the minimum demo-size variant that #86 defines, and moving the pump or reservoir capacitance off-die is an allowed route to minimum area, evaluated in #86. In §3.1's first-order example at 100 MHz, bare pump-only dielectric (`C / c_cox` for `C_fly + C_out`) is 0.372 mm² before PCell enclosures, spacing or regulator capacitors, whereas in physical GF180D layout the 246-unit M4/M5 MIM PCell array for the 135-case regulated candidate (`0.386868 mm²` active plates, including `0.033076 mm²` of regulator bypass and compensation MIMs, pitched at `42.4 µm` on `40 µm` units) already measures **0.442420 mm²** unwired, which is a measurement against an open row, not margin inside a ratified bound. For reference only, against the withdrawn 0.50 mm² figure it would have left 0.057580 mm² (`11.5%`) for switches, regulators, wells, guard rings, trunks and fill. A full routed implementation must meet S3 and S5 together with whatever S7 number #86 sets. A shortfall returns to the operator for disposition. [Candidate evidence](#candidate-measurements-and-remaining-acceptance-tests)
 
 ### What the pump commits to if A1-A3 move
 
 - **A2 (current) rises:** 10 mA is the commitment under S2/S3/S5/S7.
-  At 15 mA and 2.97 V, the 1.44 V headroom gives 96 Ω total and 48 Ω
-  for the slow-switching limit under §3.1's equal split. At 100 MHz the
-  minimum-corner capacitances are 208.3 pF flying and 750 pF reservoir.
-  At 1.791 fF/µm² their plates alone occupy **0.5351 mm²**. Fitting those
+  If the 2.73830 V phase swing measured at 10 mA in §3.1 holds at 15 mA,
+  the low-line headroom is 1.20830 V. That gives 80.55 Ω total and 40.28 Ω
+  for the slow-switching limit under the equal split. At 100 MHz the
+  minimum-corner capacitances are 248.3 pF flying and 750 pF reservoir.
+  At 1.791 fF/µm² their plates alone occupy **0.5574 mm²**. Fitting those
   plates within the withdrawn 0.50 mm² figure would require a clock above
-  107 MHz, before allowing for switches and routing. S7 remains open. A higher current therefore requires a new decision checking
+  111.5 MHz, before allowing for switches and routing. S7 remains open. A higher current therefore requires a new decision checking
   achievable clock over PVT, full footprint, ripple and terminal stress.
 - **A3 (duration) shortens or lengthens:** the continuous pump is unchanged,
   but independence from duration must be measured with the host’s 1, 10 and 100 µs loads, including both edges and the subsequent open load. A duration short enough to make a
@@ -133,8 +134,8 @@ Source: the PDK ngspice models, `gf180mcuD/libs.tech/ngspice/sm141064.ngspice`
   device gives 0.0375 and 2.1770 fF/µm² at those same biases. These are
   typical 1 kHz small-signal results at 27 °C on 10 × 10 µm plates.
   Even granting the accumulation device its 2.156 fF/µm² high-bias plateau
-  throughout the swing, §3.1's 638.9 pF at 100 MHz requires 0.296 mm² of
-  active capacitor area (0.329 mm² with the 0.90 MOS-cap corner multiplier).
+  throughout the swing, §3.1's 665.5 pF at 100 MHz requires 0.309 mm² of
+  active capacitor area (0.343 mm² with the 0.90 MOS-cap corner multiplier).
   Both exceed the 0.25 mm² draft before well spacing and contacts. A physical
   comparison also needs charge integrated over the actual voltage swing and
   extracted N-well-to-substrate capacitance on the moving plate. The
@@ -147,16 +148,11 @@ over this block's own switches until the layout record shows it DRC/LVS-clean.
 
 ### 3.1 Continuous two-phase doubler (the baseline sizing)
 
-Worst-case input is VDD = 2.97 V. An ideal doubler gives 5.94 V. The row S2
-floor is 4.5 V at 10 mA, so the total allowed drop is
+At the low-line input of 2.97 V, the ideal boosted voltage of each flying plate is VIN plus its bottom-plate clock swing. The regulator supplies the clock drivers. In the baseline hot passive-cross control (SS MOS, fast MIM, resistors and BJTs, 125 °C, 10 mA), VR peaks at 2.91923 V under load. Even a lossless driver swinging from ground to that peak gives at most (2.97 + 2.91923 − 4.5) V / 10 mA = **138.92 Ω** of output-referred loss budget. [Baseline control measurements](../sim/active-regulation/records/controls.json)
 
-R_total = (2 × 2.97 − 4.5) V / 10 mA = **144 Ω** (estimate).
+An ngspice 47 repeat of that control on the pinned GF180D models measured the two bottom plates directly. Over the 12–22 µs flat top, `clk` swung 2.73830 V p-p and `clkb` swung 2.90498 V p-p. Using the smaller phase swing gives **120.83 Ω** for this sizing example, from (2.97 + 2.73830 − 4.5) V / 10 mA. Each swing spans the full measurement window. For signoff, measure the delivered swing on each individual transfer across the required corners with extracted loading. [Reproducible deck and ngspice output](../sim/active-regulation/records/loaded-clock-swing.zip)
 
-Allocate 72 Ω to the slow-switching limit (SSL) and 72 Ω to the effective fast-switching limit (FSL), including conducting switches, routing and vias. The FSL term combines the path resistances at the output, weighted by charge transfer and switching duty. Linear addition is a conservative sizing allocation. Check loaded output, current and ripple directly on the switched circuit and repeat with extracted paths. The ripple formula assumes two interleaved deliveries per period. One delivery per period doubles the reservoir requirement.
-
-SSL output resistance of a doubler with total flying capacitance C_fly at
-clock f_sw: R_SSL = 1 / (f_sw · C_fly). The minimum-corner flying
-capacitance required by the 72 Ω budget is 1 / (f_sw · 72 Ω).
+Allocate half of the 120.83 Ω to the slow-switching limit (SSL) and half to the fast-switching limit (FSL), including switches, routing and vias. The FSL term weights the conducting path resistances by charge transfer and duty. For this first-order linear allocation, total flying capacitance at minimum corner is C_fly = 1 / (f_sw × 60.415 Ω). Check the loaded output directly on the switched circuit. The ripple calculation assumes two interleaved deliveries per period. One delivery per period doubles the reservoir requirement.
 
 Each phase delivers charge to the output. Between deliveries, reservoir discharge gives the switching-ripple estimate
 ΔV ≈ I / (2 · f_sw · C_out) requires C_out = 0.05 / f_sw at the minimum
@@ -165,25 +161,25 @@ corner for 10 mA and 100 mV ripple. Divide each required capacitance by
 
 | f_sw | C_fly (nominal) | C_out (nominal) | Plate area at 1.99 fF/µm² typical |
 |---|---|---|---|
-| 25 MHz | 617 pF | 2.22 nF | 1.43 mm² |
-| 50 MHz | 309 pF | 1.11 nF | 0.71 mm² |
-| 100 MHz | 154 pF | 0.56 nF | 0.36 mm² |
+| 25 MHz | 736 pF | 2.22 nF | 1.49 mm² |
+| 50 MHz | 368 pF | 1.11 nF | 0.74 mm² |
+| 100 MHz | 184 pF | 0.56 nF | 0.37 mm² |
 
-At 100 MHz the minimum corner requires 138.9 pF flying and 500 pF output.
-Their sum divided by 1.791 fF/µm² gives 0.357 mm². The same plates provide
-154.3 pF and 555.6 pF nominal at 1.99 fF/µm².
+At 100 MHz the minimum corner requires 165.5 pF flying and 500 pF output.
+Their sum divided by 1.791 fF/µm² gives 0.372 mm². The same plates provide
+183.9 pF and 555.6 pF nominal at 1.99 fF/µm².
 
-The 144 Ω budget is for the DC drop from an ideal doubler at low line to the S2 floor. S5 also limits load regulation during the first microsecond. For a 10 mA step, 100 mV corresponds to a maximum within-window excursion of 10 Ω × 10 mA, including switching ripple. One illustrative sizing split reserves 50 mV for switching ripple and 50 mV for the change in regulated output after the rising edge. At 100 MHz and two deliveries per period this requires at least 1.0 nF of reservoir at minimum density and at most 5 Ω of effective transient output impedance for the remaining excursion. A 10 mA net deficit consumes that reservoir’s 50 mV allowance in 5 ns. Shunt-current reduction and pump delivery must cover the subsequent demand. The table uses the whole 100 mV for inter-delivery ripple and gives a lower bound on capacitance. Grade the combined excursion directly over every S5 window. The hot low-line 427.35 mV measurement in §5 exceeds the entire allocation.
+The 120.83 Ω allocation estimates the DC drop from the boosted plate to the S2 floor at this corner. S5 also limits load regulation during the first microsecond. For a 10 mA step, 100 mV corresponds to a maximum within-window excursion of 10 Ω × 10 mA, including switching ripple. One illustrative sizing split reserves 50 mV for switching ripple and 50 mV for the change in regulated output after the rising edge. At 100 MHz and two deliveries per period this requires at least 1.0 nF of reservoir at minimum density and at most 5 Ω of effective transient output impedance for the remaining excursion. A 10 mA net deficit consumes that reservoir’s 50 mV allowance in 5 ns. Shunt-current reduction and pump delivery must cover the subsequent demand. The table uses the whole 100 mV for inter-delivery ripple and gives a lower bound on capacitance. Grade the combined excursion directly over every S5 window. The hot low-line 427.35 mV measurement in §5 exceeds the entire allocation.
 
 Reading:
-- The original body's "hundreds of pF" holds for C_fly alone (154-617 pF), but
+- The original body's "hundreds of pF" holds for C_fly alone (184–736 pF), but
   the **output capacitance for 100 mV ripple is larger than the flying
   capacitance** and dominates the area.
 - Even at 100 MHz the bare pump-only dielectric (`C_fly + C_out` divided by
-  `c_cox`) is about 0.36 mm² (`0.357 mm²`), already above the 0.25 mm² draft row
+  `c_cox`) is about 0.37 mm² (`0.372 mm²`), already above the 0.25 mm² draft row
   **before** PCell enclosures, DRC spacing, regulator capacitors, switches,
-  oscillator, drivers, clamp and routing. The `0.143 mm²` difference between
-  withdrawn `0.50 mm²` figure and `0.357 mm²` would have been only
+  oscillator, drivers, clamp and routing. The `0.128 mm²` difference between
+  withdrawn `0.50 mm²` figure and `0.372 mm²` would have been only
   bare-dielectric margin, not layout headroom: `40 × 40 µm` `cap_mim_2f0` PCells require a `42.4 µm` DRC pitch
   (`1.124×` cell-area factor; `0.401500 mm²` bbox on the 224-unit pump-only
   coupon for `0.353792 mm²` active plates), and adding the regulated
@@ -212,11 +208,8 @@ Reading:
 - The ripple row is the second lever: 200 mV ripple would halve C_out (to
   250 pF required at the minimum corner, 278 pF nominal) and bring bare
   pump-only dielectric area at 100 MHz to
-  **0.217 mm²** (about **0.244 mm²** at the `42.4 µm` PCell pitch before
-  regulator MIMs). Against the 0.25 mm² draft row that leaves only **0.033 mm²**
-  above bare dielectric — and **< 0.006 mm²** after PCell pitch alone, before
-  regulator MIMs, switches, oscillator, drivers, clamp and routing — so relaxing
-  ripple to 200 mV still cannot fit 0.25 mm².
+  **0.232 mm²** (about **0.261 mm²** at the `42.4 µm` PCell pitch before
+  regulator MIMs). Against the 0.25 mm² draft row that leaves only **0.018 mm²** above bare dielectric. PCell pitch alone puts the array about **0.011 mm²** over the draft area before regulator MIMs, switches, oscillator, drivers, clamp and routing.
 
 ### 3.2 Pulsed bootstrap / charge-reservoir candidate
 
@@ -395,7 +388,7 @@ In the measurements below, “selected schematic” refers to the 5 V circuit fr
 
   All five archived pulses can be graded against S2 through both 1 ns edges. Each whole-run maximum is below 5.5 V. Each last rising crossing of 4.5 V precedes the load and the rail measures above 4.5 V again after release. A dip below the floor on either edge would require a later rising crossing. New decks also measure VOUT extrema over the complete pulse. The four GF180D model hashes identify the submitting host’s files. The fleet supplied no digests for the models loaded in these five pilots. Capture those digests on the executing runner when repeating the measurements.
 
-  The archived release probe began at 20.001 µs. For each selected pilot the whole-run maximum equals its post-edge peak at the reported precision, bounding the falling edge as well. New comparison decks measure from the start of the 1 ns release through the end of the run. The regrade also includes signed PMOS well/substrate and vertical-PNP base/collector extrema. An unresolved well prevents an S6 pass. The revised PNP screen withholds the grade for dynamic near-zero peaks pending refinement (§4). A resolved exceedance fails S6.
+  The archived release probe began at 20.001 µs. For each selected pilot the whole-run maximum equals its post-edge peak at the reported precision, bounding the falling edge as well. New comparison decks measure from the start of the 1 ns release through the end of the run. The regrade also includes signed PMOS well/substrate and vertical-PNP base/collector extrema. An unresolved well prevents an S6 pass. The screen retains each measured exceedance and marks dynamic peaks within 50 mV on either side of their limits for refinement (§4). An independent, decisive exceedance fails S6 even when another peak is unresolved.
 
   Replaying the five selected full-pump logs covers both ends of all 13 poly resistors. The largest 3.3 V-class magnitude is 3.63000 V at the bandgap OTA tail on VDD. The 6 V-class peak is 5.36289 V at the VOUT ends of the shunt and PGOOD dividers. The replay uses the measured end-to-VDD difference plus the constant bench VDD for two internal bias nodes. New decks measure each end against its local substrate directly. The archived standalone PGOOD ramp lacks that measurement for the VOUT end of its upper resistor. [Per-class extrema and missing terminals](../sim/topology-compare/records/comparison-regraded.json)
 

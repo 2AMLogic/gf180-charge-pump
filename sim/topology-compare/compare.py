@@ -261,7 +261,7 @@ def s5_window(timeline):
 
 def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=True, measure_wells=True,
                measure_load_edges=True, measure_wake_hold=True, measure_discharge=True, measure_pgood_edges=True,
-               measure_s5=True):
+               measure_s5=True, waveform_s5=True):
     """One self-contained deck: (deck text, terminal-pair screen, required, optional)."""
     if variant is None:
         variant = "dc" if candidate == "pgood_dc" else "shunt"
@@ -378,9 +378,16 @@ def build_deck(candidate, point, variant=None, timeline=None, *, measure_poly=Tr
             meas("post_input_a", f"AVG i(vinput) from={(lo + hi) / 2:g} to={hi:g}")
         s5_start, s5_end = s5_window(timeline)
         if measure_s5 and s5_start < s5_end:
-            # Keep sub-microvolt excursions visible at the inclusive 100 mV limit.
-            commands.append("set measureprec=12")
-            meas("s5_pp", f"PP v(out) from={s5_start:.15g} to={s5_end:.15g}")
+            if waveform_s5:
+                # meas PP rounds its result on ngspice 45.2. Use the transient samples
+                # and print the difference at the deck's numdgt precision.
+                commands += [f"let s5_window_v = v(out)[[{s5_start:.15g},{s5_end:.15g}]]",
+                             "let s5_wave_pp = vecmax(s5_window_v) - vecmin(s5_window_v)",
+                             "print s5_wave_pp"]
+                required.append("s5_wave_pp")
+            else:  # Reconstruct the earlier direct probe for hash-checked log replay.
+                commands.append("set measureprec=12")
+                meas("s5_pp", f"PP v(out) from={s5_start:.15g} to={s5_end:.15g}")
     commands += pairs.lines + ["quit", ".endc", ".end", ""]
     required += sorted(pairs.keys)
     deck = "\n".join([*header(candidate, point, variant), *extra, *dut, *stimulus, *commands])
@@ -447,11 +454,13 @@ def s5_ripple_pp(m, timeline):
     start, end = s5_window(timeline)
     if m["end_time"] < end or start >= end:
         return None
+    if "s5_wave_pp" in m:
+        return m["s5_wave_pp"]
     if "s5_pp" in m:
-        return m["s5_pp"]
+        return m["s5_pp"] if m["s5_pp"] != RIPPLE_MAX_V else None
     settle_lo, settle_hi = timeline["settle_window_s"]
     if math.isclose(settle_lo, start, rel_tol=0, abs_tol=1e-15) and settle_hi == end:
-        return m["ripple_pp"]
+        return m["ripple_pp"] if m["ripple_pp"] != RIPPLE_MAX_V else None
     if start != timeline["load_on_s"] + LOAD_EDGE_S:
         return None
 
@@ -579,12 +588,13 @@ def derive(record, timeline):
         else:
             checks["s8_release"] = None
     out["checks"] = checks
-    if record["exceedances"]:
+    pending = record.get("unrefined_peaks")
+    if any(peak not in (pending or ()) for peak in record["exceedances"]):
         out["s6_pass"] = False
     else:
         groups = [record.get("poly_substrate"), record.get("well_substrate")]
         complete = all(group is not None and all(not g["missing"] for g in group.values()) for group in groups)
-        out["s6_pass"] = True if complete and record.get("unrefined_peaks") == [] else None
+        out["s6_pass"] = True if complete and pending == [] else None
     return out
 
 
@@ -725,7 +735,7 @@ def record_from_log(unit_id, log, timeline=None, *, deck_sha256):
         # Replay the original measurement layout only when the submitted hash proves it.
         # Walk back through the probes in reverse order of introduction.
         disabled = {}
-        for probe in ("measure_s5", "measure_pgood_edges", "measure_discharge", "measure_wake_hold",
+        for probe in ("waveform_s5", "measure_s5", "measure_pgood_edges", "measure_discharge", "measure_wake_hold",
                       "measure_load_edges", "measure_wells", "measure_poly"):
             disabled[probe] = False
             if probe == "measure_wells" and timeline == FULL_TIMELINE:
@@ -817,10 +827,12 @@ def collect(run_dir=None):
                    "Transition counts and convergence at halved ramp rates are unmeasured. "
                    "A null flat-top indication means VOUT was outside the band during that window. "
                    "S5 uses the last 2 us of the flat top or the entire flat top if shorter. "
-                   "New decks measure s5_pp directly and retain ripple_pp for the settled window. On replay, "
-                   "s5_ripple_pp_v is null if coverage is missing or rounded hold extrema straddle the limit. "
+                   "New decks compute s5_wave_pp from the transient samples and retain ripple_pp for the settled window. "
+                   "On replay, s5_ripple_pp_v is null if coverage is missing, a rounded PP equals the limit, "
+                   "or rounded hold extrema straddle it. "
                    "S2 includes both load edges. Archived grades use the flat top, whole-run maximum and "
-                   "crossings. A null grade means the pulse cannot be bounded. S6 fails on any exceedance. A pass "
+                   "crossings. A null grade means the pulse cannot be bounded. S6 reports every measured exceedance. "
+                   "A dynamic peak within 50 mV on either side of its limit awaits refinement. A decisive exceedance fails S6. A pass "
                    "requires complete terminal coverage and no dynamic peak awaiting timestep refinement. "
                    "The provisional PNP screen flags positive Vbase - Vemitter against zero. "
                    "Per-row release_window_s records the "

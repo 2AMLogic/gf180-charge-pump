@@ -80,7 +80,7 @@
         "role": "hygiene",
         "path": "spec/0001-target-spec.md",
         "passed": true,
-        "content_hash": "sha256:bfa7969580adb4be8e19f4bc3c190ef1a36be0436b398c46edd5eabdd2a5cd7f"
+        "content_hash": "sha256:69cbce2837e55190f84d748ab06488d7e9dd417ad5712ec4bafafdcea713dd31"
       },
       {
         "check": "command",
