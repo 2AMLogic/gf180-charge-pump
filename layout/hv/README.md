@@ -41,6 +41,12 @@ gzip -dc "$probe/$model.spice.gz" > "$work/charge_pump_hv.spice"
 (cd "$work" && ngspice -b loaded.cir)
 ```
 
+### External programming supply with the pump disabled
+
+The antifuse integration bench drives VOUT from an external source with EN held low. At 3.30 V and 25 °C the extracted pump sinks **42.43 mA at 10 V** and **203 µA at 6 V**, sampled at 9.5 µs with the consumer’s transient initialization. The proposed shared-pad limit is **50 µA at 10 V**. Starting from a DC operating point gives 34.85 mA at 10 V. With the external pin open, VOUT measures 0.212 V under the consumer’s initialization and 0.0328 V with the operating-point start. Sharing the external VPP pin requires isolation. The consumer’s selected fallback omits the pump. [Consumer bench](https://github.com/2AMLogic/gf180-antifuse/blob/730cd6f8cce67a5f048eeb1dd5f665fc9d2cf27a/sim/demo-pump-integration/benches.py) · [Fallback wiring](https://github.com/2AMLogic/gf180-antifuse/blob/730cd6f8cce67a5f048eeb1dd5f665fc9d2cf27a/sim/demo-pump-integration/README.md) · [Four-run comparison](probes/external-vpp/results.json)
+
+Run `ngspice -b disabled.cir` from `layout/hv/probes/external-vpp` with `PDK_ROOT` set. Remove `uic` from the transient command to reproduce the operating-point control. [Replay deck](probes/external-vpp/disabled.cir)
+
 ## Physical verification
 
 | Check | Result |
