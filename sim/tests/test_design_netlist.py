@@ -205,7 +205,8 @@ class ComparisonRecord(unittest.TestCase):
             with self.subTest(tail=tail):
                 m = self.voltage_control(timeline, "0 5 24u 5", keys, set(),
                                          pgood="0 0 0.2u 0 0.3u 3.3 " + tail)
-                self.assertEqual((m["hold_pgood_min"], m["pulse_pgood_min"]), (3.3, pulse_min))
+                self.assertAlmostEqual(m["hold_pgood_min"], 3.3, delta=1e-9)
+                self.assertAlmostEqual(m["pulse_pgood_min"], pulse_min, delta=1e-9)
                 checks = compare.derive(dict(row, measurements={**row["measurements"], **m}), timeline)["checks"]
                 self.assertIs(checks["s2_loaded_band"], True)
                 self.assertIs(checks["pgood_high_during_in_band_flat_top"], True)
