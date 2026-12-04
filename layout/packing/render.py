@@ -69,7 +69,7 @@ if __name__ == "__main__":
         fig, axes = plt.subplots(1, 2, figsize=(12.8, 5.4))
         fig.subplots_adjust(left=0.03, right=0.984, top=0.77, bottom=0.12, wspace=0.05)
         fig.suptitle(
-            "GF180 charge pump  |  Routed layout", x=0.03, y=0.97, ha="left", fontweight="bold", fontsize=19
+            "GF180 5 V charge pump  |  Routed layout", x=0.03, y=0.97, ha="left", fontweight="bold", fontsize=19
         )
         fig.text(
             0.03,

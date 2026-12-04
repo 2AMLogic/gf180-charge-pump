@@ -5,10 +5,12 @@ designed by AI agents driving
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) and the open-source
 flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 
-It turns the chip's 3.3 V core supply into a higher on-die voltage (target 5 V
-at 10 mA) so one-time-programmable memories such as eFuses and gate-oxide
-antifuses can be programmed without an external high-voltage pin, which a
-3.3 V-only shuttle pad ring does not offer.
+The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
+**Run 3 targets 8.0–9.0 V at 0.25 mA** for antifuse programming, using 10 V
+drain-extended transistors. The revised high-voltage schematic simulated
+**8.237–8.447 V** from 3 to 4 µs at typical process, 25 °C and 3.30 V input.
+Five-corner verification and the high-voltage layout are pending.
+[High-voltage design and simulation](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Run 3 layout decision](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
 
 ## Status
 
@@ -31,8 +33,9 @@ Design stage: layout-DRC-LVS-clean
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-The area above is the full footprint of the signoff reference, including its five
-interface pads. [Reference GDS measurement](layout/record.json)
+The reported area and design stage apply to the **5 V reference pump** and include
+its five interface pads. Its schematic settled at **4.934–4.963 V at 10 mA** with
+a 3.30 V supply at typical process and 25 °C. [Reference GDS measurement](layout/record.json) · [Simulation results](design/topology-selection.md)
 
 **The routed layout matches the schematic.** Whole-block LVS pairs all 564
 devices, 39 nets and five interface pins. The curated gf180mcu DRC deck reports
@@ -46,23 +49,14 @@ evidence, and [the design netlist](design/charge_pump.spice) is generated
 from its Python generator. The decision record lists the remaining device-stress
 gaps. The chip has yet to be taped out or measured on silicon.
 
-Deliberately **not** being built yet:
-
-- **Outputs above ~6 V.** Every node must stay within its device rating, and
-  the 6.0 V `nfet_06v0`/`pfet_06v0` devices are the ceiling for now. Going
-  higher needs the 10 V drain-extended `nfet_10v0_asym`, and the PDK's own
-  KLayout PCell for that device currently fails the native DRC deck
-  (`CO.4`, `DF.6_MV`, `PL.4_MV`) at default settings. A high-voltage stretch
-  variant waits on a DRC-clean 10 V device.
-- **A full regulator.** The first deliverable is the pump with enable,
-  clocking and output-voltage limiting. Tight regulation and a programmable
-  output are stretch rows.
+The 5 V design provides enable, clocking and output-voltage limiting. Tight
+regulation and programmable output remain stretch goals.
 
 ## Layout
 
-![Signoff reference on the left and routed MaxRects variant on the right, at the same scale](layout/packing/routed/comparison.png)
+![5 V pump shown at the same scale, with the signoff reference on the left and the compact variant on the right](layout/packing/routed/comparison.png)
 
-The routed MaxRects variant reduces open area inside the device rectangle from
+For the 5 V pump, MaxRects reduces open area inside the device rectangle from
 **17.68% to 7.35%** with all 564 devices at their original sizes and orientations.
 The outlines in the image enclose the devices. Including the five pads, the compact
 variant occupies **0.546212 mm²** and is **11.00% open**. It passes the project DRC
@@ -98,6 +92,8 @@ filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
 ## Target specification (DRAFT — engineering to ratify, see issue #1)
+
+These targets apply to the 5 V reference pump. [Proposed Run 3 high-voltage requirements](https://github.com/2AMLogic/gf180-charge-pump/pull/173)
 
 | Parameter | Target | Stretch |
 |---|---|---|

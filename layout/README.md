@@ -1,9 +1,9 @@
 # layout
 
-The placed and routed layout of the selected charge pump (#54, #116, #117),
+The placed and routed layout of the 5 V reference charge pump (#54, #116, #117),
 generated from the #53 design and bound by hash in the T1 item 2 attestation.
 
-## Routed MaxRects variant
+## Routed MaxRects variant of the 5 V pump
 
 ![Signoff reference and routed MaxRects variant at the same scale](packing/routed/comparison.png)
 
