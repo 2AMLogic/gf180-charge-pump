@@ -974,6 +974,10 @@ class Builder:
         self.node_cell(root)
         self.pin_pads(self.cell(root.cell_name), pins)
 
+    def pack_children(self, children, gap, top):
+        """Place a hierarchy's direct children using their existing orientations."""
+        return pack(self.db, children, self.cell_pins, gap, self.rotated, top)
+
     def node_cell(self, node: Node) -> str:
         """A subcircuit instance: its child cells shelf-packed and its nets routed between their pins."""
         children = {d.cell_name: self.cell(self.device_cell(d)) for d in node.devices}
@@ -997,7 +1001,7 @@ class Builder:
             by_instance = {name if top else name.removeprefix(node.cell_name + "_"): cell for name, cell in children.items()}
             rows = floorplan_rows(self.db, self.floorplan[node.cell_name], by_instance, self.cell_pins, self.rotated, gap)
         else:
-            rows = pack(self.db, children, self.cell_pins, gap, self.rotated, top)
+            rows = self.pack_children(children, gap, top)
         ports = list(zip(self.ports[node.model], node.nets, node.nets, strict=True))
 
         def build(edge: str) -> str:

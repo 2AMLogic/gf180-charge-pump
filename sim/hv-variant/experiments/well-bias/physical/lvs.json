@@ -1,0 +1,49 @@
+{
+  "layout": {
+    "file": "charge_pump_hv.gds",
+    "deck": "gf180mcu",
+    "top": "CHARGE_PUMP_HV",
+    "top_cell_pins": true
+  },
+  "reference": {
+    "netlist": "reference.spice",
+    "top": "charge_pump_hv",
+    "form": "subckt-call",
+    "deck": "gf180mcu",
+    "device_map": {
+      "ppolyf_u_1k_6p0": {
+        "kind": "resistor",
+        "class": "ppolyf_u_1k_6p0",
+        "length_param": "r_length",
+        "width_param": "r_width"
+      },
+      "pnp_05p00x05p00": {
+        "kind": "bipolar",
+        "class": "bjt"
+      }
+    }
+  },
+  "options": {
+    "flatten_layout": true,
+    "anchor_top_level_pins": true,
+    "strict_top_level_pin_count": true,
+    "compare_parameters": {
+      "ppolyf_u_1k": [
+        "L",
+        "W"
+      ],
+      "ppolyf_u_1k_6p0": [
+        "L",
+        "W"
+      ],
+      "cap_mim_2f0_m4m5_noshield": [
+        "A",
+        "P"
+      ],
+      "sc_diode": [
+        "A",
+        "P"
+      ]
+    }
+  }
+}
