@@ -3,6 +3,14 @@
 The placed and routed layout of the selected charge pump (#54, #116, #117),
 generated from the #53 design and bound by hash in the T1 item 2 attestation.
 
+## Routed MaxRects variant
+
+![Signoff reference and routed MaxRects variant at the same scale](packing/routed/comparison.png)
+
+The compact variant reduces open area inside the 564-device rectangle from **17.68% to 7.35%** while preserving device sizes and orientations. Its full footprint, including interface pads, is **0.546212 mm²**. Project DRC and supply ERC pass, and LVS matches the whole block and all 66 subcircuits. [Search and measurements](packing/README.md) · [Compact GDS](packing/routed/charge_pump.gds)
+
+## Signoff reference files
+
 | File | What it is |
 |---|---|
 | `generate_layout.py` | generator: flattens `design/charge_pump.spice` to its drawn devices, places one pinned GF180D PCell per unit device, surrounds each MOS array with a contacted body ring, keeps every origin on the 0.005 um manufacturing grid, routes every cell inside itself (#116), and routes inter-tile nets and interface pads at the top cell (#117); `--check` regenerates in memory and exits 3 on any byte drift |
@@ -142,10 +150,6 @@ The longest Metal3 trunk inside either flying bank grows from 367.2 to
 ripple awaits parasitic extraction and transient simulation (#59).
 
 ![Published and compact GDS at the same physical scale](floorplan-comparison.png)
-
-### Fixed-orientation placement search
-
-The routed MaxRects variant reduces open area inside the device rectangle from **17.68% to 7.35%**, using fixed sizes and orientations for all 564 native devices. Its GDS passes the project DRC, all whole-block and subcircuit LVS comparisons, and supply ERC. The original stream above provides the reference for the existing signoff reports. [Measurements and layout render](packing/README.md) · [Compact routed GDS](packing/routed/charge_pump.gds)
 
 ### Functional open area
 

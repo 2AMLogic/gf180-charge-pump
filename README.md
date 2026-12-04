@@ -13,7 +13,7 @@ antifuses can be programmed without an external high-voltage pin, which a
 ## Status
 
 ```
-Area (measured, post-layout): not yet measured
+Area (measured, post-layout): 0.580744 mm²
 Design stage: layout-DRC-LVS-clean
 ```
 
@@ -30,6 +30,9 @@ Design stage: layout-DRC-LVS-clean
      spec | schematic-sim | layout-DRC-LVS-clean | extracted-verified | silicon
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
+
+The area above is the full footprint of the signoff reference, including its five
+interface pads. [Reference GDS measurement](layout/record.json)
 
 **The routed layout matches the schematic.** Whole-block LVS pairs all 564
 devices, 39 nets and five interface pins. The curated gf180mcu DRC deck reports
@@ -57,14 +60,17 @@ Deliberately **not** being built yet:
 
 ## Layout
 
-![Charge pump layout, work in progress](https://github.com/2AMLogic/gf180-charge-pump/releases/download/layout-latest/overview.png)
+![Signoff reference on the left and routed MaxRects variant on the right, at the same scale](layout/packing/routed/comparison.png)
 
-The layout is a **work in progress**. The preview updates when the
-[committed GDS](layout/charge_pump.gds) changes on `main`. The
-[release notes](https://github.com/2AMLogic/gf180-charge-pump/releases/tag/layout-latest)
-identify the pictured commit, the GDS SHA-256, and whether the preview job ran
-DRC. See the [layout verification records](layout/README.md) for this chip’s
-DRC and LVS results.
+The routed MaxRects variant reduces open area inside the device rectangle from
+**17.68% to 7.35%** with all 564 devices at their original sizes and orientations.
+The outlines in the image enclose the devices. Including the five pads, the compact
+variant occupies **0.546212 mm²** and is **11.00% open**. It passes the project DRC
+and whole-block LVS. Extracted analog verification is pending.
+[Compact GDS](layout/packing/routed/charge_pump.gds) · [Measurements and verification](layout/packing/README.md)
+
+The rolling release identifies the GDS and commit used for the published `main`
+preview. [Release preview and provenance](https://github.com/2AMLogic/gf180-charge-pump/releases/tag/layout-latest)
 
 ## CI
 
