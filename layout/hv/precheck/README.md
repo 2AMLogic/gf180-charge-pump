@@ -87,3 +87,13 @@ Run the pinned official precheck 1.8.2 container on both streams and compare aga
 ```sh
 python3 layout/hv/precheck/run_precheck.py --work "$work/runs" --threads 2 --workers 1 --check
 ```
+
+Use a fresh work directory for each live run. Under each stream's directory, the runner saves the input snapshot and writes `provenance.json` once Docker exits with 0 or 1 and the final state, logs, and marker reports exist. The record contains the input SHA-256, pinned image, observed exit code, and report hashes.
+
+Keep both stream directories together when archiving a run. To verify the archived pair, use the same work directory.
+
+```sh
+python3 layout/hv/precheck/run_precheck.py --work "$work/runs" --from-runs --check
+```
+
+Replay checks each record against the corresponding OASIS in the checkout, the configured image, and the archived reports. Archives created before the runner recorded provenance require a fresh live run.

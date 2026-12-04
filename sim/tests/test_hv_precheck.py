@@ -1,6 +1,7 @@
 """Bind the HV quarter-slot precheck record, marker table, and README Layout section."""
 
 from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
 import csv
 from hashlib import sha256
 import importlib.util
@@ -8,8 +9,11 @@ from io import StringIO
 import json
 from pathlib import Path
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
@@ -179,7 +183,46 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         self.assertEqual(density_attr, self.results["attribution"]["density"])
 
 
-class CompareMarkersUnit(unittest.TestCase):
+class PrecheckReplay(unittest.TestCase):
+    def setUp(self):
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.inputs = scratch / "inputs"
+        self.inputs.mkdir()
+        self.work = scratch / "work"
+        self.frame_exit = 0
+        self.fail_before_reports = None
+        self.enterContext(patch.object(run_precheck, "HERE", self.inputs))
+        self.docker = self.enterContext(patch.object(subprocess, "run", side_effect=self.fake_docker))
+        for name in ("charge_pump_hv_quarter.oas", "frame_only.oas"):
+            (self.inputs / name).write_bytes(name.encode())
+
+    def invoke(self, *args):
+        argv = ["run_precheck.py", "--work", str(self.work), *args]
+        with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as output:
+            run_precheck.main()
+        return output.getvalue()
+
+    def fake_docker(self, command, **kwargs):
+        self.assertEqual(command[:2], ["docker", "run"])
+        self.assertIn(run_precheck.IMAGE, command)
+        container_input = command[command.index("--input") + 1]
+        input_name = Path(container_input).name
+        mounts = [command[i + 1].split(":") for i, arg in enumerate(command) if arg == "-v"]
+        host_input, out_dir = (Path(mount[0]) for mount in mounts)
+        self.assertEqual(mounts[0][1:], [container_input, "ro"])
+        self.assertEqual(host_input.read_bytes(), input_name.encode())
+        self.assertEqual(mounts[1][1:], ["/out"])
+        if input_name == self.fail_before_reports:
+            return subprocess.CompletedProcess(command, 1)
+        density = [("DCF.1a", "top", ["box: (0,0;1,1)"])]
+        kdrc = []
+        is_die = input_name == "charge_pump_hv_quarter.oas"
+        if is_die:
+            density.append(("DCF.1a", "top", ["box: (2,2;3,3)"]))
+            kdrc.append(("DF.13_MV", "PFET", ["box: (0,0;1,1)"]))
+        self.write_reports(out_dir / "runs/oas", density, kdrc)
+        return subprocess.CompletedProcess(command, 1 if is_die else self.frame_exit)
+
     def _write_lyrdb(self, path: Path, items: list[tuple[str, str, list[str]]]) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         chunks = ['<?xml version="1.0" encoding="utf-8"?><report-database><items>']
@@ -192,71 +235,105 @@ class CompareMarkersUnit(unittest.TestCase):
         chunks.append("</items></report-database>")
         path.write_text("".join(chunks))
 
-    def test_compare_and_collect_on_synthetic_runs(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            die_run = root / "die"
-            frame_run = root / "frame"
-            for run, density_items, kdrc_items in (
-                (
-                    die_run,
-                    [("DCF.1a", "top", ["box: (0,0;1,1)"]), ("DCF.1a", "top", ["box: (2,2;3,3)"])],
-                    [("DF.13_MV", "PFET", ["box: (0,0;1,1)"])],
-                ),
-                (
-                    frame_run,
-                    [("DCF.1a", "top", ["box: (0,0;1,1)"])],
-                    [],
-                ),
-            ):
-                for stage, rel in compare_markers.REPORTS.items():
-                    items = (
-                        density_items
-                        if stage == "density"
-                        else kdrc_items
-                        if stage == "klayout_drc"
-                        else []
-                    )
-                    self._write_lyrdb(run / rel, items)
-                state_path = run / "17-klayout-writelayout/state_out.json"
-                state_path.parent.mkdir(parents=True, exist_ok=True)
-                state_path.write_text(
-                    json.dumps(
-                        {
-                            "metrics": {
-                                "klayout__density_error__count": len(density_items),
-                                "klayout__zero_area_polygons__count": 0,
-                                "klayout__antenna_error__count": 0,
-                                "magic__drc_error__count": 0,
-                                "klayout__drc_error__count": len(kdrc_items),
-                            }
-                        }
-                    )
-                )
-                (run / "warning.log").write_text("")
-                (run / "error.log").write_text("deferred\n")
+    def write_reports(self, run, density_items, kdrc_items):
+        for stage, rel in compare_markers.REPORTS.items():
+            items = {"density": density_items, "klayout_drc": kdrc_items}.get(stage, [])
+            self._write_lyrdb(run / rel, items)
+        state_path = run / "17-klayout-writelayout/state_out.json"
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(
+            json.dumps(
+                {
+                    "metrics": {
+                        "klayout__density_error__count": len(density_items),
+                        "klayout__zero_area_polygons__count": 0,
+                        "klayout__antenna_error__count": 0,
+                        "magic__drc_error__count": 0,
+                        "klayout__drc_error__count": len(kdrc_items),
+                    }
+                }
+            )
+        )
+        (run / "warning.log").write_text("")
+        (run / "error.log").write_text("deferred\n")
 
-            buf = StringIO()
-            compare_markers.compare(die_run, frame_run, stream=buf)
-            parsed = list(csv.DictReader(StringIO(buf.getvalue()), delimiter="\t"))
-            self.assertEqual(len(parsed), 3)
-            self.assertEqual(
-                [(r["stage"], r["rule"], r["with_pump"], r["frame_only"]) for r in parsed],
-                [
-                    ("density", "DCF.1a", "1", "1"),
-                    ("density", "DCF.1a", "1", "0"),
-                    ("klayout_drc", "DF.13_MV", "1", "0"),
-                ],
-            )
-            summary = run_precheck.collect_results(die_run, frame_run)
-            self.assertEqual(
-                summary["attribution"]["density"],
-                {"DCF.1a": {"shared": 1, "with_pump_only": 1, "frame_only_only": 0}},
-            )
-            self.assertEqual(
-                summary["attribution"]["klayout_drc"],
-                [{"rule": "DF.13_MV", "cell": "PFET", "count": 1}],
-            )
+    def test_live_and_archive_report_the_same_markers_and_observed_exits(self):
+        self.invoke("--write")
+        self.assertIn("match committed records", self.invoke("--from-runs", "--check"))
+        self.assertEqual(self.docker.call_count, 2)
+        summary = json.loads((self.inputs / "results.json").read_text())
+        self.assertEqual(summary["runs"]["charge_pump_hv_quarter.oas"]["exit_code"], 1)
+        self.assertEqual(summary["runs"]["frame_only.oas"]["exit_code"], 0)
+        self.assertEqual(
+            summary["attribution"]["density"],
+            {"DCF.1a": {"shared": 1, "with_pump_only": 1, "frame_only_only": 0}},
+        )
+        self.assertEqual(
+            summary["attribution"]["klayout_drc"],
+            [{"rule": "DF.13_MV", "cell": "PFET", "count": 1}],
+        )
+        with (self.inputs / "markers.tsv").open() as f:
+            rows = list(csv.DictReader(f, delimiter="\t"))
+        self.assertEqual(
+            [(r["stage"], r["rule"], r["with_pump"], r["frame_only"]) for r in rows],
+            [
+                ("density", "DCF.1a", "1", "1"),
+                ("density", "DCF.1a", "1", "0"),
+                ("klayout_drc", "DF.13_MV", "1", "0"),
+            ],
+        )
+
+    def test_failed_retry_cannot_reuse_old_reports(self):
+        self.frame_exit = 1
+        self.invoke("--write")
+        self.docker.side_effect = None
+        self.docker.return_value = subprocess.CompletedProcess(["docker"], 1)
+        with self.assertRaisesRegex(SystemExit, "fresh|already exists"):
+            self.invoke("--check")
+        self.assertEqual(self.docker.call_count, 2)
+
+    def test_early_exit_without_reports_cannot_be_replayed(self):
+        for failed_stream in ("charge_pump_hv_quarter", "frame_only"):
+            with self.subTest(failed_stream=failed_stream):
+                self.work = self.inputs.parent / failed_stream
+                self.fail_before_reports = failed_stream + ".oas"
+                with self.assertRaisesRegex(SystemExit, "state_out.json"):
+                    self.invoke("--write")
+                with self.assertRaisesRegex(SystemExit, "provenance.json"):
+                    self.invoke("--from-runs")
+                self.assertFalse((self.inputs / "results.json").exists())
+
+    def test_archive_requires_provenance_even_when_all_reports_exist(self):
+        self.invoke("--write")
+        (self.work / "frame_only/provenance.json").unlink()
+        with self.assertRaisesRegex(SystemExit, "provenance.json"):
+            self.invoke("--from-runs", "--check")
+
+    def test_archive_rejects_either_swapped_input(self):
+        self.invoke("--write")
+        for name in ("charge_pump_hv_quarter.oas", "frame_only.oas"):
+            with self.subTest(name=name):
+                path = self.inputs / name
+                other = next(p for p in self.inputs.glob("*.oas") if p != path)
+                path.write_bytes(other.read_bytes())
+                with self.assertRaisesRegex(SystemExit, name):
+                    self.invoke("--from-runs")
+                path.write_bytes(name.encode())
+
+    def test_archive_rejects_wrong_image_and_changed_reports(self):
+        self.invoke("--write")
+        with patch.object(run_precheck, "IMAGE", "different-pinned-image"):
+            with self.assertRaisesRegex(SystemExit, "image"):
+                self.invoke("--from-runs")
+        (self.work / "frame_only/runs/oas/error.log").write_text("changed")
+        with self.assertRaisesRegex(SystemExit, "report"):
+            self.invoke("--from-runs")
+
+    def test_write_and_check_are_mutually_exclusive(self):
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
+            self.invoke("--write", "--check")
+        self.assertEqual(error.exception.code, 2)
+        self.docker.assert_not_called()
 
 
 class ReadmeLayoutSection(unittest.TestCase):

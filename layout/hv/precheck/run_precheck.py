@@ -24,6 +24,8 @@ TOP_CELL = "charge_pump_hv_quarter"
 SLOT = "0p5x0p5"
 TEST_ID = "DEADBEEF"
 RUN_TAG = "oas"
+RUN_PATH = Path("runs") / RUN_TAG
+FINAL_STATE = "17-klayout-writelayout/state_out.json"
 
 STAGES = [
     "KLayout.ReadLayout",
@@ -50,8 +52,16 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run_container(input_name: str, out_dir: Path, *, threads: int, workers: int) -> int:
-    out_dir.mkdir(parents=True, exist_ok=True)
+def report_hashes(run_dir: Path) -> dict[str, str]:
+    files = (FINAL_STATE, "warning.log", "error.log", *compare_markers.REPORTS.values())
+    return {name: file_sha256(run_dir / name) for name in files}
+
+
+def run_container(input_name: str, out_dir: Path, *, threads: int, workers: int) -> None:
+    # Mount the exact bytes whose digest goes into the run record.
+    input_bytes = (HERE / input_name).read_bytes()
+    snapshot = out_dir / input_name
+    snapshot.write_bytes(input_bytes)
     command = [
         "docker",
         "run",
@@ -62,7 +72,7 @@ def run_container(input_name: str, out_dir: Path, *, threads: int, workers: int)
         "-e",
         "QT_QPA_PLATFORM=offscreen",
         "-v",
-        f"{HERE}:/input:ro",
+        f"{snapshot}:/input/{input_name}:ro",
         "-v",
         f"{out_dir}:/out",
         IMAGE,
@@ -91,11 +101,40 @@ def run_container(input_name: str, out_dir: Path, *, threads: int, workers: int)
     log = out_dir / "console.log"
     with log.open("w") as f:
         result = subprocess.run(command, stdout=f, stderr=subprocess.STDOUT)
-    return result.returncode
+    if result.returncode not in (0, 1):
+        raise SystemExit(f"Precheck exited {result.returncode} for {input_name}. See {log}.")
+
+    # Exit 1 can mean either deferred findings or an early failure. Require
+    # the final state and every report before recording a replayable run.
+    record = {
+        "input_name": input_name,
+        "input_sha256": hashlib.sha256(input_bytes).hexdigest(),
+        "image": IMAGE,
+        "exit_code": result.returncode,
+        "report_sha256": report_hashes(out_dir / RUN_PATH),
+    }
+    (out_dir / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
-def summarize_run(input_path: Path, run_dir: Path, exit_code: int) -> dict:
-    state = json.loads((run_dir / "17-klayout-writelayout/state_out.json").read_text())
+def summarize_run(input_path: Path, out_dir: Path) -> dict:
+    run_dir = out_dir / RUN_PATH
+    record = json.loads((out_dir / "provenance.json").read_text())
+    if not isinstance(record, dict):
+        raise SystemExit(f"Invalid provenance record for {input_path.name}")
+    if (
+        record.get("input_name") != input_path.name
+        or record.get("input_sha256") != file_sha256(input_path)
+    ):
+        raise SystemExit(f"Archived input does not match {input_path.name}")
+    if record.get("image") != IMAGE:
+        raise SystemExit(f"Archived image for {input_path.name} does not match the pinned image")
+    exit_code = record.get("exit_code")
+    if type(exit_code) is not int or exit_code not in (0, 1):
+        raise SystemExit(f"Invalid archived exit code for {input_path.name}")
+    if record.get("report_sha256") != report_hashes(run_dir):
+        raise SystemExit(f"Archived reports for {input_path.name} differ from the completed run")
+
+    state = json.loads((run_dir / FINAL_STATE).read_text())
     warnings = [
         line for line in (run_dir / "warning.log").read_text().splitlines() if line.strip()
     ]
@@ -109,7 +148,7 @@ def summarize_run(input_path: Path, run_dir: Path, exit_code: int) -> dict:
             counts[rule] += n
         rule_counts[stage] = dict(sorted(counts.items()))
     return {
-        "input_sha256": file_sha256(input_path),
+        "input_sha256": record["input_sha256"],
         "input_bytes": input_path.stat().st_size,
         "exit_code": exit_code,
         "metrics": state["metrics"],
@@ -147,13 +186,7 @@ def build_attribution(die_run: Path, frame_run: Path) -> dict:
     }
 
 
-def collect_results(
-    die_run: Path,
-    frame_run: Path,
-    *,
-    die_exit: int = 1,
-    frame_exit: int = 1,
-) -> dict:
+def collect_results(die_work: Path, frame_work: Path) -> dict:
     die_input = HERE / "charge_pump_hv_quarter.oas"
     frame_input = HERE / "frame_only.oas"
     return {
@@ -220,10 +253,10 @@ def collect_results(
         },
         "stages_run": STAGES,
         "runs": {
-            "charge_pump_hv_quarter.oas": summarize_run(die_input, die_run, die_exit),
-            "frame_only.oas": summarize_run(frame_input, frame_run, frame_exit),
+            "charge_pump_hv_quarter.oas": summarize_run(die_input, die_work),
+            "frame_only.oas": summarize_run(frame_input, frame_work),
         },
-        "attribution": build_attribution(die_run, frame_run),
+        "attribution": build_attribution(die_work / RUN_PATH, frame_work / RUN_PATH),
     }
 
 
@@ -237,40 +270,42 @@ def main() -> None:
         action="store_true",
         help="Summarize already-completed runs under --work instead of invoking Docker",
     )
-    parser.add_argument(
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
         "--write",
         action="store_true",
         help="Write results.json and markers.tsv into layout/hv/precheck/",
     )
-    parser.add_argument(
+    output.add_argument(
         "--check",
         action="store_true",
         help="Compare summarized results.json and markers.tsv against committed files",
     )
     args = parser.parse_args()
 
-    die_work = args.work / "charge_pump_hv_quarter"
-    frame_work = args.work / "frame_only"
-    if not args.from_runs:
-        die_exit = run_container(
-            "charge_pump_hv_quarter.oas", die_work, threads=args.threads, workers=args.workers
-        )
-        frame_exit = run_container(
-            "frame_only.oas", frame_work, threads=args.threads, workers=args.workers
-        )
-    else:
-        die_exit = 1
-        frame_exit = 1
-
-    die_run = die_work / "runs" / RUN_TAG
-    frame_run = frame_work / "runs" / RUN_TAG
-    results = collect_results(die_run, frame_run, die_exit=die_exit, frame_exit=frame_exit)
+    work = args.work.resolve()
+    die_work = work / "charge_pump_hv_quarter"
+    frame_work = work / "frame_only"
+    try:
+        if not args.from_runs:
+            # Reserve both destinations before launching either container.
+            for out_dir in (die_work, frame_work):
+                out_dir.mkdir(parents=True, exist_ok=False)
+            for out_dir in (die_work, frame_work):
+                run_container(
+                    out_dir.name + ".oas", out_dir, threads=args.threads, workers=args.workers
+                )
+        results = collect_results(die_work, frame_work)
+    except FileExistsError as exc:
+        raise SystemExit(f"{exc.filename} already exists. Choose a fresh --work directory.") from exc
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
     results_text = json.dumps(results, indent=2) + "\n"
 
     from io import StringIO
 
     buf = StringIO()
-    compare_markers.compare(die_run, frame_run, stream=buf)
+    compare_markers.compare(die_work / RUN_PATH, frame_work / RUN_PATH, stream=buf)
     markers_text = buf.getvalue()
 
     if args.write:
