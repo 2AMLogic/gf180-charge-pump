@@ -143,6 +143,10 @@ ripple awaits parasitic extraction and transient simulation (#59).
 
 ![Published and compact GDS at the same physical scale](floorplan-comparison.png)
 
+### Fixed-orientation placement search
+
+A randomized MaxRects study compares the routed source with fixed-size, translation-only placements of all 564 native devices. It includes exact GDS coverage, DRC and LVS results, and a replayable matched placement. [Measurements and layout render](packing/README.md)
+
 ### Functional open area
 
 | Whole routed block | Previous core floorplan | Interlocking banks |
