@@ -14,7 +14,7 @@ the 5 V design, against the bounds that apply to its device classes:
 - the output clamp: a negative control with the output shunt removed at
   ``release`` and ``high_cold`` (the chain's unregulated headroom);
 - forced-VOUT ramps for the PGOOD thresholds and output shunt feedback and sink current;
-- the EN-low state: standby current and the discharged output;
+- the EN-low state at all five corners, including standby current, output voltage and recovery;
 - the signed extrema of all six MOS terminal pairs on every instance, every
   MIM plate, both PNP polarities and every PMOS well to substrate.
 
@@ -157,8 +157,8 @@ def unit_ids():
             yield f"hv-{sentinel}-i{_load_tag(amps)}", sentinel, "load", amps
     for sentinel in OPEN_CLAMP_SENTINELS:
         yield f"hv-{sentinel}-open_clamp", sentinel, "open_clamp", SIZING_LOAD_A
-    yield "hv-nominal-en_low", "nominal", "en_low", 0.0
     for sentinel in SENTINELS:
+        yield f"hv-{sentinel}-en_low", sentinel, "en_low", 0.0
         yield f"pgood_dc-{sentinel}", sentinel, "dc", 0.0
         yield f"clamp_dc-{sentinel}", sentinel, "clamp_dc", 0.0
 
@@ -500,14 +500,15 @@ def summarize(records):
             [e for e in r["exceedances"] if e["metric"] not in FORWARD_METRICS]) for r in open_rows}
     standby = [r for r in records if r["variant"] == "en_low"]
     if standby:
-        row = standby[0]
-        summary["en_low"] = {
+        summary["en_low_by_corner"] = {row["sentinel"]: {
             "standby_input_a": row["measurements"]["standby_input_a"],
             "standby_input_max_a": row["measurements"]["standby_input_max"],
             "standby_power_w": row["derived"]["standby_power_w"],
             "out_max_v": row["measurements"]["standby_out_max"],
             "recovery_out_v": [row["measurements"]["recovery_out_min"], row["measurements"]["recovery_out_max"]],
-        }
+        } for row in standby}
+        if "nominal" in summary["en_low_by_corner"]:
+            summary["en_low"] = summary["en_low_by_corner"]["nominal"]
     dc = [r for r in records if r["variant"] == "dc"]
     if dc:
         summary["pgood_dc"] = {
@@ -694,7 +695,7 @@ def run_unit(unit_id, timeline=None):
     return record_from_log(unit_id, log, timeline), log
 
 
-def collect(run_dir=None, retry_dir=None):
+def collect(run_dir=None, *additional_runs):
     prior = json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys) if RECORD.exists() else None
     prior_rows = {row["id"]: row for row in prior["records"]} if prior else {}
     fresh = {}
@@ -702,7 +703,7 @@ def collect(run_dir=None, retry_dir=None):
     expected = [uid for uid, *_ in unit_ids()]
     reports = []
     by_id = {}
-    for directory in (run_dir, retry_dir):
+    for directory in (run_dir, *additional_runs):
         if directory is None:
             continue
         base = Path(directory)
@@ -716,10 +717,15 @@ def collect(run_dir=None, retry_dir=None):
                 raise SystemExit(f"{base}: unexpected unit {uid}")
             if uid not in by_id or by_id[uid][1]["status"] != "pass":
                 by_id[uid] = base, unit
-    if set(expected) - set(by_id) and (
-        prior is None or prior["inputs"]["design_netlist_sha256"] != digest(DESIGN_NETLIST)
-    ):
-        raise SystemExit("collect requires a complete fleet run for the current netlist")
+    missing = set(expected) - set(by_id)
+    if missing:
+        if (prior is None or prior["inputs"]["design_netlist_sha256"] != digest(DESIGN_NETLIST)
+                or not missing.issubset(prior_rows)):
+            raise SystemExit("collect requires a complete fleet run for the current netlist and unit list")
+        for uid in missing:
+            deck, *_ = build_deck(*parse_unit(uid))
+            if prior_rows[uid]["deck_sha256"] != hashlib.sha256(deck.encode()).hexdigest():
+                raise SystemExit(f"{uid}: the previous deck differs from the current renderer")
     for uid, (base, unit) in by_id.items():
         if unit["status"] != "pass":
             raise SystemExit(f"{uid}: fleet status {unit['status']}; rerun this unit")
@@ -738,6 +744,8 @@ def collect(run_dir=None, retry_dir=None):
         else:
             with gzip.open(LOGS / f"{uid}.log.gz", "rb") as handle:
                 log = handle.read()
+            if hashlib.sha256(log).hexdigest() != prior_rows[uid]["log_sha256"]:
+                raise SystemExit(f"{uid}: the archived log differs from the previous fleet record")
             engine_version = prior_rows[uid]["fleet_engine_version"]
         row = record_from_log(uid, log.decode())
         row["log_sha256"] = hashlib.sha256(log).hexdigest()
@@ -780,7 +788,7 @@ def key_figures(document):
     for key, value in document["summary"].items():
         if key in ("load_line_v", "output_impedance_kohm", "eta_pct", "idle_input_ma", "fclk_mhz",
                    "pgood_threshold_v", "open_clamp_vout_max_v", "open_clamp_reverse_exceedances", "en_low",
-                   "pgood_dc", "max_well_v"):
+                   "pgood_dc", "max_well_v", "en_low_by_corner"):
             continue
         lines.append(f"{key} = {value:.5f}" if isinstance(value, float) else f"{key} = {value}")
     return lines
@@ -793,13 +801,14 @@ def main(argv=None):
                         help="render: output directory; collect: the klt sim run directory")
     parser.add_argument("--unit", action="append", help="render/probe only these unit ids")
     parser.add_argument("--short", action="store_true", help="probe: use the short timeline")
-    parser.add_argument("--retry-run", type=Path, help="collect passed units repeated after a fleet interruption")
+    parser.add_argument("--retry-run", type=Path, action="append", default=[],
+                        help="additional fleet run containing passed units, repeatable")
     args = parser.parse_args(argv)
     if args.command == "render":
         request = render(args.path, args.unit)
         print(f"{len(request['decks'])} decks in {Path(args.path) / 'decks'}")
     elif args.command == "collect":
-        document = collect(args.path, args.retry_run)
+        document = collect(args.path, *args.retry_run)
         print(f"{len(document['records'])} records -> {RECORD}")
     elif args.command == "figures":
         print("\n".join(key_figures(json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys))))

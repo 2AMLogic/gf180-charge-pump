@@ -297,8 +297,9 @@ class Record(unittest.TestCase):
                     self.assertLessEqual(row["measurements"]["hold_max"], compare.BAND[1])
 
     def test_summary_conclusions(self):
-        summary = record()["summary"]
-        holds = [r["measurements"] for r in record()["records"]
+        data = record()
+        summary = data["summary"]
+        holds = [r["measurements"] for r in data["records"]
                  if r["variant"] == "load" and r["load_a"] == compare.SIZING_LOAD_A]
         within_band = sum(m["hold_min"] >= compare.BAND[0] and m["hold_max"] <= compare.BAND[1] for m in holds)
         self.assertEqual(len(holds), len(compare.SENTINELS))
@@ -334,6 +335,14 @@ class Record(unittest.TestCase):
                          {uid: 0 for uid in summary["open_clamp_vout_max_v"]})
         self.assertGreater(summary["open_clamp_vout_max_v"]["hv-release-open_clamp"], summary["all_max_v"])
         # EN low: the ungated 5 V bias (0.608 mA there), the output discharged, a recovery into band
+        standby = summary["en_low_by_corner"]
+        self.assertEqual(set(standby), set(compare.SENTINELS))
+        self.assertEqual(standby["nominal"], summary["en_low"])
+        for corner, values in standby.items():
+            measurements = next(row["measurements"] for row in data["records"]
+                                if row["id"] == f"hv-{corner}-en_low")
+            self.assertEqual(values["standby_input_a"], measurements["standby_input_a"])
+            self.assertEqual(values["out_max_v"], measurements["standby_out_max"])
         self.assertGreater(summary["en_low"]["standby_input_a"], 0.5e-3)
         self.assertLess(summary["en_low"]["standby_input_a"], 2e-3)
         self.assertLess(summary["en_low"]["out_max_v"], 0.1)
