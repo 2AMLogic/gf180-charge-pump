@@ -6,6 +6,8 @@ designed by AI agents driving
 flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
+The **5 V pump** settles at **4.934–4.963 V at 10 mA** in nominal schematic simulation. Its compact routed layout has **7.35% open area** inside the device bounds and is included on `main`.
+
 The high-voltage layout uses **10 V drain-extended transistors**. At 3.30 V
 input, typical process and 25 °C, its foundry-extracted devices simulated
 **8.068–8.315 V settled at 0.25 mA**. The pump's proposed specification is

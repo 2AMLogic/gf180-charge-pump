@@ -133,13 +133,20 @@ class NetlistInterface(unittest.TestCase):
     def test_ten_volt_devices_stay_inside_the_model_bin(self):
         # the nfet_10v0_asym / pfet_10v0_asym cards are binned to 4-50 um per instance
         text = NETLIST.read_text()
-        self.assertIn(".subckt p10 d g s b params: w=40u fingers=1\nxm d g s b pfet_10v0_asym w={w} l=0.6u m={fingers}\n", text)
-        self.assertIn(".subckt n10 d g s b params: w=40u fingers=1\nxm d g s b nfet_10v0_asym w={w} l=0.6u m={fingers}\n", text)
-        calls = [line for line in text.splitlines() if line.split()[1:2] == ["d"] and line.split()[-6:-4] == ["40u", "l=0.6u"]]
-        self.assertEqual(len(calls), 0)  # no primitive call overrides w
-        for line in text.splitlines():
-            if line.split()[4:5] == ["p10"] or line.split()[4:5] == ["n10"]:
-                self.assertIn("w=40u", line, line)
+        for name, model, count in (
+            ("p10", "pfet_10v0_asym", compare.HV["hv_fingers"]),
+            ("n10", "nfet_10v0_asym", compare.HV["clamp_fingers"]),
+        ):
+            header = f".subckt {name} d g s b params: w=40u"
+            cards = text.split(header + "\n", 1)[1].split(".ends", 1)[0].splitlines()
+            self.assertEqual(len({line.split()[0] for line in cards}), count)
+            self.assertEqual(len(cards), count)
+            for line in cards:
+                self.assertEqual(line.split()[1:], ["d", "g", "s", "b", model, "w={w}", "l=0.6u"])
+            calls = [line.split() for line in text.splitlines() if line.split()[5:6] == [name]]
+            self.assertTrue(calls)
+            for call in calls:
+                self.assertEqual(call[6:], ["w=40u"])
 
     def test_primitive_inventory(self):
         mos, caps, bipolar = inventory(NETLIST.read_text(), "xdut vdd 0 en out pgood charge_pump_hv")
