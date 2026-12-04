@@ -23,9 +23,9 @@ The largest nominal forward body-junction excursion is **0.910 V** at `xdut.xn2.
 | Patched 10 V junctions | All 8 NFET and 64 PFET fingers measure W = 40 µm, L = 0.6 µm, AD = 37.6 µm² and PD = 41.88 µm. Relative to the stock cell, each drain gains 2.8 µm² and 0.14 µm of perimeter. AS = 17.6 µm² and PS = 80.88 µm. |
 | Shuttle block DRC | Six hierarchical markers on the published deck, three DF.13_MV and three MDN.17. CO.4 is clear. Applying the two rule-file changes from foundry PR #55 clears all six on KLayout 0.30.13. Full-die precheck remains open. |
 | klayout-tools DRC | Zero violations on the upstream tap-distance correction from PR #8900. |
-| klayout-tools LVS | 384 of 448 devices match. The extractor splits 32 contacted PFET deep wells. The built-in PFET drain parameters also differ from the foundry values. The nominal transient uses foundry extraction. |
+| klayout-tools LVS | The upstream deep-well correction matches all 448 devices, 56 nets and five pins. Removing the VOUT via makes LVS report one split net. The built-in PFET drain parameters still differ from the foundry values. The nominal transient uses foundry extraction. |
 
-The block verification uses the wafer.space container pinned in `verify.py`, KLayout 0.30.13 and shuttle PDK revision `2fdf40d`. The stock-versus-corrected DRC comparison uses the same PDK and KLayout version on macOS. [Physical checks](verification.json) · [Paired DRC run](deck-comparison.json) · [Foundry correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55) · [Accepted drain geometry](https://github.com/2AMLogic/klayout-tools/issues/8839#issuecomment-7403124031) · [Deep-well connectivity](https://github.com/2AMLogic/klayout-tools/issues/8896) · [Tap-distance DRC](https://github.com/2AMLogic/klayout-tools/pull/8900) · [PFET drain extraction](https://github.com/2AMLogic/klayout-tools/issues/8901)
+The block verification uses the wafer.space container pinned in `verify.py`, KLayout 0.30.13 and shuttle PDK revision `2fdf40d`. The stock-versus-corrected DRC comparison uses the same PDK and KLayout version on macOS. [Physical checks](verification.json) · [Paired DRC run](deck-comparison.json) · [Foundry correction](https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55) · [Accepted drain geometry](https://github.com/2AMLogic/klayout-tools/issues/8839#issuecomment-7403124031) · [Deep-well correction verified on this GDS](https://github.com/2AMLogic/klayout-tools/pull/8902#issuecomment-7404740306) · [Tap-distance DRC](https://github.com/2AMLogic/klayout-tools/pull/8900) · [PFET drain extraction](https://github.com/2AMLogic/klayout-tools/issues/8901)
 
 ## Fixed-orientation placement
 
@@ -50,7 +50,9 @@ uv pip install 'klayout==0.30.13' 'klayout-tools @ git+https://github.com/2AMLog
 python layout/hv/generate.py --check
 klt render layout/hv/charge_pump_hv.gds --width 1250 --height 1150 --no-labels --fit geometry -o /tmp/gf180-hv-render
 uv pip install 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@a0916f72aede7e6116ba9b36562d11237ef339af'
-python layout/hv/verify.py --work /tmp/gf180-hv-verify --check
+uv venv --python 3.12 /tmp/gf180-hv-lvs
+uv pip install --python /tmp/gf180-hv-lvs/bin/python 'klayout==0.30.13' 'klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@57e1fcf7be4a4252944f7ce7554072b501dbd42b'
+python layout/hv/verify.py --work /tmp/gf180-hv-verify --lvs-klt /tmp/gf180-hv-lvs/bin/klt --check
 python layout/hv/simulate_extracted.py /tmp/gf180-hv-verify
 ```
 

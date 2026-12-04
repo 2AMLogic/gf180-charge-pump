@@ -128,10 +128,10 @@ def ldmos_junctions(netlist):
     }
 
 
-def klt(scratch, command, args):
-    output = scratch / f"klt-{command}.json"
+def klt(scratch, command, args, *, executable="klt", name=None):
+    output = scratch / f"klt-{name or command}.json"
     result = subprocess.run(
-        ["klt", command, *args, "--format", "json", "-o", str(output)],
+        [executable, command, *args, "--format", "json", "-o", str(output)],
         cwd=HERE,
         stdout=subprocess.DEVNULL,
     )
@@ -142,7 +142,7 @@ def klt(scratch, command, args):
     return json.loads(output.read_text())
 
 
-def verify(scratch):
+def verify(scratch, lvs_klt):
     scratch.mkdir(parents=True, exist_ok=True)
     stream = "/design/charge_pump_hv.gds"
     native(
@@ -173,7 +173,14 @@ def verify(scratch):
     )
     control = compare(scratch, "vout-open", "/results/vout-open.gds")
     project_drc = klt(scratch, "drc", ["charge_pump_hv.gds", "--deck", "gf180mcu"])
-    project_lvs = klt(scratch, "lvs", ["lvs.json"])
+    project_lvs = klt(scratch, "lvs", ["lvs.json"], executable=lvs_klt)
+    request = json.loads((HERE / "lvs.json").read_text())
+    request["layout"]["file"] = str(scratch / "vout-open.gds")
+    request["reference"]["netlist"] = str(HERE / "reference.spice")
+    broken = scratch / "vout-open.json"
+    broken.write_text(json.dumps(request, indent=2) + "\n")
+    project_open = klt(scratch, "lvs", [str(broken)], executable=lvs_klt, name="vout-open")
+
     return {
         "gds_sha256": digest,
         "shuttle_image": IMAGE,
@@ -186,13 +193,19 @@ def verify(scratch):
         "native_ldmos_junctions": ldmos_junctions(scratch / "lvs.spice"),
         "native_vout_open": control,
         "klt_drc": {
+            "klt_commit": project_drc["provenance"]["klt_git_commit"],
             "violations": project_drc["violation_count"],
             "rule_counts": project_drc["rule_counts"],
         },
         "klt_lvs": {
+            "klt_commit": project_lvs["provenance"]["klt_git_commit"],
             "status": project_lvs["status"],
             "counts": project_lvs["counts"],
             "errors": project_lvs["category_error_counts"],
+        },
+        "klt_vout_open": {
+            "status": project_open["status"],
+            "errors": project_open["category_error_counts"],
         },
     }
 
@@ -209,9 +222,11 @@ def main():
         action="store_true",
         help="compare the fresh receipt with the committed receipt",
     )
+    parser.add_argument("--lvs-klt", default="klt",
+                        help="klayout-tools executable for both project LVS comparisons")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as scratch:
-        report = verify((args.work or Path(scratch)).resolve())
+        report = verify((args.work or Path(scratch)).resolve(), args.lvs_klt)
     serialized = json.dumps(report, indent=2) + "\n"
     receipt = HERE / "verification.json"
     if args.check:
@@ -225,6 +240,8 @@ def main():
         or report["native_vout_open"]["status"] != "mismatch"
     ):
         raise SystemExit("HV foundry LVS or its disconnected-pad control failed")
+    if report["klt_vout_open"]["status"] != "mismatch":
+        raise SystemExit("Project LVS failed to detect the disconnected VOUT pad")
     if report["native_ldmos_junctions"]["status"] != "match":
         raise SystemExit("Foundry extraction differs from the approved 10 V junction geometry")
     if (

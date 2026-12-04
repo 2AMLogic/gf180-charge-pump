@@ -71,21 +71,23 @@
     "status": "mismatch"
   },
   "klt_drc": {
+    "klt_commit": "a0916f72aede7e6116ba9b36562d11237ef339af",
     "violations": 0,
     "rule_counts": {}
   },
   "klt_lvs": {
-    "status": "mismatch",
+    "klt_commit": "57e1fcf7be4a4252944f7ce7554072b501dbd42b",
+    "status": "match",
     "counts": {
       "nets": {
-        "layout": 88,
+        "layout": 56,
         "reference": 56,
-        "matched": 47
+        "matched": 56
       },
       "devices": {
         "layout": 448,
         "reference": 448,
-        "matched": 384
+        "matched": 448
       },
       "pins": {
         "layout": 5,
@@ -93,10 +95,14 @@
         "matched": 5
       }
     },
+    "errors": {}
+  },
+  "klt_vout_open": {
+    "status": "mismatch",
     "errors": {
-      "device.unmatched": 64,
+      "device.unmatched": 61,
       "hints.rejected": 1,
-      "net.split": 32
+      "net.split": 1
     }
   }
 }
