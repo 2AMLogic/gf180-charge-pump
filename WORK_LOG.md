@@ -8,6 +8,10 @@ _None yet._
 
 ## Entries
 
+### 2026-12-04
+
+- **Issue #211** (closed): Decide whether selected-pump qualification must precede target-spec release
+
 ### 2026-12-03
 
 - **Issue #214** (closed): Run the existing strict simulation check from GitHub Actions
