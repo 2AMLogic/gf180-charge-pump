@@ -191,6 +191,14 @@ class PrecheckReplay(unittest.TestCase):
         self.work = scratch / "work"
         self.frame_exit = 0
         self.fail_before_reports = None
+        shared = ("DCF.1a", "top", ["box: (0,0;1,1)"])
+        self.stream_items = {
+            "charge_pump_hv_quarter.oas": (
+                [shared, ("DCF.1a", "top", ["box: (2,2;3,3)"])],
+                [("DF.13_MV", "PFET", ["box: (0,0;1,1)"])],
+            ),
+            "frame_only.oas": ([shared], []),
+        }
         self.enterContext(patch.object(run_precheck, "HERE", self.inputs))
         self.docker = self.enterContext(patch.object(subprocess, "run", side_effect=self.fake_docker))
         for name in ("charge_pump_hv_quarter.oas", "frame_only.oas"):
@@ -214,13 +222,8 @@ class PrecheckReplay(unittest.TestCase):
         self.assertEqual(mounts[1][1:], ["/out"])
         if input_name == self.fail_before_reports:
             return subprocess.CompletedProcess(command, 1)
-        density = [("DCF.1a", "top", ["box: (0,0;1,1)"])]
-        kdrc = []
         is_die = input_name == "charge_pump_hv_quarter.oas"
-        if is_die:
-            density.append(("DCF.1a", "top", ["box: (2,2;3,3)"]))
-            kdrc.append(("DF.13_MV", "PFET", ["box: (0,0;1,1)"]))
-        self.write_reports(out_dir / "runs/oas", density, kdrc)
+        self.write_reports(out_dir / "runs/oas", *self.stream_items[input_name])
         return subprocess.CompletedProcess(command, 1 if is_die else self.frame_exit)
 
     def _write_lyrdb(self, path: Path, items: list[tuple[str, str, list[str]]]) -> None:
@@ -257,6 +260,30 @@ class PrecheckReplay(unittest.TestCase):
         (run / "warning.log").write_text("")
         (run / "error.log").write_text("deferred\n")
 
+    def use_mixed_streams(self):
+        shared = ("DEN.A", "top", ["box: (0,0;1,1)"])
+        pfet = ("DRC.1", "PFET", ["box: (0,0;1,1)"])
+        self.stream_items = {
+            "charge_pump_hv_quarter.oas": (
+                [
+                    shared,
+                    shared,
+                    ("DEN.B", "top", ["box: (2,2;3,3)"]),
+                    ("DEN.C", "pump", ["box: (4,4;5,5)"]),
+                ],
+                [
+                    pfet,
+                    pfet,
+                    ("DRC.1", "PFET", ["box: (2,2;3,3)"]),
+                    ("DRC.2", "PAD", ["box: (4,4;5,5)"]),
+                ],
+            ),
+            "frame_only.oas": (
+                [shared, shared, shared, ("DEN.D", "frame", ["box: (6,6;7,7)"])],
+                [("DRC.3", "PAD", ["box: (6,6;7,7)"])],
+            ),
+        }
+
     def test_live_and_archive_report_the_same_markers_and_observed_exits(self):
         self.invoke("--write")
         self.assertIn("match committed records", self.invoke("--from-runs", "--check"))
@@ -281,6 +308,91 @@ class PrecheckReplay(unittest.TestCase):
                 ("density", "DCF.1a", "1", "0"),
                 ("klayout_drc", "DF.13_MV", "1", "0"),
             ],
+        )
+
+    def test_each_report_is_parsed_once_in_live_and_archive_modes(self):
+        parse = self.enterContext(
+            patch.object(compare_markers.ET, "parse", wraps=compare_markers.ET.parse)
+        )
+        reports = sorted(
+            self.work / stream / "runs/oas" / report
+            for stream in ("charge_pump_hv_quarter", "frame_only")
+            for report in compare_markers.REPORTS.values()
+        )
+        for args in (("--write",), ("--from-runs", "--check")):
+            with self.subTest(args=args):
+                parse.reset_mock()
+                self.invoke(*args)
+                self.assertEqual(
+                    sorted(Path(call.args[0]) for call in parse.call_args_list), reports
+                )
+
+    def test_standalone_cli_writes_the_markers_tsv_with_order_and_quoting(self):
+        self.use_mixed_streams()
+        self.invoke("--write")
+        argv = [
+            "compare_markers.py",
+            str(self.work / "charge_pump_hv_quarter/runs/oas"),
+            str(self.work / "frame_only/runs/oas"),
+        ]
+        with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as output:
+            compare_markers.main()
+        self.assertEqual(output.getvalue(), (self.inputs / "markers.tsv").read_text())
+        self.assertEqual(
+            output.getvalue().splitlines(),
+            [
+                "stage\trule\tcell\twith_pump\tframe_only\tvalues_um",
+                'density\tDEN.A\ttop\t2\t3\t"[""box: (0,0;1,1)""]"',
+                'density\tDEN.B\ttop\t1\t0\t"[""box: (2,2;3,3)""]"',
+                'density\tDEN.C\tpump\t1\t0\t"[""box: (4,4;5,5)""]"',
+                'density\tDEN.D\tframe\t0\t1\t"[""box: (6,6;7,7)""]"',
+                'klayout_drc\tDRC.1\tPFET\t2\t0\t"[""box: (0,0;1,1)""]"',
+                'klayout_drc\tDRC.1\tPFET\t1\t0\t"[""box: (2,2;3,3)""]"',
+                'klayout_drc\tDRC.2\tPAD\t1\t0\t"[""box: (4,4;5,5)""]"',
+                'klayout_drc\tDRC.3\tPAD\t0\t1\t"[""box: (6,6;7,7)""]"',
+            ],
+        )
+
+    def test_rule_counts_and_attribution_fold_the_multiplicities_of_each_row(self):
+        self.use_mixed_streams()
+        self.invoke("--write")
+        summary = json.loads((self.inputs / "results.json").read_text())
+        die_run = summary["runs"]["charge_pump_hv_quarter.oas"]
+        frame_run = summary["runs"]["frame_only.oas"]
+        self.assertEqual(
+            die_run["rule_counts"],
+            {
+                "density": {"DEN.A": 2, "DEN.B": 1, "DEN.C": 1},
+                "zero_area": {},
+                "antenna": {},
+                "magic_drc": {},
+                "klayout_drc": {"DRC.1": 3, "DRC.2": 1},
+            },
+        )
+        self.assertEqual(
+            frame_run["rule_counts"],
+            {
+                "density": {"DEN.A": 3, "DEN.D": 1},
+                "zero_area": {},
+                "antenna": {},
+                "magic_drc": {},
+                "klayout_drc": {"DRC.3": 1},
+            },
+        )
+        self.assertEqual(
+            summary["attribution"],
+            {
+                "density": {
+                    "DEN.A": {"shared": 2, "with_pump_only": 0, "frame_only_only": 1},
+                    "DEN.B": {"shared": 0, "with_pump_only": 1, "frame_only_only": 0},
+                    "DEN.C": {"shared": 0, "with_pump_only": 1, "frame_only_only": 0},
+                    "DEN.D": {"shared": 0, "with_pump_only": 0, "frame_only_only": 1},
+                },
+                "klayout_drc": [
+                    {"rule": "DRC.1", "cell": "PFET", "count": 3},
+                    {"rule": "DRC.2", "cell": "PAD", "count": 1},
+                ],
+            },
         )
 
     def test_failed_retry_cannot_reuse_old_reports(self):
