@@ -326,9 +326,13 @@ class Record(unittest.TestCase):
             line = [summary["load_line_v"][f"{sentinel} @ {ma:g} mA"] for ma in (0.1, 0.25, 0.5, 1.0)]
             self.assertEqual(line, sorted(line, reverse=True), sentinel)
             self.assertGreaterEqual(line[1], compare.BAND[0], sentinel)
-            self.assertLess(line[3], compare.BAND[0], sentinel)  # a 1 mA program current needs more bank
             self.assertAlmostEqual(summary["output_impedance_kohm"][sentinel], (line[0] - line[3]) / 0.9, places=3)
             self.assertLess(summary["output_impedance_kohm"][sentinel], 2.0)
+        # The nominal 1 mA midpoint is above 8 V, but the whole hold crosses below it.
+        full_load = [r for r in data["records"] if r["variant"] == "load" and r["load_a"] == 1e-3]
+        self.assertEqual({r["sentinel"] for r in full_load}, set(compare.SENTINELS))
+        for row in full_load:
+            self.assertLess(row["measurements"]["hold_min"], compare.BAND[0], row["id"])
         self.assertLess(summary["pgood_dc"]["fall_v"][0], compare.BAND[0])
         self.assertGreater(summary["pgood_dc"]["fall_v"][0], compare.BAND[0] - 1.0)
         self.assertEqual(summary["open_clamp_reverse_exceedances"],
