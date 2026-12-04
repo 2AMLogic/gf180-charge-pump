@@ -1,0 +1,40 @@
+{
+  "unit": "cross_coupled-low_line",
+  "point": "ss/ff/ss/ss/125C/2.97V",
+  "timeline": {
+    "en_edge_s": [
+      1e-07,
+      1.02e-07
+    ],
+    "load_on_s": 2e-06,
+    "load_off_s": 3.001e-06,
+    "tstop_s": 4e-06,
+    "idle_window_s": [
+      1e-06,
+      2e-06
+    ],
+    "settle_window_s": [
+      2.001e-06,
+      3.001e-06
+    ]
+  },
+  "design_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
+  "deck_sha256": "ab704f17c44f3ab20d13016a46fd5d32a6e52542f71194a6c0fd9cc99b1dafe0",
+  "log_sha256": "c2231b2883510ed11029b82331fcc2cf48700c50ab295c1d709090025ae54102",
+  "engine": "ngspice-47",
+  "pdk_variant": "gf180mcuD",
+  "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+  },
+  "measurements": {
+    "end_time": 4e-06,
+    "hold_min": 4.619203426966311,
+    "hold_max": 5.071504673122177,
+    "s5_wave_pp": 0.45230124615586575
+  },
+  "s5_ripple_pass": false
+}

@@ -294,13 +294,15 @@ class ComparisonRecord(unittest.TestCase):
         keys = {"pulse_min", "pulse_max", "hold_min", "hold_max", "all_max", "idle_min", "post_max"}
         crossings = {"t_rise_first", "t_rise_last", "t_fall_last", "t_above_5v5"}
         for edge in (timeline["load_on_s"], timeline["load_off_s"]):
-            for extreme in (4.4, 4.499999, 4.499999999999, 4.5, 5.0, 5.5, 5.500001, 5.6):
+            for extreme in (4.4, 4.499999, 4.499999999999, 4.5, 5.0, 5.5, 5.500000000001, 5.500001, 5.6):
                 with self.subTest(edge=edge, extreme=extreme):
                     # A second excursion after release makes the whole-run maximum
                     # insufficient to place an upper-limit violation on the edge.
-                    edge_us = edge * 1e6
-                    pwl = (f"0 0 1u 5 {edge_us:g}u 5 {edge_us+0.0005:.4f}u {extreme} {edge_us+0.001:.3f}u 5 "
-                           "22u 5 23u 5.7")
+                    # Hold the extreme for 0.5 ns (> the 0.2 ns maximum step)
+                    # so a saved sample sees it even if ngspice rounds a breakpoint.
+                    edge_ns = round(edge * 1e9)
+                    pwl = (f"0 0 1u 5 {edge_ns}n 5 {edge_ns + 0.25}n {extreme} "
+                           f"{edge_ns + 0.75}n {extreme} {edge_ns + 1}n 5 22u 5 23u 5.7")
                     m = self.voltage_control(timeline, pwl, keys, crossings)
                     self.assertAlmostEqual(m["hold_min"], 5, places=10)
                     self.assertAlmostEqual(m["hold_max"], 5, places=10)

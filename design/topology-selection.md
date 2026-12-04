@@ -315,7 +315,7 @@ variant. Assessment, not simulated in this record:
    such excursion and remain the reference for that work.
 2. **S6 is scored at five sentinels, not 135 corners**, with the 0.2 ns
    step only; the proposed row requires the halved-step check within 50 mV
-   of any limit. Four shunt-enabled one-stage Dickson oscillator PMOS forward drain/body peaks await refinement against 0.30 V. They measure 0.252791 V at `high_cold`, 0.298648 V at `high_hot`, 0.316417 V at `nominal` and 0.329021 V at `low_line`. The last two count as measured exceedances in the table. Its open-shunt `high_cold` control peaks at 0.248495 V and passes the screen. The selected soft-start control also retains the unresolved 0.314999 V peak on `xn1`. Either pump PMOS independently fails S6 on that control. In the selected circuit the 3.3 V MOS peak is 3.197 V and the 6 V MOS peak is 5.574 V. The driver-LDO
+   of any limit. Four shunt-enabled one-stage Dickson oscillator PMOS forward drain/body peaks await refinement against 0.30 V. They measure 0.252791 V at `high_cold`, 0.298648 V at `high_hot`, 0.316417 V at `nominal` and 0.329021 V at `low_line`. The last two count as measured exceedances in the table. Its open-shunt `high_cold` control peaks at 0.248495 V and passes the screen. The selected soft-start control also fails on `xn1` at 0.314999 V and requires a halved-timestep rerun. Either pump PMOS independently fails S6 on that control. In the selected circuit the 3.3 V MOS peak is 3.197 V and the 6 V MOS peak is 5.574 V. The driver-LDO
    amplifier on VDD is the instance to watch. Full-grid signoff is #57.
 3. **S8 release margin** at `release` is 137 mV at five sentinels; the
    135-corner 1 ns-release experiment in #53 reported 5.461189 V on a

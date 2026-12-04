@@ -232,6 +232,26 @@ class CandidateSpecTest(unittest.TestCase):
                        f"{nom_idle * 1000:.3f} mA", f"{nom_standby * 1000:.3f} mA"]:
             self.assertIn(figure, spec)
 
+    def test_selected_low_line_one_us_replays_the_reported_s5_failure(self):
+        suite = ROOT / "sim/topology-compare"
+        record = json.loads((suite / "records/low-line-one-us.json").read_bytes())
+        log = gzip.decompress((suite / "records/low-line-one-us.log.gz").read_bytes())
+        compare = load_script(suite / "compare.py")
+        self.assertEqual(record["log_sha256"], hashlib.sha256(log).hexdigest())
+        self.assertEqual(record["design_sha256"], compare["digest"](compare["DESIGN_NETLIST"]))
+        self.assertEqual((record["pdk_revision"], record["model_sha256"]), (pdk_pin(), MODEL_SHA))
+        self.assertEqual(record["unit"], "cross_coupled-low_line")
+        self.assertEqual(record["timeline"]["settle_window_s"], [2.001e-6, 3.001e-6])
+        replay = compare["record_from_log"](record["unit"], log.decode(), record["timeline"],
+                                            deck_sha256=record["deck_sha256"])
+        self.assertEqual(record["point"], replay["point"])
+        for name, value in record["measurements"].items():
+            self.assertEqual(value, replay["measurements"][name])
+        self.assertIs(record["s5_ripple_pass"], False)
+        self.assertIs(replay["derived"]["checks"]["s5_ripple"], False)
+        ripple_mv = replay["derived"]["s5_ripple_pp_v"] * 1000
+        self.assertIn(f"{ripple_mv:.3f} mV p-p", (ROOT / "spec/0001-target-spec.md").read_text())
+
     def test_selected_nominal_event_energy(self):
         suite = ROOT / "sim/topology-compare"
         record = json.loads((suite / "records/nominal-pulse-energy.json").read_bytes())
