@@ -9,14 +9,14 @@ import subprocess
 import tempfile
 from xml.etree import ElementTree
 
-from klayout import db
-
 HERE = Path(__file__).resolve().parent
 IMAGE = "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14"
 TECH = "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech"
 
 
 def disconnect_vout(path):
+    from klayout import db
+
     layout = db.Layout()
     layout.read(str(HERE / "charge_pump_hv.gds"))
     cell = layout.top_cell()
@@ -70,6 +70,8 @@ def native(scratch, name, runset, options):
 
 
 def compare(scratch, name, stream):
+    from klayout import db
+
     log = native(
         scratch,
         name,
@@ -138,16 +140,20 @@ def ldmos_junctions(netlist):
 
 def klt(scratch, command, args, *, executable="klt", name=None):
     output = scratch / f"klt-{name or command}.json"
-    result = subprocess.run(
-        [executable, command, *args, "--format", "json", "-o", str(output)],
-        cwd=HERE,
-        stdout=subprocess.DEVNULL,
-    )
-    # klt emits a structured verdict for both clean and failed comparisons.
-    if not output.is_file():
-        result.check_returncode()
-        raise RuntimeError(f"klt {command} produced no report")
-    return json.loads(output.read_text())
+    with tempfile.TemporaryDirectory(dir=scratch) as temporary:
+        report = Path(temporary) / output.name
+        result = subprocess.run(
+            [executable, command, *args, "--format", "json", "-o", str(report)],
+            cwd=HERE,
+            stdout=subprocess.DEVNULL,
+        )
+        # An LVS mismatch can exit nonzero and still produce a comparison.
+        if not report.is_file():
+            result.check_returncode()
+            raise RuntimeError(f"klt {command} produced no report")
+        verdict = json.loads(report.read_text())
+        report.replace(output)
+    return verdict
 
 
 def verify(scratch, lvs_klt):
