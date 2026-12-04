@@ -1,0 +1,31 @@
+{
+  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "engine": "KLayout 0.30.13, linux/amd64",
+  "pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+  "correction": {
+    "pull_request": "https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55",
+    "head": "65f63b4f7e4ce7081c82ca29ab4109849d704e7c"
+  },
+  "options": [
+    "variant=gf180mcuD",
+    "decks=all,-antenna,-density,-cup",
+    "workers=1",
+    "threads=2"
+  ],
+  "rule_file_sha256": {
+    "comp.rb": {
+      "published": "2f0235387e796a96158b681201d852c1c2bd093cec2f14fd15ef803cda4bd061",
+      "corrected": "633d86de7829ee6a2ca16e5f24fa63bc4c5fa7cf8adc8910f9dbfa500adf2ae8"
+    },
+    "ldnmos.rb": {
+      "published": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
+      "corrected": "e1b4fc5f1209b9641229ab9ab6b8c6faaac5e2d48aaec177ba5c7a629e13e2e1"
+    }
+  },
+  "published_rule_counts": {
+    "DF.13_MV": 3,
+    "MDN.17": 3
+  },
+  "corrected_rule_counts": {},
+  "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14"
+}

@@ -6748,7 +6748,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "3e8d42e6b4fa24c1f8e7029aa67615ecfcdeb94851e8ad13f3c55e61f640630f"
+      "sha256": "cf75ff98c9d598a69aee0ff4fa00fdb89fc2063e9ed0e654584292a92d3d2921"
     },
     "floorplan": {
       "path": "layout/floorplan.json",

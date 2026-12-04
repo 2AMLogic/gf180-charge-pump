@@ -1,0 +1,30 @@
+* disabled pump (EN=0) backfeed and idle VOUT screen [nominal]
+.include "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/design.ngspice"
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" typical
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" mimcap_typical
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" res_typical
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" bjt_typical
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" moscap_typical
+.lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/smbb000149.ngspice" typical
+.temp 25
+.options gmin=1e-13 reltol=3e-3 method=gear maxord=2
+.include "../../extracted.spice"
+VDD vdd 0 DC 3.3000
+VEN_LO en_lo 0 DC 0
+XP10 vdd 0 en_lo vout10 pgood10 charge_pump_hv
+VEXT10 ext10 0 PWL(0 0 1u 10.0 10u 10.0)
+VAM10 ext10 vout10 DC 0
+XP6 vdd 0 en_lo vout6 pgood6 charge_pump_hv
+VEXT6 ext6 0 PWL(0 0 1u 6.0 10u 6.0)
+VAM6 ext6 vout6 DC 0
+EVDD_C vdd_c_src 0 vdd 0 1
+VAM_IDD vdd_c_src vdd_c_in DC 0
+XPOPEN vdd_c_in 0 en_lo vout_open pgood_open charge_pump_hv
+.tran 10n 10u uic
+.meas tran i_backfeed_10v_ss FIND i(vam10) AT=9.5u
+.meas tran i_backfeed_10v_pk MAX i(vam10) FROM=1.0u TO=10u
+.meas tran i_backfeed_6v_ss FIND i(vam6) AT=9.5u
+.meas tran i_backfeed_6v_pk MAX i(vam6) FROM=1.0u TO=10u
+.meas tran vout_en_low_idle FIND v(vout_open) AT=9.5u
+.meas tran idd_en_low FIND i(vam_idd) AT=9.5u
+.end

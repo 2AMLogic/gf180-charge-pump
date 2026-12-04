@@ -222,7 +222,8 @@ def run(args):
     layout.read(str(args.stream))
     record = json.loads(args.record.read_text())
     digest = hashlib.sha256(args.stream.read_bytes()).hexdigest()
-    if digest != record["stream"]["sha256"] or layout.dbu != 0.001:
+    expected_hash = record["gds_sha256"] if "gds_sha256" in record else record["stream"]["sha256"]
+    if digest != expected_hash or layout.dbu != 0.001:
         raise ValueError("source GDS must match its layout record and use 1 nm database units")
     root = Placement(layout.cell(record["cell"]), db.Trans(), record["cell"])
     names = {u["cell"] for u in record["unit_pcells"]}
