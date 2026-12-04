@@ -6,7 +6,7 @@ changes no row of the 5 V design (`design/topology-selection.md` is
 untouched, and `design/charge_pump.spice` is byte-identical to its last
 commit).
 
-The circuit uses one PDK subcircuit per physical 10 V finger. Each phase has eight flying MIM units in stage 1 and ten in stage 2. Each half of the output reservoir has 18 units. Moving eight plates upstream increases the charge transferred each cycle. The intermediate shunt uses a 35:10 divider and the output shunt uses a 60:10 divider. With the earlier multiplier model, the channel and drift networks scaled differently. The historical grouped-device results below identify their circuit revisions. [Device-level DC comparison](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
+The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. Moving eight of the existing plates upstream and changing the intermediate shunt from 33:10 to 35:10 keeps all 144 MIM devices and the 60:10 output divider. Each 10 V finger has its own PDK subcircuit.
 
 Decision: build the variant as a **three-stage cascade of cross-coupled
 doublers on one clock**: the 5 V core's doubler (6 V devices) feeding two
@@ -25,9 +25,7 @@ times that, so 8.0–8.8 V. This record treats the target as a **parameter**
 (`HV['target_v']`, 8.5 V nominal design target) and
 sizes the band as **8.0–9.0 V at 0.25 mA**, a quarter of the demo's estimated
 1 mA ballast current ("well under 1 mA", issue #147). The whole load line
-0.1–1.0 mA is recorded beside it so a changed #637 figure is a re-run, not a
-redesign: the stage count covers the 8 V figure with margin and the 10 V
-figure only at the clamp ceiling (§"What must be redone if the target moves").
+0.1–1.0 mA is recorded beside it to show how much voltage the stage count can supply under load. The nominal 10 µA unclamped run below tests the later C1 target directly.
 
 The antifuse C1 working contract subsequently specified 9.50–9.70 V at ≤10 µA, a 10.0 V absolute peak, and a 0.030 mm² pump allowance if the VPP pad is removed. The original 8.0–9.0 V circuit is characterized here. [Antifuse working contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
 
@@ -86,11 +84,7 @@ series**, each unit at half the differential, with a matched pair of
 2.2 MΩ high-voltage poly resistors fixing the midpoint at half the
 differential (1–4 µA per divider, 0.2–0.9 % of the sizing load). The clamp
 and PGOOD dividers are split the same way (`hpoly2`), so no poly resistor
-holds more than half of VOUT. **No `nfet_10v0_asym` PCell is used** in a way
-this record needs to justify beyond the clamp: the known native-DRC findings
-inside the unmodified PCell (CLAUDE.md) are a layout concern, and layout
-follows under #113/#115/#117; the decision to use the device at all is made
-here because it is the only 10 V-class switch in the pinned PDK.
+holds more than half of VOUT. The output clamp uses eight 10 V NFET fingers. Foundry extraction on the routed layout verified the accepted drain geometry on these eight and the 64 upper-stage PFET fingers. [Layout evidence](https://github.com/2AMLogic/gf180-charge-pump/tree/d9d142049933f417397238106d3097b69d320baf/layout/hv)
 
 ## The output clamp
 
@@ -120,7 +114,11 @@ Reproduce with `python3 sim/hv-variant/compare.py probe --unit clamp_dc-nominal`
 With the original 10-unit reservoir halves, the short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
 settled at **8.237–8.447 V at 0.25 mA** over 3–4 µs. The fleet measurements below cover the full timeline.
 
-## Light-load output with the shunt removed
+## Nominal 10 µA output with the 18-unit reservoir shunt removed
+
+At 3.30 V and 25 °C, removing the output shunt from the redistributed circuit yields **8.52901–8.68101 V** during the settled 18–20 µs interval at 10 µA. The maximum over the 24 µs transient is 8.77297 V. The nominal circuit falls short of the 9.50 V programming floor even with its output shunt removed. The test uses the pinned typical models, ngspice 47 and netlist `61f53006ee4c`. [Simulator deck](../sim/hv-variant/records/probes/665c570-open-light-nominal-10uA.cir.gz) · [Simulator log](../sim/hv-variant/records/probes/665c570-open-light-nominal-10uA.log.gz)
+
+## Earlier 22-unit light-load test with the shunt removed
 
 Can raising the shunt threshold alone reach the antifuse C1 floor of 9.50 V? With the output shunt removed, the three-stage pump still settles below 8.46 V at 10 µA in both tested corners. This control uses the 22-unit reservoir, one PDK subcircuit per 10 V finger, the 24 µs load stimulus and ngspice 47. The circuit is at `99dbb00`.
 
@@ -131,31 +129,56 @@ Can raising the shunt threshold alone reach the antifuse C1 floor of 9.50 V? Wit
 
 Reproduce either deck with `compare.build_deck(corner, "open_clamp", 10e-6)` from `sim/hv-variant/compare.py` and run its first return value as the ngspice batch deck. [Nominal log](../sim/hv-variant/records/probes/99dbb00-open-light-nominal-10uA.log.gz) · [Low-supply log](../sim/hv-variant/records/probes/99dbb00-open-light-low_line-10uA.log.gz)
 
-## Historical five-corner results with 22 units per reservoir half
+## Five-corner schematic results with redistributed flying capacitors
 
-The 33 ngspice 47 decks use netlist SHA-256 `aaf1cc98d77f58cdd7527a9b25796a444bda19f095a2ab4f4c81c807268c36e3` and the pinned GF180D models. The settled interval is 18–20 µs.
+The 37 ngspice 47 decks use netlist SHA-256 `61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca` and the pinned GF180D models. The settled interval is 18–20 µs.
 
 | Corner | Whole hold at 250 µA (V) | Settled (V) | Release peak (V) | Clamp balance (V) | 0.5 mA shunt crossing (V) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| nominal | 8.09462–8.32374 | 8.09921–8.23170 | 8.34789 | 8.37573 | 8.35030 |
-| low_line | 7.93956–8.36562 | 7.93956–8.09236 | 8.38445 | 8.58987 | 8.56367 |
-| release | 8.26237–8.50480 | 8.27603–8.40105 | 8.56209 | 8.48156 | 8.46399 |
-| high_cold | 7.87655–8.08473 | 7.87939–8.01574 | 8.09829 | 8.14369 | 8.11699 |
-| high_hot | 7.97052–8.17710 | 7.97830–8.10024 | 8.21210 | 8.41007 | 8.37475 |
+| nominal | 8.23437–8.43954 | 8.27449–8.42917 | 8.47407 | 8.37573 | 8.35030 |
+| low_line | 8.01637–8.46799 | 8.01648–8.19872 | 8.48899 | 8.58987 | 8.56367 |
+| release | 8.32854–8.54059 | 8.38325–8.53126 | 8.60329 | 8.48156 | 8.46399 |
+| high_cold | 8.01166–8.20801 | 8.03986–8.20019 | 8.23026 | 8.14369 | 8.11699 |
+| high_hot | 8.21109–8.41226 | 8.22346–8.36686 | 8.47885 | 8.41007 | 8.37475 |
 
-2 of five corners meet the proposed 8.0–9.0 V range throughout the 10–20 µs hold, including the load step. Across four loads and all five corners, the maximum closed-loop release peak is 8.660 V and the maximum including startup is **8.665 V**. With the output clamp removed, the release and high-cold controls peak at 8.722 V and 8.187 V respectively.
+All five corners meet the proposed 8.0–9.0 V range throughout the 10–20 µs hold, including the load step. Across four loads and all five corners, the maximum closed-loop release peak is 8.709 V and the maximum including startup is **8.715 V**. With the output clamp removed, the release and high-cold controls peak at 8.888 V and 8.496 V respectively.
 
-The 20 load transients record 0 reverse-stress exceedances and 1936 forward-junction exceedances. The worst forward excursion is **0.994 V**, at `xdut.xn2.xm` (db_forward) in `hv-high_cold-i1`, against the 0.30 V limit. The maximum 10 V-device drain stress is 8.665 V and the maximum gate stress is 5.379 V. The 10 V device ratings remain unconfirmed. [22-unit record](https://github.com/2AMLogic/gf180-charge-pump/blob/27c4599f89988d8265ad9b65ff5989f305a220c1/sim/hv-variant/records/hv-variant.json) · [33 original logs](https://github.com/2AMLogic/gf180-charge-pump/tree/27c4599f89988d8265ad9b65ff5989f305a220c1/sim/hv-variant/records/logs)
+The 20 load transients record 0 reverse-stress exceedances and 1808 forward-junction exceedances. The worst forward excursion is **0.995 V**, at `xdut.xn2.xm` (db_forward) in `hv-high_cold-i1`, against the 0.30 V limit. The maximum 10 V-device drain stress is 8.715 V and the maximum gate stress is 5.559 V. The 10 V device ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [37 original ngspice logs](../sim/hv-variant/records/logs)
 
-Settled load line, using the midpoint of the measured voltage limits in the settled interval.
+The five EN-low controls hold the discharged pump disabled for 10 µs, then re-enable it for another 10 µs. The standby current is averaged over 1–10 µs, and peak VOUT is measured over 0.5–10 µs.
+
+| Corner | EN-low VOUT maximum (V) | Mean standby current (mA) | Supply power (mW) | Re-enabled output (V) |
+| --- | ---: | ---: | ---: | ---: |
+| nominal | 0.03260 | 0.6086 | 2.0084 | 8.2767–8.4312 |
+| low_line | 0.03654 | 0.4652 | 1.3815 | 8.3135–8.4890 |
+| release | 0.03233 | 0.3955 | 1.1746 | 8.3873–8.5353 |
+| high_cold | 0.03203 | 0.8600 | 3.1219 | 8.0412–8.2015 |
+| high_hot | 0.03379 | 0.7170 | 2.6027 | 8.2994–8.4418 |
+
+
+Settled load line, using the midpoint of each settled voltage range.
 
 | Corner | 0.1 mA (V) | 0.25 mA (V) | 0.5 mA (V) | 1.0 mA (V) | Output impedance (kΩ) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| nominal | 8.233 | 8.165 | 8.048 | 7.798 | 0.484 |
-| low_line | 8.199 | 8.016 | 7.681 | 6.850 | 1.498 |
-| release | 8.429 | 8.339 | 8.169 | 7.576 | 0.949 |
-| high_cold | 7.996 | 7.948 | 7.865 | 7.691 | 0.339 |
-| high_hot | 8.102 | 8.039 | 7.933 | 7.705 | 0.442 |
+| nominal | 8.353 | 8.352 | 8.343 | 8.061 | 0.325 |
+| low_line | 8.287 | 8.108 | 7.786 | 7.012 | 1.416 |
+| release | 8.460 | 8.457 | 8.263 | 7.704 | 0.840 |
+| high_cold | 8.121 | 8.120 | 8.118 | 7.994 | 0.141 |
+| high_hot | 8.356 | 8.295 | 8.190 | 7.897 | 0.511 |
+
+At 1 mA, the nominal settled midpoint is 8.061 V. The full nominal load step reaches 7.97167 V, and all five corners cross below 8 V at this load.
+
+## Earlier explicit-finger circuit with 22-unit reservoir halves
+
+The previous circuit used six and eight flying plates per phase in the first two stages and a 33:10 intermediate shunt. Its 250 µA hold fell below 8 V at low line, high cold and high hot. [Previous 22-unit sweep and logs](https://github.com/2AMLogic/gf180-charge-pump/tree/27c4599f89988d8265ad9b65ff5989f305a220c1/sim/hv-variant/records)
+
+| Corner | Previous 22-unit whole hold at 250 µA (V) |
+| --- | ---: |
+| nominal | 8.09462–8.32374 |
+| low_line | 7.93956–8.36562 |
+| release | 8.26237–8.50480 |
+| high_cold | 7.87655–8.08473 |
+| high_hot | 7.97052–8.17710 |
 
 ## Historical cold load step using the grouped 10 V model
 
@@ -433,29 +456,29 @@ forward_junction_max_v = 1.22653
 max_mim_plate_v = 5.37345
 ```
 
-## Historical 22-unit key figures
+## Current key figures
 
 Generated by `python3 sim/hv-variant/compare.py figures`.
 
 ```text
 sizing_load_ma = 0.25000
-loaded_min_v = 7.87939
-loaded_max_v = 8.40105
-hold_min_v = 7.87655
-hold_max_v = 8.50480
-zero_load_min_v = 7.95994
-zero_load_max_v = 8.51953
-release_peak_v = 8.65988
-ripple_max_v = 0.16787
-band_entry_max_us = 0.52162
-sizing_band_pass_sentinels = 2
-all_max_v = 8.66533
+loaded_min_v = 8.01648
+loaded_max_v = 8.53126
+hold_min_v = 8.01166
+hold_max_v = 8.54059
+zero_load_min_v = 8.04121
+zero_load_max_v = 8.53537
+release_peak_v = 8.70916
+ripple_max_v = 0.19998
+band_entry_max_us = 0.48683
+sizing_band_pass_sentinels = 5
+all_max_v = 8.71500
 reverse_exceedances = 0
-forward_exceedances = 1936
+forward_exceedances = 1808
 thin_oxide_max_v = 3.19619
-six_v_max_v = 5.70819
-ten_v_drain_max_v = 8.66533
-ten_v_gate_max_v = 5.37940
-forward_junction_max_v = 0.99400
-max_mim_plate_v = 5.37940
+six_v_max_v = 5.89438
+ten_v_drain_max_v = 8.71500
+ten_v_gate_max_v = 5.55944
+forward_junction_max_v = 0.99521
+max_mim_plate_v = 5.55944
 ```
