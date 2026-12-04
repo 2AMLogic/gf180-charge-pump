@@ -51,11 +51,11 @@ XM48 vr xsh1_xerr_m xsh1_gate vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.8
 XM49 vr xsh1_xerr_m xsh1_xerr_m vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
 XM50 vdd xdrv_xerr_m xdrv_pg vdd pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
 XM51 vdd xref_err xref_gate vdd pfet_03v3 L=1U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
-XM52 vdd xref_gate ref vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
+XM52 vdd xref_gate xref_ptat vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
 XM53 vdd xref_gate xref_small vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
-XM54 vdd xref_gate xref_ptat vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
-XM55 xref_xctl_s xref_small xref_xctl_m vdd pfet_03v3 L=2U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
-XM56 xref_xctl_s xref_ptat xref_err vdd pfet_03v3 L=2U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
+XM54 vdd xref_gate ref vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
+XM55 xref_xctl_s xref_ptat xref_err vdd pfet_03v3 L=2U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
+XM56 xref_xctl_s xref_small xref_xctl_m vdd pfet_03v3 L=2U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
 XM57 vr xpg_m xpg_m vr pfet_03v3 L=1U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
 XM58 vr xpg_m xpg_pd vr pfet_03v3 L=1U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
 XM59 vr xpg_pd pgood vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
@@ -269,12 +269,12 @@ XM266 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P P
 XM267 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P PS=80.88U PD=41.88U
 XQ268 vss vss xref_big pnp_05p00x05p00
 XQ269 vss vss xref_big pnp_05p00x05p00
-XQ270 vss vss xref_big pnp_05p00x05p00
+XQ270 vss vss xref_small pnp_05p00x05p00
 XQ271 vss vss xref_big pnp_05p00x05p00
-XQ272 vss vss xref_small pnp_05p00x05p00
+XQ272 vss vss xref_vf pnp_05p00x05p00
 XQ273 vss vss xref_big pnp_05p00x05p00
 XQ274 vss vss xref_big pnp_05p00x05p00
-XQ275 vss vss xref_vf pnp_05p00x05p00
+XQ275 vss vss xref_big pnp_05p00x05p00
 XQ276 vss vss xref_big pnp_05p00x05p00
 XQ277 vss vss xref_big pnp_05p00x05p00
 XR278 vss xdrv_xerr_s vss ppolyf_u_1k r_length=1.25U r_width=1U

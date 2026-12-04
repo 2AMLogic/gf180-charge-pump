@@ -1,8 +1,8 @@
 {
   "gds_sha256": "3577ce829ab882abd4c93f20fb99f90584e6cc31ef4818704cc1f7626945ba1b",
-  "native_lvs_spice_sha256": "1d0feef982ccbac9b4847bef29e9688e44252590e556fe3496adffe2d24f3c06",
+  "native_lvs_spice_sha256": "99fd04c1dfa448e42448582d344e40128555a509373afeb52262c986d057b3a5",
   "physical_model_calls": 448,
-  "extracted_device_netlist_sha256": "dedbac79fefd24e9c05a047953d5055891da399964be02894a6f223876a4590d",
+  "extracted_device_netlist_sha256": "644eb0100f38599c653f7627ca53051c17cf4c1b53499f0cd9f4a681a4d4d6a6",
   "ngspice": "47",
   "process": "typical",
   "temperature_c": 25,
@@ -13,19 +13,19 @@
       "load_a": 0.00025,
       "end_time_s": 2.4e-05,
       "hold_v": [
-        8.12387,
-        8.35264
+        8.12389,
+        8.35303
       ],
       "settled_v": [
         8.12882,
-        8.25108
+        8.25107
       ],
       "idle_v": [
         8.24028,
         8.36039
       ],
-      "release_peak_v": 8.36562,
-      "startup_peak_included_v": 8.50259,
+      "release_peak_v": 8.36592,
+      "startup_peak_included_v": 8.50249,
       "worst_forward_junction": {
         "instance": "xdut.xn2.xm",
         "model": "nfet_06v0",
@@ -38,8 +38,8 @@
       "load_a": 1e-05,
       "end_time_s": 2.4e-05,
       "hold_v": [
-        8.23571,
-        8.3603
+        8.23559,
+        8.36059
       ],
       "settled_v": [
         8.23586,
@@ -49,8 +49,8 @@
         8.24028,
         8.36039
       ],
-      "release_peak_v": 8.36134,
-      "startup_peak_included_v": 8.50259,
+      "release_peak_v": 8.36125,
+      "startup_peak_included_v": 8.50249,
       "worst_forward_junction": {
         "instance": "xdut.xn2.xm",
         "model": "nfet_06v0",

@@ -6,12 +6,12 @@ The routed macro uses a 60:10 shunt divider and 22 MIM units in each half of the
 
 ## Electrical results
 
-The simulations run for 24 µs in ngspice 47. The load switches on at 10 µs and releases at 20 µs. Each of the 448 foundry-extracted devices has its own PDK subcircuit call. This preserves each 10 V finger’s drift resistance, terminal capacitance and measured junction geometry. Three clock-wire capacitances and two flying-plate capacitances use the schematic estimates. Routed interconnect RC remains unmeasured. [Simulated netlist](extracted.spice) · [Electrical measurements](electrical.json) · [Controlled comparison of 10 V device models](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
+The simulations use the foundry device cards from the published Linux container and run for 24 µs in ngspice 47. The load switches on at 10 µs and releases at 20 µs. Each of the 448 foundry-extracted devices has its own PDK subcircuit call. This preserves each 10 V finger’s drift resistance, terminal capacitance and measured junction geometry. Three clock-wire capacitances and two flying-plate capacitances use the schematic estimates. Routed interconnect RC remains unmeasured. [Simulated netlist](extracted.spice) · [Electrical measurements](electrical.json) · [Controlled comparison of 10 V device models](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
 
 | Load | Whole hold, 10–20 µs | Settled, 18–20 µs | Release peak | Maximum including startup |
 | --- | ---: | ---: | ---: | ---: |
-| 250 µA | 8.124–8.353 V | 8.129–8.251 V | 8.366 V | 8.503 V |
-| 10 µA | 8.236–8.360 V | 8.236–8.356 V | 8.361 V | 8.503 V |
+| 250 µA | 8.124–8.353 V | 8.129–8.251 V | 8.366 V | 8.502 V |
+| 10 µA | 8.236–8.361 V | 8.236–8.356 V | 8.361 V | 8.502 V |
 
 The largest nominal forward body-junction excursion is **0.910 V** at `xdut.xn2.xm` (nfet_06v0, db_forward). The screening limit is **0.30 V**. The proposed pump specification calls for 8.0–9.0 V at 250 µA. The antifuse C1 working contract asks for 9.50–9.70 V at ≤10 µA and a 0.030 mm² integration budget when the VPP pad is removed. This macro occupies **0.864825 mm²** including its five pads. Its 144 MIM plates alone occupy **0.222468 mm²**. The 1052 × 1647 µm core of the smallest standalone shuttle slot accommodates the outline. [Pump specification](../../spec/hv-variant.md) · [Schematic corner sweep](https://github.com/2AMLogic/gf180-charge-pump/pull/173) · [Antifuse contract](https://github.com/2AMLogic/gf180-antifuse/issues/639) · [Shuttle dimensions](../../spec/run3-demo-variant.md)
 
