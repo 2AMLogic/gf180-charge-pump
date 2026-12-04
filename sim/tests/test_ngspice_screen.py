@@ -544,7 +544,10 @@ class DeckList(unittest.TestCase):
 
     def test_routed_bench_writes_one_fleet_request_holding_both_of_its_batch_settings(self):
         """The routed bench's only ``request.json`` write carries its own unit limit and grace period."""
-        bench = load_script(ROUTED / "bench.py")
+        # A cached topology-compare/compare.py would mask the bench's hv-variant/compare.py.
+        with patch.dict(sys.modules):
+            sys.modules.pop("compare", None)
+            bench = load_script(ROUTED / "bench.py")
         writes, plain = [], Path.write_text
 
         def spy(self, data, *args, **kwargs):
