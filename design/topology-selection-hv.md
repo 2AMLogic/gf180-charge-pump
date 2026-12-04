@@ -6,7 +6,7 @@ changes no row of the 5 V design (`design/topology-selection.md` is
 untouched, and `design/charge_pump.spice` is byte-identical to its last
 commit).
 
-The current circuit uses one PDK subcircuit per physical 10 V finger and 22 MIM units in each half of the output reservoir. With the earlier multiplier model, the channel and drift networks scaled differently. The historical grouped-device results below identify their circuit revisions. [Device-level DC comparison](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
+The circuit uses one PDK subcircuit per physical 10 V finger. Each phase has eight flying MIM units in stage 1 and ten in stage 2. Each half of the output reservoir has 18 units. Moving eight plates upstream increases the charge transferred each cycle. The intermediate shunt uses a 35:10 divider and the output shunt uses a 60:10 divider. With the earlier multiplier model, the channel and drift networks scaled differently. The historical grouped-device results below identify their circuit revisions. [Device-level DC comparison](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)
 
 Decision: build the variant as a **three-stage cascade of cross-coupled
 doublers on one clock**: the 5 V core's doubler (6 V devices) feeding two
@@ -60,9 +60,9 @@ clock transition. The device-stress screen measures the resulting forward bias.
 
 | Stage | Input | Switches | Wells | Flying banks | Historical 70:10 stage voltages |
 |---|---|---|---|---|---|
-| 1 | `vdd` 2.97–3.63 V | `xn1`/`xn2` `nfet_06v0` 40 µm × 2, `xp1`/`xp2` `pfet_06v0` 80 µm × 2 | `v1` / ground | 6 + 6 units, 6-unit reservoir, 1 % plate parasitic | `v1` 4.93–5.30 V (shunt-regulated, the 5 V tap) |
-| 2 | `v1` | `xp3`–`xp6` `pfet_10v0_asym` 40 µm × 8 | `v2` | 8 + 8 units, 8-unit stacked reservoir | `v2` 6.37–7.17 V |
-| 3 | `v2` | `xp7`–`xp10` `pfet_10v0_asym` 40 µm × 8 | `vout` | 8 + 8 units, each two MIM in series, 22 units per half of the stacked reservoir | `vout` 8.20–8.96 V in the historical 70:10 screen |
+| 1 | `vdd` 2.97–3.63 V | `xn1`/`xn2` `nfet_06v0` 40 µm × 2, `xp1`/`xp2` `pfet_06v0` 80 µm × 2 | `v1` / ground | 8 + 8 units, 6-unit reservoir, 1 % plate parasitic | `v1` 4.93–5.30 V (shunt-regulated, the 5 V tap) |
+| 2 | `v1` | `xp3`–`xp6` `pfet_10v0_asym` 40 µm × 8 | `v2` | 10 + 10 units, 8-unit stacked reservoir | `v2` 6.37–7.17 V |
+| 3 | `v2` | `xp7`–`xp10` `pfet_10v0_asym` 40 µm × 8 | `vout` | 8 + 8 units, each two MIM in series, 18 units per half of the stacked reservoir | `vout` 8.20–8.96 V in the historical 70:10 screen |
 
 The model card of the 10 V devices is binned to 4–50 µm of width per
 instance. Each high-voltage finger has its own 40 µm model call, including its drift network.
@@ -131,7 +131,7 @@ Can raising the shunt threshold alone reach the antifuse C1 floor of 9.50 V? Wit
 
 Reproduce either deck with `compare.build_deck(corner, "open_clamp", 10e-6)` from `sim/hv-variant/compare.py` and run its first return value as the ngspice batch deck. [Nominal log](../sim/hv-variant/records/probes/99dbb00-open-light-nominal-10uA.log.gz) · [Low-supply log](../sim/hv-variant/records/probes/99dbb00-open-light-low_line-10uA.log.gz)
 
-## Five-corner schematic results with explicit 10 V fingers
+## Historical five-corner results with 22 units per reservoir half
 
 The 33 ngspice 47 decks use netlist SHA-256 `aaf1cc98d77f58cdd7527a9b25796a444bda19f095a2ab4f4c81c807268c36e3` and the pinned GF180D models. The settled interval is 18–20 µs.
 
@@ -145,7 +145,7 @@ The 33 ngspice 47 decks use netlist SHA-256 `aaf1cc98d77f58cdd7527a9b25796a444bd
 
 2 of five corners meet the proposed 8.0–9.0 V range throughout the 10–20 µs hold, including the load step. Across four loads and all five corners, the maximum closed-loop release peak is 8.660 V and the maximum including startup is **8.665 V**. With the output clamp removed, the release and high-cold controls peak at 8.722 V and 8.187 V respectively.
 
-The 20 load transients record 0 reverse-stress exceedances and 1936 forward-junction exceedances. The worst forward excursion is **0.994 V**, at `xdut.xn2.xm` (db_forward) in `hv-high_cold-i1`, against the 0.30 V limit. The maximum 10 V-device drain stress is 8.665 V and the maximum gate stress is 5.379 V. The 10 V device ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [33 original ngspice logs](../sim/hv-variant/records/logs)
+The 20 load transients record 0 reverse-stress exceedances and 1936 forward-junction exceedances. The worst forward excursion is **0.994 V**, at `xdut.xn2.xm` (db_forward) in `hv-high_cold-i1`, against the 0.30 V limit. The maximum 10 V-device drain stress is 8.665 V and the maximum gate stress is 5.379 V. The 10 V device ratings remain unconfirmed. [22-unit record](https://github.com/2AMLogic/gf180-charge-pump/blob/27c4599f89988d8265ad9b65ff5989f305a220c1/sim/hv-variant/records/hv-variant.json) · [33 original logs](https://github.com/2AMLogic/gf180-charge-pump/tree/27c4599f89988d8265ad9b65ff5989f305a220c1/sim/hv-variant/records/logs)
 
 Settled load line, using the midpoint of the measured voltage limits in the settled interval.
 
@@ -329,15 +329,15 @@ row because their 1.48 µm drain and 0.48 µm source extensions dominate the
 
 | Block | Amount | Area |
 |---|---|---:|
-| MIM units | 118 in the pump stages (12 stage 1, 16 stage 2, 32 stacked stage 3, 8 stacked `v2`, 44 stacked output, 6 `v1`) + 26 periphery | 0.257658 mm² at pitch |
+| MIM units | 118 in the pump stages (16 stage 1, 20 stage 2, 32 stacked stage 3, 8 stacked `v2`, 36 stacked output, 6 `v1`) + 26 periphery | 0.257658 mm² at pitch |
 | `pfet_10v0_asym` | 2560 µm | 14,336 µm² |
 | `nfet_10v0_asym` | 320 µm | 1,792 µm² |
 | `pfet_03v3` / `nfet_03v3` | 2892 µm / 674 µm | 12,272 µm² |
 | `nfet_06v0` / `pfet_06v0` | 1384 µm / 352 µm | 7,465 µm² |
-| poly | 20,183 squares in 27 resistors | 31,084 µm² |
+| poly | 20,185 squares in 27 resistors | 31,087 µm² |
 | PNP | 10 devices | 4,000 µm² |
-| active devices | | 70,949 µm² → **0.202711 mm²** at 35 % |
-| **Pump total** | | **0.460368 mm²** |
+| active devices | | 70,952 µm² → **0.202719 mm²** at 35 % |
+| **Pump total** | | **0.460377 mm²** |
 
 **It does not fit inside the antifuse demo core.** The core is 308 × 304 µm
 = 0.093632 mm² (gf180-antifuse#599, as of 2026-11-30); the variant is 4.92
@@ -350,7 +350,7 @@ devices (2,560 µm of them) and the stacks need eight 2.2 MΩ bleeds. The two
 dedicated pads it would save are 0.0728 mm². The levers, in order: a sourced
 MIM voltage rating sufficient for the full plate differential would allow single banks and remove eight bleeds;
 a smaller program current than 0.25 mA halves the banks; a thinner bleed poly
-(the 2.2 MΩ squares are 17,600 of the 20,183) cuts 0.076 mm² of active
+(the 2.2 MΩ squares are 17,600 of the 20,185) cuts 0.076 mm² of active
 block. None of these is assumed here.
 
 ## Open gaps from the 70:10 screen
@@ -433,7 +433,7 @@ forward_junction_max_v = 1.22653
 max_mim_plate_v = 5.37345
 ```
 
-## Current 22-unit key figures
+## Historical 22-unit key figures
 
 Generated by `python3 sim/hv-variant/compare.py figures`.
 

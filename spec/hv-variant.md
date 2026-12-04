@@ -8,7 +8,7 @@ changes none of the 5 V rows of
 (PR #6 head `97586f4`) or of `run3-demo-variant.md`; both the EE review and
 the market review apply (CLAUDE.md, Ratification). Design evidence:
 [`design/topology-selection-hv.md`](../design/topology-selection-hv.md).
-The current circuit uses one PDK subcircuit per physical 10 V finger and 22 MIM units in each half of the output reservoir. With the earlier multiplier model, the channel and drift networks scaled differently. The historical grouped-device results below identify their circuit revisions. [Device-level DC comparison](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930) The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The area estimate uses the
+The circuit uses one PDK subcircuit per physical 10 V finger. Each phase has eight flying MIM units in stage 1 and ten in stage 2. Each half of the output reservoir has 18 units. Moving eight plates upstream increases the charge transferred each cycle. The intermediate shunt uses a 35:10 divider and the output shunt uses a 60:10 divider. With the earlier multiplier model, the channel and drift networks scaled differently. The historical grouped-device results below identify their circuit revisions. [Device-level DC comparison](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930) The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The area estimate uses the
 first-order model in `run3-demo-variant.md`.
 
 ## 1. What this record proposes
@@ -59,21 +59,21 @@ and the gate bound (6.0 V, from the oxide) are **name-plates, unconfirmed**, and
 
 ## 4. Proposed rows
 
-HV2–HV8 below use the explicit-finger five-corner sweep. The separate historical sections retain the earlier grouped-model measurements. HV9 uses the current 22-unit reservoir halves.
+The measurements cited in HV2–HV8 are from the 22-unit baseline. Five-corner verification of the redistributed circuit is pending. HV9 uses the redistributed circuit.
 
 | # | Parameter | Proposed target | Load / corner | Basis |
 |---|---|---|---|---|
 | HV1 | Input range | 2.97–3.63 V (the 5 V S1 range) | — | shared input, shared periphery with the 5 V design |
-| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 22-unit reservoir. The high-cold load hold is 7.87655–8.08473 V. 2/5 corners pass the whole-hold band |
+| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 22-unit baseline. The high-cold load hold is 7.87655–8.08473 V. 2/5 corners pass the whole-hold band |
 | HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | Closed-loop release peak across all loads 8.660 V, maximum anywhere 8.665 V. The access-device rating comes from #637 |
 | HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; worst measured 0.522 µs |
 | HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.339–1.498 kΩ | five sentinels | §5 |
 | HV6 | Device stress | Zero exceedances of the reverse terminal, MIM-plate, well and PNP bounds on **every** instance, transients included; forward body junction **reported** (fails the 5 V 0.30 V bound, as the 5 V design does) | four loads × five sentinels | §6; the bounds and their sources in the design record |
 | HV7 | Ripple | **reported**, not gated | 0.25 mA, five sentinels | the program path has no ripple requirement until #637 |
 | HV8 | Off state | EN low: **VOUT discharged** (≤ 0.1 V over the hold) and standby current **reported** per corner; a gated bound is deferred to #144's cut | zero load, `nominal` | §5; measured ≤ 0.033 V and 0.609 mA (ungated bias) |
-| HV9 | Area | **reported**: the variant does not fit the antifuse demo core | first-order model of `run3-demo-variant.md` | §7: 0.460368 mm² against 0.093632 mm² |
+| HV9 | Area | **reported**: the variant does not fit the antifuse demo core | first-order model of `run3-demo-variant.md` | §7: 0.460377 mm² against 0.093632 mm² |
 
-## Five-corner schematic results with explicit 10 V fingers
+## Historical five-corner results with 22 units per reservoir half
 
 The 33 ngspice 47 decks use netlist SHA-256 `aaf1cc98d77f58cdd7527a9b25796a444bda19f095a2ab4f4c81c807268c36e3` and the pinned GF180D models. The settled interval is 18–20 µs.
 
@@ -87,7 +87,7 @@ The 33 ngspice 47 decks use netlist SHA-256 `aaf1cc98d77f58cdd7527a9b25796a444bd
 
 2 of five corners meet the proposed 8.0–9.0 V range throughout the 10–20 µs hold, including the load step. Across four loads and all five corners, the maximum closed-loop release peak is 8.660 V and the maximum including startup is **8.665 V**. With the output clamp removed, the release and high-cold controls peak at 8.722 V and 8.187 V respectively.
 
-The 20 load transients record 0 reverse-stress exceedances and 1936 forward-junction exceedances. The worst forward excursion is **0.994 V**, at `xdut.xn2.xm` (db_forward) in `hv-high_cold-i1`, against the 0.30 V limit. The maximum 10 V-device drain stress is 8.665 V and the maximum gate stress is 5.379 V. The 10 V device ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [33 original ngspice logs](../sim/hv-variant/records/logs)
+The 20 load transients record 0 reverse-stress exceedances and 1936 forward-junction exceedances. The worst forward excursion is **0.994 V**, at `xdut.xn2.xm` (db_forward) in `hv-high_cold-i1`, against the 0.30 V limit. The maximum 10 V-device drain stress is 8.665 V and the maximum gate stress is 5.379 V. The 10 V device ratings remain unconfirmed. [22-unit record](https://github.com/2AMLogic/gf180-charge-pump/blob/27c4599f89988d8265ad9b65ff5989f305a220c1/sim/hv-variant/records/hv-variant.json) · [33 original logs](https://github.com/2AMLogic/gf180-charge-pump/tree/27c4599f89988d8265ad9b65ff5989f305a220c1/sim/hv-variant/records/logs)
 
 ## Historical grouped-model fleet measurements with 10-unit reservoir halves
 
@@ -166,9 +166,9 @@ variant's 0.89 V of drain margin is against an unconfirmed rating.
 ## 7. Area against the antifuse demo core
 
 The first-order model counts 118 pump MIM units and 26 periphery units. At
-42.4 µm pitch their footprint is 0.257658 mm². The 70,949 µm² of active
-devices require 0.202711 mm² at 35 % utilization. The estimated pump area is
-**0.460368 mm²**, or 4.92 times the 308 × 304 µm demo core (0.093632 mm²).
+42.4 µm pitch their footprint is 0.257658 mm². The 70,952 µm² of active
+devices require 0.202719 mm² at 35 % utilization. The estimated pump area is
+**0.460377 mm²**, or 4.92 times the 308 × 304 µm demo core (0.093632 mm²).
 The 10-unit baseline occupied an estimated 0.419122 mm². The two dedicated
 pads it would save are 0.0728 mm². The 6 V MIM bound forces the stage-3 and
 reservoir banks into two-unit stacks, and the 10 V PMOS are about four times
