@@ -3,6 +3,8 @@
 from collections import Counter
 from hashlib import sha256
 import json
+import subprocess
+import sys
 from pathlib import Path
 import unittest
 
@@ -10,6 +12,16 @@ HV = Path(__file__).resolve().parents[2] / "layout" / "hv"
 
 
 class PhysicalDeviceReplay(unittest.TestCase):
+    def test_compact_render_and_simulations_match_the_published_layout(self):
+        study = HV / "experiments" / "compact"
+        record = json.loads((study / "verification.json").read_text())
+        self.assertEqual(record["render"]["gds_sha256"], record["gds_sha256"])
+        self.assertEqual(
+            sha256((study / "charge_pump_hv.png").read_bytes()).hexdigest(),
+            record["render"]["png_sha256"],
+        )
+        subprocess.run([sys.executable, study / "simulate.py", "check"], check=True)
+
     def test_each_physical_device_has_one_pdk_call(self):
         record = json.loads((HV / "record.json").read_text())
         result = json.loads((HV / "electrical.json").read_text())
