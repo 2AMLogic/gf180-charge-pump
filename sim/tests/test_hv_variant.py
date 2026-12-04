@@ -529,69 +529,99 @@ class Record(unittest.TestCase):
             tables.append(current)
         return [[row for i, row in enumerate(tbl) if i != 1] for tbl in tables]
 
-    def test_current_device_stress_tables_match_the_record(self):
-        data = record()
-        records = data["records"]
-        load_rows = [r for r in records if r["variant"] == "load"]
-        expected_fwd_by_variant = {}
+    def test_device_inventory_and_exceedances_by_deck(self):
+        (table,) = self._tables_under(SELECTION.read_text(), "### Devices screened by deck")
+        self.assertEqual(table[0], ["Deck", "Cases", "MOSFETs", "MIMs", "PNPs",
+                                    "Forward junction exceedances", "Reverse exceedances"])
+        records = record()["records"]
+        expected = []
         for variant in ("load", "open_clamp", "en_low", "disable", "dc", "clamp_dc"):
-            sub = [r for r in records if r["variant"] == variant]
-            rev = [e for r in sub for e in r["exceedances"] if e["metric"] not in compare.FORWARD_METRICS]
-            self.assertEqual(rev, [], variant)
-            expected_fwd_by_variant[variant] = sum(
-                len([e for e in r["exceedances"] if e["metric"] in compare.FORWARD_METRICS]) for r in sub
-            )
-        self.assertEqual(
-            expected_fwd_by_variant,
-            {"load": 1808, "open_clamp": 152, "en_low": 452, "disable": 500, "dc": 0, "clamp_dc": 0},
-        )
+            rows = [r for r in records if r["variant"] == variant]
+            inventories = set()
+            for row in rows:
+                _, pairs, *_ = compare.build_deck(row["sentinel"], variant, row["load_a"])
+                inventories.add((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)))
+            self.assertEqual(len(inventories), 1, variant)
+            mos, caps, pnps = inventories.pop()
+            exceedances = [e for r in rows for e in r["exceedances"]]
+            forward = sum(e["metric"] in compare.FORWARD_METRICS for e in exceedances)
+            expected.append([f"`{variant}`", str(len(rows)), str(mos), str(caps), str(pnps),
+                             f"{forward:,}", str(len(exceedances) - forward)])
+        self.assertEqual(table[1:], expected)
 
-        text = SELECTION.read_text()
-        tables = self._tables_under(text, "### Current device-terminal excursions")
+    def test_upper_stage_pmos_peak_matches_load_logs(self):
+        switches = tuple(f"xdut.xp{i}." for i in range(3, 11))
+        peaks = []
+        for row in record()["records"]:
+            if row["variant"] != "load":
+                continue
+            _, pairs, *_ = compare.build_deck(row["sentinel"], "load", row["load_a"])
+            with gzip.open(compare.archive_path(row), "rt") as log:
+                extrema = pairs.extrema(compare.read_measurements(log.read(), pairs.keys))
+            for instance, (model, nets) in pairs.devices.items():
+                if not instance.startswith(switches):
+                    continue
+                self.assertEqual(model, "pfet_10v0_asym", instance)
+                for metric, a, b in compare.TERMINALS:
+                    if metric in ("gs", "gd", "gb", "sb") and nets[a] != nets[b]:
+                        peak = max(map(abs, extrema[nets[a], nets[b]]))
+                        peaks.append((peak, metric, instance, row["id"]))
+        peak, metric, instance, unit = max(peaks, key=lambda p: p[0])
+        self.assertIn(f"{peak:.5f} V (`{metric}` on `{instance}` in `{unit}`)", SELECTION.read_text())
+
+    def test_current_device_stress_tables_match_the_record(self):
+        load_rows = [r for r in record()["records"] if r["variant"] == "load"]
+        tables = self._tables_under(SELECTION.read_text(), "### Current device-terminal excursions")
         self.assertEqual(len(tables), 3)
 
         # Table 1: all 24 family x metric peaks across the 20 load transients.
-        metrics = ("gs", "gd", "gb", "ds", "db", "sb", "db_forward", "sb_forward")
+        reverse = tuple(name for name, _, _ in compare.TERMINALS)
+        metrics = reverse + compare.FORWARD_METRICS
+        self.assertEqual(tables[0][0], ["Family", *(f"`{m}` (V)" for m in metrics)])
         fam_table = {row[0].strip("`"): row[1:] for row in tables[0][1:]}
         self.assertEqual(set(fam_table), set(compare.FAMILIES))
         for fam in compare.FAMILIES:
             expected = [f"{max(r['mos_v'][fam][m][0] for r in load_rows):.5f}" for m in metrics]
             self.assertEqual(fam_table[fam], expected, fam)
 
-        # Table 2: per-class stress summary (peak, bound, instance, first unit in record order).
+        # Table 2: keep the first unit in record order when several share a peak.
         def first_peak(fn):
-            best_v, best = -float("inf"), None
-            for r in load_rows:
-                val, inst = fn(r)
-                if val > best_v:
-                    best_v, best = val, (val, inst, r["id"])
-            return best
+            peaks = ((*fn(row), row["id"]) for row in load_rows)
+            return max(peaks, key=lambda p: p[0])
 
-        rev_all = ("gs", "gd", "gb", "ds", "db", "sb")
+        def mos_peak(families, metrics):
+            return first_peak(lambda r: max(r["mos_v"][f][m] for f in families for m in metrics))
+
+        self.assertEqual(tables[1][0], ["Class", "Metric", "Peak (V)", "Bound (V)", "Instance", "Unit"])
         class_rows = {row[0]: row[1:] for row in tables[1][1:]}
+        drain = ("ds", "db")
+        gate_sb = ("gs", "gd", "gb", "sb")
         expected_classes = {
-            "3.3 V MOS": (*first_peak(lambda r: max((r["mos_v"]["03v3"][m][0], r["mos_v"]["03v3"][m][1]) for m in rev_all)), "3.63"),
-            "6 V MOS": (*first_peak(lambda r: max((r["mos_v"]["06v0"][m][0], r["mos_v"]["06v0"][m][1]) for m in rev_all)), "6.00"),
-            "10 V drain": (*first_peak(lambda r: max((r["mos_v"]["10v0_asym"][m][0], r["mos_v"]["10v0_asym"][m][1]) for m in ("ds", "db"))), "10.00"),
-            "10 V gate / sb": (*first_peak(lambda r: max((r["mos_v"]["10v0_asym"][m][0], r["mos_v"]["10v0_asym"][m][1]) for m in ("gs", "gd", "gb", "sb"))), "6.00"),
-            "3.3 V well": (*first_peak(lambda r: tuple(r["well_v"]["03v3"])), "3.63"),
-            "6 V well": (*first_peak(lambda r: tuple(r["well_v"]["06v0"])), "6.00"),
-            "10 V well": (*first_peak(lambda r: tuple(r["well_v"]["10v0_asym"])), "10.00"),
-            "MIM plate": (*first_peak(lambda r: tuple(r["max_mim_v"])), "6.00"),
-            "PNP forward": (*first_peak(lambda r: tuple(r["max_pnp_eb_v"])), "—"),
-            "PNP reverse": (*first_peak(lambda r: tuple(r["max_pnp_be_v"])), "3.63"),
-            "body junction": (*first_peak(lambda r: max((r["mos_v"][f][m][0], r["mos_v"][f][m][1]) for f in compare.FAMILIES for m in compare.FORWARD_METRICS)), "0.30"),
+            "3.3 V MOS": ("all reverse pairs", "3.63", mos_peak(["03v3"], reverse)),
+            "6 V MOS": ("all reverse pairs", "6.00", mos_peak(["06v0"], reverse)),
+            "10 V drain": (", ".join(f"`{m}`" for m in drain), "10.00", mos_peak(["10v0_asym"], drain)),
+            "10 V gate / sb": (", ".join(f"`{m}`" for m in gate_sb), "6.00", mos_peak(["10v0_asym"], gate_sb)),
+            "3.3 V well": ("to substrate", "3.63", first_peak(lambda r: r["well_v"]["03v3"])),
+            "6 V well": ("to substrate", "6.00", first_peak(lambda r: r["well_v"]["06v0"])),
+            "10 V well": ("to substrate", "10.00", first_peak(lambda r: r["well_v"]["10v0_asym"])),
+            "MIM plate": ("plate differential", "6.00", first_peak(lambda r: r["max_mim_v"])),
+            "PNP forward": ("emitter-base forward", "—", first_peak(lambda r: r["max_pnp_eb_v"])),
+            "PNP reverse": ("base-emitter reverse", "3.63", first_peak(lambda r: r["max_pnp_be_v"])),
+            "body junction": ("forward `db_forward` / `sb_forward`", "0.30",
+                              mos_peak(compare.FAMILIES, compare.FORWARD_METRICS)),
         }
         self.assertEqual(set(class_rows), set(expected_classes))
-        for label, (val, inst, uid, bound) in expected_classes.items():
+        for label, (metric, bound, (peak, instance, unit)) in expected_classes.items():
             got_metric, got_peak, got_bound, got_inst, got_uid = class_rows[label]
-            self.assertTrue(got_metric, label)
-            self.assertEqual(got_peak.strip("*"), f"{val:.5f}", label)
+            self.assertEqual(got_metric, metric, label)
+            self.assertEqual(got_peak.strip("*"), f"{peak:.5f}", label)
             self.assertEqual(got_bound, bound, label)
-            self.assertEqual(got_inst.strip("`"), inst, label)
-            self.assertEqual(got_uid.strip("`"), uid, label)
+            self.assertEqual(got_inst.strip("`"), instance, label)
+            self.assertEqual(got_uid.strip("`"), unit, label)
 
         # Table 3: per-switch forward body-junction exceedances across the 20 load transients.
+        self.assertEqual(tables[2][0], ["Switch", "Model", "Metric", "Load units", "Finger checks",
+                                        "Span across exceeded units (V)"])
         by_switch = {}
         check_totals = {}
         for r in load_rows:
@@ -626,6 +656,10 @@ class Record(unittest.TestCase):
         # Open-clamp negative control table for 61f53006ee4c.
         oc_tables = self._tables_under(text, "### Current open-clamp negative control")
         self.assertEqual(len(oc_tables), 1)
+        self.assertEqual(oc_tables[0][0], [
+            "Unit", "zero load, clamp (V)", "zero load, clamp removed (V)", "settled 0.25 mA, removed (V)",
+            "peak, removed (V)", "reverse exceedances, removed",
+        ])
         oc_parsed = {r[0].strip("`"): r[1:] for r in oc_tables[0][1:]}
         open_rows = {r["id"]: r for r in records if r["variant"] == "open_clamp"}
         self.assertEqual(set(oc_parsed), set(open_rows))
@@ -647,6 +681,10 @@ class Record(unittest.TestCase):
         # Operating-point and PGOOD table at 0.25 mA across all five sentinels.
         op_tables = self._tables_under(text, "### Current 0.25 mA operating point and PGOOD")
         self.assertEqual(len(op_tables), 1)
+        self.assertEqual(op_tables[0][0], [
+            "Sentinel", "ref (V)", "zero load (V)", "entry (µs)", "ripple (mV)", "clock (MHz)", "η (%)",
+            "I_VIN idle (mA)", "PGOOD rise / fall (V)", "PGOOD startup (V)", "PGOOD hold min (V)",
+        ])
         op_parsed = {r[0].strip("`"): r[1:] for r in op_tables[0][1:]}
         self.assertEqual(set(op_parsed), set(compare.SENTINELS))
         for sentinel in compare.SENTINELS:

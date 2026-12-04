@@ -201,9 +201,22 @@ Removing the 60:10 output shunt (`regshunt2`) on netlist `61f53006ee4c` shows 35
 | `hv-release-open_clamp` | 8.38731–8.53537 | 8.74500–8.88773 | 8.52500–8.67111 | 8.88824 | 0 |
 | `hv-high_cold-open_clamp` | 8.04121–8.20150 | 8.26306–8.42114 | 8.18927–8.34846 | 8.49607 | 0 |
 
-### Current device-terminal excursions
+### Devices screened by deck
 
-Every full-chip deck screens all six MOS terminal pairs plus forward drain-body and source-body polarities on all 125 primitive MOSFET instances (including all 64 `pfet_10v0_asym` and 8 `nfet_10v0_asym` explicit fingers), all 22 MIM capacitor instances, both emitter-base polarities on all 10 PNP devices, and every non-ground PMOS well to substrate over the complete transient. Across all 42 archived cases (`20` load, `2` open-clamp, `5` cold-start EN-low, `5` charged-disable, `5` PGOOD DC, `5` clamp DC), **reverse-stress exceedances are 0 in every unit**; forward body-junction exceedances against the 0.30 V bound total `1,808` (`load`), `152` (`open_clamp`), `452` (`en_low` recovery), `500` (`disable` precharge), `0` (`dc`), and `0` (`clamp_dc`).
+Each deck screens six terminal pairs per MOSFET, forward drain-body and source-body bias, each non-ground PMOS well relative to substrate, each MIM plate differential and both PNP emitter-base polarities. The load, EN-low and charged-disable decks include all 64 explicit `pfet_10v0_asym` fingers and all eight `nfet_10v0_asym` fingers. Removing the output shunt changes the open-clamp inventory. The PGOOD (`dc`) and clamp (`clamp_dc`) benches drive their respective circuits independently.
+
+| Deck | Cases | MOSFETs | MIMs | PNPs | Forward junction exceedances | Reverse exceedances |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `load` | 20 | 125 | 22 | 10 | 1,808 | 0 |
+| `open_clamp` | 2 | 113 | 21 | 10 | 152 | 0 |
+| `en_low` | 5 | 125 | 22 | 10 | 452 | 0 |
+| `disable` | 5 | 125 | 22 | 10 | 500 | 0 |
+| `dc` | 5 | 20 | 4 | 10 | 0 | 0 |
+| `clamp_dc` | 5 | 26 | 5 | 10 | 0 | 0 |
+
+Device counts are per deck. The last two columns count exceedances across the cases in each row. The forward body-junction screening bound is 0.30 V.
+
+### Current device-terminal excursions
 
 Peak magnitudes by MOSFET family and terminal metric across the 20 load transients (`0–24 µs`, edges included):
 
@@ -229,7 +242,7 @@ Per-class peaks against the screening bounds across the 20 load transients (wher
 | PNP reverse | base-emitter reverse | -0.49152 | 3.63 | `xdut.xref.xlarge7` | `hv-high_hot-i0p1` |
 | body junction | forward `db_forward` / `sb_forward` | **0.99521** | 0.30 | `xdut.xn2.xm` | `hv-high_cold-i0p1` |
 
-Both `xdut.xn1.xm` (`gb`) and `xdut.xn2.xm` (`db`) reach 5.89438 V at `high_hot`, leaving 105.6 mV to the unconfirmed 6.00 V name-plate. On the upper-stage PMOS switches alone (`xdut.xp3`–`xdut.xp10`), the largest reverse `gs`/`gd`/`gb`/`sb` pair is 4.02 V, inside `xdut.xsh2.xclamp_hi.xm`'s 5.55944 V cascode-gate (`v1`) peak. Every PNP emitter remains forward-biased throughout the transient, so the signed base-emitter maximum is `-0.49152 V` (zero reverse bias).
+Both `xdut.xn1.xm` (`gb`) and `xdut.xn2.xm` (`db`) reach 5.89438 V at `high_hot`, leaving 105.6 mV to the unconfirmed 6.00 V name-plate. Across the 20 load transients, the largest `gs`, `gd`, `gb` or `sb` magnitude on the upper-stage PMOS switches (`xdut.xp3`–`xdut.xp10`) is 4.22009 V (`gb` on `xdut.xp4.xm` in `hv-release-i0p1`). Every PNP emitter remains forward-biased throughout the transient, so the signed base-emitter maximum is `-0.49152 V` (zero reverse bias).
 
 Per-switch breakdown of all 1,808 forward body-junction checks exceeding 0.30 V across the 20 load transients (each `p10` switch comprises eight explicit `40 µm` `pfet_10v0_asym` fingers):
 
@@ -461,8 +474,8 @@ block. None of these is assumed here.
 
 ## Open gaps from the current 42-case screen
 
-1. **Forward body junction (0.30 V) fails across all 20 load transients (1,808 checks, peak 0.99521 V on `xdut.xn2.xm`)**, as on the 5 V design (`topology-selection.md` gap 1). Auxiliary Schottky well-bias pumps clear 0.30 V in simulation but are blocked for tapeout by foundry rule DF.15b (NCOMP in DNWELL outside Dualgate/LVPWELL assigned to the 3.3 V supply domain), and Schottky-free CMOS/bipolar well-bias trials still exceed 0.30 V because every GF180D MOSFET/BJT turn-on voltage (`0.7–1.5 V`) exceeds 0.30 V and no isolated-well 6 V/10 V NMOS exists in the pinned PDK. Closing issue #147's zero-exceedance requirement needs EE/operator disposition on HV6 (`reported` vs a foundry-backed transient junction current/voltage bound).
-2. **Every 10 V, 6 V and MIM figure is an unconfirmed name-plate.** On `61f53006ee4c`, the 10 V drain-to-body peak is 8.71500 V (`1.285 V` under 10.0 V), the 10 V gate-to-body and MIM-plate peaks are 5.55944 V (`440.6 mV` under 6.0 V), and the 6 V MOS reverse peak is 5.89438 V (`105.6 mV` under 6.0 V).
+1. **All 20 load transients exceed the 0.30 V forward body-junction bound.** The 1,808 exceedances peak at 0.99521 V on `xdut.xn2.xm`. The auxiliary Schottky well-bias pump cleared the bound in five 250 µA schematic runs, but its pumped cathodes use NCOMP in DNWELL outside Dualgate/LVPWELL, which foundry rule DF.15b assigns to the 3.3 V supply. Three Schottky-free trials at nominal supply and 250 µA also exceeded the bound. The worst MOS forward junction reached 1.282 V with cross-coupled 10 V PMOS well switches, 0.696 V with vertical PNP well charging, and 0.877 V with a 6 V input doubler driving bipolar output stages. Both bipolar circuits tied the vertical PNP collectors to substrate. Issue #147 keeps the HV6 junction limit open for EE/operator disposition. [Archived circuits and measurements](https://github.com/2AMLogic/gf180-charge-pump/blob/4a3c2e11bdb88c4960ed167a46627bc2cae65696/sim/hv-variant/experiments/well-bias/README.md#schottky-free-circuit-trials)
+2. **The 10 V, 6 V and MIM screening bounds await foundry confirmation.** Across the 20 load transients on `61f53006ee4c`, the 10 V drain-to-body peak is 8.71500 V (1.285 V below 10.0 V), the 10 V gate-to-body and MIM-plate peaks are 5.55944 V (440.6 mV below 6.0 V), and the 6 V MOS reverse peak is 5.89438 V (105.6 mV below 6.0 V). In the full-pump controls, drain-to-body reaches 8.71518 V in `hv-release-en_low`, and gate-to-body and the MIM plate differential reach 5.55951 V in `hv-high_hot-disable`. The forced-output clamp bench drives VOUT to 9.5 V at every sentinel. Its upper clamp transistor (`xsh.xclamp_hi.xm`) reaches 9.50000 V drain-to-body, leaving 0.500 V to the 10.0 V screening bound.
 3. **Antifuse C1 target and area mismatch.** The consumer C1 working contract (`gf180-antifuse#639`) asks for 9.50–9.70 V at ≤10 µA within 0.030 mm² and ≤50 µA disabled external-VPP backfeed, whereas this three-stage circuit settles at 8.52901–8.68101 V at 10 µA even with its output shunt removed and occupies 0.460377 mm² first-order (`0.257658 mm²` in MIM pitch alone).
 4. **Standby is the ungated 0.3955–0.8600 mA across corners** (`0.6086 mA` nominal), not `#144`'s gated figure; charged-output shutdown reaches ≤0.1 V within 13.779–31.163 µs and holds ≤0.03944 V over 100–150 µs.
 5. **Efficiency, idle current and ripple are reported, not gated** (`1.97–5.47 %`, `12.12–28.38 mA` zero-load input current, `143.40–182.24 mV` ripple at 0.25 mA and `199.98 mV` across all four loads).
