@@ -7,12 +7,12 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-04T04:09:03Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T07:38:15Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#6**: docs: propose target spec record with area/current sizing *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -26,8 +26,8 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
-- **#212**: Collect the 60:10 HV shunt matrix for PR #173 on a batch submit worker *(held)*
-- **#215**: Choose the host PGOOD trip ranges and behavior during a program pulse
+- **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
+- **#223**: Collect the five-corner HV fleet evidence for the 22-unit reservoir on PR #173 *(held)*
 
 ## Ready
 
@@ -47,19 +47,18 @@ Issues currently being built (`loom:building`).
 
 - **#1**: Ratify the target spec
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
-- **#215**: Choose the host PGOOD trip ranges and behavior during a program pulse
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#6**: docs: propose target spec record with area/current sizing
+- **#224**: docs: correct the extracted voltage and refresh the HV layout render
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#6**: docs: propose target spec record with area/current sizing — closes #1 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -71,8 +70,6 @@ Issues carrying `loom:curated`.
 - **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)* *(held)*
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
 - **#182**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(curated)* *(held)*
-- **#212**: Collect the 60:10 HV shunt matrix for PR #173 on a batch submit worker *(curated)* *(held)*
-- **#215**: Choose the host PGOOD trip ranges and behavior during a program pulse *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -86,15 +83,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 2 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 7 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 6 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 8 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 6 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
