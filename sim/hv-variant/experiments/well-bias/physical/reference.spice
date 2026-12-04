@@ -1,0 +1,349 @@
+* Well-bias circuit, foundry model dimensions per unimplanted finger.
+.subckt charge_pump_hv vdd vss en vout pgood
+xxprebar.xn.xm barred en vss vss nfet_06v0 w=4u l=0.7u m=1
+xxprebar.xp.xm barred en vdd vdd pfet_06v0 w=8u l=0.7u m=1
+xxprehigh.xm vpre barred vdd vdd pfet_06v0 w=80u l=0.7u m=4
+xxprelow.xm vpre barred vss vss nfet_06v0 w=40u l=0.7u m=2
+xxref.xctl.xtail.xr vdd xref.xctl.s vss ppolyf_u_1k r_width=1u r_length=10u
+xxref.xctl.xp1.xt xref.xctl.m xref.small xref.xctl.s vdd pfet_03v3 w=60u l=2u m=1
+xxref.xctl.xp2.xt xref.err xref.ptat xref.xctl.s vdd pfet_03v3 w=60u l=2u m=1
+xxref.xctl.xn1.xt xref.xctl.m xref.xctl.m vss vss nfet_03v3 w=30u l=2u m=1
+xxref.xctl.xn2.xt xref.err xref.xctl.m vss vss nfet_03v3 w=30u l=2u m=1
+xxref.xpd.xt xref.gate xref.err vdd vdd pfet_03v3 w=8u l=1u m=1
+xxref.xnd.xt xref.gate xref.err vss vss nfet_03v3 w=8u l=1u m=1
+xxref.xstart.xr xref.gate vss vss ppolyf_u_1k r_width=1u r_length=700u
+xxref.xp1.xt xref.small xref.gate vdd vdd pfet_03v3 w=8u l=2u m=1
+xxref.xp2.xt xref.ptat xref.gate vdd vdd pfet_03v3 w=8u l=2u m=1
+xxref.xp3.xt ref xref.gate vdd vdd pfet_03v3 w=8u l=2u m=1
+Qxref.xsmall vss vss xref.small bjt AE=25p PE=20u
+Qxref.xlarge0 vss vss xref.big bjt AE=25p PE=20u
+Qxref.xlarge1 vss vss xref.big bjt AE=25p PE=20u
+Qxref.xlarge2 vss vss xref.big bjt AE=25p PE=20u
+Qxref.xlarge3 vss vss xref.big bjt AE=25p PE=20u
+Qxref.xlarge4 vss vss xref.big bjt AE=25p PE=20u
+Qxref.xlarge5 vss vss xref.big bjt AE=25p PE=20u
+Qxref.xlarge6 vss vss xref.big bjt AE=25p PE=20u
+Qxref.xlarge7 vss vss xref.big bjt AE=25p PE=20u
+Qxref.xout vss vss xref.vf bjt AE=25p PE=20u
+xxref.xr1.xr xref.ptat xref.big vss ppolyf_u_1k r_width=1u r_length=5u
+xxref.xr2.xr ref xref.vf vss ppolyf_u_1k r_width=1u r_length=48u
+xxref.xcomp xref.err xref.gate cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
+xxref.xdec ref vss cap_mim_2f0_m4m5_noshield c_length=26u c_width=26u m=1
+xxdrv.xtop.xr vr xdrv.fb vss ppolyf_u_1k_6p0 r_width=1u r_length=14u
+xxdrv.xbot.xr xdrv.fb vss vss ppolyf_u_1k_6p0 r_width=1u r_length=10u
+xxdrv.xerr.xtail.xr xdrv.xerr.s vss vss ppolyf_u_1k r_width=1u r_length=1.25u
+xxdrv.xerr.xn1.xt xdrv.xerr.m xdrv.fb xdrv.xerr.s vss nfet_03v3 w=36u l=1u m=1
+xxdrv.xerr.xn2.xt xdrv.pg ref xdrv.xerr.s vss nfet_03v3 w=36u l=1u m=1
+xxdrv.xerr.xp1.xt xdrv.xerr.m xdrv.xerr.m vdd vdd pfet_03v3 w=60u l=1u m=1
+xxdrv.xerr.xp2.xt xdrv.pg xdrv.xerr.m vdd vdd pfet_03v3 w=60u l=1u m=1
+xxdrv.xcross xdrv.pg vr cap_mim_2f0_m4m5_noshield c_length=20u c_width=20u m=1
+xxdrv.xpass.xt vr xdrv.pg vdd vdd pfet_03v3 w=40u l=0.28u m=40
+xxdrv.xdec vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=16
+xxosc.xdelay.xr en xosc.start vss ppolyf_u_1k_6p0 r_width=1u r_length=45u
+xxosc.xstartcap xosc.start vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=1
+xxosc.xhalt.xn.xm xosc.halt xosc.start vss vss nfet_06v0 w=4u l=0.7u m=1
+xxosc.xhalt.xp.xm xosc.halt xosc.start vr vr pfet_06v0 w=8u l=0.7u m=1
+xxosc.xnand1.xm xosc.r0 xosc.r2 xosc.nstack vss nfet_06v0 w=8u l=0.7u m=1
+xxosc.xnand2.xm xosc.nstack en vss vss nfet_06v0 w=8u l=0.7u m=1
+xxosc.xpand1.xm xosc.r0 xosc.r2 vr vr pfet_06v0 w=8u l=0.7u m=1
+xxosc.xpand2.xm xosc.r0 en vr vr pfet_06v0 w=8u l=0.7u m=1
+xxosc.xring1.xn.xm xosc.r1 xosc.r0 vss vss nfet_06v0 w=4u l=0.7u m=1
+xxosc.xring1.xp.xm xosc.r1 xosc.r0 vr vr pfet_06v0 w=8u l=0.7u m=1
+xxosc.xring2.xn.xm xosc.r2 xosc.r1 vss vss nfet_06v0 w=4u l=0.7u m=1
+xxosc.xring2.xp.xm xosc.r2 xosc.r1 vr vr pfet_06v0 w=8u l=0.7u m=1
+xxosc.xtime0 xosc.r0 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u m=1
+xxosc.xtime1 xosc.r1 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u m=1
+xxosc.xtime2 xosc.r2 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u m=1
+xxosc.xsense.xn xosc.buf xosc.r0 vss vss nfet_03v3 w=10u l=0.28u m=1
+xxosc.xsense.xp xosc.buf xosc.r0 vr vr pfet_03v3 w=20u l=0.28u m=1
+xxosc.xtrue.xn xosc.a1 xosc.buf vss vss nfet_03v3 w=10u l=0.28u m=5
+xxosc.xtrue.xp xosc.a1 xosc.buf vr vr pfet_03v3 w=20u l=0.28u m=5
+xxosc.xauxbufa.xn auxa xosc.a1 vss vss nfet_03v3 w=10u l=0.28u m=3
+xxosc.xauxbufa.xp auxa xosc.a1 vr vr pfet_03v3 w=20u l=0.28u m=3
+xxosc.xqaa.xm xosc.stagea xosc.halt vr vr pfet_06v0 w=20u l=0.7u m=4
+xxosc.xqba.xm xosc.qoa xosc.a1 xosc.stagea vr pfet_06v0 w=20u l=0.7u m=4
+xxosc.xqca.xm xosc.qoa xosc.halt vss vss nfet_06v0 w=10u l=0.7u m=4
+xxosc.xqda.xm xosc.qoa xosc.a1 vss vss nfet_06v0 w=10u l=0.7u m=4
+xxosc.xqinva.xn xosc.drivea xosc.qoa vss vss nfet_03v3 w=10u l=0.28u m=8
+xxosc.xqinva.xp xosc.drivea xosc.qoa vr vr pfet_03v3 w=20u l=0.28u m=8
+xxosc.xoutpa.xm clka xosc.drivea vr vdd pfet_06v0 w=40u l=0.7u m=32
+xxosc.xoutna.xt clka xosc.drivea vss vss nfet_03v3 w=10u l=0.28u m=20
+xxosc.xcomp.xn xosc.ib xosc.buf vss vss nfet_03v3 w=10u l=0.28u m=1
+xxosc.xcomp.xp xosc.ib xosc.buf vr vr pfet_03v3 w=20u l=0.28u m=1
+xxosc.xncb1.xm xosc.b1 xosc.ib xosc.ncb vss nfet_06v0 w=10u l=0.7u m=5
+xxosc.xncb2.xm xosc.ncb en vss vss nfet_06v0 w=10u l=0.7u m=5
+xxosc.xpcb1.xm xosc.b1 xosc.ib vr vr pfet_06v0 w=20u l=0.7u m=5
+xxosc.xpcb2.xm xosc.b1 en vr vr pfet_06v0 w=20u l=0.7u m=5
+xxosc.xauxbufb.xn auxb xosc.b1 vss vss nfet_03v3 w=10u l=0.28u m=3
+xxosc.xauxbufb.xp auxb xosc.b1 vr vr pfet_03v3 w=20u l=0.28u m=3
+xxosc.xqab.xm xosc.stageb xosc.halt vr vr pfet_06v0 w=20u l=0.7u m=4
+xxosc.xqbb.xm xosc.qob xosc.b1 xosc.stageb vr pfet_06v0 w=20u l=0.7u m=4
+xxosc.xqcb.xm xosc.qob xosc.halt vss vss nfet_06v0 w=10u l=0.7u m=4
+xxosc.xqdb.xm xosc.qob xosc.b1 vss vss nfet_06v0 w=10u l=0.7u m=4
+xxosc.xqinvb.xn xosc.driveb xosc.qob vss vss nfet_03v3 w=10u l=0.28u m=8
+xxosc.xqinvb.xp xosc.driveb xosc.qob vr vr pfet_03v3 w=20u l=0.28u m=8
+xxosc.xoutpb.xm clkb xosc.driveb vr vdd pfet_06v0 w=40u l=0.7u m=32
+xxosc.xoutnb.xt clkb xosc.driveb vss vss nfet_03v3 w=10u l=0.28u m=20
+xxsh1.xhi.xr v1 xsh1.fb vss ppolyf_u_1k_6p0 r_width=1u r_length=36u
+xxsh1.xlo.xr xsh1.fb vss vss ppolyf_u_1k_6p0 r_width=1u r_length=10u
+xxsh1.xerr.xtail.xr xsh1.xerr.s vss vss ppolyf_u_1k r_width=1u r_length=0.8u
+xxsh1.xerr.xn1.xt xsh1.xerr.m xsh1.fb xsh1.xerr.s vss nfet_03v3 w=36u l=1u m=1
+xxsh1.xerr.xn2.xt xsh1.gate ref xsh1.xerr.s vss nfet_03v3 w=36u l=1u m=1
+xxsh1.xerr.xp1.xt xsh1.xerr.m xsh1.xerr.m vr vr pfet_03v3 w=60u l=1u m=1
+xxsh1.xerr.xp2.xt xsh1.gate xsh1.xerr.m vr vr pfet_03v3 w=60u l=1u m=1
+xxsh1.xclamp.xt v1 xsh1.gate vss vss nfet_06v0 w=30u l=0.7u m=40
+xxsh1.xcomp xsh1.gate v1 cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
+xxsh2.xhi.xr1 vout xsh2.xhi.m vss ppolyf_u_1k_6p0 r_width=1u r_length=30.5u
+xxsh2.xhi.xr2 xsh2.xhi.m xsh2.fb vss ppolyf_u_1k_6p0 r_width=1u r_length=30.5u
+xxsh2.xlo.xr xsh2.fb vss vss ppolyf_u_1k_6p0 r_width=1u r_length=10u
+xxsh2.xerr.xtail.xr xsh2.xerr.s vss vss ppolyf_u_1k r_width=1u r_length=0.8u
+xxsh2.xerr.xn1.xt xsh2.xerr.m xsh2.fb xsh2.xerr.s vss nfet_03v3 w=36u l=1u m=1
+xxsh2.xerr.xn2.xt xsh2.gate ref xsh2.xerr.s vss nfet_03v3 w=36u l=1u m=1
+xxsh2.xerr.xp1.xt xsh2.xerr.m xsh2.xerr.m vr vr pfet_03v3 w=60u l=1u m=1
+xxsh2.xerr.xp2.xt xsh2.gate xsh2.xerr.m vr vr pfet_03v3 w=60u l=1u m=1
+xxsh2.xclamp_lo.xm xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_lo.xm2 xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_lo.xm3 xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_lo.xm4 xsh2.cas xsh2.gate vss vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_hi.xm vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_hi.xm2 vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_hi.xm3 vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xclamp_hi.xm4 vout v1 xsh2.cas vss nfet_10v0_asym w=40u l=0.6u m=1
+xxsh2.xrbleed.xr xsh2.cas vss vss ppolyf_u_1k_6p0 r_width=1u r_length=1000u
+xxsh2.xcomp xsh2.gate vss cap_mim_2f0_m4m5_noshield c_length=20u c_width=20u m=1
+xxpg.xhi.xr1 vout xpg.xhi.m vss ppolyf_u_1k_6p0 r_width=1u r_length=260u
+xxpg.xhi.xr2 xpg.xhi.m xpg.fb vss ppolyf_u_1k_6p0 r_width=1u r_length=260u
+xxpg.xlo.xr xpg.fb vss vss ppolyf_u_1k_6p0 r_width=1u r_length=100u
+xxpg.xn1.xt xpg.pd xpg.fb xpg.s vss nfet_03v3 w=10u l=1u m=1
+xxpg.xn2.xt xpg.m ref xpg.s vss nfet_03v3 w=10u l=1u m=1
+xxpg.xp1.xt xpg.m xpg.m vr vr pfet_03v3 w=20u l=1u m=1
+xxpg.xp2.xt xpg.pd xpg.m vr vr pfet_03v3 w=20u l=1u m=1
+xxpg.xtail.xr xpg.s vss vss ppolyf_u_1k r_width=1u r_length=60u
+xxpg.xinv.xn pgood xpg.pd vss vss nfet_03v3 w=10u l=0.28u m=1
+xxpg.xinv.xp pgood xpg.pd vr vr pfet_03v3 w=20u l=0.28u m=1
+xxn1.xm c1a c1b vdd vss nfet_06v0 w=40u l=0.7u m=2
+xxn2.xm c1b c1a vdd vss nfet_06v0 w=40u l=0.7u m=2
+xxp1.xm c1a c1b v1 well1 pfet_06v0 w=80u l=0.7u m=4
+xxp2.xm c1b c1a v1 well1 pfet_06v0 w=80u l=0.7u m=4
+xxc1a c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=10
+xxc1b c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=10
+xxv1 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=6
+xxp3.xm c2a c1a v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm2 c2a c1a v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm3 c2a c1a v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm4 c2a c1a v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm5 c2a c1a v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm6 c2a c1a v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm7 c2a c1a v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp3.xm8 c2a c1a v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm c2b c1b v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm2 c2b c1b v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm3 c2b c1b v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm4 c2b c1b v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm5 c2b c1b v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm6 c2b c1b v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm7 c2b c1b v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp4.xm8 c2b c1b v1 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm c2a c2b v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm2 c2a c2b v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm3 c2a c2b v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm4 c2a c2b v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm5 c2a c2b v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm6 c2a c2b v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm7 c2a c2b v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp5.xm8 c2a c2b v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm c2b c2a v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm2 c2b c2a v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm3 c2b c2a v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm4 c2b c2a v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm5 c2b c2a v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm6 c2b c2a v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm7 c2b c2a v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxp6.xm8 c2b c2a v2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxc2a c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=12
+xxc2b c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=12
+xxv2a v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=4
+xxv2b v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=4
+xxrv2a.xr v2 v2m vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxrv2b.xr v2m vss vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxp7.xm c3a c2a v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm2 c3a c2a v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm3 c3a c2a v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm4 c3a c2a v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm5 c3a c2a v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm6 c3a c2a v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm7 c3a c2a v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp7.xm8 c3a c2a v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm c3b c2b v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm2 c3b c2b v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm3 c3b c2b v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm4 c3b c2b v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm5 c3b c2b v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm6 c3b c2b v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm7 c3b c2b v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp8.xm8 c3b c2b v2 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm c3a c3b vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm2 c3a c3b vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm3 c3a c3b vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm4 c3a c3b vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm5 c3a c3b vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm6 c3a c3b vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm7 c3a c3b vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp9.xm8 c3a c3b vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm c3b c3a vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm2 c3b c3a vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm3 c3b c3a vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm4 c3b c3a vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm5 c3b c3a vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm6 c3b c3a vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm7 c3b c3a vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxp10.xm8 c3b c3a vout well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxc3aa c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
+xxc3ab c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
+xxrc3aa.xr c3a c3am vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxrc3ab.xr c3am clka vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxc3ba c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
+xxc3bb c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
+xxrc3ba.xr c3b c3bm vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxrc3bb.xr c3bm clkb vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxcoa vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=14
+xxcob com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=14
+xxrcoa.xr vout com vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxrcob.xr com vss vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxaux1a aux1a auxa cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=1
+Dxdpr1a_0_0 vpre aux1a sc_diode A=12.4P P=41.24U
+Dxdpr1a_0_1 vpre aux1a sc_diode A=12.4P P=41.24U
+Dxdpr1a_0_2 vpre aux1a sc_diode A=12.4P P=41.24U
+Dxdpr1a_0_3 vpre aux1a sc_diode A=12.4P P=41.24U
+Dxdwl1a_0_0 aux1a well1 sc_diode A=12.4P P=41.24U
+Dxdwl1a_0_1 aux1a well1 sc_diode A=12.4P P=41.24U
+Dxdwl1a_0_2 aux1a well1 sc_diode A=12.4P P=41.24U
+Dxdwl1a_0_3 aux1a well1 sc_diode A=12.4P P=41.24U
+xxaux1b aux1b auxb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=1
+Dxdpr1b_0_0 vpre aux1b sc_diode A=12.4P P=41.24U
+Dxdpr1b_0_1 vpre aux1b sc_diode A=12.4P P=41.24U
+Dxdpr1b_0_2 vpre aux1b sc_diode A=12.4P P=41.24U
+Dxdpr1b_0_3 vpre aux1b sc_diode A=12.4P P=41.24U
+Dxdwl1b_0_0 aux1b well1 sc_diode A=12.4P P=41.24U
+Dxdwl1b_0_1 aux1b well1 sc_diode A=12.4P P=41.24U
+Dxdwl1b_0_2 aux1b well1 sc_diode A=12.4P P=41.24U
+Dxdwl1b_0_3 aux1b well1 sc_diode A=12.4P P=41.24U
+Dxdinit1_0_0 vpre well1 sc_diode A=12.4P P=41.24U
+Dxdinit1_0_1 vpre well1 sc_diode A=12.4P P=41.24U
+Dxdinit1_0_2 vpre well1 sc_diode A=12.4P P=41.24U
+Dxdinit1_0_3 vpre well1 sc_diode A=12.4P P=41.24U
+xxwb1.xr well1 v1 vss ppolyf_u_1k_6p0 r_width=1u r_length=60u
+xxwc1.xm v1 v1 well1 well1 pfet_06v0 w=80u l=0.7u m=2
+xxaux2a aux2a auxa cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=1
+Dxdpr2a_0_0 well1 aux2a sc_diode A=12.4P P=41.24U
+Dxdpr2a_0_1 well1 aux2a sc_diode A=12.4P P=41.24U
+Dxdpr2a_0_2 well1 aux2a sc_diode A=12.4P P=41.24U
+Dxdpr2a_0_3 well1 aux2a sc_diode A=12.4P P=41.24U
+Dxdwl2a_0_0 aux2a well2 sc_diode A=12.4P P=41.24U
+Dxdwl2a_0_1 aux2a well2 sc_diode A=12.4P P=41.24U
+Dxdwl2a_0_2 aux2a well2 sc_diode A=12.4P P=41.24U
+Dxdwl2a_0_3 aux2a well2 sc_diode A=12.4P P=41.24U
+xxaux2b aux2b auxb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=1
+Dxdpr2b_0_0 well1 aux2b sc_diode A=12.4P P=41.24U
+Dxdpr2b_0_1 well1 aux2b sc_diode A=12.4P P=41.24U
+Dxdpr2b_0_2 well1 aux2b sc_diode A=12.4P P=41.24U
+Dxdpr2b_0_3 well1 aux2b sc_diode A=12.4P P=41.24U
+Dxdwl2b_0_0 aux2b well2 sc_diode A=12.4P P=41.24U
+Dxdwl2b_0_1 aux2b well2 sc_diode A=12.4P P=41.24U
+Dxdwl2b_0_2 aux2b well2 sc_diode A=12.4P P=41.24U
+Dxdwl2b_0_3 aux2b well2 sc_diode A=12.4P P=41.24U
+Dxdinit2_0_0 vpre well2 sc_diode A=12.4P P=41.24U
+Dxdinit2_0_1 vpre well2 sc_diode A=12.4P P=41.24U
+Dxdinit2_0_2 vpre well2 sc_diode A=12.4P P=41.24U
+Dxdinit2_0_3 vpre well2 sc_diode A=12.4P P=41.24U
+xxwb2.xr well2 v2 vss ppolyf_u_1k_6p0 r_width=1u r_length=60u
+xxwc2u0 v2 v2 well2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxwc2u1 v2 v2 well2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxwc2u2 v2 v2 well2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxwc2u3 v2 v2 well2 well2 pfet_10v0_asym w=40u l=0.6u m=1
+xxaux3aupper aux3a aux3amid cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
+xxaux3alower aux3amid auxa cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
+xxaux3aru.xr aux3a aux3amid vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxaux3arl.xr aux3amid auxa vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+Dxdpr3a_0_0 well2 aux3a sc_diode A=12.4P P=41.24U
+Dxdpr3a_0_1 well2 aux3a sc_diode A=12.4P P=41.24U
+Dxdpr3a_0_2 well2 aux3a sc_diode A=12.4P P=41.24U
+Dxdpr3a_0_3 well2 aux3a sc_diode A=12.4P P=41.24U
+Dxdwl3a_0_0 aux3a well3 sc_diode A=12.4P P=41.24U
+Dxdwl3a_0_1 aux3a well3 sc_diode A=12.4P P=41.24U
+Dxdwl3a_0_2 aux3a well3 sc_diode A=12.4P P=41.24U
+Dxdwl3a_0_3 aux3a well3 sc_diode A=12.4P P=41.24U
+xxaux3bupper aux3b aux3bmid cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
+xxaux3blower aux3bmid auxb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
+xxaux3bru.xr aux3b aux3bmid vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+xxaux3brl.xr aux3bmid auxb vss ppolyf_u_1k_6p0 r_width=1u r_length=2200u
+Dxdpr3b_0_0 well2 aux3b sc_diode A=12.4P P=41.24U
+Dxdpr3b_0_1 well2 aux3b sc_diode A=12.4P P=41.24U
+Dxdpr3b_0_2 well2 aux3b sc_diode A=12.4P P=41.24U
+Dxdpr3b_0_3 well2 aux3b sc_diode A=12.4P P=41.24U
+Dxdwl3b_0_0 aux3b well3 sc_diode A=12.4P P=41.24U
+Dxdwl3b_0_1 aux3b well3 sc_diode A=12.4P P=41.24U
+Dxdwl3b_0_2 aux3b well3 sc_diode A=12.4P P=41.24U
+Dxdwl3b_0_3 aux3b well3 sc_diode A=12.4P P=41.24U
+Dxdinit3_0_0 vpre well3 sc_diode A=12.4P P=41.24U
+Dxdinit3_0_1 vpre well3 sc_diode A=12.4P P=41.24U
+Dxdinit3_0_2 vpre well3 sc_diode A=12.4P P=41.24U
+Dxdinit3_0_3 vpre well3 sc_diode A=12.4P P=41.24U
+xxwellout well3 vout cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
+xxwb3.xr well3 vout vss ppolyf_u_1k_6p0 r_width=1u r_length=9u
+xxwc3u0 vout vout well3 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxwc3u1 vout vout well3 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxwc3u2 vout vout well3 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxwc3u3 vout vout well3 well3 pfet_10v0_asym w=40u l=0.6u m=1
+xxfollow1 well1 well2 cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
+xxv1feed well1 v1 cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
+Dxdv1feed_0_0 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_0_1 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_0_2 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_0_3 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_1_0 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_1_1 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_1_2 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_1_3 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_2_0 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_2_1 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_2_2 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_2_3 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_3_0 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_3_1 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_3_2 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdv1feed_3_3 v1 well1 sc_diode A=12.4P P=41.24U
+Dxdfeed2a_0_0 v1 aux2a sc_diode A=12.4P P=41.24U
+Dxdfeed2a_0_1 v1 aux2a sc_diode A=12.4P P=41.24U
+Dxdfeed2a_0_2 v1 aux2a sc_diode A=12.4P P=41.24U
+Dxdfeed2a_0_3 v1 aux2a sc_diode A=12.4P P=41.24U
+Dxdfeed2a_1_0 v1 aux2a sc_diode A=12.4P P=41.24U
+Dxdfeed2a_1_1 v1 aux2a sc_diode A=12.4P P=41.24U
+Dxdfeed2a_1_2 v1 aux2a sc_diode A=12.4P P=41.24U
+Dxdfeed2a_1_3 v1 aux2a sc_diode A=12.4P P=41.24U
+Dxdfeed3a_0_0 v2 aux3a sc_diode A=12.4P P=41.24U
+Dxdfeed3a_0_1 v2 aux3a sc_diode A=12.4P P=41.24U
+Dxdfeed3a_0_2 v2 aux3a sc_diode A=12.4P P=41.24U
+Dxdfeed3a_0_3 v2 aux3a sc_diode A=12.4P P=41.24U
+Dxdfeed3a_1_0 v2 aux3a sc_diode A=12.4P P=41.24U
+Dxdfeed3a_1_1 v2 aux3a sc_diode A=12.4P P=41.24U
+Dxdfeed3a_1_2 v2 aux3a sc_diode A=12.4P P=41.24U
+Dxdfeed3a_1_3 v2 aux3a sc_diode A=12.4P P=41.24U
+Dxdfeed2b_0_0 v1 aux2b sc_diode A=12.4P P=41.24U
+Dxdfeed2b_0_1 v1 aux2b sc_diode A=12.4P P=41.24U
+Dxdfeed2b_0_2 v1 aux2b sc_diode A=12.4P P=41.24U
+Dxdfeed2b_0_3 v1 aux2b sc_diode A=12.4P P=41.24U
+Dxdfeed2b_1_0 v1 aux2b sc_diode A=12.4P P=41.24U
+Dxdfeed2b_1_1 v1 aux2b sc_diode A=12.4P P=41.24U
+Dxdfeed2b_1_2 v1 aux2b sc_diode A=12.4P P=41.24U
+Dxdfeed2b_1_3 v1 aux2b sc_diode A=12.4P P=41.24U
+Dxdfeed3b_0_0 v2 aux3b sc_diode A=12.4P P=41.24U
+Dxdfeed3b_0_1 v2 aux3b sc_diode A=12.4P P=41.24U
+Dxdfeed3b_0_2 v2 aux3b sc_diode A=12.4P P=41.24U
+Dxdfeed3b_0_3 v2 aux3b sc_diode A=12.4P P=41.24U
+Dxdfeed3b_1_0 v2 aux3b sc_diode A=12.4P P=41.24U
+Dxdfeed3b_1_1 v2 aux3b sc_diode A=12.4P P=41.24U
+Dxdfeed3b_1_2 v2 aux3b sc_diode A=12.4P P=41.24U
+Dxdfeed3b_1_3 v2 aux3b sc_diode A=12.4P P=41.24U
+xxassist1.xr well2 well1 vss ppolyf_u_1k_6p0 r_width=1u r_length=12u
+.ends charge_pump_hv

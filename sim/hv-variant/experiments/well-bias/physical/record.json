@@ -1,0 +1,251 @@
+{
+  "source_sha256": "7f62b4fa388568a6b5d8c01b0774f4c62f7fff5e7eabee31468e151094bccd47",
+  "gds_sha256": "0a1aab93b6f3f9cbe68d20791929e8ecde5f9c9e18b92f6d1c88eb40dad9a4a1",
+  "ldmos_source_sha256": "b40f2133bf7ae1f590c71f3450b4ba4d30ac2bbd5b0278a0c7a0b4aaa5bfb025",
+  "inventory": {
+    "nfet_06v0": 78,
+    "pfet_06v0": 110,
+    "ppolyf_u_1k": 8,
+    "pfet_03v3": 84,
+    "nfet_03v3": 81,
+    "pnp_05p00x05p00": 10,
+    "cap_mim_2f0_m4m5_noshield": 169,
+    "ppolyf_u_1k_6p0": 28,
+    "nfet_10v0_asym": 8,
+    "pfet_10v0_asym": 72,
+    "sc_diode": 27
+  },
+  "cell": "CHARGE_PUMP_HV",
+  "unit_pcells": [
+    {
+      "cell": "MIM_MIM_B_W20_L20",
+      "instances": 2
+    },
+    {
+      "cell": "MIM_MIM_B_W26_L26",
+      "instances": 1
+    },
+    {
+      "cell": "MIM_MIM_B_W40_L40",
+      "instances": 163
+    },
+    {
+      "cell": "MIM_MIM_B_W8_L8",
+      "instances": 3
+    },
+    {
+      "cell": "NFET_03V3_W10_L0P28",
+      "instances": 70
+    },
+    {
+      "cell": "NFET_03V3_W10_L1",
+      "instances": 2
+    },
+    {
+      "cell": "NFET_03V3_W30_L2",
+      "instances": 2
+    },
+    {
+      "cell": "NFET_03V3_W36_L1",
+      "instances": 6
+    },
+    {
+      "cell": "NFET_03V3_W8_L1",
+      "instances": 1
+    },
+    {
+      "cell": "NFET_06V0_W10_L0P7",
+      "instances": 26
+    },
+    {
+      "cell": "NFET_06V0_W30_L0P7",
+      "instances": 40
+    },
+    {
+      "cell": "NFET_06V0_W40_L0P7",
+      "instances": 6
+    },
+    {
+      "cell": "NFET_06V0_W4_L0P7",
+      "instances": 4
+    },
+    {
+      "cell": "NFET_06V0_W8_L0P7",
+      "instances": 2
+    },
+    {
+      "cell": "NFET_10V0_ASYM_PAIR_W40_L0P6",
+      "instances": 4
+    },
+    {
+      "cell": "PFET_03V3_W20_L0P28",
+      "instances": 30
+    },
+    {
+      "cell": "PFET_03V3_W20_L1",
+      "instances": 2
+    },
+    {
+      "cell": "PFET_03V3_W40_L0P28",
+      "instances": 40
+    },
+    {
+      "cell": "PFET_03V3_W60_L1",
+      "instances": 6
+    },
+    {
+      "cell": "PFET_03V3_W60_L2",
+      "instances": 2
+    },
+    {
+      "cell": "PFET_03V3_W8_L1",
+      "instances": 1
+    },
+    {
+      "cell": "PFET_03V3_W8_L2",
+      "instances": 3
+    },
+    {
+      "cell": "PFET_06V0_W20_L0P7",
+      "instances": 26
+    },
+    {
+      "cell": "PFET_06V0_W40_L0P7",
+      "instances": 64
+    },
+    {
+      "cell": "PFET_06V0_W80_L0P7",
+      "instances": 14
+    },
+    {
+      "cell": "PFET_06V0_W8_L0P7",
+      "instances": 6
+    },
+    {
+      "cell": "PFET_10V0_ASYM_PAIR_W40_L0P6",
+      "instances": 36
+    },
+    {
+      "cell": "PNP_05P00X05P00",
+      "instances": 10
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L10",
+      "instances": 3
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L100",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L1000",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L12",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L14",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L2200",
+      "instances": 12
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L260",
+      "instances": 2
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L30P5",
+      "instances": 2
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L36",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L45",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L60",
+      "instances": 2
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L9",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L0P8",
+      "instances": 2
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L10",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L1P25",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L48",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L5",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L60",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L700",
+      "instances": 1
+    },
+    {
+      "cell": "SC_4X_W062_L20_GUARDED",
+      "instances": 27
+    }
+  ],
+  "omitted_wire_estimates": [
+    [
+      "oscillator",
+      "cr0 r0 vss {wire_c}"
+    ],
+    [
+      "oscillator",
+      "cr1 r1 vss {wire_c}"
+    ],
+    [
+      "oscillator",
+      "cr2 r2 vss {wire_c}"
+    ],
+    [
+      "charge_pump_hv",
+      "cpa c1a vss 0.2576p"
+    ],
+    [
+      "charge_pump_hv",
+      "cpb c1b vss 0.2576p"
+    ]
+  ],
+  "outline_xywh_um": [
+    -29.6,
+    0.0,
+    1034.95,
+    1154.28
+  ],
+  "device_xywh_um": [
+    2.6,
+    2.7,
+    1001.95,
+    1118.825
+  ],
+  "functional_projection": {
+    "open_um2": 645132.9134,
+    "open_fraction": 0.5754942484861378
+  }
+}

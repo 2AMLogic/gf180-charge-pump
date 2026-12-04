@@ -1,0 +1,141 @@
+{
+  "gds_sha256": "0a1aab93b6f3f9cbe68d20791929e8ecde5f9c9e18b92f6d1c88eb40dad9a4a1",
+  "reference_sha256": "f285b77469af4e20f607570bd5692363778ffd4be05bb238e0a6c9292b83e394",
+  "tool_commit": "01ff1ee603b86549012ba0b1f1ee24d9b2ee8286",
+  "body_verification": {
+    "status": "unverified",
+    "reason": null,
+    "device_classes": [
+      "pfet"
+    ],
+    "device_count": 149,
+    "inspected_count": 433,
+    "findings": [
+      {
+        "class": "pfet",
+        "device_count": 149
+      }
+    ],
+    "finding_count": 1
+  },
+  "results": {
+    "intact": {
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 80,
+          "reference": 80,
+          "matched": 80
+        },
+        "devices": {
+          "layout": 756,
+          "reference": 756,
+          "matched": 756
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "category_error_counts": {}
+    },
+    "remove_vout_via": {
+      "status": "mismatch",
+      "counts": {
+        "nets": {
+          "layout": 81,
+          "reference": 80,
+          "matched": 79
+        },
+        "devices": {
+          "layout": 756,
+          "reference": 756,
+          "matched": 712
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "category_error_counts": {
+        "device.unmatched": 44,
+        "hints.rejected": 1,
+        "net.split": 1
+      }
+    },
+    "reverse_one_four_anode_unit": {
+      "status": "mismatch",
+      "counts": {
+        "nets": {
+          "layout": 80,
+          "reference": 80,
+          "matched": 78
+        },
+        "devices": {
+          "layout": 756,
+          "reference": 756,
+          "matched": 752
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "category_error_counts": {
+        "device.unmatched": 4,
+        "topology": 2
+      }
+    },
+    "change_one_anode_area_to_10p4_um2": {
+      "status": "mismatch",
+      "counts": {
+        "nets": {
+          "layout": 80,
+          "reference": 80,
+          "matched": 78
+        },
+        "devices": {
+          "layout": 756,
+          "reference": 756,
+          "matched": 755
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "category_error_counts": {
+        "device.property": 1,
+        "topology": 2
+      }
+    },
+    "move_eight_pmos_bodies_to_v1": {
+      "status": "mismatch",
+      "counts": {
+        "nets": {
+          "layout": 80,
+          "reference": 80,
+          "matched": 76
+        },
+        "devices": {
+          "layout": 756,
+          "reference": 756,
+          "matched": 748
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "category_error_counts": {
+        "device.unmatched": 8,
+        "topology": 4
+      }
+    }
+  }
+}

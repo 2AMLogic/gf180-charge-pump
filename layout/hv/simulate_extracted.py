@@ -16,19 +16,25 @@ sys.path.insert(0, str(HERE.parents[1] / "sim/hv-variant"))
 import compare
 
 
-def simulation_netlist(work):
+def native_netlist(work, stem="lvs"):
     data = db.LayoutVsSchematic()
-    data.read(str(work / "lvs.lvsdb"))
+    data.read(str(work / f"{stem}.lvsdb"))
     xref = data.xref()
     (circuit,) = list(xref.each_circuit_pair())
-    if "Congratulations! Netlists match." not in (work / "lvs.log").read_text():
+    if "Congratulations! Netlists match." not in (work / f"{stem}.log").read_text():
         raise ValueError("a matching foundry LVS run is required")
     names = {
         p.first().name.lower(): p.second().name.lower()
         for p in xref.each_net_pair(circuit)
     }
-    source = (work / "lvs.spice").read_text().replace("\n+ ", " ")
+    source = (work / f"{stem}.spice").read_text().replace("\n+ ", " ")
     source = re.sub(r"\\(\$\d+)", lambda m: names[m.group(1)], source)
+    matched_devices = {p.first().expanded_name(): p.second().expanded_name().lower()
+                       for p in xref.each_device_pair(circuit)}
+    return source, matched_devices
+
+
+def pdk_device_cards(source):
     # Preserve the foundry card identity. A GF180D LDMOS subcircuit contains
     # drift resistors and capacitors that do not follow the MOS core's m.
     devices = {}
@@ -61,6 +67,25 @@ def simulation_netlist(work):
         if name in devices:
             raise ValueError(f"duplicate extracted device: {name}")
         devices[name] = f"{name} {call}"
+    return devices
+
+
+def wire_estimates(omitted_parasitics):
+    rows = []
+    for owner, card in omitted_parasitics:
+        name, pos, neg, value = card.split()
+        if owner == "oscillator" and value == "{wire_c}" and neg == "vss":
+            rows.append(f"{name} xosc_{pos} vss {compare.HV['wire_c']}")
+        elif owner == "charge_pump_hv":
+            rows.append(card)
+        else:
+            raise ValueError(f"unresolved schematic parasitic in {owner}: {card}")
+    return rows
+
+
+def simulation_netlist(work):
+    source, _ = native_netlist(work)
+    devices = pdk_device_cards(source)
     record = json.loads((HERE / "record.json").read_text())
     if sha256(compare.DESIGN_NETLIST.read_bytes()).hexdigest() != record["netlist_sha256"]:
         raise ValueError("schematic differs from the extracted layout's source netlist")
@@ -72,14 +97,7 @@ def simulation_netlist(work):
         ".subckt charge_pump_hv vdd vss en vout pgood",
         *devices.values(),
     ]
-    for owner, card in record["omitted_parasitics"]:
-        name, pos, neg, value = card.split()
-        if owner == "oscillator" and value == "{wire_c}" and neg == "vss":
-            rows.append(f"{name} xosc_{pos} vss {compare.HV['wire_c']}")
-        elif owner == "charge_pump_hv":
-            rows.append(card)
-        else:
-            raise ValueError(f"unresolved schematic parasitic in {owner}: {card}")
+    rows.extend(wire_estimates(record["omitted_parasitics"]))
     rows.extend([".ends charge_pump_hv", ""])
     return "\n".join(rows)
 
