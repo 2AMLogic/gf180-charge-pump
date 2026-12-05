@@ -17,12 +17,14 @@ import compare
 DUT = "xdut vdd 0 en out pgood charge_pump_hv"
 NETLIST = HERE.parent / "interconnect/capacitance.spice.gz"
 CASES = {f"{mode}-{corner}" for mode in ("load", "shutdown") for corner in compare.SENTINELS}
+#: Foundry MOS, MIM and PNP cards the circuit must carry.
+INVENTORY = (267, 151, 10)
 
 
 def physical_pairs():
     netlist = gzip.decompress(NETLIST.read_bytes()).decode()
     pairs = compare.well_pairs(compare.TerminalPairs.of(netlist, DUT, reverse_pnp=True))
-    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != (267, 144, 10):
+    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != INVENTORY:
         raise ValueError("unexpected foundry MOS, MIM or PNP inventory")
     return pairs
 

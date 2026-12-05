@@ -25,7 +25,14 @@ RXREF_XR1_XR_0 xref_ptat xref_big vss ppolyf_u_1k L=5u W=1u R=5000
 RXREF_XR2_XR_0 ref xref_vf vss ppolyf_u_1k L=48u W=1u R=48000
 CXREF_XCOMP_0 xref_err xref_gate cap_mim_2f0fF L=40u W=40u C=3.2e-12
 CXREF_XCOMP_1 xref_err xref_gate cap_mim_2f0fF L=40u W=40u C=3.2e-12
-CXREF_XDEC_0 ref vss cap_mim_2f0fF L=26u W=26u C=1.352e-12
+CXREF_XDEC_0 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_1 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_2 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_3 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_4 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_5 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_6 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_7 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
 RXDRV_XTOP_XR_0 vr xdrv_fb vss ppolyf_u_1k_6p0 L=14u W=1u R=14000
 RXDRV_XBOT_XR_0 xdrv_fb vss vss ppolyf_u_1k_6p0 L=10u W=1u R=10000
 RXDRV_XERR_XTAIL_XR_0 xdrv_xerr_s vss vss ppolyf_u_1k L=1.25u W=1u R=1250

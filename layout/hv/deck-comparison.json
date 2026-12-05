@@ -1,6 +1,10 @@
 {
-  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
   "engine": "KLayout 0.30.13, linux/amd64",
+  "repeated": "2026-12-05 on the macro with the eight-unit reference bypass (issue #260), same image, decks=all,-antenna,-density,-cup, threads=2; the earlier run was on b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "published_marker_cells": [
+    "PFET_10V0_ASYM_PAIR_W40_L0P6"
+  ],
   "pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
   "correction": {
     "pull_request": "https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pv/pull/55",
