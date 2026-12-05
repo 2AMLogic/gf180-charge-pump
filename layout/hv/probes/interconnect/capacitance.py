@@ -11,7 +11,6 @@ klayout-tools build ``measurements.json`` names.
 """
 
 import argparse
-from collections import Counter
 import gzip
 import hashlib
 import json
@@ -21,52 +20,16 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 import generate as hv
-from routed_capacitance import read_caps
+from routed_capacitance import check_terminals, read_caps
 from simulate_extracted import foundry_device_cards
 
 
 def verify_terminals(devices, netmap):
-    g = hv.g
-    source = hv.NETLIST.read_text()
-    _, components, _, _ = g.flatten(source, "charge_pump_hv", allow_ldmos=True)
-    paths = {device.cell_name.lower(): device for device in components}
-
-    # Parallel fingers sharing all device attributes may be combined into one PCell.
-    def signature(part):
-        return part.model, part.width, part.length, part.nets
-
-    checked = Counter()
-    for device in devices:
-        path = device["instance_path"][-2]["cell"].lower()
-        part = paths[path]
-        nets = tuple(g.label_of(n).lower() for n in part.nets)
-        actual = {pin: netmap[net] for pin, net in device["nets"].items()}
-        if part.model.startswith(("nfet", "pfet")):
-            ends = (actual["d"], actual["s"])
-            expected = (nets[0], nets[2])
-            valid = (actual["b"], actual["g"]) == (nets[3], nets[1]) and (
-                ends == expected
-                if "10v0" in part.model
-                else sorted(ends) == sorted(expected)
-            )
-        elif part.model.startswith("pnp"):
-            valid = tuple(actual[k] for k in "cbe") == nets
-        else:
-            valid = sorted(actual[k] for k in "ab") == sorted(nets[:2]) and (
-                "w" not in actual or actual["w"] == nets[2]
-            )
-        if not valid:
-            raise ValueError(f"Device terminal mismatch at {path}")
-        checked[signature(part)] += 1
-    expected = Counter()
-    for part in components:
-        expected[signature(part)] += part.m
-    if checked != expected:
-        raise ValueError(
-            f"Unexpected physical multiplicity: {checked - Counter(expected)}, {Counter(expected) - checked}"
-        )
-    if len(devices) != json.loads((hv.HERE / "record.json").read_text())["instances"]:
-        raise ValueError(f"Unexpected physical device count: {len(devices)}")
+    _, components, _, _ = hv.g.flatten(
+        hv.NETLIST.read_text(), "charge_pump_hv", allow_ldmos=True
+    )
+    instances = json.loads((hv.HERE / "record.json").read_text())["instances"]
+    check_terminals(devices, netmap, components, instances)
 
 
 def write_circuit(work):

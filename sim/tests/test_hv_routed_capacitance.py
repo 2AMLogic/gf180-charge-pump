@@ -1,5 +1,6 @@
-"""The three HV capacitance-circuit writers parse routed capacitance through one shared gate (issue #278)."""
+"""The three HV capacitance-circuit writers share routed-capacitance and terminal gates (#278, #280)."""
 
+from dataclasses import dataclass
 import gzip
 import hashlib
 import importlib.util
@@ -76,12 +77,17 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-stubs = {name: types.ModuleType(name) for name in ("generate", "simulate_extracted", "layout")}
+stubs = {
+    name: types.ModuleType(name)
+    for name in ("generate", "simulate_extracted", "layout")
+}
 stubs["simulate_extracted"].foundry_device_cards = lambda work: {}
 with patch.dict(sys.modules, stubs), patch.object(sys, "path", list(sys.path)):
     gate = load("routed_capacitance", HV / "routed_capacitance.py")
     WRITERS = {
-        "compact": load("compact_capacitance", HV / "experiments/compact/capacitance.py"),
+        "compact": load(
+            "compact_capacitance", HV / "experiments/compact/capacitance.py"
+        ),
         "interconnect": load(
             "interconnect_capacitance", HV / "probes/interconnect/capacitance.py"
         ),
@@ -95,6 +101,11 @@ class OneSharedGate(unittest.TestCase):
         for name, writer in WRITERS.items():
             with self.subTest(writer=name):
                 self.assertIs(writer.read_caps, gate.read_caps)
+
+    def test_every_writer_binds_the_shared_check_terminals(self):
+        for name, writer in WRITERS.items():
+            with self.subTest(writer=name):
+                self.assertIs(writer.check_terminals, gate.check_terminals)
 
 
 class SharedReadCaps(unittest.TestCase):
@@ -111,8 +122,9 @@ class SharedReadCaps(unittest.TestCase):
 
     def test_fails_closed_when_the_report_counts_another_capacitor(self):
         for key, kind in (("c_count", "ground"), ("cc_count", "coupling")):
-            with self.subTest(key), self.assertRaisesRegex(
-                ValueError, f"disagree on {kind} capacitance"
+            with (
+                self.subTest(key),
+                self.assertRaisesRegex(ValueError, f"disagree on {kind} capacitance"),
             ):
                 self.read(**{key: REPORT[key] + 1})
 
@@ -121,8 +133,9 @@ class SharedReadCaps(unittest.TestCase):
             ("total_capacitance_ff", "ground"),
             ("total_coupling_capacitance_ff", "coupling"),
         ):
-            with self.subTest(key), self.assertRaisesRegex(
-                ValueError, f"disagree on {kind} capacitance"
+            with (
+                self.subTest(key),
+                self.assertRaisesRegex(ValueError, f"disagree on {kind} capacitance"),
             ):
                 self.read(**{key: REPORT[key] * (1 + 1e-5)})
 
@@ -138,11 +151,24 @@ class WellBiasJoin(unittest.TestCase):
         self.physical, self.work = self.root / "physical", self.root / "work"
         self.physical.mkdir()
         self.work.mkdir()
-        names = ["vdd", "vss", "en", "vout", "pgood", "clka", *(f"n{i:02d}" for i in range(74))]
-        rows = [{"layout": name, "reference": name.upper(), "layout_id": i} for i, name in enumerate(names)]
+        names = [
+            "vdd",
+            "vss",
+            "en",
+            "vout",
+            "pgood",
+            "clka",
+            *(f"n{i:02d}" for i in range(74)),
+        ]
+        rows = [
+            {"layout": name, "reference": name.upper(), "layout_id": i}
+            for i, name in enumerate(names)
+        ]
         content = "sha256:" + sha(b"gds")
         (self.physical / "charge_pump_hv.gds").write_bytes(b"gds")
-        (self.physical / "native.spice.gz").write_bytes(gzip.compress(NATIVE.encode(), mtime=0))
+        (self.physical / "native.spice.gz").write_bytes(
+            gzip.compress(NATIVE.encode(), mtime=0)
+        )
         (self.work / "devices.spice").write_bytes(SPICE)
         (self.work / "wires.spef").write_bytes(b"* spef\n")
         reports = {
@@ -160,7 +186,10 @@ class WellBiasJoin(unittest.TestCase):
                 },
                 "status": "extracted",
                 "netlist_sha256": sha(SPICE),
-                "nets": [{"net_id": i, "name": name, "pin": i < 5} for i, name in enumerate(names)],
+                "nets": [
+                    {"net_id": i, "name": name, "pin": i < 5}
+                    for i, name in enumerate(names)
+                ],
                 "devices": [],
                 "parasitics": REPORT,
             },
@@ -211,6 +240,262 @@ class WellBiasJoin(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disagree on ground capacitance"):
             self.join(total_capacitance_ff=1.85 * (1 + 1e-5))
         self.assertFalse((self.work / "joined").exists())
+
+
+@dataclass(frozen=True)
+class Part:
+    path: str
+    model: str
+    width: float
+    length: float
+    m: int
+    nets: tuple[str, ...]
+
+    @property
+    def cell_name(self):
+        return self.path.replace(".", "_").upper()
+
+
+def extracted(cell, nets, **extra):
+    return {
+        "instance_path": [{"cell": cell.upper()}, {"cell": "UNIT"}],
+        "nets": nets,
+        **extra,
+    }
+
+
+TERMINAL_NETMAP = {
+    "n_d1": "xstage_d1",
+    "n_clk": "clka",
+    "n_vss": "vss",
+    "n_vdd": "vdd",
+    "n_vout": "vout",
+}
+PARTS = [
+    Part(
+        "xstage.xld",
+        "nfet_10v0_asym",
+        10.0,
+        0.6,
+        1,
+        ("xstage.d1", "clka", "vss", "vss"),
+    ),
+    Part("xosc.xm0", "pfet_06v0", 20.0, 0.6, 2, ("vdd", "clka", "vout", "vdd")),
+    Part("xref.xq0", "pnp_05p00x05p00", 0.0, 0.0, 1, ("vss", "vss", "vout")),
+    Part("xcap.xc0", "cap_mim_2f0_m4m5_noshield", 40.0, 40.0, 1, ("vout", "clka")),
+    Part("xref.xr0", "ppolyf_u_1k", 1.0, 1.25, 1, ("clka", "vss", "vdd")),
+]
+DEVICES = [
+    extracted("xstage_xld", {"d": "n_d1", "g": "n_clk", "s": "n_vss", "b": "n_vss"}),
+    extracted("xosc_xm0", {"d": "n_vdd", "g": "n_clk", "s": "n_vout", "b": "n_vdd"}),
+    extracted("xosc_xm0", {"d": "n_vout", "g": "n_clk", "s": "n_vdd", "b": "n_vdd"}),
+    extracted("xref_xq0", {"c": "n_vss", "b": "n_vss", "e": "n_vout"}),
+    extracted("xcap_xc0", {"a": "n_clk", "b": "n_vout"}),
+    extracted("xref_xr0", {"a": "n_clk", "b": "n_vss", "w": "n_vdd"}),
+]
+
+
+class SharedCheckTerminals(unittest.TestCase):
+    def replace_nets(self, index, **updates):
+        items = list(DEVICES)
+        items[index] = {**items[index], "nets": {**items[index]["nets"], **updates}}
+        return items
+
+    def test_accepts_matching_terminals_symmetric_swaps_and_parallel_fingers(self):
+        gate.check_terminals(DEVICES, TERMINAL_NETMAP, PARTS, len(DEVICES))
+
+    def test_rejects_swapped_drain_and_source_on_10v0_device(self):
+        swapped = self.replace_nets(0, d="n_vss", s="n_d1")
+        with self.assertRaisesRegex(
+            ValueError, "Device terminal mismatch at xstage_xld"
+        ):
+            gate.check_terminals(swapped, TERMINAL_NETMAP, PARTS, len(DEVICES))
+
+    def test_rejects_wrong_bulk_or_gate(self):
+        for label, updates in (("bulk", {"b": "n_vdd"}), ("gate", {"g": "n_vdd"})):
+            with (
+                self.subTest(label),
+                self.assertRaisesRegex(
+                    ValueError, "Device terminal mismatch at xstage_xld"
+                ),
+            ):
+                gate.check_terminals(
+                    self.replace_nets(0, **updates),
+                    TERMINAL_NETMAP,
+                    PARTS,
+                    len(DEVICES),
+                )
+
+    def test_rejects_wrong_pnp_pin_order(self):
+        swapped = self.replace_nets(3, c="n_vout", e="n_vss")
+        with self.assertRaisesRegex(ValueError, "Device terminal mismatch at xref_xq0"):
+            gate.check_terminals(swapped, TERMINAL_NETMAP, PARTS, len(DEVICES))
+
+    def test_rejects_wrong_passive_terminal_or_resistor_well(self):
+        for index, cell, updates in (
+            (4, "xcap_xc0", {"a": "n_vss"}),
+            (5, "xref_xr0", {"w": "n_vss"}),
+        ):
+            with (
+                self.subTest(cell),
+                self.assertRaisesRegex(
+                    ValueError, f"Device terminal mismatch at {cell}"
+                ),
+            ):
+                gate.check_terminals(
+                    self.replace_nets(index, **updates),
+                    TERMINAL_NETMAP,
+                    PARTS,
+                    len(DEVICES),
+                )
+
+    def test_rejects_wrong_multiplicity(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected physical multiplicity"):
+            gate.check_terminals(DEVICES[:-1], TERMINAL_NETMAP, PARTS, len(DEVICES) - 1)
+
+    def test_rejects_unexpected_device_count(self):
+        with self.assertRaisesRegex(
+            ValueError, f"Unexpected physical device count: {len(DEVICES)}"
+        ):
+            gate.check_terminals(DEVICES, TERMINAL_NETMAP, PARTS, len(DEVICES) + 1)
+
+
+class WriterVerifyTerminals(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.netlist = self.root / "charge_pump_hv.spice"
+        self.netlist.write_text("* stub\n")
+
+    def fake_hv(self, parts, instances=None):
+        if instances is not None:
+            (self.root / "record.json").write_text(json.dumps({"instances": instances}))
+        g = types.SimpleNamespace(
+            label_of=lambda n: n.replace(".", "_"),
+            flatten=lambda source, top, allow_ldmos: (None, parts, (), ()),
+        )
+        return types.SimpleNamespace(HERE=self.root, NETLIST=self.netlist, g=g)
+
+    def test_compact_enforces_its_448_device_count_and_mismatch_message(self):
+        compact = WRITERS["compact"]
+        part = Part(
+            "xcap.xc0", "cap_mim_2f0_m4m5_noshield", 40.0, 40.0, 448, ("vout", "clka")
+        )
+        unit = extracted("xcap_xc0", {"a": "n_vout", "b": "n_clk"})
+        with patch.object(compact, "hv", self.fake_hv([part])):
+            compact.verify_terminals([unit] * 448, TERMINAL_NETMAP)
+            bad = extracted("xcap_xc0", {"a": "n_vss", "b": "n_clk"})
+            with self.assertRaisesRegex(
+                ValueError, "Device terminal mismatch at xcap_xc0"
+            ):
+                compact.verify_terminals([bad, *([unit] * 447)], TERMINAL_NETMAP)
+        one = Part(
+            "xcap.xc0", "cap_mim_2f0_m4m5_noshield", 40.0, 40.0, 1, ("vout", "clka")
+        )
+        with (
+            patch.object(compact, "hv", self.fake_hv([one])),
+            self.assertRaisesRegex(ValueError, "Unexpected physical device count: 1"),
+        ):
+            compact.verify_terminals([unit], TERMINAL_NETMAP)
+
+    def test_interconnect_reads_expected_count_from_hv_record(self):
+        interconnect = WRITERS["interconnect"]
+        with patch.object(
+            interconnect, "hv", self.fake_hv(PARTS, instances=len(DEVICES))
+        ):
+            interconnect.verify_terminals(DEVICES, TERMINAL_NETMAP)
+        with (
+            patch.object(
+                interconnect, "hv", self.fake_hv(PARTS, instances=len(DEVICES) + 1)
+            ),
+            self.assertRaisesRegex(
+                ValueError, f"Unexpected physical device count: {len(DEVICES)}"
+            ),
+        ):
+            interconnect.verify_terminals(DEVICES, TERMINAL_NETMAP)
+
+    def test_well_bias_enforces_schottky_rule_fourfold_multiplicity_and_756_count(self):
+        parts = [
+            Part("xd0", "sc_diode", 0.0, 0.0, 1, ("vss", "vout", "vss")),
+            Part(
+                "xcap.xc0",
+                "cap_mim_2f0_m4m5_noshield",
+                40.0,
+                40.0,
+                752,
+                ("vout", "clka"),
+            ),
+        ]
+        seen = []
+        g = types.SimpleNamespace(
+            MODELS={},
+            TERMINALS={},
+            label_of=lambda n: n.replace(".", "_"),
+            flatten=lambda source, top, allow_ldmos: (
+                seen.append(source),
+                parts,
+                (),
+                (),
+            ),
+        )
+        fake_layout = types.SimpleNamespace(
+            g=g,
+            SOURCE=self.netlist,
+            physical_circuit=lambda text: text + "* physical\n",
+        )
+        diode_params = {"area_um2": 12.4, "perimeter_um": 41.24}
+        diode = extracted("xd0", {"a": "n_vss", "c": "n_vout"}, params=diode_params)
+        cap = extracted("xcap_xc0", {"a": "n_vout", "b": "n_clk"})
+        with patch.object(well_bias, "layout", fake_layout):
+            well_bias.verify_terminals([diode] * 4 + [cap] * 752, TERMINAL_NETMAP)
+            self.assertEqual(g.MODELS["sc_diode"], ("schottky", "draw_sc_diode"))
+            self.assertEqual(g.TERMINALS["schottky"], ("A", "K", "SUB"))
+            self.assertEqual(seen, ["* stub\n* physical\n"])
+
+            swapped = extracted(
+                "xd0", {"a": "n_vout", "c": "n_vss"}, params=diode_params
+            )
+            with self.assertRaisesRegex(
+                ValueError, "Terminal or Schottky geometry mismatch at xd0"
+            ):
+                well_bias.verify_terminals(
+                    [swapped, *([diode] * 3), *([cap] * 752)], TERMINAL_NETMAP
+                )
+
+            wrong_geom = extracted(
+                "xd0",
+                {"a": "n_vss", "c": "n_vout"},
+                params={**diode_params, "area_um2": 10.0},
+            )
+            with self.assertRaisesRegex(
+                ValueError, "Terminal or Schottky geometry mismatch at xd0"
+            ):
+                well_bias.verify_terminals(
+                    [wrong_geom, *([diode] * 3), *([cap] * 752)], TERMINAL_NETMAP
+                )
+
+            with self.assertRaisesRegex(ValueError, "Unexpected physical multiplicity"):
+                well_bias.verify_terminals([diode, *([cap] * 752)], TERMINAL_NETMAP)
+
+        small = [
+            Part("xd0", "sc_diode", 0.0, 0.0, 1, ("vss", "vout", "vss")),
+            Part(
+                "xcap.xc0", "cap_mim_2f0_m4m5_noshield", 40.0, 40.0, 1, ("vout", "clka")
+            ),
+        ]
+        small_layout = types.SimpleNamespace(
+            g=types.SimpleNamespace(
+                MODELS={},
+                TERMINALS={},
+                flatten=lambda source, top, allow_ldmos: (None, small, (), ()),
+            ),
+            SOURCE=self.netlist,
+            physical_circuit=lambda text: text,
+        )
+        with (
+            patch.object(well_bias, "layout", small_layout),
+            self.assertRaisesRegex(ValueError, "Unexpected physical device count: 5"),
+        ):
+            well_bias.verify_terminals([diode] * 4 + [cap], TERMINAL_NETMAP)
 
 
 if __name__ == "__main__":
