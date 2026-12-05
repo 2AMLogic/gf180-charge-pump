@@ -237,12 +237,14 @@ def verify_pdk(model_sha, *, variant=PDK_VARIANT):
 
 
 def write_deck_request(destination, decks, *, timeout_s, job_timeout_s, max_concurrent_jobs,
-                       max_workers=4, max_units_per_job=4, capacity_wait_s=600, variant=PDK_VARIANT):
+                       max_workers=4, max_units_per_job=4, capacity_wait_s=600, interrupted_grace_s=None,
+                       variant=PDK_VARIANT):
     """Write the decks as ``decks/<id>.cir`` and the deck-list ``request.json`` into ``destination``.
 
     Each of ``decks`` names its ``id``, ``text``, the ``inputs`` read and
     ``outputs`` written beside it (relative to the request, as the fleet resolves
-    them) and its own ``timeout_s``. Returns the request.
+    them) and its own ``timeout_s``. ``interrupted_grace_s`` adds the batch's
+    interruption grace period to the request when supplied. Returns the request.
     """
     destination = Path(destination)
     (destination / "decks").mkdir(parents=True, exist_ok=True)
@@ -251,12 +253,15 @@ def write_deck_request(destination, decks, *, timeout_s, job_timeout_s, max_conc
         (destination / "decks" / f"{deck['id']}.cir").write_text(deck["text"])
         manifest.append({"id": deck["id"], "deck": f"decks/{deck['id']}.cir", "inputs": deck["inputs"],
                          "outputs": deck["outputs"], "timeout_s": deck["timeout_s"]})
+    batch = {"job_timeout_s": job_timeout_s, "capacity_wait_s": capacity_wait_s,
+             "max_units_per_job": max_units_per_job, "max_concurrent_jobs": max_concurrent_jobs}
+    if interrupted_grace_s is not None:
+        batch["interrupted_grace_s"] = interrupted_grace_s
     request = {
         "backend": "batch", "engine": "ngspice", "models": {"pdk": variant},
         "decks": manifest,
         "options": {"max_workers": max_workers, "timeout_s": timeout_s},
-        "batch": {"job_timeout_s": job_timeout_s, "capacity_wait_s": capacity_wait_s,
-                  "max_units_per_job": max_units_per_job, "max_concurrent_jobs": max_concurrent_jobs},
+        "batch": batch,
     }
     (destination / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     return request

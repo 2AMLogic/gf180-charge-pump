@@ -82,11 +82,8 @@ def render(destination, units=()):
     if units and {r["id"] for r in entries} != set(units):
         raise ValueError("unknown case name")
     compare.render_deck_request(destination, entries, model_sha={**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
-                                timeout_s=3600, job_timeout_s=4000, max_concurrent_jobs=3)
-    path = destination / "request.json"
-    req = json.loads(path.read_text())
-    req["batch"].update(max_units_per_job=1, interrupted_grace_s=180)
-    path.write_text(json.dumps(req, indent=2) + "\n")
+                                timeout_s=3600, job_timeout_s=4000, max_concurrent_jobs=3,
+                                max_units_per_job=1, interrupted_grace_s=180)
 
 
 def read_case(corner, mode, log):
