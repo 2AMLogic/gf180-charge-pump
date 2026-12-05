@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-04T17:22:07Z (snapshot; compare against live labels)_
+_Generated: 2026-12-04T22:16:12Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -46,18 +46,23 @@ Issues currently being built (`loom:building`).
 
 - **#1**: Ratify the target spec
 - **#239**: Write the routed HV fleet request once with its final batch settings
+- **#245**: Reuse the stripped padframe for the quarter-slot overlap check
+- **#251**: Hash the validated deck bytes when archiving compact HV runs
+- **#252**: Bare @requires_pdk reports OK without running the test body
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
 - **#6**: docs: propose target spec record with area/current sizing *(held)*
+- **#253**: refactor: hash the validated deck bytes when archiving compact HV runs
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#242**: fix: write the routed fleet request once with its batch settings — closes #239
+- **#246**: refactor(layout): reuse stripped padframe for overlap checks — closes #245
 
 ## Proposed
 
@@ -70,6 +75,7 @@ Issues carrying `loom:curated`.
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)* *(held)*
 - **#182**: README: show the layout, regenerated as it changes (commit and DRC state stated) *(curated)* *(held)*
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(curated)* *(held)*
+- **#252**: Bare @requires_pdk reports OK without running the test body *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -87,11 +93,11 @@ _None._
 | Very important | 2 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 6 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 7 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 8 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
