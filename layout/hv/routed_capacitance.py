@@ -1,5 +1,7 @@
-"""Shared device-terminal and routed-capacitance gates for the HV writers."""
+"""Shared device-terminal, routed-capacitance and matched-extraction gates for the HV writers."""
 
+import hashlib
+import json
 import math
 from collections import Counter, defaultdict
 
@@ -83,3 +85,43 @@ def read_caps(spice, report, netmap):
                 f"SPICE and extraction report disagree on {kind} capacitance"
             )
     return caps, totals
+
+
+def read_matched_extraction(work, gds_path, verify_terminals):
+    def record(name):
+        return json.loads((work / name).read_bytes())
+
+    lvs = record("project-lvs.json")
+    extract = record("extract.json")
+    digest = hashlib.sha256(gds_path.read_bytes()).hexdigest()
+    for report in (lvs, extract):
+        if report["provenance"]["input"]["content_hash"] != "sha256:" + digest:
+            raise ValueError("Input GDS and extractor report disagree")
+    if (
+        lvs["status"] != "match"
+        or lvs["error_count"]
+        or extract["status"] != "extracted"
+    ):
+        raise ValueError("Require matching project LVS and a complete extraction")
+    rows = lvs["net_correspondence"]
+    netmap = {n["layout"]: n["reference"].lower() for n in rows}
+    ordered = sorted(extract["nets"], key=lambda n: n["net_id"])
+    if (
+        len(netmap) != 56
+        or len(set(netmap.values())) != 56
+        or {n["name"]: i for i, n in enumerate(ordered)}
+        != {n["layout"]: n["layout_id"] for n in rows}
+        or {n["name"] for n in ordered if n["pin"]}
+        != {"vss", "vdd", "en", "pgood", "vout"}
+    ):
+        raise ValueError(
+            "Project LVS and extraction disagree on the 56 nets or five ports"
+        )
+    verify_terminals(extract["devices"], netmap)
+    spice = (work / "devices.spice").read_bytes()
+    if (
+        hashlib.sha256(spice).hexdigest() != extract["netlist_sha256"]
+        or extract["provenance"]["deck"]["options"]["metal_top"] != "11K"
+    ):
+        raise ValueError("Require the reported SPICE file and the 11K top metal stack")
+    return spice, extract, netmap
