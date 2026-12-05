@@ -1,6 +1,6 @@
 * Forward body junctions at 250 uA, 3.30 V, typical process and 25 C.
-* GDS b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525
-* XM257 and XM258 are the two extracted XN2 fingers, with drains at C1B.
+* GDS 38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8
+* XM258 and XM259 are the two extracted XN2 fingers, with drains at C1B.
 .include "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/design.ngspice"
 .lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" typical
 .lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" mimcap_typical
@@ -17,10 +17,10 @@ iload out 0 pwl(0 0 1e-05 0 1.0001e-05 0.00025 2e-05 0.00025 2.0001e-05 0)
 .control
 set num_threads=1
 set numdgt=10
-save v(out) v(xdut.v1) v(xdut.c1b) @m.xdut.xm257.m0[ibd] @m.xdut.xm258.m0[ibd]
+save v(out) v(xdut.v1) v(xdut.c1b) @m.xdut.xm258.m0[ibd] @m.xdut.xm259.m0[ibd]
 tran 0.2n 24u 0 0.2n
 let xn2_body_to_drain = -v(xdut.c1b)
-let xn2_drain_junction_current = @m.xdut.xm257.m0[ibd] + @m.xdut.xm258.m0[ibd]
+let xn2_drain_junction_current = @m.xdut.xm258.m0[ibd] + @m.xdut.xm259.m0[ibd]
 let xp2_drain_to_well = v(xdut.c1b) - v(xdut.v1)
 meas tran xn2_startup_v MAX xn2_body_to_drain from=0 to=2u
 meas tran xn2_startup_a MAX xn2_drain_junction_current from=0 to=2u
