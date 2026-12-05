@@ -33,7 +33,7 @@ xtop a en 0 switch
 xc a 0 cap_mim_2f0_m4m5_noshield c_length=1u
 xq 0 0 a pnp_05p00x05p00 m=1
 xq2 0 b b pnp_05p00x05p00
-xr a 0 ppolyf_u rs=l=1u
+xr a 0 0 ppolyf_u_1k r_length=1u
 * xghost a b c d n6
 """
 
@@ -120,6 +120,19 @@ class TerminalPairs(unittest.TestCase):
         self.assertEqual(terminal_stress.TerminalPairs.of(DECK, reverse_pnp=True).pairs,
                          (("0", "a"), ("a", "0"), ("en", "0"), ("en", "a")))
 
+    def test_poly_limits_use_both_ends_and_the_actual_substrate(self):
+        deck = DECK + "xhi bias x well ppolyf_u_1k_6p0\nxlo bias x well ppolyf_u_1k\n"
+        pairs = terminal_stress.TerminalPairs.of(deck, reverse_pnp=True, measure_poly=True)
+        measured = dict.fromkeys(pairs.keys, 0.0)
+        measured[f"pair{pairs.pairs.index(('bias', 'well'))}_min"] = -6.0
+        measured[f"pair{pairs.pairs.index(('x', 'well'))}_max"] = 6.01
+        result = terminal_stress.score_stress(pairs, measured, terminal_stress.POLY_BOUNDS_V)
+        self.assertEqual({(x["instance"], x["metric"]) for x in result["exceedances"]},
+                         {("xlo", "t1_sub"), ("xlo", "t2_sub"), ("xhi", "t2_sub")})
+        for grade in result["poly_substrate"].values():
+            self.assertEqual(grade["missing"], [])
+            self.assertEqual(grade["max_v"], 6.01)
+
     def test_extrema_removes_the_pair_keys_and_leaves_the_other_measurements(self):
         pairs = terminal_stress.TerminalPairs.of(DECK, reverse_pnp=False)
         result = {"end_time": 24e-6, "pair0_min": -1.0, "pair0_max": 2.0, "pair1_min": -3.0,
@@ -163,6 +176,17 @@ class ScoreStress(unittest.TestCase):
         full = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 0.0), {}, families=("03v3", "06v0"))
         self.assertEqual(full["mos_v"]["06v0"], {})
 
+    def test_body_junctions_separate_reverse_and_forward_polarities(self):
+        for model in ("nfet_03v3", "pfet_03v3"):
+            pairs = terminal_stress.TerminalPairs.of(f"xm d 0 s 0 {model}", reverse_pnp=True)
+            for lo, hi, reverse, forward in ((-0.98, 0.2, 0.2, 0.98), (1, 3, 3, 0), (-3, -1, 0, 3)):
+                with self.subTest(model=model, lo=lo, hi=hi):
+                    signed = (lo, hi) if model.startswith("n") else (-hi, -lo)
+                    peaks = terminal_stress.score_stress(pairs, self.result(pairs, *signed), terminal_stress.S6)
+                    for pair in ("db", "sb"):
+                        self.assertEqual(peaks["mos_v"]["03v3"][pair], [reverse, "xm"])
+                        self.assertEqual(peaks["mos_v"]["03v3"][pair + "_forward"], [forward, "xm"])
+
     def test_reverse_only_bounds_score_only_the_pnp_junction(self):
         pairs = self.pairs()
         only = terminal_stress.score_stress(pairs, self.result(pairs, -9.0, 9.0), {"pnp_reverse": 3.63})
@@ -170,6 +194,23 @@ class ScoreStress(unittest.TestCase):
         full = terminal_stress.score_stress(pairs, self.result(pairs, -9.0, 9.0), terminal_stress.S6)
         metrics = {e["metric"] for e in full["exceedances"]}
         self.assertLessEqual({"eb_reverse", "plate", "gs", "db_forward"}, metrics)
+
+    def test_s6_pnp_screen_uses_the_signed_base_minus_emitter_voltage(self):
+        pairs = terminal_stress.TerminalPairs.of("xp 0 base 0 pnp_05p00x05p00", reverse_pnp=True)
+        for bias in (-0.7, 0.0, 0.001, 3.0):
+            result = {}
+            for i, (a, _) in enumerate(pairs.pairs):
+                value = bias if a == "base" else -bias
+                result.update({f"pair{i}_min": value, f"pair{i}_max": value})
+            with self.subTest(bias=bias):
+                scored = terminal_stress.score_stress(pairs, result.copy(), terminal_stress.S6,
+                                                      dc_rails={"0": 0, "base": bias}, refinement_margin_v=0.05)
+                self.assertEqual(scored["max_pnp_be_v"], (bias, "xp"))
+                reverse = [e for e in scored["exceedances"] if e["metric"] == "eb_reverse"]
+                self.assertEqual([e["bound_v"] for e in reverse], [0.0] if bias > 0 else [])
+                dynamic = terminal_stress.score_stress(pairs, result, terminal_stress.S6, refinement_margin_v=0.05)
+                self.assertEqual(any(e["metric"] == "eb_reverse" for e in dynamic["unrefined_peaks"]),
+                                 abs(bias) <= 0.05)
 
     def test_sort_devices_picks_the_tie_break_winner(self):
         deck = "xz o1 g 0 0 nfet_03v3\nxa o1 g 0 0 nfet_03v3\nxc o1 0 cap_mim_2f0_m4m5_noshield\nxq 0 b o1 pnp_05p00x05p00\n"

@@ -76,7 +76,7 @@ def echo_pairs(pairs, forward, reverse):
     result = {}
     for i, (a, b) in enumerate(pairs.pairs):
         value = reverse[b] if a == "0" and b in reverse else forward
-        result[f"pair{i}_min"], result[f"pair{i}_max"] = -value, value
+        result[f"pair{i}_min"] = result[f"pair{i}_max"] = value
     return result
 
 
@@ -98,10 +98,11 @@ class ActiveRegulation(unittest.TestCase):
         self.assertEqual(stress["max_pnp_eb_v"][0], 0.7)
         self.assertEqual(stress["exceedances"], [{
             "instance": stress["max_pnp_be_v"][1], "model": "pnp_05p00x05p00",
-            "metric": "eb_reverse", "value_v": 3.7, "bound_v": 3.63,
+            "metric": "eb_reverse", "value_v": 3.7, "bound_v": 0.0,
         }])
-        under = producer["grouped_stress"](pairs, {"end_time": 24e-6, **echo_pairs(pairs, 0.7, {})})
-        self.assertEqual(under["max_pnp_be_v"][0], 0.7)
+        reverse = {"xref.big": -0.5, "xref.small": -0.7, "xref.vf": 0.0}
+        under = producer["grouped_stress"](pairs, {"end_time": 24e-6, **echo_pairs(pairs, 0.7, reverse)})
+        self.assertEqual(under["max_pnp_be_v"][0], 0.0)
         self.assertEqual(under["exceedances"], [])
         for key in ("mos_v", "max_mim_v"):
             self.assertEqual(under[key], stress[key])
@@ -121,7 +122,8 @@ class ActiveRegulation(unittest.TestCase):
         self.assertEqual(row["measurements"]["end_time"], 24e-6)
         self.assertEqual(row["measurements"]["before_out_min"], 1.0)
         self.assertEqual([row["measurements"][k] for k in periods], [None, None])
-        self.assertEqual(row["exceedances"], [])
+        self.assertEqual([(e["metric"], e["value_v"], e["bound_v"]) for e in row["exceedances"]],
+                         [("eb_reverse", 1.0, 0.0)])
         with patch.dict(transient.__globals__, {"run_spice": echo_spice}):
             row = transient(point, Path("/pdk"), "/ngspice")
         self.assertEqual(list(row["measurements"]), expected_keys)
@@ -445,13 +447,16 @@ class ActiveRegulation(unittest.TestCase):
         planned = [u for u in module["plan"]() if u["suite"] != "cold-start"]
         self.assertEqual(len(planned), 148)
         for u in planned:
-            row = record(LATER + u["suite"])["records"][u["position"]]
+            archive = record(LATER + u["suite"])
+            row = archive["records"][u["position"]]
             with gzip.open(HERE / "records" / LATER / "logs" / f"{u['id']}.log.gz", "rb") as log:
                 raw = log.read()
             with self.subTest(unit=u["id"]):
                 self.assertEqual(hashlib.sha256(raw).hexdigest(), row["log_sha256"])
                 self.assertEqual(hashlib.sha256(u["text"].encode()).hexdigest(), row["deck_sha256"])
-                self.assertEqual(json.loads(json.dumps(u["parse"](None, raw.decode()), allow_nan=False)),
+                with patch.object(module["screen"], "PNP_REVERSE_MAX_V", archive["screen"]["pnp_reverse_bound_v"]):
+                    replay = u["parse"](None, raw.decode())
+                self.assertEqual(json.loads(json.dumps(replay, allow_nan=False)),
                                  {k: v for k, v in row.items() if k not in PROVENANCE})
 
     def test_port_probes_distinguish_fast_step_from_settled_gain(self):

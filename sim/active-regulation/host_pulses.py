@@ -11,6 +11,7 @@ import tempfile
 from screen import (
     MODEL_SHA,
     ORIGINAL,
+    PNP_REVERSE_MAX_V,
     REGULATORS,
     Point,
     TerminalPairs,
@@ -155,6 +156,7 @@ def main():
                 "pulse_us": [length for _, length in PULSES],
                 "core_sha256": sha256(ORIGINAL.read_bytes()).hexdigest(),
                 "regulator_sha256": sha256(REGULATORS.read_bytes()).hexdigest(),
+                "pnp_reverse_bound_v": PNP_REVERSE_MAX_V,
                 "records": rows,
             },
             indent=2,

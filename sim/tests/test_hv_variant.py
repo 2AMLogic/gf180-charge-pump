@@ -180,6 +180,7 @@ class NetlistInterface(unittest.TestCase):
 
     def test_well_pairs_are_screened(self):
         _, pairs, *_ = compare.build_deck("nominal", "load", 0.25e-3)
+        self.assertEqual(pairs.resistors["xdut.xrcoa.xr"], ("ppolyf_u_1k_6p0", ["out", "xdut.com", "0"]))
         wells = {pair for pair in pairs.pairs if pair[1] == "0"}
         self.assertIn(("out", "0"), wells)  # the vout pin is `out` in the deck
         self.assertIn(("xdut.v2", "0"), wells)
@@ -253,13 +254,51 @@ class SentinelSimulation(unittest.TestCase):
 
 
 class LoadEdge(unittest.TestCase):
+    def test_previous_waveform_deck_replays_at_its_original_precision(self):
+        deck, *_ = compare.build_deck(*compare.parse_unit("hv-nominal-i0p25"), closed_windows=False)
+        self.assertEqual(digest(deck.encode()), "c620431585d84f024c9e11c4093ab1ec90f20d48d0cd3e2a1fc8da3996a8c727")
+        row = next(r for r in record()["records"] if r["id"] == "hv-nominal-i0p25")
+        m = dict(row["measurements"], hold_min=8.0)
+        self.assertIsNone(compare.derive(dict(row, waveform_voltages=True, measurements=m))["checks"]["loaded_band"])
+
+    def test_six_digit_replay_at_a_limit_is_inconclusive(self):
+        row = next(r for r in record()["records"] if r["id"] == "hv-nominal-i0p25")
+        m = dict(row["measurements"], hold_min=8, idle_max=9, all_max=9.5, release_max=9.5, vout_at_pgood=8)
+        checks = compare.derive(dict(row, measurements=m))["checks"]
+        for key in ("loaded_band", "hv4_entry_and_idle_band", "clamp_ceiling", "release_ceiling", "pgood_low_until_8v"):
+            self.assertIsNone(checks[key], key)
+
+    @requires_sim(_can_simulate)
+    def test_precise_hv_extrema_grade_exact_touches_and_sub_ulp_excursions(self):
+        row = next(r for r in record()["records"] if r["id"] == "hv-nominal-i0p25")
+        deck, *_ = compare.build_deck(*compare.parse_unit(row["id"]))
+        keys = {"idle_min", "idle_max", "all_max", "hold_min", "hold_max", "release_max", "post_max"}
+        commands = [line for line in deck.splitlines() if line.startswith("set numdgt=")
+                    or line.startswith(tuple(f"let {k}_window" for k in keys))
+                    or (line.startswith(("let ", "print ")) and line.split()[1] in keys)]
+        for trough, peak, expected in ((8.0, 9.5, True), (7.999999, 9.500001, False),
+                                       (7.999999999999, 9.500000000001, False)):
+            with self.subTest(trough=trough), tempfile.TemporaryDirectory() as tmp:
+                probe = "\n".join(["* HV boundary control",
+                                   f"vout out 0 pwl(0 8.5 4u {trough} 11u {trough} 12u 8.5 "
+                                   f"20u 8.5 20.5u {peak} 21u 8.5 24u 8.5)",
+                                   ".control", "tran 1n 24u", *commands, "quit", ".endc", ".end"])
+                log = compare.run_spice(probe, Path(tmp), "ngspice")
+                m = compare.read_measurements(log, keys)
+                checks = compare.derive(dict(row, closed_windows=True,
+                                             measurements={**row["measurements"], **m}))["checks"]
+                for key in ("loaded_band", "hv4_entry_and_idle_band", "clamp_ceiling", "release_ceiling"):
+                    self.assertIs(checks[key], expected, key)
+
     @requires_sim(_can_simulate)
     def test_excursions_confined_to_the_ramps_fail_the_band_and_release_checks(self):
         row = next(r for r in record()["records"] if r["id"] == "hv-nominal-i0p25")
         deck, *_ = compare.build_deck(*compare.parse_unit(row["id"]))
         names = {"hold_min", "hold_max", "hold_pgood_min", "release_min", "release_max"}
         measures = [line for line in deck.splitlines()
-                    if line.startswith("meas tran ") and line.split()[2] in names]
+                    if (line.startswith("meas tran ") and line.split()[2] in names)
+                    or line.startswith(tuple(f"let {k}_window" for k in names))
+                    or (line.startswith(("let ", "print ")) and line.split()[1] in names)]
         probe = "\n".join([
             "* Excursions inside the 1 ns ramps only",
             "vout out 0 pwl(0 8.2 10u 8.2 10.00025u 7.9 10.00075u 9.1 10.001u 8.2 "
@@ -294,7 +333,7 @@ class Collection(unittest.TestCase):
         self.run_dir = root / "run"
         self.run_dir.mkdir()
         prior = record()
-        rows = [r for r in prior["records"] if r["id"] in ("pgood_dc-nominal", "pgood_dc-low_line")]
+        rows = [r for r in prior["records"] if r["id"] in ("clamp_dc-nominal", "clamp_dc-low_line")]
         units = [u for u in compare.unit_ids() if u[0] in {r["id"] for r in rows}]
         prior["records"] = rows
         self.record_path.write_text(json.dumps(prior))
@@ -387,7 +426,7 @@ class Record(unittest.TestCase):
         for row in data["records"]:
             sentinel, variant, amps = compare.parse_unit(row["id"])
             self.assertEqual((row["sentinel"], row["variant"], row["load_a"]), (sentinel, variant, amps))
-            deck, *_ = compare.build_deck(sentinel, variant, amps)
+            deck, *_ = compare.build_deck(sentinel, variant, amps, waveform_voltages=False)
             self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
 
@@ -397,7 +436,7 @@ class Record(unittest.TestCase):
                 with gzip.open(compare.archive_path(row), "rb") as log:
                     raw = log.read()
                 self.assertEqual(row["log_sha256"], digest(raw))
-                replayed = compare.record_from_log(row["id"], raw.decode())
+                replayed = compare.record_from_log(row["id"], raw.decode(), deck_sha256=row["deck_sha256"])
                 committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256", "log_file")}
                 self.assertEqual(replayed, committed)
 

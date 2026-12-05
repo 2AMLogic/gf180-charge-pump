@@ -1,0 +1,53 @@
+{
+  "point": "ss/ff/ss/ss/125C/3.63V",
+  "instance": "xsh.xerr.xp2.xt",
+  "engine": "ngspice-47",
+  "pdk_variant": "gf180mcuD",
+  "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+  },
+  "archive": "thin-ds-startup.zip",
+  "archive_sha256": "021731cc6986a9c7d90ae6e536f8d12a430b6e6ee84f46ba96da1c9469e08dd0",
+  "runs": [
+    {
+      "directory": "startup-0.1-1e-6",
+      "base_unit": "s6-thin_ds-0.1ns",
+      "base_deck_sha256": "b5033ad6ee94ebfeaae8083aeffe6e1d399daff8323f3ceb457c9671d18b997b",
+      "step_ns": 0.1,
+      "reltol": "1e-6",
+      "vntol": "1e-8",
+      "measurements": {
+        "thin_ds_v": 3.6301397266,
+        "end_time": 5e-07
+      }
+    },
+    {
+      "directory": "startup-0.1-1e-7",
+      "base_unit": "s6-thin_ds-0.1ns",
+      "base_deck_sha256": "b5033ad6ee94ebfeaae8083aeffe6e1d399daff8323f3ceb457c9671d18b997b",
+      "step_ns": 0.1,
+      "reltol": "1e-7",
+      "vntol": "1e-9",
+      "measurements": {
+        "thin_ds_v": 3.6301397623,
+        "end_time": 5e-07
+      }
+    },
+    {
+      "directory": "startup-0.05-1e-7",
+      "base_unit": "s6-thin_ds-0.05ns",
+      "base_deck_sha256": "970036399af99831cf602d40aca9e69d1ade62cfa4a2481e29277698efaaa77c",
+      "step_ns": 0.05,
+      "reltol": "1e-7",
+      "vntol": "1e-9",
+      "measurements": {
+        "thin_ds_v": 3.6301397632,
+        "end_time": 5e-07
+      }
+    }
+  ]
+}

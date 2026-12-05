@@ -1,0 +1,2805 @@
+{
+  "purpose": "Halved-timestep convergence for the S6 peaks within 50 mV of a limit and the S8 1 ns release peak (spec \u00a74 'Timestep convergence'). Append-only; supersedes nothing.",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+  },
+  "core_sha256": "3509f086865b6faf7dfd0ef95e112c9c3315ace89a5bc688ede5bee40ebcf126",
+  "regulator_sha256": "de236a629091538d9f63d1a9d5c5ba707879c2512b10c1745bac72bb4f427a46",
+  "fleet_engine_version": 47,
+  "environment": {
+    "engine": "ngspice-47",
+    "pdk": {
+      "variant": "gf180mcuD",
+      "revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "model_sha256": {
+        "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+        "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+        "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+        "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+      },
+      "note": "model hashes verified on the submitting host; the fleet image is selected by models.pdk and the runner did not report its model hashes"
+    },
+    "backend": "klt sim deck list on the batch fleet (--wait-for-capacity 600, 4 decks per job)",
+    "fleet": {
+      "provider": "aws-batch-fleet",
+      "image_profile": "sim",
+      "job_ids": [
+        "klt-sim-b30bc8133a98",
+        "klt-sim-66f9933011ee",
+        "klt-sim-b6d4ec08fccf",
+        "klt-sim-ffe24693686f",
+        "klt-sim-7b38f0def3a3"
+      ],
+      "instance_types": [],
+      "runner_klt_version": "0.9.0",
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "runner_hash_unavailable"
+      }
+    }
+  },
+  "steps_ns": [
+    0.2,
+    0.1,
+    0.05,
+    0.025
+  ],
+  "summary": {
+    "thin_gd": {
+      "limit_v": 3.63,
+      "peaks": {
+        "0.2": {
+          "peak_v": 3.6166999055,
+          "at": "xsh.xerr.xp2.xt"
+        },
+        "0.1": {
+          "peak_v": 3.6167004126,
+          "at": "xsh.xerr.xp2.xt"
+        },
+        "0.05": {
+          "peak_v": 3.6167045189,
+          "at": "xsh.xerr.xp2.xt"
+        },
+        "0.025": {
+          "peak_v": 3.616707638,
+          "at": "xsh.xerr.xp2.xt"
+        }
+      },
+      "pairs": [
+        {
+          "delta_v": 5.071000002132564e-07,
+          "half_remaining_margin_v": 0.006649793699999851
+        },
+        {
+          "delta_v": 4.10630000002854e-06,
+          "half_remaining_margin_v": 0.0066477405499998365
+        },
+        {
+          "delta_v": 3.119099999615571e-06,
+          "half_remaining_margin_v": 0.006646181000000029
+        }
+      ],
+      "refined_peak_exceeds_limit": false,
+      "delta_within_half_margin": true,
+      "exceedance_v": 0.0,
+      "exceedance_is_solver_artifact": false
+    },
+    "thin_ds": {
+      "limit_v": 3.63,
+      "peaks": {
+        "0.2": {
+          "peak_v": 3.630128048,
+          "at": "xsh.xerr.xp2.xt"
+        },
+        "0.1": {
+          "peak_v": 3.6301296,
+          "at": "xsh.xerr.xp2.xt"
+        },
+        "0.05": {
+          "peak_v": 3.630127599,
+          "at": "xsh.xerr.xp2.xt"
+        },
+        "0.025": {
+          "peak_v": 3.630135422,
+          "at": "xsh.xerr.xp2.xt"
+        }
+      },
+      "pairs": [
+        {
+          "delta_v": 1.5520000000712741e-06,
+          "half_remaining_margin_v": 6.480000000008701e-05
+        },
+        {
+          "delta_v": 2.000999999918207e-06,
+          "half_remaining_margin_v": 6.37995000001279e-05
+        },
+        {
+          "delta_v": 7.822999999795854e-06,
+          "half_remaining_margin_v": 6.771100000002583e-05
+        }
+      ],
+      "refined_peak_exceeds_limit": true,
+      "delta_within_half_margin": true,
+      "exceedance_v": 0.00013542200000005167,
+      "exceedance_is_solver_artifact": false
+    },
+    "thin_db_rev": {
+      "limit_v": 3.63,
+      "peaks": {
+        "0.2": {
+          "peak_v": 3.6487638454,
+          "at": "xsh.xerr.xn1.xt"
+        },
+        "0.1": {
+          "peak_v": 3.6487642792,
+          "at": "xsh.xerr.xn1.xt"
+        },
+        "0.05": {
+          "peak_v": 3.6487883145,
+          "at": "xsh.xerr.xn1.xt"
+        },
+        "0.025": {
+          "peak_v": 3.6488285837,
+          "at": "xsh.xerr.xn1.xt"
+        }
+      },
+      "pairs": [
+        {
+          "delta_v": 4.3379999992154694e-07,
+          "half_remaining_margin_v": 0.009382139600000006
+        },
+        {
+          "delta_v": 2.4035300000058157e-05,
+          "half_remaining_margin_v": 0.009394157250000035
+        },
+        {
+          "delta_v": 4.0269199999887206e-05,
+          "half_remaining_margin_v": 0.009414291849999978
+        }
+      ],
+      "refined_peak_exceeds_limit": true,
+      "delta_within_half_margin": true,
+      "exceedance_v": 0.018828583699999957,
+      "exceedance_is_solver_artifact": false
+    },
+    "s8_release_discharged": {
+      "limit_v": 5.5,
+      "peaks": {
+        "0.2": {
+          "peak_v": 5.50468221,
+          "at": "out"
+        },
+        "0.1": {
+          "peak_v": 5.504801615,
+          "at": "out"
+        },
+        "0.05": {
+          "peak_v": 5.5046137104,
+          "at": "out"
+        },
+        "0.025": {
+          "peak_v": 5.5046898847,
+          "at": "out"
+        }
+      },
+      "pairs": [
+        {
+          "delta_v": 0.00011940499999951726,
+          "half_remaining_margin_v": 0.002400807499999935
+        },
+        {
+          "delta_v": 0.00018790459999973308,
+          "half_remaining_margin_v": 0.0023068552000000686
+        },
+        {
+          "delta_v": 7.617430000017578e-05,
+          "half_remaining_margin_v": 0.0023449423500001565
+        }
+      ],
+      "refined_peak_exceeds_limit": true,
+      "delta_within_half_margin": true,
+      "exceedance_v": 0.00480161499999987,
+      "exceedance_is_solver_artifact": false
+    },
+    "s8_release_free": {
+      "limit_v": 5.5,
+      "peaks": {
+        "0.2": {
+          "peak_v": 5.5047090857,
+          "at": "out"
+        },
+        "0.1": {
+          "peak_v": 5.5047778667,
+          "at": "out"
+        },
+        "0.05": {
+          "peak_v": 5.5046678947,
+          "at": "out"
+        },
+        "0.025": {
+          "peak_v": 5.5046898857,
+          "at": "out"
+        }
+      },
+      "pairs": [
+        {
+          "delta_v": 6.878099999951814e-05,
+          "half_remaining_margin_v": 0.002388933349999789
+        },
+        {
+          "delta_v": 0.00010997199999973617,
+          "half_remaining_margin_v": 0.002333947349999921
+        },
+        {
+          "delta_v": 2.1991000000554095e-05,
+          "half_remaining_margin_v": 0.002344942850000198
+        }
+      ],
+      "refined_peak_exceeds_limit": true,
+      "delta_within_half_margin": true,
+      "exceedance_v": 0.004777866699999578,
+      "exceedance_is_solver_artifact": false
+    }
+  },
+  "records": [
+    {
+      "id": "s6-thin_gd-0.2ns",
+      "case": "thin_gd",
+      "step_ns": 0.2,
+      "deck_sha256": "2fd95f88a6611fb35046b652e02181c2abc709282485da553d48d46cc5a67d5c",
+      "log_sha256": "c164d507620fc425162e1187cb850d48480ed326bc346a31ab9e17fe0f8dd1e6",
+      "row": {
+        "point": "sf/ff/typical/typical/125C/3.63V",
+        "step_ns": 0.2,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 4.9964,
+          "before_out_max": 5.02887,
+          "before_vr_min": 2.73219,
+          "before_vr_max": 3.01272,
+          "before_ref_min": 1.20864,
+          "before_ref_max": 1.21018,
+          "ramp_out_min": 4.98919,
+          "ramp_out_max": 5.02872,
+          "ramp_vr_min": 2.73057,
+          "ramp_vr_max": 3.01291,
+          "ramp_ref_min": 1.20861,
+          "ramp_ref_max": 1.21018,
+          "load_out_min": 4.98935,
+          "load_out_max": 5.02275,
+          "load_vr_min": 2.73067,
+          "load_vr_max": 3.01308,
+          "load_ref_min": 1.20862,
+          "load_ref_max": 1.21019,
+          "settled_out_min": 4.99043,
+          "settled_out_max": 5.02265,
+          "settled_vr_min": 2.7309,
+          "settled_vr_max": 3.01308,
+          "settled_ref_min": 1.20863,
+          "settled_ref_max": 1.21019,
+          "release_out_min": 4.99127,
+          "release_out_max": 5.12788,
+          "release_vr_min": 2.73039,
+          "release_vr_max": 3.01698,
+          "release_ref_min": 1.20863,
+          "release_ref_max": 1.21109,
+          "all_out_max": 5.1278803968,
+          "all_ref_max": 1.230272368,
+          "all_vr_max": 3.1365796749,
+          "loaded_shunt_a": 0.0025515,
+          "unloaded_shunt_a": 0.0125256,
+          "loaded_input_a": 0.0360756,
+          "unloaded_input_a": 0.0360276,
+          "loaded_driver_a": 0.022511,
+          "unloaded_driver_a": 0.0225168,
+          "loaded_shunt_w": 0.0127858,
+          "unloaded_shunt_w": 0.0628408,
+          "twenty_clk": 1.05081e-07,
+          "twenty_clkb": 1.05083e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.1493671456,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.6166999055,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.1493671456,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630103916,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6483685725,
+              "xsh.xerr.xn1.xt"
+            ],
+            "db_forward": [
+              0.1473422498,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.480562584,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              6.924794086e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.381945202,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.19859193,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.5417027848,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.1278803968,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.5417027848,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7519452017,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01956211937,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.1278803968,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.56435555011,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4915211104,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_gd-0.1ns",
+      "case": "thin_gd",
+      "step_ns": 0.1,
+      "deck_sha256": "747d7c1ac86eb7505d962212e21f6adb7d25c977d5bf230711a7d511fe862fb4",
+      "log_sha256": "b49b9f64dd45123a2b796b8213ae45f65a7e1eee47717318410ab4c8bd313739",
+      "row": {
+        "point": "sf/ff/typical/typical/125C/3.63V",
+        "step_ns": 0.1,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 4.99676,
+          "before_out_max": 5.02851,
+          "before_vr_min": 2.73393,
+          "before_vr_max": 3.01195,
+          "before_ref_min": 1.20865,
+          "before_ref_max": 1.21018,
+          "ramp_out_min": 4.98931,
+          "ramp_out_max": 5.02848,
+          "ramp_vr_min": 2.73269,
+          "ramp_vr_max": 3.01203,
+          "ramp_ref_min": 1.20863,
+          "ramp_ref_max": 1.21018,
+          "load_out_min": 4.98938,
+          "load_out_max": 5.02236,
+          "load_vr_min": 2.73264,
+          "load_vr_max": 3.01211,
+          "load_ref_min": 1.20863,
+          "load_ref_max": 1.21018,
+          "settled_out_min": 4.99101,
+          "settled_out_max": 5.02229,
+          "settled_vr_min": 2.73364,
+          "settled_vr_max": 3.01211,
+          "settled_ref_min": 1.20865,
+          "settled_ref_max": 1.21018,
+          "release_out_min": 4.99143,
+          "release_out_max": 5.12764,
+          "release_vr_min": 2.73068,
+          "release_vr_max": 3.01619,
+          "release_ref_min": 1.20865,
+          "release_ref_max": 1.21109,
+          "all_out_max": 5.1276425498,
+          "all_ref_max": 1.2302707408,
+          "all_vr_max": 3.135995873,
+          "loaded_shunt_a": 0.00255063,
+          "unloaded_shunt_a": 0.0125246,
+          "loaded_input_a": 0.0360571,
+          "unloaded_input_a": 0.0360105,
+          "loaded_driver_a": 0.0224987,
+          "unloaded_driver_a": 0.0224887,
+          "loaded_shunt_w": 0.0127814,
+          "unloaded_shunt_w": 0.0628352,
+          "twenty_clk": 1.04829e-07,
+          "twenty_clkb": 1.04829e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.1504372169,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.6167004126,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.1504372169,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630104432,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6483652458,
+              "xsh.xerr.xn1.xt"
+            ],
+            "db_forward": [
+              0.14431239388,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.480562575,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              6.774227112e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.3809768,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.198433988,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.5439937497,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.1276425498,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.5439937497,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7509768002,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01957977792,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.1276425498,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.56435541864,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4915211131,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_gd-0.05ns",
+      "case": "thin_gd",
+      "step_ns": 0.05,
+      "deck_sha256": "e6424ec07b3eb47f30881f3e86ba2bb14d0d0e527e0cd4d881f7622307549957",
+      "log_sha256": "a7bf6e798330ceda32d60b3aea0a0df00576341dd727bdb0cc2338a103401c92",
+      "row": {
+        "point": "sf/ff/typical/typical/125C/3.63V",
+        "step_ns": 0.05,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 4.99695,
+          "before_out_max": 5.02878,
+          "before_vr_min": 2.73388,
+          "before_vr_max": 3.01083,
+          "before_ref_min": 1.20865,
+          "before_ref_max": 1.21017,
+          "ramp_out_min": 4.98958,
+          "ramp_out_max": 5.02874,
+          "ramp_vr_min": 2.73379,
+          "ramp_vr_max": 3.01083,
+          "ramp_ref_min": 1.20863,
+          "ramp_ref_max": 1.21017,
+          "load_out_min": 4.98963,
+          "load_out_max": 5.02265,
+          "load_vr_min": 2.73398,
+          "load_vr_max": 3.01087,
+          "load_ref_min": 1.20863,
+          "load_ref_max": 1.21018,
+          "settled_out_min": 4.99126,
+          "settled_out_max": 5.02257,
+          "settled_vr_min": 2.73409,
+          "settled_vr_max": 3.01087,
+          "settled_ref_min": 1.20865,
+          "settled_ref_max": 1.21018,
+          "release_out_min": 4.9914,
+          "release_out_max": 5.12751,
+          "release_vr_min": 2.73148,
+          "release_vr_max": 3.01502,
+          "release_ref_min": 1.20865,
+          "release_ref_max": 1.21108,
+          "all_out_max": 5.1275080611,
+          "all_ref_max": 1.2302878637,
+          "all_vr_max": 3.1355100473,
+          "loaded_shunt_a": 0.00259998,
+          "unloaded_shunt_a": 0.0125742,
+          "loaded_input_a": 0.0360017,
+          "unloaded_input_a": 0.035952,
+          "loaded_driver_a": 0.0224528,
+          "unloaded_driver_a": 0.0224283,
+          "loaded_shunt_w": 0.0130288,
+          "unloaded_shunt_w": 0.063084,
+          "twenty_clk": 1.04627e-07,
+          "twenty_clkb": 1.04627e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.1525911452,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.6167045189,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.1525911452,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.63010865,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6484117193,
+              "xsh.xerr.xn1.xt"
+            ],
+            "db_forward": [
+              0.14254452076,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.480562572,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.065455457e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.381306331,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.196450961,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.548068012,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.1275080611,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.548068012,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7513063311,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01927546009,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.1275080611,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.56435630291,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4915211139,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_gd-0.025ns",
+      "case": "thin_gd",
+      "step_ns": 0.025,
+      "deck_sha256": "40500df8f1f7af17bdad53276dc4924316f8e7e87eb3a8b32fba65cb86d7a839",
+      "log_sha256": "7e83ee6df07a71fad61b27eccae5eea9791afd2ce3d31aac77fb639729d20731",
+      "row": {
+        "point": "sf/ff/typical/typical/125C/3.63V",
+        "step_ns": 0.025,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 4.99707,
+          "before_out_max": 5.02903,
+          "before_vr_min": 2.73474,
+          "before_vr_max": 3.01027,
+          "before_ref_min": 1.20866,
+          "before_ref_max": 1.21017,
+          "ramp_out_min": 4.98971,
+          "ramp_out_max": 5.02901,
+          "ramp_vr_min": 2.73472,
+          "ramp_vr_max": 3.01027,
+          "ramp_ref_min": 1.20864,
+          "ramp_ref_max": 1.21017,
+          "load_out_min": 4.98974,
+          "load_out_max": 5.02296,
+          "load_vr_min": 2.73483,
+          "load_vr_max": 3.01031,
+          "load_ref_min": 1.20864,
+          "load_ref_max": 1.21017,
+          "settled_out_min": 4.99136,
+          "settled_out_max": 5.02287,
+          "settled_vr_min": 2.73488,
+          "settled_vr_max": 3.01031,
+          "settled_ref_min": 1.20866,
+          "settled_ref_max": 1.21017,
+          "release_out_min": 4.99141,
+          "release_out_max": 5.12729,
+          "release_vr_min": 2.7322,
+          "release_vr_max": 3.01454,
+          "release_ref_min": 1.20866,
+          "release_ref_max": 1.21107,
+          "all_out_max": 5.1272935228,
+          "all_ref_max": 1.2303045309,
+          "all_vr_max": 3.135117569,
+          "loaded_shunt_a": 0.00264147,
+          "unloaded_shunt_a": 0.012615,
+          "loaded_input_a": 0.0359488,
+          "unloaded_input_a": 0.0359128,
+          "loaded_driver_a": 0.0223625,
+          "unloaded_driver_a": 0.0223514,
+          "loaded_shunt_w": 0.0132368,
+          "unloaded_shunt_w": 0.0632888,
+          "twenty_clk": 1.04548e-07,
+          "twenty_clkb": 1.04548e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.1544039293,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.616707638,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.1544039293,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630111837,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6484600336,
+              "xsh.xerr.xn1.xt"
+            ],
+            "db_forward": [
+              0.14240602546,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.48056257,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.343340682e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.37938796,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.19469695,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.5555653069,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.1272935228,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.5555653069,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7493879602,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.0190296176,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.1272935228,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.56435709984,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4915211143,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_ds-0.2ns",
+      "case": "thin_ds",
+      "step_ns": 0.2,
+      "deck_sha256": "5a744a7d4b6d3e53bcc24f6fe4da6d5606a0cc8998c65a71fceb5b69074b6210",
+      "log_sha256": "f8392dbf14c98fdf55b4345b69c3765979876df135f8490438a31761ea4862f6",
+      "row": {
+        "point": "ss/ff/ss/ss/125C/3.63V",
+        "step_ns": 0.2,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 5.07218,
+          "before_out_max": 5.10509,
+          "before_vr_min": 2.76431,
+          "before_vr_max": 3.05504,
+          "before_ref_min": 1.22414,
+          "before_ref_max": 1.22578,
+          "ramp_out_min": 5.06209,
+          "ramp_out_max": 5.10492,
+          "ramp_vr_min": 2.76414,
+          "ramp_vr_max": 3.05545,
+          "ramp_ref_min": 1.2241,
+          "ramp_ref_max": 1.22578,
+          "load_out_min": 5.0621,
+          "load_out_max": 5.09785,
+          "load_vr_min": 2.7643,
+          "load_vr_max": 3.05553,
+          "load_ref_min": 1.2241,
+          "load_ref_max": 1.22579,
+          "settled_out_min": 5.06542,
+          "settled_out_max": 5.09758,
+          "settled_vr_min": 2.76477,
+          "settled_vr_max": 3.05449,
+          "settled_ref_min": 1.22414,
+          "settled_ref_max": 1.22578,
+          "release_out_min": 5.07007,
+          "release_out_max": 5.23711,
+          "release_vr_min": 2.75908,
+          "release_vr_max": 3.06122,
+          "release_ref_min": 1.22414,
+          "release_ref_max": 1.2271,
+          "all_out_max": 5.2371092204,
+          "all_ref_max": 1.2458315297,
+          "all_vr_max": 3.1974985458,
+          "loaded_shunt_a": 0.00116101,
+          "unloaded_shunt_a": 0.0111248,
+          "loaded_input_a": 0.0304787,
+          "unloaded_input_a": 0.030409,
+          "loaded_driver_a": 0.0185138,
+          "unloaded_driver_a": 0.0184812,
+          "loaded_shunt_w": 0.00590487,
+          "unloaded_shunt_w": 0.0566587,
+          "twenty_clk": 1.37021e-07,
+          "twenty_clkb": 1.37021e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.2116888505,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.4944280103,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.2116888505,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630128048,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.630128048,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db_forward": [
+              0.12645515472,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.315230086,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              8.211018241e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.380168402,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.314474961,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.7234229734,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.2371092204,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.7234229734,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7501684018,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01997355411,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.2371092204,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.57081959713,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4980444919,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_ds-0.1ns",
+      "case": "thin_ds",
+      "step_ns": 0.1,
+      "deck_sha256": "b5033ad6ee94ebfeaae8083aeffe6e1d399daff8323f3ceb457c9671d18b997b",
+      "log_sha256": "0a2abbf66c2adfc5377c709b785d4fd1b01343d24961fd5f49d193dc06c74ead",
+      "row": {
+        "point": "ss/ff/ss/ss/125C/3.63V",
+        "step_ns": 0.1,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 5.07227,
+          "before_out_max": 5.10483,
+          "before_vr_min": 2.76512,
+          "before_vr_max": 3.05516,
+          "before_ref_min": 1.22414,
+          "before_ref_max": 1.22578,
+          "ramp_out_min": 5.06202,
+          "ramp_out_max": 5.1049,
+          "ramp_vr_min": 2.76375,
+          "ramp_vr_max": 3.05591,
+          "ramp_ref_min": 1.2241,
+          "ramp_ref_max": 1.22578,
+          "load_out_min": 5.0622,
+          "load_out_max": 5.09813,
+          "load_vr_min": 2.7641,
+          "load_vr_max": 3.05602,
+          "load_ref_min": 1.2241,
+          "load_ref_max": 1.22579,
+          "settled_out_min": 5.06523,
+          "settled_out_max": 5.09813,
+          "settled_vr_min": 2.76429,
+          "settled_vr_max": 3.05602,
+          "settled_ref_min": 1.22413,
+          "settled_ref_max": 1.22579,
+          "release_out_min": 5.06746,
+          "release_out_max": 5.23769,
+          "release_vr_min": 2.75948,
+          "release_vr_max": 3.06208,
+          "release_ref_min": 1.22414,
+          "release_ref_max": 1.2271,
+          "all_out_max": 5.23768667,
+          "all_ref_max": 1.2458400217,
+          "all_vr_max": 3.1981504027,
+          "loaded_shunt_a": 0.00115319,
+          "unloaded_shunt_a": 0.011118,
+          "loaded_input_a": 0.0304527,
+          "unloaded_input_a": 0.0303728,
+          "loaded_driver_a": 0.018508,
+          "unloaded_driver_a": 0.0184828,
+          "loaded_shunt_w": 0.00586506,
+          "unloaded_shunt_w": 0.0566239,
+          "twenty_clk": 1.36752e-07,
+          "twenty_clkb": 1.36752e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.2139923226,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.4944295172,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.2139923226,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.6301296,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6301296,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db_forward": [
+              0.12684648529,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.315230079,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              8.10095247e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.379689398,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.314828394,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.7262573267,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.23768667,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.7262573267,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7496893976,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.02009488334,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.23768667,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.57081997859,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4980444937,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_ds-0.05ns",
+      "case": "thin_ds",
+      "step_ns": 0.05,
+      "deck_sha256": "970036399af99831cf602d40aca9e69d1ade62cfa4a2481e29277698efaaa77c",
+      "log_sha256": "ceea4adad57044667a641d9b6131375c379c8deba8a584c9e27e3316bcbf7f54",
+      "row": {
+        "point": "ss/ff/ss/ss/125C/3.63V",
+        "step_ns": 0.05,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 5.07242,
+          "before_out_max": 5.10522,
+          "before_vr_min": 2.76559,
+          "before_vr_max": 3.05443,
+          "before_ref_min": 1.22415,
+          "before_ref_max": 1.22577,
+          "ramp_out_min": 5.06236,
+          "ramp_out_max": 5.10521,
+          "ramp_vr_min": 2.76563,
+          "ramp_vr_max": 3.05446,
+          "ramp_ref_min": 1.22411,
+          "ramp_ref_max": 1.22577,
+          "load_out_min": 5.0624,
+          "load_out_max": 5.09816,
+          "load_vr_min": 2.76583,
+          "load_vr_max": 3.05451,
+          "load_ref_min": 1.22411,
+          "load_ref_max": 1.22578,
+          "settled_out_min": 5.06564,
+          "settled_out_max": 5.09792,
+          "settled_vr_min": 2.7659,
+          "settled_vr_max": 3.05451,
+          "settled_ref_min": 1.22415,
+          "settled_ref_max": 1.22578,
+          "release_out_min": 5.06878,
+          "release_out_max": 5.23677,
+          "release_vr_min": 2.76071,
+          "release_vr_max": 3.06105,
+          "release_ref_min": 1.22415,
+          "release_ref_max": 1.22709,
+          "all_out_max": 5.2367686325,
+          "all_ref_max": 1.2458496075,
+          "all_vr_max": 3.1983758571,
+          "loaded_shunt_a": 0.00119132,
+          "unloaded_shunt_a": 0.0111576,
+          "loaded_input_a": 0.0304272,
+          "unloaded_input_a": 0.0303742,
+          "loaded_driver_a": 0.0184536,
+          "unloaded_driver_a": 0.018443,
+          "loaded_shunt_w": 0.00605904,
+          "unloaded_shunt_w": 0.056825,
+          "twenty_clk": 1.36589e-07,
+          "twenty_clkb": 1.36589e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.2143266927,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.4944275815,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.2143266927,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630127599,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.630127599,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db_forward": [
+              0.12701218673,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.315230077,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              8.234069411e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.379641993,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.312027244,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.7314899824,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.2367686325,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.7314899824,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7496419933,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01980362864,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.2367686325,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.57082047602,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4980444941,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_ds-0.025ns",
+      "case": "thin_ds",
+      "step_ns": 0.025,
+      "deck_sha256": "e2674e805105ad2c8ba56c15665c2de6aad869d8fe7bbc2f96c1d11cabc8fbfa",
+      "log_sha256": "f07a30aaf9be286c409a0d07b9d4e288db64ae2b2b2094fac8e1000f4e970a49",
+      "row": {
+        "point": "ss/ff/ss/ss/125C/3.63V",
+        "step_ns": 0.025,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 5.07251,
+          "before_out_max": 5.10543,
+          "before_vr_min": 2.76608,
+          "before_vr_max": 3.05436,
+          "before_ref_min": 1.22415,
+          "before_ref_max": 1.22577,
+          "ramp_out_min": 5.06257,
+          "ramp_out_max": 5.10539,
+          "ramp_vr_min": 2.76609,
+          "ramp_vr_max": 3.05435,
+          "ramp_ref_min": 1.22411,
+          "ramp_ref_max": 1.22577,
+          "load_out_min": 5.06253,
+          "load_out_max": 5.09841,
+          "load_vr_min": 2.76636,
+          "load_vr_max": 3.05444,
+          "load_ref_min": 1.22411,
+          "load_ref_max": 1.22578,
+          "settled_out_min": 5.06575,
+          "settled_out_max": 5.09819,
+          "settled_vr_min": 2.76637,
+          "settled_vr_max": 3.05444,
+          "settled_ref_min": 1.22415,
+          "settled_ref_max": 1.22578,
+          "release_out_min": 5.06646,
+          "release_out_max": 5.23629,
+          "release_vr_min": 2.76117,
+          "release_vr_max": 3.06099,
+          "release_ref_min": 1.22415,
+          "release_ref_max": 1.22708,
+          "all_out_max": 5.2362861003,
+          "all_ref_max": 1.2458644328,
+          "all_vr_max": 3.1986071122,
+          "loaded_shunt_a": 0.00121803,
+          "unloaded_shunt_a": 0.0111855,
+          "loaded_input_a": 0.030413,
+          "unloaded_input_a": 0.030359,
+          "loaded_driver_a": 0.0184203,
+          "unloaded_driver_a": 0.0183819,
+          "loaded_shunt_w": 0.00619496,
+          "unloaded_shunt_w": 0.0569679,
+          "twenty_clk": 1.36531e-07,
+          "twenty_clkb": 1.36531e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.2184794879,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.4944351684,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.2184794879,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630135422,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.630135422,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db_forward": [
+              0.12944730424,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.315230076,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              8.58899651e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.379034962,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.310099428,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.7406671968,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.2362861003,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.7406671968,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7490349617,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01958855314,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.2362861003,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.57082112545,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4980444944,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_db_rev-0.2ns",
+      "case": "thin_db_rev",
+      "step_ns": 0.2,
+      "deck_sha256": "62f1fb65bac262103fc99f4ba7140297cbe7ee14ef94a9ac078e94973ce40b4a",
+      "log_sha256": "7a448af70853a5a1fa14184c58a29bcbf63ca7276e03cd0e4ad8702a54dfd263",
+      "row": {
+        "point": "sf/ss/typical/typical/125C/3.63V",
+        "step_ns": 0.2,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 4.99929,
+          "before_out_max": 5.02691,
+          "before_vr_min": 2.75052,
+          "before_vr_max": 2.99814,
+          "before_ref_min": 1.2088,
+          "before_ref_max": 1.20999,
+          "ramp_out_min": 4.99206,
+          "ramp_out_max": 5.02673,
+          "ramp_vr_min": 2.75035,
+          "ramp_vr_max": 2.99822,
+          "ramp_ref_min": 1.20878,
+          "ramp_ref_max": 1.20999,
+          "load_out_min": 4.99235,
+          "load_out_max": 5.02136,
+          "load_vr_min": 2.7504,
+          "load_vr_max": 2.99834,
+          "load_ref_min": 1.20879,
+          "load_ref_max": 1.21,
+          "settled_out_min": 4.99366,
+          "settled_out_max": 5.02136,
+          "settled_vr_min": 2.75046,
+          "settled_vr_max": 2.99827,
+          "settled_ref_min": 1.2088,
+          "settled_ref_max": 1.21,
+          "release_out_min": 4.99438,
+          "release_out_max": 5.1325,
+          "release_vr_min": 2.74756,
+          "release_vr_max": 3.00183,
+          "release_ref_min": 1.2088,
+          "release_ref_max": 1.21082,
+          "all_out_max": 5.1324988962,
+          "all_ref_max": 1.2270251302,
+          "all_vr_max": 3.1087073076,
+          "loaded_shunt_a": 0.00306231,
+          "unloaded_shunt_a": 0.0130377,
+          "loaded_input_a": 0.0358964,
+          "unloaded_input_a": 0.0358509,
+          "loaded_driver_a": 0.0218188,
+          "unloaded_driver_a": 0.0217891,
+          "loaded_shunt_w": 0.0153467,
+          "unloaded_shunt_w": 0.0654113,
+          "twenty_clk": 1.21025e-07,
+          "twenty_clkb": 1.21026e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.1223947762,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.6166805244,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.1223947762,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630084014,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6487638454,
+              "xsh.xerr.xn1.xt"
+            ],
+            "db_forward": [
+              0.12404886636,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.480562451,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              5.320900365e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.384804133,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.176860337,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.5524981419,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.1324988962,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.5524981419,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7548041328,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01527136246,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.1324988962,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.56419482963,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4915211731,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_db_rev-0.1ns",
+      "case": "thin_db_rev",
+      "step_ns": 0.1,
+      "deck_sha256": "50e4a7a71b67c6129251d09a5ee635d2ddfd0bc39e1f21be4d9a8a55e91158e6",
+      "log_sha256": "a829afd5f00a8f868ba1fe86a65a2cade18d71e12dd7ad3c8786a01d0e2cd8dc",
+      "row": {
+        "point": "sf/ss/typical/typical/125C/3.63V",
+        "step_ns": 0.1,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 4.9994,
+          "before_out_max": 5.02691,
+          "before_vr_min": 2.7509,
+          "before_vr_max": 2.99794,
+          "before_ref_min": 1.2088,
+          "before_ref_max": 1.20999,
+          "ramp_out_min": 4.9922,
+          "ramp_out_max": 5.02671,
+          "ramp_vr_min": 2.75084,
+          "ramp_vr_max": 2.99794,
+          "ramp_ref_min": 1.20878,
+          "ramp_ref_max": 1.20999,
+          "load_out_min": 4.99233,
+          "load_out_max": 5.0213,
+          "load_vr_min": 2.75089,
+          "load_vr_max": 2.99799,
+          "load_ref_min": 1.20879,
+          "load_ref_max": 1.21,
+          "settled_out_min": 4.99383,
+          "settled_out_max": 5.02122,
+          "settled_vr_min": 2.75096,
+          "settled_vr_max": 2.99799,
+          "settled_ref_min": 1.2088,
+          "settled_ref_max": 1.21,
+          "release_out_min": 4.99596,
+          "release_out_max": 5.1323,
+          "release_vr_min": 2.74877,
+          "release_vr_max": 3.00188,
+          "release_ref_min": 1.2088,
+          "release_ref_max": 1.21082,
+          "all_out_max": 5.1322952789,
+          "all_ref_max": 1.2270258777,
+          "all_vr_max": 3.1086208334,
+          "loaded_shunt_a": 0.00307208,
+          "unloaded_shunt_a": 0.0130475,
+          "loaded_input_a": 0.0358865,
+          "unloaded_input_a": 0.0358531,
+          "loaded_driver_a": 0.0218178,
+          "unloaded_driver_a": 0.0217811,
+          "loaded_shunt_w": 0.0153957,
+          "unloaded_shunt_w": 0.0654609,
+          "twenty_clk": 1.20638e-07,
+          "twenty_clkb": 1.2064e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.1233833314,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.61668199,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.1233833314,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630085528,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6487642792,
+              "xsh.xerr.xn1.xt"
+            ],
+            "db_forward": [
+              0.12415537604,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.480562445,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              5.475205842e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.385158217,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.176452471,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.550904635,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.1322952789,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.550904635,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7551582172,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01510483011,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.1322952789,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.5641948846,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.491521175,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_db_rev-0.05ns",
+      "case": "thin_db_rev",
+      "step_ns": 0.05,
+      "deck_sha256": "f23760b7e169ca94a09a82dc9a36df84816bbabbf470e6e5d3d7fd26959a72d9",
+      "log_sha256": "48a1fe798a2739f563661aae5c41c220ccfa46890c890fc737fd94ab7a3c4382",
+      "row": {
+        "point": "sf/ss/typical/typical/125C/3.63V",
+        "step_ns": 0.05,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 4.99972,
+          "before_out_max": 5.02696,
+          "before_vr_min": 2.75208,
+          "before_vr_max": 2.9968,
+          "before_ref_min": 1.20881,
+          "before_ref_max": 1.20998,
+          "ramp_out_min": 4.9925,
+          "ramp_out_max": 5.02685,
+          "ramp_vr_min": 2.75197,
+          "ramp_vr_max": 2.99678,
+          "ramp_ref_min": 1.20879,
+          "ramp_ref_max": 1.20999,
+          "load_out_min": 4.99253,
+          "load_out_max": 5.02122,
+          "load_vr_min": 2.75196,
+          "load_vr_max": 2.99682,
+          "load_ref_min": 1.20879,
+          "load_ref_max": 1.20999,
+          "settled_out_min": 4.99423,
+          "settled_out_max": 5.02114,
+          "settled_vr_min": 2.75217,
+          "settled_vr_max": 2.99682,
+          "settled_ref_min": 1.20881,
+          "settled_ref_max": 1.20999,
+          "release_out_min": 4.99457,
+          "release_out_max": 5.13226,
+          "release_vr_min": 2.74896,
+          "release_vr_max": 3.00095,
+          "release_ref_min": 1.20881,
+          "release_ref_max": 1.21081,
+          "all_out_max": 5.1322622541,
+          "all_ref_max": 1.2270410605,
+          "all_vr_max": 3.1080356563,
+          "loaded_shunt_a": 0.00311468,
+          "unloaded_shunt_a": 0.0130903,
+          "loaded_input_a": 0.0358234,
+          "unloaded_input_a": 0.0357759,
+          "loaded_driver_a": 0.0217566,
+          "unloaded_driver_a": 0.0217352,
+          "loaded_shunt_w": 0.0156092,
+          "unloaded_shunt_w": 0.0656752,
+          "twenty_clk": 1.20427e-07,
+          "twenty_clkb": 1.20427e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.124605455,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.6166828842,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.124605455,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.63008644,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6487883145,
+              "xsh.xerr.xn1.xt"
+            ],
+            "db_forward": [
+              0.12424360407,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.480562443,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              5.502982782e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.38506729,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.174918652,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.5564757545,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.1322622541,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.5564757545,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7550672899,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01471869709,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.1322622541,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.56419556516,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4915211755,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s6-thin_db_rev-0.025ns",
+      "case": "thin_db_rev",
+      "step_ns": 0.025,
+      "deck_sha256": "2852866ea52c99206da5ef894560b043fce7ba30344ef08deba4a5a1a3d6853f",
+      "log_sha256": "e973419eb40c10e1483efcef725b4d8f284d1fb8d4a3a560b73b5deba306fc0d",
+      "row": {
+        "point": "sf/ss/typical/typical/125C/3.63V",
+        "step_ns": 0.025,
+        "supply_ramp": false,
+        "measurements": {
+          "end_time": 2.4e-05,
+          "before_out_min": 4.99977,
+          "before_out_max": 5.02722,
+          "before_vr_min": 2.75272,
+          "before_vr_max": 2.99637,
+          "before_ref_min": 1.20881,
+          "before_ref_max": 1.20998,
+          "ramp_out_min": 4.99258,
+          "ramp_out_max": 5.02722,
+          "ramp_vr_min": 2.75267,
+          "ramp_vr_max": 2.99637,
+          "ramp_ref_min": 1.2088,
+          "ramp_ref_max": 1.20998,
+          "load_out_min": 4.99261,
+          "load_out_max": 5.02149,
+          "load_vr_min": 2.75283,
+          "load_vr_max": 2.9964,
+          "load_ref_min": 1.2088,
+          "load_ref_max": 1.20999,
+          "settled_out_min": 4.99431,
+          "settled_out_max": 5.02141,
+          "settled_vr_min": 2.75284,
+          "settled_vr_max": 2.9964,
+          "settled_ref_min": 1.20881,
+          "settled_ref_max": 1.20999,
+          "release_out_min": 4.99448,
+          "release_out_max": 5.13219,
+          "release_vr_min": 2.74978,
+          "release_vr_max": 3.00057,
+          "release_ref_min": 1.20881,
+          "release_ref_max": 1.2108,
+          "all_out_max": 5.1321884255,
+          "all_ref_max": 1.2270516527,
+          "all_vr_max": 3.1077087985,
+          "loaded_shunt_a": 0.00314979,
+          "unloaded_shunt_a": 0.0131249,
+          "loaded_input_a": 0.0357827,
+          "unloaded_input_a": 0.0357399,
+          "loaded_driver_a": 0.0216779,
+          "unloaded_driver_a": 0.0216585,
+          "loaded_shunt_w": 0.0157853,
+          "unloaded_shunt_w": 0.0658488,
+          "twenty_clk": 1.20357e-07,
+          "twenty_clkb": 1.20357e-07
+        },
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              3.1266570517,
+              "xcompout.xn"
+            ],
+            "gd": [
+              3.61668304,
+              "xsh.xerr.xp2.xt"
+            ],
+            "gb": [
+              3.1266570517,
+              "xcompout.xn"
+            ],
+            "ds": [
+              3.630086587,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              3.6488285837,
+              "xsh.xerr.xn1.xt"
+            ],
+            "db_forward": [
+              0.12549239359,
+              "xcompout.xp"
+            ],
+            "sb": [
+              1.480562442,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              5.353254777e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              4.383237256,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.173673395,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.5658319724,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.1321884255,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.5658319724,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.7532372555,
+              "xn2.xm"
+            ],
+            "sb": [
+              3.63,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01455925289,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.1321884255,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.56419611669,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.4915211758,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s8_release_discharged-0.2ns",
+      "case": "s8_release_discharged",
+      "step_ns": 0.2,
+      "deck_sha256": "89213e8c336fa53cb8f79d5dc0f227d94be6003cfb03ba3e3d9fdc6dc2de9088",
+      "log_sha256": "dd2d2981ffaa53821033c0936768650425398165d66f31a44bbfd5dc05949fb0",
+      "row": {
+        "point": "ss/ss/ss/ss/25C/2.97V",
+        "discharge_fixture": true,
+        "initial_out_v": 4.412474057e-15,
+        "preedge_out_v": -1.220528352e-09,
+        "preedge_ref_v": 1.2214343357,
+        "preedge_clamp_a": -1.220528352e-07,
+        "en_half_s": 1.000999999994653e-06,
+        "max_recorded_step_ns": 0.20000000000043855,
+        "first_clk_transition_us": 0.004186179127904989,
+        "first_clkb_transition_us": 0.0036099757952550203,
+        "last_band_entry_us": 0.18606983939037713,
+        "zero_load_hold_us": 20.81293016061497,
+        "zero_load_peak_v": 5.0894222102,
+        "load_10ma_min_v": 4.8863917571,
+        "load_10ma_max_v": 5.0689089932,
+        "release_peak_v": 5.50468221,
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              2.9594077109,
+              "xcompout.xn"
+            ],
+            "gd": [
+              2.957811662,
+              "xcomp2.xn"
+            ],
+            "gb": [
+              2.9594077109,
+              "xcompout.xn"
+            ],
+            "ds": [
+              2.97009993,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              2.97009993,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db_forward": [
+              0.1401545121,
+              "xcompout.xp"
+            ],
+            "sb": [
+              0.7556202749,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.248627981e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              3.862789622,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.703311126,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.6645016066,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.50468221,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.6645016066,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.892789622,
+              "xn2.xm"
+            ],
+            "sb": [
+              2.97,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01542991588,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.50468221,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.73054458739,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.6762473932,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s8_release_discharged-0.1ns",
+      "case": "s8_release_discharged",
+      "step_ns": 0.1,
+      "deck_sha256": "24198c61d4e6da551a9db76bf81a084a9371cf8bd85141522dda7131104605d8",
+      "log_sha256": "5c94fe887295968316e93fc2be1ef994839add3cd3f19039c7eb95a4e1d18f4b",
+      "row": {
+        "point": "ss/ss/ss/ss/25C/2.97V",
+        "discharge_fixture": true,
+        "initial_out_v": 4.412474057e-15,
+        "preedge_out_v": -5.265105669e-10,
+        "preedge_ref_v": 1.2214343634,
+        "preedge_clamp_a": -5.265105669e-08,
+        "en_half_s": 1.000999999959179e-06,
+        "max_recorded_step_ns": 0.10000000000191334,
+        "first_clk_transition_us": 0.004189633297150254,
+        "first_clkb_transition_us": 0.00361484441022241,
+        "last_band_entry_us": 0.18590261850114,
+        "zero_load_hold_us": 20.81309738153968,
+        "zero_load_peak_v": 5.0892504671,
+        "load_10ma_min_v": 4.8859511876,
+        "load_10ma_max_v": 5.0740084086,
+        "release_peak_v": 5.504801615,
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              2.9660778397,
+              "xcompout.xn"
+            ],
+            "gd": [
+              2.9580299939,
+              "xcomp2.xn"
+            ],
+            "gb": [
+              2.9660778397,
+              "xcompout.xn"
+            ],
+            "ds": [
+              2.97009755,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              2.97009755,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db_forward": [
+              0.13778433514,
+              "xcompout.xp"
+            ],
+            "sb": [
+              0.7556202687,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.057219782e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              3.863788218,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.703113718,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.6656080642,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.504801615,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.6656080642,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.8937882182,
+              "xn2.xm"
+            ],
+            "sb": [
+              2.97,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01519127177,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.504801615,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.73054474669,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.6762473948,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s8_release_discharged-0.05ns",
+      "case": "s8_release_discharged",
+      "step_ns": 0.05,
+      "deck_sha256": "04ca4c88ed9c158b3bd39935f99f98936e4d15c157ef21fa3b7725ad0192c41f",
+      "log_sha256": "74c73b710065705f93ce87ec7565ae6e0b32fbaef435834dc0eae031dd4af35d",
+      "row": {
+        "point": "ss/ss/ss/ss/25C/2.97V",
+        "discharge_fixture": true,
+        "initial_out_v": 4.412474057e-15,
+        "preedge_out_v": -2.394907563e-09,
+        "preedge_ref_v": 1.2214343991,
+        "preedge_clamp_a": -2.394907563e-07,
+        "en_half_s": 1.001e-06,
+        "max_recorded_step_ns": 0.05000000000010964,
+        "first_clk_transition_us": 0.004189522133867628,
+        "first_clkb_transition_us": 0.0036177660617897015,
+        "last_band_entry_us": 0.18579332734218842,
+        "zero_load_hold_us": 20.81320667265781,
+        "zero_load_peak_v": 5.0892971086,
+        "load_10ma_min_v": 4.8862352727,
+        "load_10ma_max_v": 5.0690232597,
+        "release_peak_v": 5.5046137104,
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              2.9702167162,
+              "xcompout.xn"
+            ],
+            "gd": [
+              2.9633517078,
+              "xcomp2.xn"
+            ],
+            "gb": [
+              2.9702167162,
+              "xcompout.xn"
+            ],
+            "ds": [
+              2.9702167162,
+              "xcomp2.xn"
+            ],
+            "db": [
+              2.9702167162,
+              "xcomp2.xn"
+            ],
+            "db_forward": [
+              0.14047215476,
+              "xcompout.xp"
+            ],
+            "sb": [
+              0.7556202669,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.379727036e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              3.862991917,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.703363581,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.6682466171,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.5046137104,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.6682466171,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.8929919166,
+              "xn2.xm"
+            ],
+            "sb": [
+              2.97,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01491513043,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.5046137104,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.73054505524,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.6762473952,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s8_release_discharged-0.025ns",
+      "case": "s8_release_discharged",
+      "step_ns": 0.025,
+      "deck_sha256": "dcbcb6233d803546bbacaf124ace1a2758e28c45887756473f961cb7f0e3701e",
+      "log_sha256": "d2d90f871d05e146088f17332e801cafc8b03145cbee970889ece91a5c8f1032",
+      "row": {
+        "point": "ss/ss/ss/ss/25C/2.97V",
+        "discharge_fixture": true,
+        "initial_out_v": 4.412474057e-15,
+        "preedge_out_v": -2.8607412394e-09,
+        "preedge_ref_v": 1.221434407,
+        "preedge_clamp_a": -2.8607412394e-07,
+        "en_half_s": 1.001e-06,
+        "max_recorded_step_ns": 0.025000000001748884,
+        "first_clk_transition_us": 0.004191715535066915,
+        "first_clkb_transition_us": 0.003616569916664055,
+        "last_band_entry_us": 0.18573157490004594,
+        "zero_load_hold_us": 20.813268425099952,
+        "zero_load_peak_v": 5.0894657881,
+        "load_10ma_min_v": 4.8872510262,
+        "load_10ma_max_v": 5.0639693951,
+        "release_peak_v": 5.5046898847,
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              2.9721316058,
+              "xcompout.xn"
+            ],
+            "gd": [
+              2.9651244188,
+              "xcomp2.xn"
+            ],
+            "gb": [
+              2.9721316058,
+              "xcompout.xn"
+            ],
+            "ds": [
+              2.97433108,
+              "xcompout.xp"
+            ],
+            "db": [
+              2.97433108,
+              "xcompout.xp"
+            ],
+            "db_forward": [
+              0.14132642119,
+              "xcompout.xp"
+            ],
+            "sb": [
+              0.7556202661,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.483297829e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              3.860547973,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.703456876,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.6734581487,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.5046898847,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.6734581487,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.8905479725,
+              "xn2.xm"
+            ],
+            "sb": [
+              2.97,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01473784914,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.5046898847,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.73054535262,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.6762473954,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s8_release_free-0.2ns",
+      "case": "s8_release_free",
+      "step_ns": 0.2,
+      "deck_sha256": "ab404b6780d7a23d076db82ac5072d23d6a986e33cdd9eacc1956b3dec70983b",
+      "log_sha256": "360857721ce92ba7ca0ae571dd12af0b0195530751a1cb6ccd256fc635659064",
+      "row": {
+        "point": "ss/ss/ss/ss/25C/2.97V",
+        "discharge_fixture": false,
+        "initial_out_v": 2.3071277761e-08,
+        "preedge_out_v": 5.6998998704e-07,
+        "preedge_ref_v": 1.2214343091,
+        "preedge_clamp_a": null,
+        "en_half_s": 1.0010000000095495e-06,
+        "max_recorded_step_ns": 0.20000000000043855,
+        "first_clk_transition_us": 0.004182790193148219,
+        "first_clkb_transition_us": 0.0036062087542094914,
+        "last_band_entry_us": 0.1860706120483511,
+        "zero_load_hold_us": 20.8129293879421,
+        "zero_load_peak_v": 5.0893419866,
+        "load_10ma_min_v": 4.8863706098,
+        "load_10ma_max_v": 5.0687437215,
+        "release_peak_v": 5.5047090857,
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              2.9594263959,
+              "xcompout.xn"
+            ],
+            "gd": [
+              2.957815704,
+              "xcomp2.xn"
+            ],
+            "gb": [
+              2.9594263959,
+              "xcompout.xn"
+            ],
+            "ds": [
+              2.970100824,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              2.970100824,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db_forward": [
+              0.138156891,
+              "xcompout.xp"
+            ],
+            "sb": [
+              0.7556202756,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.313186045e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              3.861827202,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.703328021,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.6645082979,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.5047090857,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.6645082979,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.8918272017,
+              "xn2.xm"
+            ],
+            "sb": [
+              2.97,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01538802531,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.5047090857,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.7305446233,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.6762473931,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s8_release_free-0.1ns",
+      "case": "s8_release_free",
+      "step_ns": 0.1,
+      "deck_sha256": "9be0fbcfde8947a8dcac4fbe963dc9d1a621dbb31d50a33e1eff7f2531407d32",
+      "log_sha256": "b8a6e3ca11a85dead836fea541d365fd899cf1260c2f1e733ee7be5d74fda4ea",
+      "row": {
+        "point": "ss/ss/ss/ss/25C/2.97V",
+        "discharge_fixture": false,
+        "initial_out_v": 2.3071277761e-08,
+        "preedge_out_v": 6.1396518374e-07,
+        "preedge_ref_v": 1.221434404,
+        "preedge_clamp_a": null,
+        "en_half_s": 1.001e-06,
+        "max_recorded_step_ns": 0.10000030000065446,
+        "first_clk_transition_us": 0.004191083721355331,
+        "first_clkb_transition_us": 0.0036151075353096957,
+        "last_band_entry_us": 0.1858991434009485,
+        "zero_load_hold_us": 20.813100856599053,
+        "zero_load_peak_v": 5.0892645284,
+        "load_10ma_min_v": 4.8858113487,
+        "load_10ma_max_v": 5.0738531493,
+        "release_peak_v": 5.5047778667,
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              2.9680310542,
+              "xcompout.xn"
+            ],
+            "gd": [
+              2.957801794,
+              "xcomp2.xn"
+            ],
+            "gb": [
+              2.9680310542,
+              "xcompout.xn"
+            ],
+            "ds": [
+              2.970092535,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db": [
+              2.970092535,
+              "xsh.xerr.xp2.xt"
+            ],
+            "db_forward": [
+              0.1374767851,
+              "xcompout.xp"
+            ],
+            "sb": [
+              0.7556202686,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              6.731683662e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              3.863252315,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.703115647,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.6656287122,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.5047778667,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.6656287122,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.8932523148,
+              "xn2.xm"
+            ],
+            "sb": [
+              2.97,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01518284863,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.5047778667,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.7305448266,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.6762473948,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s8_release_free-0.05ns",
+      "case": "s8_release_free",
+      "step_ns": 0.05,
+      "deck_sha256": "f0ac1b30767e09be9065b3d0442d90a48374ae1ddcd075a5f31965b175e30b04",
+      "log_sha256": "fac7ee4d23245cf19c90a659bbb71a3d7be8c9f19794c613bd7e91d3d8cfc766",
+      "row": {
+        "point": "ss/ss/ss/ss/25C/2.97V",
+        "discharge_fixture": false,
+        "initial_out_v": 2.3071277761e-08,
+        "preedge_out_v": 6.2303882613e-07,
+        "preedge_ref_v": 1.2214344358,
+        "preedge_clamp_a": null,
+        "en_half_s": 1.001e-06,
+        "max_recorded_step_ns": 0.05000000000010964,
+        "first_clk_transition_us": 0.004189521305323716,
+        "first_clkb_transition_us": 0.003617768439396573,
+        "last_band_entry_us": 0.18579331966273466,
+        "zero_load_hold_us": 20.813206680337267,
+        "zero_load_peak_v": 5.0892971062,
+        "load_10ma_min_v": 4.8861829055,
+        "load_10ma_max_v": 5.0690232521,
+        "release_peak_v": 5.5046678947,
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              2.9701601166,
+              "xcompout.xn"
+            ],
+            "gd": [
+              2.9629943817,
+              "xcomp2.xn"
+            ],
+            "gb": [
+              2.9701601166,
+              "xcompout.xn"
+            ],
+            "ds": [
+              2.9701601166,
+              "xcomp2.xn"
+            ],
+            "db": [
+              2.9701601166,
+              "xcomp2.xn"
+            ],
+            "db_forward": [
+              0.14047237827,
+              "xcompout.xp"
+            ],
+            "sb": [
+              0.7556202669,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.348060018e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              3.862992005,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.703372784,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.6642368793,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.5046678947,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.6642368793,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.8929920045,
+              "xn2.xm"
+            ],
+            "sb": [
+              2.97,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.0149151327,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.5046678947,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.73054505517,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.6762473952,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    },
+    {
+      "id": "s8_release_free-0.025ns",
+      "case": "s8_release_free",
+      "step_ns": 0.025,
+      "deck_sha256": "872b70c56ba0657d7e8aeabbe16ecf35ea6103104cf62d3623f7a240d31269ff",
+      "log_sha256": "c7d0bfabad4a87f75939a74b1fd28f54e1e5070f156fc652dc0eebc8c25b93f3",
+      "row": {
+        "point": "ss/ss/ss/ss/25C/2.97V",
+        "discharge_fixture": false,
+        "initial_out_v": 2.3071277761e-08,
+        "preedge_out_v": 6.2099829104e-07,
+        "preedge_ref_v": 1.2214344437,
+        "preedge_clamp_a": null,
+        "en_half_s": 1.001e-06,
+        "max_recorded_step_ns": 0.025000099999070505,
+        "first_clk_transition_us": 0.004191712414291335,
+        "first_clkb_transition_us": 0.0036165698199811733,
+        "last_band_entry_us": 0.1857315648147192,
+        "zero_load_hold_us": 20.81326843518528,
+        "zero_load_peak_v": 5.0894657877,
+        "load_10ma_min_v": 4.8872510458,
+        "load_10ma_max_v": 5.0639694064,
+        "release_peak_v": 5.5046898857,
+        "mos_v": {
+          "03v3": {
+            "gs": [
+              2.9721315954,
+              "xcompout.xn"
+            ],
+            "gd": [
+              2.9651244202,
+              "xcomp2.xn"
+            ],
+            "gb": [
+              2.9721315954,
+              "xcompout.xn"
+            ],
+            "ds": [
+              2.974331072,
+              "xcompout.xp"
+            ],
+            "db": [
+              2.974331072,
+              "xcompout.xp"
+            ],
+            "db_forward": [
+              0.1413264549,
+              "xcompout.xp"
+            ],
+            "sb": [
+              0.7556202661,
+              "xref.xctl.xp1.xt"
+            ],
+            "sb_forward": [
+              7.451640991e-05,
+              "xsh.xerr.xn1.xt"
+            ]
+          },
+          "06v0": {
+            "gs": [
+              3.860547966,
+              "xn1.xm"
+            ],
+            "gd": [
+              4.703456876,
+              "xsh.xclamp.xt"
+            ],
+            "gb": [
+              5.6734581523,
+              "xn1.xm"
+            ],
+            "ds": [
+              5.5046898857,
+              "xsh.xclamp.xt"
+            ],
+            "db": [
+              5.6734581523,
+              "xn2.xm"
+            ],
+            "db_forward": [
+              0.8905479659,
+              "xn2.xm"
+            ],
+            "sb": [
+              2.97,
+              "xn1.xm"
+            ],
+            "sb_forward": [
+              0.01473784798,
+              "xnand1.xm"
+            ]
+          }
+        },
+        "max_mim_v": [
+          5.5046898857,
+          "xco"
+        ],
+        "max_pnp_eb_v": [
+          0.73054535256,
+          "xref.xout"
+        ],
+        "max_pnp_be_v": [
+          -0.6762473954,
+          "xref.xlarge7"
+        ],
+        "exceedances": []
+      }
+    }
+  ]
+}

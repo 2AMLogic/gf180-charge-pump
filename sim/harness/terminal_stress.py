@@ -23,6 +23,7 @@ polarities against the S6 reverse bound.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 TERMINALS = (
     ("gs", 1, 2),
@@ -34,12 +35,17 @@ TERMINALS = (
 )
 MOS_MODELS = ("nfet_03v3", "pfet_03v3", "nfet_06v0", "pfet_06v0", "nfet_10v0_asym", "pfet_10v0_asym")
 MIM_MODEL = "cap_mim_2f0_m4m5_noshield"
-#: Proposed bounds scored against (PR #6, spec/0001-target-spec.md @ 06ee017).
-S6 = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
+#: Proposed 5 V S6 screens (spec/0001-target-spec.md §4). A positive PNP reverse allowance is open.
+MOS_MIM_PNP_BOUNDS = {"03v3": 3.63, "06v0": 6.0, "forward": 0.30, "mim": 6.0, "pnp_reverse": 0.0}
+POLY_BOUNDS_V = {"ppolyf_u_1k": 3.63, "ppolyf_u_1k_6p0": 6.0}
+# An ordinary well uses the reverse limit of its device's voltage class.
+WELL_CLASS = {"pfet_03v3": "03v3", "pfet_06v0": "06v0", "pnp_05p00x05p00": "03v3"}
+S6 = {**MOS_MIM_PNP_BOUNDS, **POLY_BOUNDS_V,
+      **{model + "_well": MOS_MIM_PNP_BOUNDS[family] for model, family in WELL_CLASS.items()}}
 FORWARD_METRICS = ("db_forward", "sb_forward")
 
 
-def inventory(*texts):
+def inventory(*texts, resistors=None):
     """Resolve every hierarchical primitive terminal that ngspice simulates.
 
     ``texts`` are netlist fragments read in order as one deck. Only ``x``
@@ -50,7 +56,7 @@ def inventory(*texts):
     ``ValueError`` naming it. Returns ``(mos, caps, bipolar)``: the MOSFET
     instances as ``name -> (model, nets)``, the MIM and PNP instances as
     ``name -> nets``, with hierarchical names and nets resolved to the top
-    level.
+    level. If supplied, populate ``resistors`` with model and all three nets.
     """
     blocks, ports = {"": []}, {}
     current = ""
@@ -88,7 +94,12 @@ def inventory(*texts):
                 caps[instance] = actual
             elif model.startswith("pnp_"):
                 bipolar[instance] = actual
-            elif not model.startswith("ppolyf_"):
+            elif model in POLY_BOUNDS_V:
+                if len(actual) != 3:
+                    raise ValueError(f"Expected two resistor ends and a substrate on {instance}")
+                if resistors is not None:
+                    resistors[instance] = (model, actual)
+            else:
                 raise ValueError(f"Unclassified device {model} on {instance}")
 
     walk("", "", {})
@@ -120,6 +131,17 @@ def extrema_pairs(devices, caps, bipolar, *, reverse_pnp):
     return tuple(sorted((a, b) for a, b in pairs if a != b))
 
 
+def well_junctions(devices, bipolar):
+    """Ordinary PMOS wells share the grounded P-substrate in this bench.
+    The vertical PNP explicitly exposes its substrate collector and N-well base.
+    """
+    for instance, (model, nets) in devices.items():
+        if model.startswith("pfet"):
+            yield instance, model, nets[3], "0"
+    for instance, (collector, base, _) in bipolar.items():
+        yield instance, "pnp_05p00x05p00", base, collector
+
+
 @dataclass(frozen=True)
 class TerminalPairs:
     """The terminal pairs of one deck and how a run reports their extrema."""
@@ -128,12 +150,22 @@ class TerminalPairs:
     caps: dict
     bipolar: dict
     pairs: tuple
+    resistors: dict
 
     @classmethod
-    def of(cls, *texts, reverse_pnp):
+    def of(cls, *texts, reverse_pnp, measure_poly=False, measure_wells=False):
         """Inventory ``texts`` (see :func:`inventory`) and derive their pairs."""
-        devices, caps, bipolar = inventory(*texts)
-        return cls(devices, caps, bipolar, extrema_pairs(devices, caps, bipolar, reverse_pnp=reverse_pnp))
+        resistors = {}
+        devices, caps, bipolar = inventory(*texts, resistors=resistors)
+        pairs = extrema_pairs(devices, caps, bipolar, reverse_pnp=reverse_pnp)
+        if measure_poly:
+            ends = {(end, sub) for _, (a, b, sub) in resistors.values() for end in (a, b) if end != sub}
+            # Append new measurements to keep historical pair indices stable.
+            pairs += tuple(sorted(ends.difference(pairs)))
+        if measure_wells:
+            wells = {(well, sub) for _, _, well, sub in well_junctions(devices, bipolar) if well != sub}
+            pairs += tuple(sorted(wells.difference(pairs)))
+        return cls(devices, caps, bipolar, pairs, resistors)
 
     @property
     def keys(self):
@@ -161,7 +193,22 @@ class TerminalPairs:
                 for i, pair in enumerate(self.pairs)}
 
 
-def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
+def mos_peaks(model, label, lo, hi):
+    """Gate and DS limits are magnitudes. Diffusion/body limits are directional."""
+    if label in ("db", "sb"):
+        reverse, forward = (-lo, hi) if model.startswith("p") else (hi, -lo)
+        return {label: reverse, label + "_forward": forward}
+    return {label: max(abs(lo), abs(hi))}
+
+
+def nonnegative_mos_peaks(groups):
+    # Select the closest approach to conduction before clamping. This keeps a
+    # zero-bias witness ahead of devices that stayed strictly reverse biased.
+    return {family: {metric: [max(0.0, peak), instance] for metric, (peak, instance) in group.items()}
+            for family, group in groups.items()}
+
+
+def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), dc_rails=None, refinement_margin_v=None):
     """Remove the printed extrema from ``result`` and score them against ``bounds``.
 
     ``bounds`` uses the :data:`S6` keys; a metric whose key is absent is
@@ -179,36 +226,106 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
         return (0.0, 0.0) if a == b else extrema[a, b]
 
     groups, exceedances = {family: {} for family in families}, []
+    pending = []
+    margin = Decimal(str(refinement_margin_v)) if refinement_margin_v is not None else None
+
+    def check(instance, model, metric, value, bound, node_a, node_b):
+        if bound is None:
+            return
+        fixed = node_a == node_b or (dc_rails and node_a in dc_rails and node_b in dc_rails)
+        finding = {"instance": instance, "model": model, "metric": metric,
+                   "value_v": value, "bound_v": bound}
+        if value > bound:
+            exceedances.append(finding)
+        if not fixed and margin is not None:
+            limit = Decimal(str(bound))
+            excess = Decimal(str(value)) - limit
+            if abs(excess) <= margin:
+                pending.append(finding)
+
     devices = sorted(pairs.devices.items()) if sort_devices else pairs.devices.items()
     for instance, (model, nets) in devices:
         family = model[5:]
         group = groups.setdefault(family, {})
         for label, a, b in TERMINALS:
             lo, hi = span(nets[a], nets[b])
-            metrics = {label: max(abs(lo), abs(hi))}
-            if label in ("db", "sb"):
-                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
-            for metric, value in metrics.items():
+            for metric, value in mos_peaks(model, label, lo, hi).items():
                 if metric not in group or value > group[metric][0]:
                     group[metric] = [value, instance]
                 bound = bounds.get("forward" if metric in FORWARD_METRICS else family)
-                if bound is not None and value > bound:
-                    exceedances.append({"instance": instance, "model": model, "metric": metric,
-                                        "value_v": value, "bound_v": bound})
+                check(instance, model, metric, max(0.0, value), bound, nets[a], nets[b])
     mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
     pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
             for name, nets in pairs.bipolar.items()}
-    max_mim = max((v, k) for k, v in mims.items())
-    max_pnp = max((v[0], k) for k, v in pnps.items())
-    max_pnp_rev = max((v[1], k) for k, v in pnps.items())
+    max_mim = max(((v, k) for k, v in mims.items()), default=(None, None))
+    max_pnp = max(((v[0], k) for k, v in pnps.items()), default=(None, None))
+    max_pnp_rev = max(((v[1], k) for k, v in pnps.items()), default=(None, None))
     if "mim" in bounds:
         for name, value in mims.items():
-            if value > bounds["mim"]:
-                exceedances.append({"instance": name, "model": MIM_MODEL, "metric": "plate",
-                                    "value_v": value, "bound_v": bounds["mim"]})
-    if "pnp_reverse" in bounds and max_pnp_rev[0] > bounds["pnp_reverse"]:
-        exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
-                            "metric": "eb_reverse", "value_v": max_pnp_rev[0],
-                            "bound_v": bounds["pnp_reverse"]})
-    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
-            "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}
+            check(name, MIM_MODEL, "plate", value, bounds["mim"], *pairs.caps[name])
+    if pnps and "pnp_reverse" in bounds:
+        # The baseline reports the worst excursion. When refinement is enabled,
+        # every instance matters because a fixed and a dynamic pair can grade differently.
+        for name, (_, value) in pnps.items():
+            if refinement_margin_v is not None or name == max_pnp_rev[1]:
+                _, base, emitter = pairs.bipolar[name]
+                check(name, "pnp_05p00x05p00", "eb_reverse", value, bounds["pnp_reverse"], base, emitter)
+
+    def substrate_span(end, sub):
+        if end == sub or (end, sub) in extrema:
+            return span(end, sub)
+        if (sub, end) in extrema:
+            lo, hi = span(sub, end)
+            return -hi, -lo
+        # Older decks also recorded signed differences to the fixed DC supply.
+        # Translating both extrema by a constant preserves their times and sign.
+        if dc_rails and sub in dc_rails:
+            if end in dc_rails:
+                value = dc_rails[end] - dc_rails[sub]
+                return value, value
+            for rail, voltage in dc_rails.items():
+                if (end, rail) in extrema:
+                    offset = voltage - dc_rails[sub]
+                    lo, hi = span(end, rail)
+                    return lo + offset, hi + offset
+        return None
+
+    poly = {}
+    for instance, (model, (a, b, sub)) in pairs.resistors.items():
+        if model not in bounds:
+            continue
+        group = poly.setdefault(model, {"max_v": None, "at": None, "missing": []})
+        for pin, end in enumerate((a, b), start=1):
+            terminal = f"{instance}:{pin}"
+            limits = substrate_span(end, sub)
+            if limits is None:
+                group["missing"].append(terminal)
+                continue
+            value = max(abs(v) for v in limits)
+            if group["max_v"] is None or value > group["max_v"]:
+                group.update(max_v=value, at=terminal)
+            check(instance, model, f"t{pin}_sub", value, bounds[model], end, sub)
+    scored = {"mos_v": nonnegative_mos_peaks(groups), "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
+              "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}
+    if POLY_BOUNDS_V.keys() & bounds.keys():
+        scored["poly_substrate"] = poly
+    if any(model + "_well" in bounds for model in WELL_CLASS):
+        wells = {}
+        for instance, model, well, sub in well_junctions(pairs.devices, pairs.bipolar):
+            if model + "_well" not in bounds:
+                continue
+            group = wells.setdefault(model, {"reverse": None, "forward": None, "missing": []})
+            limits = substrate_span(well, sub)
+            if limits is None:
+                group["missing"].append(instance)
+                continue
+            lo, hi = limits
+            for metric, value, bound in (("reverse", max(0.0, hi), bounds[model + "_well"]),
+                                         ("forward", max(0.0, -lo), bounds["forward"])):
+                if group[metric] is None or value > group[metric][0]:
+                    group[metric] = [value, instance]
+                check(instance, model, "well_" + metric, value, bound, well, sub)
+        scored["well_substrate"] = wells
+    if refinement_margin_v is not None:
+        scored["unrefined_peaks"] = pending
+    return scored

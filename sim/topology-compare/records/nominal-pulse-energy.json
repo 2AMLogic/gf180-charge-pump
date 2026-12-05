@@ -1,0 +1,25 @@
+{
+  "point": "typical/typical/typical/typical/25C/3.3V",
+  "design_sha256": "90f06e5d3533ff6c0905302ab66b95f6f9e586c1da65db9da463340644986af5",
+  "deck_sha256": "1125edddec938fd5f807972fb7f8419bad397225103b7f8797725f9d2c8437a4",
+  "log_sha256": "4fdea5f2345fe5f717b95daea229d627654e624d251a63b34309c1e6e8568658",
+  "engine": "ngspice-47",
+  "pdk_variant": "gf180mcuD",
+  "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f"
+  },
+  "measurements": {
+    "end_time": 2.4e-05,
+    "pre_input_j": 1.45069e-06,
+    "pulse_input_j": 1.46023e-06,
+    "pulse_output_j": 4.95266e-07,
+    "flat_input_j": 1.45995e-06,
+    "flat_output_j": 4.95217e-07,
+    "post_input_j": 5.82484e-07,
+    "event_input_j": 3.4934e-06
+  }
+}

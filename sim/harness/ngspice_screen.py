@@ -288,15 +288,37 @@ def load_deck_report(run_dir):
     return report
 
 
+def load_unit_completion(base, unit):
+    """Read KLT's per-unit input and output hashes for this reported result."""
+    uid = unit["id"]
+    try:
+        record = json.loads((base / uid / "unit.json").read_bytes(), object_pairs_hook=no_duplicate_keys)
+        result = record["result"]
+        deck_hash = record["key"]["deck_sha256"]
+        # KLT can add shard or resume metadata to the aggregate report.
+        matches = (result["id"] == uid and result["deck_sha256"] == deck_hash
+                   and all(unit[k] == v for k, v in result.items()))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"{uid}: invalid or missing KLT unit.json: {exc}") from exc
+    if not matches:
+        raise ValueError(f"{uid}: unit.json does not match the reported result and deck_sha256")
+    return record
+
+
+def read_unit_log(base, unit):
+    """Read a successful fleet unit's stdout and stderr in archive order."""
+    if unit["status"] != "pass":
+        raise SystemExit(f"{unit['id']}: {unit['status']} {unit.get('diagnostics')}")
+    return (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
+
+
 def archive_unit_log(base, unit, logs_dir):
     """Archive a passed unit's stdout then stderr as ``logs_dir/<id>.log.gz`` and return the raw log.
 
     ``mtime=0`` keeps the archive bytes reproducible across collections. A unit
     that did not pass ends the collection here, naming its status.
     """
-    if unit["status"] != "pass":
-        raise SystemExit(f"{unit['id']}: {unit['status']} {unit.get('diagnostics')}")
-    log = (base / unit["stdout"]).read_bytes() + (base / unit["stderr"]).read_bytes()
+    log = read_unit_log(base, unit)
     with open(logs_dir / f"{unit['id']}.log.gz", "wb") as raw, \
             gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
         handle.write(log)
@@ -326,6 +348,33 @@ def single_fleet_engine(engines):
     if len(engines) != 1:
         raise SystemExit(f"the fleet ran more than one engine: {sorted(engines)}")
     return next(iter(engines))
+
+
+def verify_reported_pdk(report, model_sha, *, revision, variant=PDK_VARIANT):
+    """Reject contrary KLT observations, including those on individual batch workers."""
+    env = report.get("environment", {})
+    remote = env.get("remote") or {}
+    for job in [remote, *(remote.get("shards") or remote.get("fleet") or [])]:
+        worker = job.get("worker_environment") or {}
+        pdk = worker.get("pdk") or {}
+        comparisons = (job.get("models_lib_comparison"), worker.get("pdk_stamp_comparison"))
+        if any(c and c.get("status") == "mismatch" for c in comparisons):
+            raise ValueError("fleet report identifies a PDK mismatch")
+        for sha in (env.get("models_lib_sha256"), job.get("runner_models_lib_sha256")):
+            if sha is not None and sha.lower() != model_sha["sm141064.ngspice"]:
+                raise ValueError("fleet model library differs from the pinned PDK")
+        for entry in worker.get("model_inputs") or []:
+            name = Path(entry.get("name") or "").name
+            sha = entry.get("sha256")
+            if name in model_sha and sha is not None and sha.lower() != model_sha[name]:
+                raise ValueError(f"fleet model {name} differs from the pinned PDK")
+        if pdk.get("variant") not in (None, variant):
+            raise ValueError("fleet PDK variant differs from the pin")
+        # A staged-input run may report the image's SOURCES separately.
+        if not pdk.get("models_staged"):
+            for line in (pdk.get("stamp_text") or "").splitlines():
+                if line.startswith("open_pdks ") and line.split() != ["open_pdks", revision]:
+                    raise ValueError("fleet PDK revision differs from the pin")
 
 
 def fleet_provenance(report):

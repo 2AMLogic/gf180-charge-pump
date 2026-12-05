@@ -81,7 +81,10 @@ from harness.ngspice_screen import (
     single_fleet_engine,
     verify_pdk,
 )
-from harness.terminal_stress import FORWARD_METRICS, S6, TerminalPairs, inventory, score_stress, voltage
+from harness.voltage_grading import below_ceiling_with_tolerance
+from harness.terminal_stress import (
+    FORWARD_METRICS, MOS_MIM_PNP_BOUNDS as S6, TerminalPairs, inventory, score_stress, voltage,
+)
 
 RECORDS = HERE / "records"
 OUTPUT = RECORDS / "standby.json"
@@ -106,9 +109,9 @@ BAND = (4.5, 5.5)
 STARTUP_MAX_S = 10e-6
 
 
-def stress(pairs, result):
+def stress(pairs, result, bounds=S6):
     """Remove the printed extrema from ``result`` and score them against the S6 bounds."""
-    scored = score_stress(pairs, result, S6, families=("03v3", "06v0"))
+    scored = score_stress(pairs, result, bounds, families=("03v3", "06v0"))
     return {**scored, **{k: list(scored[k]) for k in ("max_mim_v", "max_pnp_eb_v", "max_pnp_be_v")}}
 
 
@@ -321,7 +324,7 @@ def deck(point, models, step_ns=STEP_NS, variant=MEASURED):
     return text, pairs, {"end_time", *required} | pairs.keys, set(optional)
 
 
-def parse(point, step_ns, pairs, required, optional, output):
+def parse(point, step_ns, pairs, required, optional, output, *, bounds=S6):
     """Parse one run's log into its record row; an incomplete transient raises ``ValueError``."""
     try:
         result = read_measurements(output, required, optional)
@@ -329,7 +332,7 @@ def parse(point, step_ns, pairs, required, optional, output):
         raise ValueError(f"Incomplete {point.key()} standby transient: {exc}") from exc
     if not math.isclose(result["end_time"], END * 1e-6):
         raise ValueError(f"Incomplete {point.key()} transient, end_time {result['end_time']}\n{output[-700:]}")
-    row = {"point": point.key(), "step_ns": step_ns, "measurements": result, **stress(pairs, result)}
+    row = {"point": point.key(), "step_ns": step_ns, "measurements": result, **stress(pairs, result, bounds)}
     return {**row, **verdict(row)}
 
 
@@ -357,13 +360,17 @@ def verdict(row):
             "in_band_from_probe_us": [probe for probe, ok in zip(RECOVERY_PROBES_US, in_band) if ok],
             "stay_checked_from_us": later[0][0] if later else None,
             "stay_check": "window" if later and later[0][0] < RECOVERY_PROBES_US[-1] else ("end_point" if later else "none"),
-            "s4": bool(later) and all(ok for _, ok in later),
+            "recovery_window_pass": bool(later) and all(ok for _, ok in later),
+            # Each fixed window ends within 10 us of EN. Neither can witness
+            # 10 us continuously in band after entry on a discharged start.
+            "s4": None,
             "peak_v": result[f"{label}_peak_v"],
         }
     listed = lambda e: any(e["model"] == m and e["metric"] == k and e["instance"].startswith(p)
                           for m, k, p in PREEXISTING)
     fresh = [e for e in row["exceedances"] if not listed(e)]
-    out["s8"] = result["all_out_max_v"] <= BAND[1]
+    # None: the single-run peak lies within the solver tolerance term of 5.5 V.
+    out["s8"] = below_ceiling_with_tolerance(result["all_out_max_v"], BAND[1])
     out["s6_exceedances"] = len(row["exceedances"])
     out["s6_listed_exceedances"] = [e for e in row["exceedances"] if listed(e)]
     out["s6_unlisted_exceedances"] = fresh
@@ -485,6 +492,8 @@ def worst(rows, key, high=True):
 
 
 def summary(rows, variant=MEASURED):
+    # As-run records used "s4" for the shorter recovery-window check.
+    rows = [{**row, **verdict(row)} for row in rows]
     nominal = next(r for r in rows if r["point"] == NOMINAL.key())
     m = nominal["measurements"]
 
@@ -549,9 +558,11 @@ def summary(rows, variant=MEASURED):
                               "max": worst(rows, "standby_out_end_v")},
         "recovery_a_enter_s": {"nominal": m["recovery_a_enter_s"], "max": worst(rows, "recovery_a_enter_s")},
         "recovery_b_enter_s": {"nominal": m["recovery_b_enter_s"], "max": worst(rows, "recovery_b_enter_s")},
+        "recovery_a_window_pass": sum(r["recovery_a"]["recovery_window_pass"] for r in rows),
+        "recovery_b_window_pass": sum(r["recovery_b"]["recovery_window_pass"] for r in rows),
         "recovery_a_s4_pass": sum(1 for r in rows if r["recovery_a"]["s4"]),
         "recovery_b_s4_pass": sum(1 for r in rows if r["recovery_b"]["s4"]),
-        "s8_pass": sum(1 for r in rows if r["s8"]),
+        "s8_pass": sum(1 for r in rows if r["s8"] is True),
         "all_out_max_v": worst(rows, "all_out_max_v"),
         "s6_exceedance_free_corners": sum(1 for r in rows if not r["exceedances"]),
         "s6_corners_without_unlisted_exceedance": sum(1 for r in rows if not r["s6_unlisted_exceedances"]),

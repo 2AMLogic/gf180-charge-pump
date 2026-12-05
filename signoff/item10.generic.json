@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 11/11 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 12/12 attestation checks passed (klt signoff --attest)",
   "source": "signoff/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 11,
-    "passed_count": 11,
+    "check_count": 12,
+    "passed_count": 12,
     "checks": [
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:a8cbf724cc2baaa560d8e7cf2e3e05171b48c3693e0aff7566688970020a2c47"
+        "content_hash": "sha256:1364554a52ec27676e59c7827af751bfc876a7376cdfd0b72b53d48f11f39999"
       },
       {
         "check": "present",
@@ -59,7 +59,7 @@
         "role": "hygiene",
         "path": "sim/README.md",
         "passed": true,
-        "content_hash": "sha256:7dee1050fd3436ae2a0ac9f5c88fcebdc7c84f332bb51202aba38c08ecd55a38"
+        "content_hash": "sha256:885e8af91dac1d61f2f97d3773a95dec3017809154112baf3012d8360ea55d30"
       },
       {
         "check": "present",
@@ -74,6 +74,13 @@
         "path": "sim/tests/test_simgate.py",
         "passed": true,
         "content_hash": "sha256:94c1538dab98a9156d709840a00f42645488e6d5a36af4505f6741a95f308601"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "spec/0001-target-spec.md",
+        "passed": true,
+        "content_hash": "sha256:a500d08aa805538e9dd76b98faa9f41ff6c9442c449a69e608ca81b75c680af4"
       },
       {
         "check": "command",
@@ -118,7 +125,7 @@
         "path": "signoff/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:bf096347b7b3385545e279b6ee0e5376b5eccd95ea26aa52f9e31e0b5a80d838"
+      "content_hash": "sha256:320a30f1f791dde77df7b0195c10dffd216a973899adf209d4b4f43d10025435"
     }
   }
 }

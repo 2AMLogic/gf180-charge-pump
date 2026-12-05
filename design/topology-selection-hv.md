@@ -192,6 +192,8 @@ Operating figures at the 0.25 mA sizing load (`hv-<sentinel>-i0p25`) together wi
 
 Band entry into 8.0–9.0 V is 0.191–0.487 µs after the EN half-supply crossing, inside HV4's 10 µs bound. PGOOD never asserts below 8.0 V during startup (8.053–8.299 V) and stays ≥ 2.711 V throughout the 10.000–20.000 µs loaded hold at every sentinel. Settled peak-to-peak ripple at 0.25 mA is 143.40–182.24 mV (199.98 mV maximum across all four loads).
 
+The archived samples and crossings establish the complete 2–10 µs idle band in all five sizing-load runs. Seven higher-load runs lack a bound at the start of the idle window, leaving their combined HV4 entry-and-idle grade unknown. The new decks interpolate the voltage at both window endpoints.
+
 ### Current open-clamp negative control
 
 Removing the 60:10 output shunt (`regshunt2`) on netlist `61f53006ee4c` shows 352–358 mV of zero-load regulation authority at `release` and 220–222 mV at `high_cold`, while the chain's own output impedance still keeps the unclamped peak below the 9.5 V HV3 ceiling and 10.0 V drain name-plate with zero reverse exceedances:

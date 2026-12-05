@@ -22,6 +22,7 @@
       "log_sha256": "1d38cf67fb4c6ce969dc7f70b3d4e06306dbb953b406ee51a00e48525d1c099a",
       "measurements": {
         "all_max": 8.6299,
+        "pgood_initial": 3.98673e-10,
         "hold_min": 8.02293,
         "hold_max": 8.33577,
         "settled_min": 8.0471,
@@ -35,7 +36,7 @@
         "fclk_mhz": 340.0932535701289,
         "pgood_threshold_v": 8.3096,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,
@@ -237,6 +238,7 @@
       "log_sha256": "fac4a07a271e50d66d43fefb346afedf0137b25283e411991da490754b91db4d",
       "measurements": {
         "all_max": 8.81597,
+        "pgood_initial": 2.00065e-07,
         "hold_min": 8.27655,
         "hold_max": 8.5826,
         "settled_min": 8.31586,
@@ -250,7 +252,7 @@
         "fclk_mhz": 163.57777305219767,
         "pgood_threshold_v": 8.20133,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,
@@ -452,6 +454,7 @@
       "log_sha256": "a284336e20f1fbd06f14877561fa3a30a02689ccd2ac7b77d45eff4028573eb1",
       "measurements": {
         "all_max": 8.56263,
+        "pgood_initial": 4.08953e-09,
         "hold_min": 8.04083,
         "hold_max": 8.53275,
         "settled_min": 8.04092,
@@ -465,7 +468,7 @@
         "fclk_mhz": 139.77803248441472,
         "pgood_threshold_v": 8.18567,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,
@@ -667,6 +670,7 @@
       "log_sha256": "398a00c994e432a157c47afa6e361a2fd5fd9f581b8ab682e495ea8ed186ae06",
       "measurements": {
         "all_max": 8.81155,
+        "pgood_initial": 5.32715e-10,
         "hold_min": 8.27322,
         "hold_max": 8.56271,
         "settled_min": 8.31035,
@@ -680,7 +684,7 @@
         "fclk_mhz": 212.42246579998303,
         "pgood_threshold_v": 8.2383,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,
@@ -882,6 +886,7 @@
       "log_sha256": "96ff86fa0abc24aee04fa8733236826aae95bd967e07857b14ac89cc1c2ed150",
       "measurements": {
         "all_max": 8.80156,
+        "pgood_initial": 5.53682e-10,
         "hold_min": 8.36067,
         "hold_max": 8.65554,
         "settled_min": 8.40993,
@@ -895,7 +900,7 @@
         "fclk_mhz": 146.41074069193718,
         "pgood_threshold_v": 8.25618,
         "checks": {
-          "s4_entry_and_hold": true,
+          "hv4_entry_and_idle_band": true,
           "loaded_band": true,
           "clamp_ceiling": true,
           "pgood_low_until_8v": true,

@@ -25,24 +25,27 @@ def load(path):
     return json.loads(path.read_text())
 
 
-def write_trace(folder, fixture, release_peak, rows=120001):
-    """A 0.2 ns trace: EN at 1 µs, 5.0 V by 1.2 µs, 10 mA from 22.001 µs, released at 23 µs."""
-    lines = []
-    for k in range(rows):
-        t = k * 0.2e-9
-        en = 3.3 * min(max((t - 1e-6) / 0.002e-6, 0.0), 1.0)
-        out = 0.0 if t < 1.001e-6 else 4.0 if t < 1.2e-6 else 5.0
-        if 22.001e-6 <= t <= 23e-6:
-            out = 4.81 if t < 22.1e-6 else 4.8
-        if 23.1e-6 <= t < 23.2e-6:
-            out = release_peak
-        clocks = 3.3 if t >= 1.01e-6 else 0.0
-        row = [t, en, 3.3, out, 1.2, clocks, clocks]
-        if fixture:
-            row.append(1e-6 if t < 1.001e-6 else 0.0)
-        lines.append(" ".join(f"{value:.12e}" for value in row))
+def write_trace(folder, fixture, release_peak, rows=None, vin=3.3, step_ns=0.2, onset_out_v=0.0):
+    """A sampled trace: EN at 1 µs, 5.0 V by 1.2 µs, 10 mA from 22.001 µs, released at 23 µs."""
+    if rows is None:
+        rows = round(24_000 / step_ns) + 1
     trace = folder / f"trace-{fixture}-{rows}.txt"
-    trace.write_text("\n".join(lines) + "\n")
+    with trace.open("w") as stream:
+        for k in range(rows):
+            t = round(k * step_ns * 1e-9, 18)
+            en = vin * min(max((t - 1e-6) / 0.002e-6, 0.0), 1.0)
+            out = 0.0 if t < 1.001e-6 else 4.0 if t < 1.2e-6 else 5.0
+            if t == 1e-6:
+                out = onset_out_v
+            if 22.001e-6 <= t <= 23e-6:
+                out = 4.81 if t < 22.1e-6 else 4.8
+            if 23.1e-6 <= t < 23.2e-6:
+                out = release_peak
+            clocks = vin if t >= 1.01e-6 else 0.0
+            row = [t, en, vin, out, 1.2, clocks, clocks]
+            if fixture:
+                row.append(1e-6 if t < 1.001e-6 else 0.0)
+            stream.write(f"{t:.10e} " + " ".join(map(str, row[1:])) + "\n")
     return trace
 
 
@@ -124,6 +127,21 @@ class EnableStartTests(unittest.TestCase):
             nan.write_text("0.000000000000e+00 0.000000000000e+00 3.300000000000e+00 nan 1.2 0.0 0.0\n")
             with self.assertRaisesRegex(ValueError, "Invalid recorded signal"):
                 bench["summarize"](point, False, nan)
+
+    def test_discharge_requires_the_sample_at_ramp_onset(self):
+        bench = cold_start()
+        point = bench["PILOT"][0]
+        with tempfile.TemporaryDirectory() as tmp:
+            for residual, step, discharged in ((0, 0.2, True), (-0.001, 0.2, True),
+                                               (0.002, 0.2, False), (0, 0.192, None)):
+                with self.subTest(residual=residual, step=step):
+                    trace = write_trace(Path(tmp), True, 5.2, step_ns=step, onset_out_v=residual)
+                    row = bench["summarize"](point, True, trace)
+                    self.assertEqual((row["initial_out_v"], row["preedge_out_v"]), (0, 0))
+                    self.assertEqual(row["before_en_out_v"], residual if discharged is not None else None)
+                    self.assertIs(row["discharged_before_en"], discharged)
+                    self.assertLess(row["last_band_entry_us"], 10)
+                    self.assertGreater(row["zero_load_hold_us"], 10)
 
     def test_deck_screens_every_terminal_pair_and_keeps_the_trace_columns(self):
         bench = cold_start()
