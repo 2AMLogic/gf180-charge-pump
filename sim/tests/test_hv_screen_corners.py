@@ -2,7 +2,6 @@
 
 import contextlib
 import gzip
-import importlib.util
 import io
 import json
 from hashlib import sha256
@@ -19,6 +18,9 @@ BYPASS = HV / "probes/reference-decap"
 #: The pump as routed before the bypass landed: its circuit and its ten fleet cases, frozen beside the study.
 AS_ROUTED = BYPASS / "as-routed"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
+sys.path.insert(0, str(ROOT))
+from sim.tests.support import load  # noqa: E402
+
 BOUND_V = 6.0
 MARGIN_V = 0.1
 #: The two fingers of each stage-1 NMOS switch of the routed pump, whose plates overshoot.
@@ -27,13 +29,6 @@ SENTINELS = ("nominal", "low_line", "release", "high_cold", "high_hot")
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
 ROUTED_BATCH = {"job_timeout_s": 3600, "capacity_wait_s": 600, "max_units_per_job": 1,
                 "max_concurrent_jobs": 3, "interrupted_grace_s": 180}
-
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def load_screen():

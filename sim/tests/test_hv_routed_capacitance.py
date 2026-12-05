@@ -2,8 +2,6 @@
 
 from dataclasses import dataclass
 import gzip
-import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -15,6 +13,9 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
 WELL_BIAS = ROOT / "sim/hv-variant/experiments/well-bias"
+sys.path.insert(0, str(ROOT))
+from sim.tests.support import load, sha256_hex  # noqa: E402
+
 NETMAP = {"vdd": "vdd", "vss": "vss", "vout": "vout", "clka": "clka"}
 SPICE = "\n".join(
     [
@@ -65,33 +66,21 @@ ROUTED = "\n".join(
 )
 
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
-
-
 stubs = {
     name: types.ModuleType(name)
     for name in ("generate", "simulate_extracted", "layout")
 }
 stubs["simulate_extracted"].foundry_device_cards = lambda work: {}
 with patch.dict(sys.modules, stubs), patch.object(sys, "path", list(sys.path)):
-    gate = load("routed_capacitance", HV / "routed_capacitance.py")
+    gate = load("routed_capacitance", HV / "routed_capacitance.py", register=True)
     WRITERS = {
         "compact": load(
-            "compact_capacitance", HV / "experiments/compact/capacitance.py"
+            "compact_capacitance", HV / "experiments/compact/capacitance.py", register=True
         ),
         "interconnect": load(
-            "interconnect_capacitance", HV / "probes/interconnect/capacitance.py"
+            "interconnect_capacitance", HV / "probes/interconnect/capacitance.py", register=True
         ),
-        "well-bias": load("well_bias_interconnect", WELL_BIAS / "interconnect.py"),
+        "well-bias": load("well_bias_interconnect", WELL_BIAS / "interconnect.py", register=True),
     }
 well_bias = WRITERS["well-bias"]
 
@@ -164,7 +153,7 @@ class WellBiasJoin(unittest.TestCase):
             {"layout": name, "reference": name.upper(), "layout_id": i}
             for i, name in enumerate(names)
         ]
-        content = "sha256:" + sha(b"gds")
+        content = "sha256:" + sha256_hex(b"gds")
         (self.physical / "charge_pump_hv.gds").write_bytes(b"gds")
         (self.physical / "native.spice.gz").write_bytes(
             gzip.compress(NATIVE.encode(), mtime=0)
@@ -185,7 +174,7 @@ class WellBiasJoin(unittest.TestCase):
                     "klt_git_commit": "01ff1ee",
                 },
                 "status": "extracted",
-                "netlist_sha256": sha(SPICE),
+                "netlist_sha256": sha256_hex(SPICE),
                 "nets": [
                     {"net_id": i, "name": name, "pin": i < 5}
                     for i, name in enumerate(names)
@@ -221,16 +210,16 @@ class WellBiasJoin(unittest.TestCase):
         self.assertEqual(
             summary,
             {
-                "gds_sha256": sha(b"gds"),
+                "gds_sha256": sha256_hex(b"gds"),
                 "tool_commit": "01ff1ee",
-                "native_devices_sha256": sha(NATIVE.encode()),
-                "routed_circuit_sha256": sha(ROUTED.encode()),
+                "native_devices_sha256": sha256_hex(NATIVE.encode()),
+                "routed_circuit_sha256": sha256_hex(ROUTED.encode()),
                 "nets_mapped": 80,
                 "geometry_checked_against_schematic_devices": 0,
                 "caps_written": 3,
                 "metal_top": "11K",
-                "source_pex_sha256": sha(SPICE),
-                "spef_sha256": sha(b"* spef\n"),
+                "source_pex_sha256": sha256_hex(SPICE),
+                "spef_sha256": sha256_hex(b"* spef\n"),
             },
         )
         routed = (self.work / "joined" / "routed.spice.gz").read_bytes()
