@@ -10,8 +10,10 @@ names, saves and prints them and reads their extrema back.
 :func:`score_stress` is the one scoring of those extrema (per-family peaks and
 exceedances against the proposed S6 bounds, a per-label bound for a class
 rated by terminal pair, and an optional well pass); each screen passes the
-bounds it scores and keeps its own result shape. :class:`TerminalPairs` itself
-stays free of scoring.
+bounds it scores and keeps its own result shape. :func:`max_metric` reduces
+the ``mos_v`` of scored records to a family's largest peak over the metrics
+named, as both compare drivers summarise a record.
+:class:`TerminalPairs` itself stays free of scoring.
 
 The walk is the union of the two it replaced: it skips ``*`` comments, stops
 at ``.control`` and refuses a subcircuit defined twice. The PNP emitter-base
@@ -238,3 +240,14 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), label
         scored["well_v"] = well
     scored.update(max_mim_v=max_mim, max_pnp_eb_v=max_pnp, max_pnp_be_v=max_pnp_rev, exceedances=exceedances)
     return scored
+
+
+def max_metric(records, family, names):
+    """The largest peak of ``family``'s ``names`` metrics over ``records``, or ``None`` when none has one.
+
+    Each record's ``mos_v`` is what :func:`score_stress` returned: a record
+    without the family, or without a metric, contributes nothing.
+    """
+    values = [row["mos_v"][family][name][0] for row in records
+              for name in names if name in row["mos_v"].get(family, {})]
+    return max(values) if values else None
