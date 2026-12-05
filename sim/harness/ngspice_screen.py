@@ -64,6 +64,12 @@ MODEL_SHA = {
 #: The model directory as a deck on the batch fleet names it: the request's
 #: ``models.pdk`` selects the image, and the runner exports ``PDK_ROOT`` there.
 FLEET_MODELS = f"$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}"
+#: The batch fleet's whole-job ceiling in seconds, the fleet's own
+#: ``BATCH_MAX_JOB_SECONDS``: a job still running at it is killed and every
+#: unit it holds is reported ``batch_job_timeout``. ``klt sim`` refuses a
+#: ``batch.job_timeout_s`` above it before submission, so
+#: :func:`write_deck_request` refuses one at the render.
+FLEET_JOB_CEILING_S = 3600
 #: The S9 corner axes: MOS and MIM model sections, temperatures in degrees C and input volts.
 MOS = ("typical", "ff", "ss", "fs", "sf")
 MIM = ("typical", "ff", "ss")
@@ -244,8 +250,15 @@ def write_deck_request(destination, decks, *, timeout_s, job_timeout_s, max_conc
     Each of ``decks`` names its ``id``, ``text``, the ``inputs`` read and
     ``outputs`` written beside it (relative to the request, as the fleet resolves
     them) and its own ``timeout_s``. ``interrupted_grace_s`` adds the batch's
-    interruption grace period to the request when supplied. Returns the request.
+    interruption grace period to the request when supplied. A ``job_timeout_s``
+    above :data:`FLEET_JOB_CEILING_S` raises ``ValueError`` before anything is
+    written. Returns the request.
     """
+    if job_timeout_s > FLEET_JOB_CEILING_S:
+        raise ValueError(
+            f"batch.job_timeout_s {job_timeout_s:g}s exceeds the fleet's whole-job "
+            f"ceiling of {FLEET_JOB_CEILING_S:g}s"
+        )
     destination = Path(destination)
     (destination / "decks").mkdir(parents=True, exist_ok=True)
     manifest = []
