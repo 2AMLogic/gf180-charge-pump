@@ -561,7 +561,7 @@ class DeckList(unittest.TestCase):
             bench["render"](Path(temp))
             written = (Path(temp) / "request.json").read_text()
         self.assertEqual([request["batch"] for request in writes], [{
-            "job_timeout_s": 4000, "capacity_wait_s": 600, "max_units_per_job": 1,
+            "job_timeout_s": 3600, "capacity_wait_s": 600, "max_units_per_job": 1,
             "max_concurrent_jobs": 3, "interrupted_grace_s": 180}])
         self.assertEqual(written, json.dumps(writes[0], indent=2) + "\n")
 
