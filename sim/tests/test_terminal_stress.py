@@ -18,7 +18,8 @@ HV = SIM / "hv-variant"
 SCREENS = ((ACTIVE, "screen.py"), (TOPOLOGY, "compare.py"), (HV, "compare.py"))
 RUNNERS = ((ACTIVE, "host_pulses.py"), (ACTIVE, "cold_start.py"))
 PRODUCERS = ((CLOCK, "terminal_stress.py"),)
-COPIES = r"(?m)^(def (inventory|voltage|extrema_pairs|score_stress)\(|class TerminalPairs\b|TERMINALS = |MOS_MODELS = |S6 = |FORWARD_METRICS = )"
+COPIES = (r"(?m)^(def (inventory|voltage|extrema_pairs|score_stress|_?max_metric)\(|class TerminalPairs\b"
+          r"|TERMINALS = |MOS_MODELS = |S6 = |FORWARD_METRICS = )")
 BODY = ".subckt n6 d g s b\nxm d g s b nfet_06v0\n.ends\n"
 DECK = """* one hierarchy level and every classified device family
 .subckt n6 d g s b params: w=1u l=0.6u
@@ -238,6 +239,17 @@ class ScoreStress(unittest.TestCase):
         self.assertEqual(ordered["well_v"]["06v0"], [5.0, "xa"])
         self.assertEqual(unsorted["well_v"]["06v0"], [5.0, "xz"])
 
+    def test_max_metric_takes_the_peak_over_the_records_that_have_the_family_and_metric(self):
+        thin = {"mos_v": {"03v3": {"gs": [3.1, "a"], "ds": [2.0, "a"]}, "06v0": {"gs": [5.0, "b"]}}}
+        ten_volt = {"mos_v": {"03v3": {"gs": [3.5, "c"]}, "10v0_asym": {"ds": [9.0, "d"], "db": [8.0, "d"]}}}
+        metric = terminal_stress.max_metric
+        self.assertEqual(metric([thin, ten_volt], "03v3", ["gs", "ds"]), 3.5)
+        self.assertEqual(metric([thin, ten_volt], "06v0", ["gs"]), 5.0)
+        self.assertEqual(metric([ten_volt], "10v0_asym", ["db", "ds"]), 9.0)
+        self.assertIsNone(metric([ten_volt], "06v0", ["gs"]))
+        self.assertIsNone(metric([thin], "03v3", ["db_forward"]))
+        self.assertIsNone(metric([], "03v3", ["gs"]))
+
 
 class Binding(unittest.TestCase):
     def test_screens_runners_and_producers_bind_the_shared_module_and_keep_no_copy(self):
@@ -259,6 +271,11 @@ class Binding(unittest.TestCase):
                 for helper in ("TERMINALS", "inventory"):
                     self.assertIs(namespace[helper], getattr(terminal_stress, helper))
         self.assertFalse(hasattr(terminal_stress.TerminalPairs, "stress"))
+
+    def test_both_compare_drivers_bind_max_metric(self):
+        for directory in (TOPOLOGY, HV):
+            with self.subTest(screen=f"{directory.name}/compare.py"):
+                self.assertIs(load_script(directory / "compare.py")["max_metric"], terminal_stress.max_metric)
 
 
 if __name__ == "__main__":
