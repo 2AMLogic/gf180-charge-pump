@@ -7,7 +7,6 @@ cross-check before they write (issue #283).
 import contextlib
 import gzip
 import hashlib
-import importlib.util
 import io
 import json
 from pathlib import Path
@@ -19,6 +18,9 @@ from unittest.mock import DEFAULT, Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
+sys.path.insert(0, str(ROOT))
+from sim.tests.support import load  # noqa: E402
+
 MATCH = "INFO : Congratulations! Netlists match."
 MISMATCH = "ERROR : Netlists don't match"
 MOSFET = "M$1 vdd \\$8 \\$9 vdd pfet_03v3 L=0.28U W=40U AS=17.6P AD=17.6P PS=80.88U\n+ PD=80.88U"
@@ -125,23 +127,15 @@ class LayoutVsSchematic:
         return iter(self.devices)
 
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
 klayout = types.ModuleType("klayout")
 klayout.db = types.ModuleType("klayout.db")
 klayout.db.LayoutVsSchematic = LayoutVsSchematic
 generate = types.ModuleType("generate")
 with patch.dict(sys.modules, {"klayout": klayout, "generate": generate}), patch.object(sys, "path", list(sys.path)):
-    compare = load("compare", ROOT / "sim/hv-variant/compare.py")
-    simulate_extracted = load("simulate_extracted", HV / "simulate_extracted.py")
-    capacitance = load("capacitance", HV / "experiments/compact/capacitance.py")
-    interconnect = load("interconnect_capacitance", HV / "probes/interconnect/capacitance.py")
+    compare = load("compare", ROOT / "sim/hv-variant/compare.py", register=True)
+    simulate_extracted = load("simulate_extracted", HV / "simulate_extracted.py", register=True)
+    capacitance = load("capacitance", HV / "experiments/compact/capacitance.py", register=True)
+    interconnect = load("interconnect_capacitance", HV / "probes/interconnect/capacitance.py", register=True)
 
 
 @contextlib.contextmanager

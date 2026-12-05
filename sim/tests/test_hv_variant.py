@@ -1,8 +1,6 @@
 """High-voltage variant (issue #147): regeneration, interface, inventory, sentinel simulation and the record."""
 
 import gzip
-import hashlib
-import importlib.util
 import json
 import re
 import runpy
@@ -16,11 +14,11 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-_COMPARE_SPEC = importlib.util.spec_from_file_location("hv_compare", SIM / "hv-variant/compare.py")
-compare = importlib.util.module_from_spec(_COMPARE_SPEC)
-sys.modules[_COMPARE_SPEC.name] = compare
-_COMPARE_SPEC.loader.exec_module(compare)
+from sim.tests.support import load, sha256_hex  # noqa: E402
+
+compare = load("hv_compare", SIM / "hv-variant/compare.py", register=True)
 from harness import pdk
 from harness.simgate import requires_sim
 from harness.strict_json import no_duplicate_keys
@@ -33,10 +31,6 @@ NETLIST_5V = DESIGN / "charge_pump.spice"
 RECORD = SIM / "hv-variant/records/hv-variant.json"
 SELECTION = DESIGN / "topology-selection-hv.md"
 RECORD_SPEC = ROOT / "spec/hv-variant.md"
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def record():
@@ -313,7 +307,7 @@ class Collection(unittest.TestCase):
         self.stdout = directory / "stdout"
         self.stdout.write_bytes(self.raw)
         (directory / "stderr").write_bytes(b"")
-        unit = {"id": uid, "status": "pass", "engine_version": 47, "deck_sha256": digest(deck.encode()),
+        unit = {"id": uid, "status": "pass", "engine_version": 47, "deck_sha256": sha256_hex(deck.encode()),
                 "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"}
         (self.run_dir / "report.json").write_text(json.dumps(
             {"mode": "decks", "backend": "batch", "units": [unit], "environment": {"engine_version": 47}}))
@@ -336,7 +330,7 @@ class Collection(unittest.TestCase):
         self.stdout.write_bytes(self.raw + b"\nvalid retry\n")
         refreshed = compare.collect(self.run_dir)
         self.assertEqual(compare.collect(), refreshed)
-        self.assertEqual(refreshed["records"][0]["log_sha256"], digest(self.stdout.read_bytes()))
+        self.assertEqual(refreshed["records"][0]["log_sha256"], sha256_hex(self.stdout.read_bytes()))
         self.assertEqual(refreshed["records"][1], initial["records"][1])
 
     def test_replay_and_partial_collection_reject_changed_pdk_inputs(self):
@@ -371,9 +365,9 @@ class Record(unittest.TestCase):
 
     def test_record_binds_the_committed_inputs(self):
         data = record()
-        self.assertEqual(data["inputs"]["design_netlist_sha256"], digest(NETLIST.read_bytes()))
-        self.assertEqual(data["inputs"]["generator_sha256"], digest(GENERATOR.read_bytes()))
-        self.assertEqual(data["inputs"]["compare_sha256"], digest(Path(compare.__file__).read_bytes()))
+        self.assertEqual(data["inputs"]["design_netlist_sha256"], sha256_hex(NETLIST.read_bytes()))
+        self.assertEqual(data["inputs"]["generator_sha256"], sha256_hex(GENERATOR.read_bytes()))
+        self.assertEqual(data["inputs"]["compare_sha256"], sha256_hex(Path(compare.__file__).read_bytes()))
         self.assertEqual(data["inputs"]["model_sha256"], {**compare.MODEL_SHA, **compare.HV_MODEL_SHA})
         self.assertEqual(data["inputs"]["hv_design"], compare.HV)
         self.assertEqual(data["spec"]["s6_bounds_v"], compare.S6_BOUNDS)
@@ -388,7 +382,7 @@ class Record(unittest.TestCase):
             sentinel, variant, amps = compare.parse_unit(row["id"])
             self.assertEqual((row["sentinel"], row["variant"], row["load_a"]), (sentinel, variant, amps))
             deck, *_ = compare.build_deck(sentinel, variant, amps)
-            self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
+            self.assertEqual(row["deck_sha256"], sha256_hex(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
 
     def test_committed_logs_replay_every_record(self):
@@ -396,7 +390,7 @@ class Record(unittest.TestCase):
             with self.subTest(unit=row["id"]):
                 with gzip.open(compare.archive_path(row), "rb") as log:
                     raw = log.read()
-                self.assertEqual(row["log_sha256"], digest(raw))
+                self.assertEqual(row["log_sha256"], sha256_hex(raw))
                 replayed = compare.record_from_log(row["id"], raw.decode())
                 committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256", "log_file")}
                 self.assertEqual(replayed, committed)
@@ -418,7 +412,7 @@ class Record(unittest.TestCase):
             row = compare.record_from_log(unit, saved.read())
         self.assertTrue(row["derived"]["discharged"], row["measurements"])
         self.assertAlmostEqual(row["derived"]["discharge_us"], 21.683, places=3)
-        self.assertEqual(digest(NETLIST.read_bytes()),
+        self.assertEqual(sha256_hex(NETLIST.read_bytes()),
                          "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312")
 
     def test_hv8_charged_disable_at_every_sentinel(self):
