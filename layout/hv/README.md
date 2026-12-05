@@ -81,6 +81,10 @@ Replay the ten archived logs with `python3 layout/hv/probes/routed-corners/bench
 
 The reverse exceedance is a **start-up excursion of the bandgap reference**. `ref` rises 7–10 % through the routed coupling from `v1`, `pgood`, `vout` and `vr` and through the gates that sample it, and the clock rail follows at 2.4 ×, so the stage-1 plates reach 6.12108 V at `high_cold` and 6.02672 V at `high_hot` about 220 ns and 530 ns after EN while their settled peaks are 5.69 V and 5.76 V. Replacing the 26 × 26 µm MIM on `ref` with eight 40 × 40 µm units leaves **zero reverse exceedances at all five corners** in the same ten routed cases and moves the hold at 250 µA by at most 6.4 mV. The macro is unchanged until that change is applied and its records are rerun; the patch regenerates to a macro that passes the same DRC and LVS. [Probe record](probes/reference-decap/README.md)
 
+### Corners outside the sentinel set
+
+The five sentinels miss the worst case of that excursion. Screened on the fleet with the same 24 µs deck, three of the four 3.63 V corners outside the sentinel set exceed the 6.0 V class as routed: **6.26319 V at `sf`, −40 °C**, where the intermediate tap `v1` also reaches 6.05411 V and 99 reverse exceedances fall on 55 instances; 6.19240 V at `fs`, −40 °C; and 6.04932 V at `ff`, 25 °C. With eight units none remains, but the thinnest margin is 50.4 mV at `fs`, −40 °C, and the 100 mV rule the bypass was sized by first holds at 64 units, with 104.0 mV. A proposed decision record adds the four corners to HV6. [Corner record](probes/screen-corners/README.md) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
+
 ## Physical verification
 
 | Check | Result |
