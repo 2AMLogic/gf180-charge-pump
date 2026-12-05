@@ -8,11 +8,17 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 from klayout import db
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import die_assembly
+
 PUMP_GDS = HERE.parent / "charge_pump_hv.gds"
 
 TOP_CELL = "charge_pump_hv_quarter"
@@ -199,6 +205,8 @@ def compose(
         )
         summary["pump_gds_sha256"] = pump_digest
         summary.update(verify_macro_geometry(layout, top, pump_src, template, chip))
+        summary["pad_routing"] = die_assembly.route_pads(layout, top)
+        summary["dummy_fill"] = die_assembly.generate_dummy_fill(layout, top, PUMP_CELL)
     else:
         summary.update(
             {

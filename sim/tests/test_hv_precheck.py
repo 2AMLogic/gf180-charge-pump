@@ -182,6 +182,64 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
             self.assertEqual(dict(frame_rules[stage]), frame_run["rule_counts"][stage], stage)
         self.assertEqual(density_attr, self.results["attribution"]["density"])
 
+    def test_filled_die_clears_klayout_density(self):
+        die_run = self.results["runs"]["charge_pump_hv_quarter.oas"]
+        self.assertEqual(die_run["metrics"]["klayout__density_error__count"], 0)
+        self.assertEqual(die_run["rule_counts"]["density"], {})
+        for rule, counts in self.results["attribution"]["density"].items():
+            self.assertEqual(counts["shared"], 0, rule)
+            self.assertEqual(counts["with_pump_only"], 0, rule)
+
+    def test_pad_assignment_binds_four_pins_and_leaves_vout_unrouted(self):
+        record = json.loads((PRECHECK / "pad_assignment.json").read_text())
+        self.assertEqual(
+            record["die_oas_sha256"],
+            _file_sha256(PRECHECK / "charge_pump_hv_quarter.oas"),
+        )
+        self.assertEqual(
+            record["foundry_reference_sha256"],
+            _file_sha256(HV / "foundry-reference.spice"),
+        )
+        routed = {entry["macro_pin"]: entry for entry in record["routed_pins"]}
+        self.assertEqual(set(routed.keys()), {"vdd", "vss", "en", "pgood"})
+        self.assertEqual(len({e["slot_pad"] for e in routed.values()}), 4)
+        for pin in ("en", "pgood"):
+            check = routed[pin]["voltage_domain_check"]
+            self.assertTrue(check["stays_within_3p3v_domain_at_pad"], pin)
+            self.assertGreater(len(check["connected_macro_devices"]), 0, pin)
+            for dev in check["connected_macro_devices"]:
+                self.assertTrue(dev["within_rating"], f"{pin}:{dev['instance']}")
+        unrouted = {entry["macro_pin"]: entry for entry in record["unrouted_pins"]}
+        self.assertEqual(set(unrouted.keys()), {"vout"})
+        self.assertEqual(unrouted["vout"]["status"], "deliberately_unrouted")
+
+    def test_full_die_lvs_matches_through_four_pads_with_negative_control(self):
+        lvs = json.loads((PRECHECK / "lvs_results.json").read_text())
+        self.assertEqual(lvs["shuttle_image"], self.results["shuttle_image"])
+        self.assertEqual(
+            lvs["die_oas_sha256"],
+            _file_sha256(PRECHECK / "charge_pump_hv_quarter.oas"),
+        )
+        self.assertEqual(
+            lvs["foundry_reference_sha256"],
+            _file_sha256(HV / "foundry-reference.spice"),
+        )
+        die = lvs["composed_die"]
+        self.assertEqual(die["pump_lvs"]["status"], "match")
+        self.assertEqual(die["pump_lvs"]["devices"], {"Match": 448})
+        self.assertEqual(die["pump_lvs"]["nets"], {"Match": 56})
+        self.assertEqual(die["pump_lvs"]["pins"], {"Match": 5})
+        self.assertEqual(
+            die["macro_pin_to_top_net"],
+            {"en": "EN", "pgood": "PGOOD", "vdd": "VDD", "vss": "VSS"},
+        )
+        self.assertFalse(die["vout_promoted_to_top"])
+        self.assertTrue(die["pad_connections_match"])
+        neg = lvs["negative_control_en_open"]
+        self.assertFalse(neg["pad_connections_match"])
+        self.assertFalse(neg["en_connected_to_pad"])
+
+
 
 class PrecheckReplay(unittest.TestCase):
     def setUp(self):

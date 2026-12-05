@@ -96,23 +96,18 @@
   ],
   "runs": {
     "charge_pump_hv_quarter.oas": {
-      "input_sha256": "4e10eba9b26b9fa2b60a2627f81b3cddde308d4c16e132464a85623ed5a837b8",
-      "input_bytes": 173631,
+      "input_sha256": "9a656baac36011fddd937feba19a733fdbf0b489172e112dcc75c9f06aeab924",
+      "input_bytes": 175748,
       "exit_code": 1,
       "metrics": {
-        "klayout__density_error__count": 125,
+        "klayout__density_error__count": 0,
         "klayout__zero_area_polygons__count": 0,
         "klayout__antenna_error__count": 0,
         "magic__drc_error__count": 1004,
         "klayout__drc_error__count": 6
       },
       "rule_counts": {
-        "density": {
-          "DCF.1a": 122,
-          "M1.4": 1,
-          "M2.4": 1,
-          "PL.8": 1
-        },
+        "density": {},
         "zero_area": {},
         "antenna": {},
         "magic_drc": {
@@ -131,7 +126,6 @@
         "1004 Magic DRC errors found."
       ],
       "errors": [
-        "125 KLayout density errors found. - deferred",
         "6 KLayout DRC errors found. - deferred"
       ]
     },
@@ -167,24 +161,24 @@
   "attribution": {
     "density": {
       "DCF.1a": {
-        "shared": 58,
-        "with_pump_only": 64,
-        "frame_only_only": 1
+        "shared": 0,
+        "with_pump_only": 0,
+        "frame_only_only": 59
       },
       "M1.4": {
-        "shared": 1,
+        "shared": 0,
         "with_pump_only": 0,
-        "frame_only_only": 0
+        "frame_only_only": 1
       },
       "M2.4": {
-        "shared": 1,
+        "shared": 0,
         "with_pump_only": 0,
-        "frame_only_only": 0
+        "frame_only_only": 1
       },
       "PL.8": {
-        "shared": 1,
+        "shared": 0,
         "with_pump_only": 0,
-        "frame_only_only": 0
+        "frame_only_only": 1
       }
     },
     "klayout_drc": [

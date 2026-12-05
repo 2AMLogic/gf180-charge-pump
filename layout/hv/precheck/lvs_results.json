@@ -1,0 +1,73 @@
+{
+  "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+  "lvs_deck": "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
+  "top_cell": "charge_pump_hv_quarter",
+  "macro_cell": "CHARGE_PUMP_HV",
+  "die_oas_sha256": "9a656baac36011fddd937feba19a733fdbf0b489172e112dcc75c9f06aeab924",
+  "foundry_reference_sha256": "02ac2a1d5da69a5d892137837e570d381b836bfb3218ae1e8d9439e08032dca3",
+  "expected_pad_map": {
+    "vdd": "VDD",
+    "vss": "VSS",
+    "en": "EN",
+    "pgood": "PGOOD"
+  },
+  "composed_die": {
+    "pump_lvs": {
+      "status": "match",
+      "devices": {
+        "Match": 448
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      }
+    },
+    "macro_pin_to_top_net": {
+      "en": "EN",
+      "pgood": "PGOOD",
+      "vdd": "VDD",
+      "vss": "VSS"
+    },
+    "vout_promoted_to_top": false,
+    "distinct_routed_nets": 4,
+    "pad_connections_match": true,
+    "signal_pad_esd_diodes": {
+      "EN": 4,
+      "PGOOD": 4
+    },
+    "signal_pad_non_esd_elements": {
+      "EN": [
+        "X$2 VDD PGOOD EN VSS CHARGE_PUMP_HV"
+      ],
+      "PGOOD": [
+        "X$2 VDD PGOOD EN VSS CHARGE_PUMP_HV"
+      ]
+    },
+    "extracted_spice_sha256": "b041397b30ac8ffa59f123834b7000bc6e187caf755afb90f557c5ab83205b48"
+  },
+  "negative_control_en_open": {
+    "mutation": "Removed EN M4 horizontal jog in PAD_ROUTING",
+    "pump_lvs": {
+      "status": "match",
+      "devices": {
+        "Match": 448
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      }
+    },
+    "macro_pin_to_top_net": {
+      "en": "\\$I6472",
+      "pgood": "PGOOD",
+      "vdd": "VDD",
+      "vss": "VSS"
+    },
+    "pad_connections_match": false,
+    "en_connected_to_pad": false
+  }
+}
