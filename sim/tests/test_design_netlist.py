@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import math
 import re
 import runpy
 import shutil
@@ -130,7 +131,7 @@ class SentinelSimulation(unittest.TestCase):
         row, _ = compare.run_unit("cross_coupled-nominal", compare.SHORT_TIMELINE)
         m = row["measurements"]
         self.assertAlmostEqual(m["end_time"], compare.SHORT_TIMELINE["tstop_s"])
-        self.assertTrue(all(compare.math.isfinite(v) for v in m.values() if v is not None))
+        self.assertTrue(all(math.isfinite(v) for v in m.values() if v is not None))
         self.assertGreaterEqual(m["hold_min"], compare.BAND[0])
         self.assertLessEqual(m["hold_max"], compare.BAND[1])
         self.assertGreaterEqual(m["idle_min"], compare.BAND[0])

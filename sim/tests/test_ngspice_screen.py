@@ -26,6 +26,7 @@ from harness import ngspice_screen, pdk  # noqa: E402
 CLOCKS = SIM / "clock-cap-screen"
 ACTIVE = SIM / "active-regulation"
 COMPARE = SIM / "topology-compare"
+HV = SIM / "hv-variant"
 LATER = ACTIVE / "records/reverse-pnp"
 LATER_LOGS = LATER / "logs"
 COMPARE_LOGS = COMPARE / "records/logs"
@@ -54,10 +55,10 @@ MODEL_SHA = {name: hashlib.sha256(name.encode()).hexdigest() for name in MODEL_F
 DECK_LIST_HELPERS = {
     "batch.py": ("pdk_pin", "load_deck_report", "fleet_environment", "FLEET_MODELS", "render_deck_request",
                  "collect_unit_provenance", "single_fleet_engine"),
-    "compare.py": ("pdk_pin", "verify_pdk", "write_deck_request", "load_deck_report", "archive_unit_log",
-                   "fleet_environment"),
+    "compare.py": ("pdk_pin", "write_deck_request", "load_deck_report", "archive_unit_log", "fleet_environment"),
 }
 LOCAL_COPIES = r'(?m)^(class Point|MODEL_SHA = |MODELS = f"|SENTINELS = |SENTINEL_POINTS = |@dataclass)|replace\("/", "_"\)'
+PER_UNIT_COPIES = r"(?m)^def _?max_metric\(|= -measurements\[|incomplete transient|TemporaryDirectory\(\) as tmp"
 
 
 def fake_pdk(folder, variant="gf180mcuD", version=PIN, files=MODEL_FILES):
@@ -160,7 +161,7 @@ class NgspiceScreen(unittest.TestCase):
                     self.assertIs(bound, getattr(ngspice_screen, name))
 
     def test_topology_compare_and_demo_variant_bind_the_shared_helpers(self):
-        for directory, runner, names in ((COMPARE, "compare.py", ("read_measurements", "run_spice", "digest")),
+        for directory, runner, names in ((COMPARE, "compare.py", ("read_measurements", "digest")),
                                          (ACTIVE, "demo_variant.py", ("digest",))):
             namespace = load_script(directory / runner)
             for name in names:
@@ -543,6 +544,28 @@ class DeckList(unittest.TestCase):
             self.assertEqual(tuned["decks"], request["decks"])
             self.assertEqual((Path(temp) / "request.json").read_text(), json.dumps(tuned, indent=2) + "\n")
 
+    def test_write_deck_request_refuses_a_job_bound_above_the_fleet_ceiling_before_writing_anything(self):
+        decks = [{"id": "a", "text": "* a\n", "inputs": [], "outputs": [], "timeout_s": 3000}]
+        ceiling = ngspice_screen.FLEET_JOB_CEILING_S
+        self.assertEqual(ceiling, 3600)
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "refused"
+            for bound in (ceiling + 1, 4000, 9400):
+                with self.subTest(job_timeout_s=bound):
+                    with self.assertRaises(ValueError) as failure:
+                        ngspice_screen.write_deck_request(destination, decks, timeout_s=3000, job_timeout_s=bound,
+                                                          max_concurrent_jobs=3)
+                    self.assertEqual(str(failure.exception),
+                                     f"batch.job_timeout_s {bound:g}s exceeds the fleet's whole-job ceiling of "
+                                     f"{ceiling:g}s")
+            self.assertFalse(destination.exists())
+            request = ngspice_screen.write_deck_request(temp, decks, timeout_s=3600, job_timeout_s=ceiling,
+                                                        max_concurrent_jobs=3, max_units_per_job=1,
+                                                        interrupted_grace_s=180)
+            self.assertEqual(request["batch"], {"job_timeout_s": ceiling, "capacity_wait_s": 600,
+                                                "max_units_per_job": 1, "max_concurrent_jobs": 3,
+                                                "interrupted_grace_s": 180})
+
     def test_routed_bench_writes_one_fleet_request_holding_both_of_its_batch_settings(self):
         """The routed bench's only ``request.json`` write carries its own unit limit and grace period."""
         # A cached topology-compare/compare.py would mask the bench's hv-variant/compare.py.
@@ -589,9 +612,10 @@ class DeckList(unittest.TestCase):
                 runpy.run_path(str(WELL / "bench.py"), run_name="__main__")
                 written = (Path(temp) / "request.json").read_text()
             self.assertEqual([request["batch"] for request in writes], [{
-                "job_timeout_s": 4000, "capacity_wait_s": 600, "max_units_per_job": 1,
+                "job_timeout_s": 3600, "capacity_wait_s": 600, "max_units_per_job": 1,
                 "max_concurrent_jobs": 3, "interrupted_grace_s": 180}])
             self.assertEqual(written, json.dumps(writes[0], indent=2) + "\n")
+            self.assertEqual({deck["timeout_s"] for request in writes for deck in request["decks"]}, {3600})
             ids[circuit] = [deck["id"] for deck in writes[0]["decks"]]
         for circuit in ("native", "routed"):
             self.assertLess(set(ids[circuit]), set(ids["schematic"]))
@@ -841,6 +865,102 @@ class DeckList(unittest.TestCase):
                 document = collect(None)
             self.assertEqual(record.read_text(), committed)
         self.assertEqual(document, json.loads(committed))
+
+
+class PerUnit(unittest.TestCase):
+    """The per-unit helpers ``topology-compare/compare.py`` and ``hv-variant/compare.py`` share."""
+
+    def test_finish_record_flips_the_source_currents_and_stamps_the_deck(self):
+        timeline, keys = {"tstop_s": 24e-6}, ("idle_input_a", "loaded_input_a", "post_input_a")
+        measurements = {"end_time": 24e-6, "idle_input_a": -1.5e-3, "hold_min": 4.9, "post_input_a": -2e-4}
+        finished, deck_sha256 = ngspice_screen.finish_record(measurements, timeline, keys, "u", deck="* deck\n")
+        self.assertEqual(list(finished), ["end_time", "idle_input_a", "hold_min", "post_input_a"])
+        self.assertEqual(finished, {"end_time": 24e-6, "idle_input_a": 1.5e-3, "hold_min": 4.9, "post_input_a": 2e-4})
+        self.assertEqual(deck_sha256, hashlib.sha256(b"* deck\n").hexdigest())
+        late = ngspice_screen.finish_record({"end_time": 24e-6 + 5e-16}, timeline, keys, "u", deck="")[0]
+        self.assertEqual(list(late.items()), [("end_time", 24e-6 + 5e-16)])
+        with self.assertRaises(ValueError) as failure:
+            ngspice_screen.finish_record({"end_time": 20e-6}, timeline, keys, "u", deck="")
+        self.assertEqual(str(failure.exception), "u: incomplete transient, end_time 2e-05")
+
+    def test_probe_unit_verifies_the_models_then_runs_the_deck_beside_its_netlist(self):
+        seen = {}
+
+        def spy(deck, folder, ngspice, *, label, env):
+            seen.update(folder=folder, files=sorted(p.name for p in folder.iterdir()),
+                        netlist=(folder / "charge_pump.spice").read_text(), label=label, env=env,
+                        pdk_root=env["PDK_ROOT"])
+            return "log"
+
+        with tempfile.TemporaryDirectory() as temp:
+            pinned = fake_pdk(Path(temp) / "pinned")
+            source = Path(temp) / "elsewhere" / "charge_pump_hv.spice"
+            source.parent.mkdir()
+            source.write_text("* design\n")
+            with (patch.object(ngspice_screen.pdk, "find_pdk", return_value=pinned),
+                  patch.object(ngspice_screen.toolchain, "load_pins", return_value={"pdk_version": PIN}),
+                  patch.dict(os.environ, {"PDK_ROOT": "/somewhere else"}),
+                  patch.object(ngspice_screen, "run_spice", side_effect=spy) as run):
+                self.assertEqual(ngspice_screen.probe_unit("* deck\n", source, "charge_pump.spice", MODEL_SHA,
+                                                          label="probe u"), "log")
+                self.assertEqual(run.call_args.args[::2], ("* deck\n", "ngspice"))
+                inherited = {k: v for k, v in seen.pop("env").items() if k != "PDK_ROOT"}
+                self.assertEqual(inherited, {k: v for k, v in os.environ.items() if k != "PDK_ROOT"})
+                drift = patch.object(ngspice_screen.pdk, "find_pdk",
+                                     return_value=fake_pdk(Path(temp) / "drift", variant="gf180mcuC"))
+                with drift, self.assertRaises(RuntimeError):
+                    ngspice_screen.probe_unit("* deck\n", source, "charge_pump.spice", MODEL_SHA, label="probe u")
+                self.assertEqual(run.call_count, 1)
+        self.assertFalse(seen.pop("folder").exists())
+        self.assertEqual(seen, {"files": ["charge_pump.spice"], "netlist": "* design\n", "label": "probe u",
+                                "pdk_root": str(pinned.path.parent)})
+
+    def test_run_unit_probes_through_the_shared_helper_with_its_own_netlist_and_models(self):
+        """Each driver's ``run_unit`` hands ``probe_unit`` its netlist, its copy name and its model hashes."""
+        for directory, unit, archive, models, copy_name in (
+            (COMPARE, "cross_coupled-nominal", lambda compare, row: COMPARE_LOGS / f"{row['id']}.log.gz",
+             lambda compare: compare["MODEL_SHA"], "charge_pump.spice"),
+            (HV, "hv-nominal-i0p25", lambda compare, row: compare["archive_path"](row),
+             lambda compare: {**compare["MODEL_SHA"], **compare["HV_MODEL_SHA"]}, "charge_pump_hv.spice"),
+        ):
+            with self.subTest(driver=directory.name):
+                compare = load_script(directory / "compare.py")
+                row = next(r for r in json.loads(compare["RECORD"].read_text())["records"] if r["id"] == unit)
+                with gzip.open(archive(compare, row), "rt") as log:
+                    archived = log.read()
+                seen = {}
+
+                def spy(deck, folder, ngspice, *, label, env):
+                    seen.update(deck_sha256=hashlib.sha256(deck.encode()).hexdigest(),
+                                copies=[p.name for p in folder.iterdir()], label=label)
+                    return archived
+
+                no_simulator = patch.object(ngspice_screen.subprocess, "run", side_effect=AssertionError("real run"))
+                with (tempfile.TemporaryDirectory() as temp,
+                      patch.object(ngspice_screen, "verify_pdk", return_value=fake_pdk(Path(temp) / "pinned"))
+                      as verify,
+                      patch.object(ngspice_screen, "run_spice", side_effect=spy), no_simulator):
+                    replayed, log = compare["run_unit"](unit)
+                verify.assert_called_once_with(models(compare))
+                self.assertEqual(seen["deck_sha256"], row["deck_sha256"])
+                self.assertEqual(seen["copies"], [copy_name])
+                self.assertEqual(seen["label"], f"probe {unit}")
+                self.assertIs(log, archived)
+                self.assertEqual(replayed, {k: v for k, v in row.items()
+                                            if k not in ("fleet_engine_version", "log_sha256", "log_file")})
+
+    def test_both_drivers_bind_the_shared_per_unit_helpers_and_keep_no_copy(self):
+        """Both drivers bind the per-unit helpers; hv-variant's module is also where ``layout/hv/*`` and
+        ``test_hv_variant`` reach ``run_spice`` and ``verify_pdk`` from."""
+        for directory in (COMPARE, HV):
+            namespace = load_script(directory / "compare.py")
+            for name in ("probe_unit", "finish_record", "read_measurements"):
+                with self.subTest(runner=f"{directory.name}/compare.py", helper=name):
+                    self.assertIs(namespace.get(name), getattr(ngspice_screen, name))
+            self.assertNotRegex((directory / "compare.py").read_text(), PER_UNIT_COPIES)
+        hv = load_script(HV / "compare.py")
+        for name in ("run_spice", "verify_pdk"):
+            self.assertIs(hv[name], getattr(ngspice_screen, name))
 
 
 class ScriptLoading(unittest.TestCase):

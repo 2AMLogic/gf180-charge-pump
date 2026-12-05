@@ -14,10 +14,12 @@ from sim.tests.test_ngspice_screen import load_script  # noqa: E402
 ACTIVE = SIM / "active-regulation"
 TOPOLOGY = SIM / "topology-compare"
 CLOCK = SIM / "clock-cap-screen"
-SCREENS = ((ACTIVE, "screen.py"), (TOPOLOGY, "compare.py"))
+HV = SIM / "hv-variant"
+SCREENS = ((ACTIVE, "screen.py"), (TOPOLOGY, "compare.py"), (HV, "compare.py"))
 RUNNERS = ((ACTIVE, "host_pulses.py"), (ACTIVE, "cold_start.py"))
 PRODUCERS = ((CLOCK, "terminal_stress.py"),)
-COPIES = r"(?m)^(def (inventory|voltage|extrema_pairs|score_stress)\(|class TerminalPairs\b|TERMINALS = |MOS_MODELS = |S6 = |FORWARD_METRICS = )"
+COPIES = (r"(?m)^(def (inventory|voltage|extrema_pairs|score_stress|_?max_metric)\(|class TerminalPairs\b"
+          r"|TERMINALS = |MOS_MODELS = |S6 = |FORWARD_METRICS = )")
 BODY = ".subckt n6 d g s b\nxm d g s b nfet_06v0\n.ends\n"
 DECK = """* one hierarchy level and every classified device family
 .subckt n6 d g s b params: w=1u l=0.6u
@@ -134,6 +136,12 @@ xb o2 g 0 0 nfet_06v0
 xc o1 0 cap_mim_2f0_m4m5_noshield c_length=1u
 xq 0 b o1 pnp_05p00x05p00
 """
+#: Two MOSFETs of different families, each with its own raised body, beside a MIM and a PNP.
+WELL_DECK = """xn d g 0 b nfet_06v0
+xp e g s w pfet_10v0_asym
+xc c 0 cap_mim_2f0_m4m5_noshield
+xq 0 0 q pnp_05p00x05p00
+"""
 
 
 class ScoreStress(unittest.TestCase):
@@ -179,6 +187,69 @@ class ScoreStress(unittest.TestCase):
         self.assertEqual(unsorted["mos_v"]["03v3"]["gs"][1], "xz")
         self.assertEqual(ordered["mos_v"]["03v3"]["gs"][1], "xa")
 
+    def test_label_bounds_rate_one_family_per_terminal(self):
+        pairs = terminal_stress.TerminalPairs.of(WELL_DECK, reverse_pnp=True)
+        bounds = {"10v0_asym": 6.0}
+        family_only = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 9.0), bounds)
+        per_label = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 9.0), bounds,
+                                                 label_bounds={"10v0_asym": {"ds": 10.0, "db": 10.0}})
+        self.assertEqual([e["metric"] for e in family_only["exceedances"]], ["gs", "gd", "gb", "ds", "db", "sb"])
+        self.assertEqual([(e["metric"], e["bound_v"]) for e in per_label["exceedances"]],
+                         [("gs", 6.0), ("gd", 6.0), ("gb", 6.0), ("sb", 6.0)])
+        self.assertEqual(per_label["mos_v"], family_only["mos_v"])
+        self.assertEqual(per_label["mos_v"]["10v0_asym"]["ds"], [9.0, "xp"])
+
+    def well_pairs(self, deck=WELL_DECK):
+        """``deck``'s screen with every raised body paired to ground, as the HV variant screens its wells."""
+        pairs = terminal_stress.TerminalPairs.of(deck, reverse_pnp=True)
+        bodies = {(nets[3], "0") for _, (_, nets) in pairs.devices.items() if nets[3] != "0"}
+        return terminal_stress.TerminalPairs(pairs.devices, pairs.caps, pairs.bipolar,
+                                             tuple(sorted(set(pairs.pairs) | bodies)))
+
+    def test_well_bounds_add_a_well_pass_between_the_terminal_pairs_and_the_plates(self):
+        pairs = self.well_pairs()
+        bounds = {"06v0": 6.0, "10v0_asym": 6.0, "mim": 6.0, "pnp_reverse": 3.63}
+        spans = {pair: (0.0, 0.0) for pair in pairs.pairs}
+        for pair, span in {("g", "0"): (0.0, 7.0), ("g", "s"): (0.0, 7.0), ("g", "w"): (0.0, 7.5),
+                           ("b", "0"): (-1.0, 4.0), ("w", "0"): (0.0, 7.5), ("c", "0"): (-0.5, 6.5),
+                           ("0", "q"): (0.0, 4.0)}.items():
+            spans[pair] = span
+        result = {f"pair{i}_{op}": value for i, pair in enumerate(pairs.pairs)
+                  for op, value in zip(("min", "max"), spans[pair])}
+        plain = terminal_stress.score_stress(pairs, dict(result), bounds)
+        wells = terminal_stress.score_stress(pairs, dict(result), bounds,
+                                             well_bounds={"06v0": 3.63, "10v0_asym": 10.0})
+        self.assertNotIn("well_v", plain)
+        self.assertEqual(list(wells), ["mos_v", "well_v", "max_mim_v", "max_pnp_eb_v", "max_pnp_be_v", "exceedances"])
+        self.assertEqual(wells["well_v"], {"06v0": [4.0, "xn"], "10v0_asym": [7.5, "xp"]})
+        well = wells["exceedances"].pop(3)
+        self.assertEqual(well, {"instance": "xn", "model": "06v0", "metric": "well_reverse",
+                                "value_v": 4.0, "bound_v": 3.63})
+        self.assertEqual([(e["instance"], e["metric"]) for e in wells["exceedances"]],
+                         [("xn", "gs"), ("xp", "gs"), ("xp", "gb"), ("xc", "plate"), ("xq", "eb_reverse")])
+        for key in ("mos_v", "max_mim_v", "max_pnp_eb_v", "max_pnp_be_v", "exceedances"):
+            self.assertEqual(wells[key], plain[key], key)
+
+    def test_the_well_peaks_follow_sort_devices(self):
+        deck = "xz d g 0 b nfet_06v0\nxa e g 0 c nfet_06v0\nxc p 0 cap_mim_2f0_m4m5_noshield\nxq 0 0 q pnp_05p00x05p00\n"
+        pairs = self.well_pairs(deck)
+        ordered = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 5.0), {}, well_bounds={"06v0": 6.0})
+        unsorted = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 5.0), {}, well_bounds={"06v0": 6.0},
+                                                sort_devices=False)
+        self.assertEqual(ordered["well_v"]["06v0"], [5.0, "xa"])
+        self.assertEqual(unsorted["well_v"]["06v0"], [5.0, "xz"])
+
+    def test_max_metric_takes_the_peak_over_the_records_that_have_the_family_and_metric(self):
+        thin = {"mos_v": {"03v3": {"gs": [3.1, "a"], "ds": [2.0, "a"]}, "06v0": {"gs": [5.0, "b"]}}}
+        ten_volt = {"mos_v": {"03v3": {"gs": [3.5, "c"]}, "10v0_asym": {"ds": [9.0, "d"], "db": [8.0, "d"]}}}
+        metric = terminal_stress.max_metric
+        self.assertEqual(metric([thin, ten_volt], "03v3", ["gs", "ds"]), 3.5)
+        self.assertEqual(metric([thin, ten_volt], "06v0", ["gs"]), 5.0)
+        self.assertEqual(metric([ten_volt], "10v0_asym", ["db", "ds"]), 9.0)
+        self.assertIsNone(metric([ten_volt], "06v0", ["gs"]))
+        self.assertIsNone(metric([thin], "03v3", ["db_forward"]))
+        self.assertIsNone(metric([], "03v3", ["gs"]))
+
 
 class Binding(unittest.TestCase):
     def test_screens_runners_and_producers_bind_the_shared_module_and_keep_no_copy(self):
@@ -200,6 +271,11 @@ class Binding(unittest.TestCase):
                 for helper in ("TERMINALS", "inventory"):
                     self.assertIs(namespace[helper], getattr(terminal_stress, helper))
         self.assertFalse(hasattr(terminal_stress.TerminalPairs, "stress"))
+
+    def test_both_compare_drivers_bind_max_metric(self):
+        for directory in (TOPOLOGY, HV):
+            with self.subTest(screen=f"{directory.name}/compare.py"):
+                self.assertIs(load_script(directory / "compare.py")["max_metric"], terminal_stress.max_metric)
 
 
 if __name__ == "__main__":

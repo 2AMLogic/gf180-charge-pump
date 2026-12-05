@@ -22,6 +22,12 @@ the batch scripts that render and collect the same way, and
 collect helpers refuse with ``SystemExit``: both collect commands always did,
 and they end a collection rather than return to one.
 
+``topology-compare`` and ``hv-variant`` also share the step around one
+unit's record: :func:`probe_unit` runs one deck locally, as a probe and
+never as the matrix, and :func:`finish_record` signs a unit's source
+currents as its record states them, refuses a transient that stopped short
+and stamps the deck.
+
 The corner vocabulary is here too, once: :data:`MODEL_SHA` are the pinned
 model hashes, :data:`FLEET_MODELS` is where the fleet resolves them,
 :class:`Point` is the 6-axis corner every record key names, :data:`SENTINELS`
@@ -40,10 +46,12 @@ import hashlib
 from itertools import product
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 
 from . import pdk, toolchain
 from .strict_json import no_duplicate_keys
@@ -64,6 +72,12 @@ MODEL_SHA = {
 #: The model directory as a deck on the batch fleet names it: the request's
 #: ``models.pdk`` selects the image, and the runner exports ``PDK_ROOT`` there.
 FLEET_MODELS = f"$PDK_ROOT/{PDK_VARIANT}/{NGSPICE_LIB}"
+#: The batch fleet's whole-job ceiling in seconds, the fleet's own
+#: ``BATCH_MAX_JOB_SECONDS``: a job still running at it is killed and every
+#: unit it holds is reported ``batch_job_timeout``. ``klt sim`` refuses a
+#: ``batch.job_timeout_s`` above it before submission, so
+#: :func:`write_deck_request` refuses one at the render.
+FLEET_JOB_CEILING_S = 3600
 #: The S9 corner axes: MOS and MIM model sections, temperatures in degrees C and input volts.
 MOS = ("typical", "ff", "ss", "fs", "sf")
 MIM = ("typical", "ff", "ss")
@@ -214,6 +228,24 @@ def read_measurements(output, required, optional=frozenset()):
     return values
 
 
+def finish_record(measurements, timeline, current_keys, unit_id, *, deck):
+    """Finish one unit's parsed ``measurements`` and return them with the ``deck``'s hash.
+
+    A record states each key of ``current_keys`` as the current the VIN
+    source delivers, the negative of what ngspice prints, so every one that
+    is present is negated in place and an absent one stays absent. The
+    transient must have reached ``timeline``'s ``tstop_s``: one that stopped
+    short raises ``ValueError`` naming ``unit_id``. The hash is of ``deck``,
+    the text the unit was rendered from.
+    """
+    for key in current_keys:
+        if key in measurements:
+            measurements[key] = -measurements[key]
+    if not math.isclose(measurements["end_time"], timeline["tstop_s"], abs_tol=1e-15):
+        raise ValueError(f"{unit_id}: incomplete transient, end_time {measurements['end_time']}")
+    return measurements, hashlib.sha256(deck.encode()).hexdigest()
+
+
 def pdk_pin():
     """The ``open_pdks <commit>`` line ``sim/toolchain.json`` pins, as a SOURCES file spells it."""
     return toolchain.load_pins(SIM)["pdk_version"]
@@ -236,6 +268,22 @@ def verify_pdk(model_sha, *, variant=PDK_VARIANT):
     return install
 
 
+def probe_unit(deck, design_netlist, copy_name, model_sha, label):
+    """Run one deck locally, as a probe and never as the matrix, and return its log.
+
+    ``verify_pdk`` refuses an unpinned install first and supplies the
+    ``PDK_ROOT`` the run inherits. ``design_netlist`` is copied beside the
+    deck as ``copy_name``, the name a deck's ``.include`` asks for, and both
+    leave with the scratch folder. ``label`` names the probe in the
+    ``ValueError`` a failed run raises.
+    """
+    install = verify_pdk(model_sha)
+    env = dict(os.environ, PDK_ROOT=str(install.path.parent))
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copyfile(design_netlist, Path(tmp) / copy_name)
+        return run_spice(deck, Path(tmp), "ngspice", label=label, env=env)
+
+
 def write_deck_request(destination, decks, *, timeout_s, job_timeout_s, max_concurrent_jobs,
                        max_workers=4, max_units_per_job=4, capacity_wait_s=600, interrupted_grace_s=None,
                        variant=PDK_VARIANT):
@@ -244,8 +292,15 @@ def write_deck_request(destination, decks, *, timeout_s, job_timeout_s, max_conc
     Each of ``decks`` names its ``id``, ``text``, the ``inputs`` read and
     ``outputs`` written beside it (relative to the request, as the fleet resolves
     them) and its own ``timeout_s``. ``interrupted_grace_s`` adds the batch's
-    interruption grace period to the request when supplied. Returns the request.
+    interruption grace period to the request when supplied. A ``job_timeout_s``
+    above :data:`FLEET_JOB_CEILING_S` raises ``ValueError`` before anything is
+    written. Returns the request.
     """
+    if job_timeout_s > FLEET_JOB_CEILING_S:
+        raise ValueError(
+            f"batch.job_timeout_s {job_timeout_s:g}s exceeds the fleet's whole-job "
+            f"ceiling of {FLEET_JOB_CEILING_S:g}s"
+        )
     destination = Path(destination)
     (destination / "decks").mkdir(parents=True, exist_ok=True)
     manifest = []

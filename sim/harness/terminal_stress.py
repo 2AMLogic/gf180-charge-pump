@@ -8,9 +8,12 @@ simulates through nested ``.subckt`` calls, :func:`extrema_pairs` derives the
 node pairs whose signed extrema a deck reports, and :class:`TerminalPairs`
 names, saves and prints them and reads their extrema back.
 :func:`score_stress` is the one scoring of those extrema (per-family peaks and
-exceedances against the proposed S6 bounds); each screen passes the bounds it
-scores and keeps its own result shape. :class:`TerminalPairs` itself stays
-free of scoring.
+exceedances against the proposed S6 bounds, a per-label bound for a class
+rated by terminal pair, and an optional well pass); each screen passes the
+bounds it scores and keeps its own result shape. :func:`max_metric` reduces
+the ``mos_v`` of scored records to a family's largest peak over the metrics
+named, as both compare drivers summarise a record.
+:class:`TerminalPairs` itself stays free of scoring.
 
 The walk is the union of the two it replaced: it skips ``*`` comments, stops
 at ``.control`` and refuses a subcircuit defined twice. The PNP emitter-base
@@ -161,7 +164,7 @@ class TerminalPairs:
                 for i, pair in enumerate(self.pairs)}
 
 
-def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
+def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), label_bounds=None, well_bounds=None):
     """Remove the printed extrema from ``result`` and score them against ``bounds``.
 
     ``bounds`` uses the :data:`S6` keys; a metric whose key is absent is
@@ -169,17 +172,33 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
     emitter-base junction alone. ``sort_devices`` walks the instances by name
     (the tie-break among exactly equal peaks) rather than in netlist order, and
     ``families`` names the MOS families (``03v3``/``06v0``) present in the
-    result even when no instance has them. Returns ``mos_v`` (family -> metric
-    -> ``[peak, instance]``), the ``(value, instance)`` tuples ``max_mim_v``,
-    ``max_pnp_eb_v`` and ``max_pnp_be_v``, and the ``exceedances`` list.
+    result even when no instance has them. ``label_bounds`` overrides the
+    family bound per terminal label (``{family: {label: bound}}``), for a
+    class rated by pair rather than by family. ``well_bounds`` (family ->
+    bound) adds the well pass: the caller's ``pairs`` pair every raised body
+    to ground, and each MOSFET with one is scored at that pair, reported as
+    ``well_v`` (family -> ``[peak, instance]``) and exceedanced as
+    ``well_reverse`` after the terminal pairs. Returns ``mos_v`` (family ->
+    metric -> ``[peak, instance]``), the ``(value, instance)`` tuples
+    ``max_mim_v``, ``max_pnp_eb_v`` and ``max_pnp_be_v``, and the
+    ``exceedances`` list.
     """
     extrema = pairs.extrema(result)
 
     def span(a, b):
         return (0.0, 0.0) if a == b else extrema[a, b]
 
+    per_label = label_bounds or {}
     groups, exceedances = {family: {} for family in families}, []
     devices = sorted(pairs.devices.items()) if sort_devices else pairs.devices.items()
+    well = {}
+    if well_bounds is not None:
+        for instance, (model, nets) in devices:
+            if nets[3] != "0":
+                value = max(abs(x) for x in extrema[nets[3], "0"])
+                family = model[5:]
+                if family not in well or value > well[family][0]:
+                    well[family] = [value, instance]
     for instance, (model, nets) in devices:
         family = model[5:]
         group = groups.setdefault(family, {})
@@ -191,10 +210,16 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
             for metric, value in metrics.items():
                 if metric not in group or value > group[metric][0]:
                     group[metric] = [value, instance]
-                bound = bounds.get("forward" if metric in FORWARD_METRICS else family)
+                key = "forward" if metric in FORWARD_METRICS else family
+                bound = per_label.get(key, {}).get(label, bounds.get(key))
                 if bound is not None and value > bound:
                     exceedances.append({"instance": instance, "model": model, "metric": metric,
                                         "value_v": value, "bound_v": bound})
+    if well_bounds is not None:
+        for family, (value, instance) in sorted(well.items()):
+            if value > well_bounds[family]:
+                exceedances.append({"instance": instance, "model": family, "metric": "well_reverse",
+                                    "value_v": value, "bound_v": well_bounds[family]})
     mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
     pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1])
             for name, nets in pairs.bipolar.items()}
@@ -210,5 +235,19 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=()):
         exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
                             "metric": "eb_reverse", "value_v": max_pnp_rev[0],
                             "bound_v": bounds["pnp_reverse"]})
-    return {"mos_v": groups, "max_mim_v": max_mim, "max_pnp_eb_v": max_pnp,
-            "max_pnp_be_v": max_pnp_rev, "exceedances": exceedances}
+    scored = {"mos_v": groups}
+    if well_bounds is not None:
+        scored["well_v"] = well
+    scored.update(max_mim_v=max_mim, max_pnp_eb_v=max_pnp, max_pnp_be_v=max_pnp_rev, exceedances=exceedances)
+    return scored
+
+
+def max_metric(records, family, names):
+    """The largest peak of ``family``'s ``names`` metrics over ``records``, or ``None`` when none has one.
+
+    Each record's ``mos_v`` is what :func:`score_stress` returned: a record
+    without the family, or without a metric, contributes nothing.
+    """
+    values = [row["mos_v"][family][name][0] for row in records
+              for name in names if name in row["mos_v"].get(family, {})]
+    return max(values) if values else None

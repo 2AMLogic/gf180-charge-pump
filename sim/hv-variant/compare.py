@@ -67,16 +67,18 @@ from harness.ngspice_screen import (
     archive_unit_log,
     corner_header,
     digest,
+    finish_record,
     fleet_environment,
     load_deck_report,
     pdk_pin,
+    probe_unit,
     read_measurements,
     render_deck_request,
     run_spice,
     verify_pdk,
 )
 from harness.strict_json import no_duplicate_keys
-from harness.terminal_stress import TERMINALS, TerminalPairs
+from harness.terminal_stress import FORWARD_METRICS, S6, TERMINALS, TerminalPairs, max_metric, score_stress
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump_hv.spice"
 RECORD = HERE / "records" / "hv-variant.json"
@@ -102,12 +104,14 @@ LOADS_A = (0.1e-3, 0.25e-3, 0.5e-3, 1.0e-3)
 SIZING_LOAD_A = 0.25e-3
 STARTUP_MAX_S = 10e-6
 OFF_MAX_V = 0.1
-FORWARD_METRICS = ("db_forward", "sb_forward")
 FAMILIES = ("03v3", "06v0", "10v0_asym")
-#: Bound per device family for the reverse terminal pairs, MIM plates, PNP
-#: and wells. The 10 V drain bound and every gate bound are name-plates.
-S6 = {"03v3": 3.63, "06v0": 6.0, "10v0_asym_drain": 10.0, "10v0_asym_gate": 6.0,
-      "forward": 0.30, "mim": 6.0, "pnp_reverse": 3.63}
+#: The shared S6 bounds with the 10 V asymmetric-drain class added, in the
+#: order the record documents them. That class is rated per terminal pair:
+#: ``10v0_asym_drain`` bounds drain-source and drain-body, ``10v0_asym_gate``
+#: every other pair. The 10 V drain bound and every gate bound are name-plates.
+S6_BOUNDS = {"03v3": S6["03v3"], "06v0": S6["06v0"], "10v0_asym_drain": 10.0, "10v0_asym_gate": 6.0,
+             "forward": S6["forward"], "mim": S6["mim"], "pnp_reverse": S6["pnp_reverse"]}
+#: Bound per device family for the wells. The 10 V figure is a name-plate, as above.
 WELL_BOUND = {"03v3": 3.63, "06v0": 6.0, "10v0_asym": 10.0}
 CURRENT_KEYS = ("idle_input_a", "loaded_input_a", "post_input_a", "standby_input_a", "standby_input_max")
 SHUNT2_LINE = "xsh2 ref vr v1 vout vss regshunt2"
@@ -348,10 +352,6 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
 # --------------------------------------------------------------- stress screen
 
 
-def family(model):
-    return model[5:]
-
-
 def stress(pairs, result):
     """Remove the printed extrema from ``result`` and score them against the class bounds.
 
@@ -360,56 +360,11 @@ def stress(pairs, result):
     pairs and source-body), every MIM plate against 6.0 V, both PNP
     polarities and every PMOS well against its family's drain bound.
     """
-    extrema = pairs.extrema(result)
-    well_max = {}
-    for instance, (model, nets) in sorted(pairs.devices.items()):
-        if nets[3] != "0":
-            value = max(abs(x) for x in extrema[nets[3], "0"])
-            fam = family(model)
-            if fam not in well_max or value > well_max[fam][0]:
-                well_max[fam] = [value, instance]
-    bounds = {"10v0_asym": {"ds": S6["10v0_asym_drain"], "db": S6["10v0_asym_drain"]}}
-
-    def bound(fam, label):
-        return bounds.get(fam, {}).get(label, S6["10v0_asym_gate"] if fam == "10v0_asym" else S6[fam])
-
-    def span(a, b):
-        return (0.0, 0.0) if a == b else extrema[a, b]
-
-    families, exceedances = {fam: {} for fam in FAMILIES}, []
-    for instance, (model, nets) in sorted(pairs.devices.items()):
-        fam = family(model)
-        for label, a, b in TERMINALS:
-            lo, hi = span(nets[a], nets[b])
-            metrics = {label: max(abs(lo), abs(hi))}
-            if label in ("db", "sb"):
-                metrics[label + "_forward"] = hi if model.startswith("p") else -lo
-            for metric, value in metrics.items():
-                limit = S6["forward"] if metric in FORWARD_METRICS else bound(fam, label)
-                group = families[fam]
-                if metric not in group or value > group[metric][0]:
-                    group[metric] = [value, instance]
-                if value > limit:
-                    exceedances.append({"instance": instance, "model": model, "metric": metric,
-                                        "value_v": value, "bound_v": limit})
-    for fam, (value, instance) in sorted(well_max.items()):
-        if value > WELL_BOUND[fam]:
-            exceedances.append({"instance": instance, "model": fam, "metric": "well_reverse",
-                                "value_v": value, "bound_v": WELL_BOUND[fam]})
-    mims = {name: max(abs(x) for x in span(*nets)) for name, nets in pairs.caps.items()}
-    pnps = {name: (span(nets[2], nets[1])[1], span(nets[1], nets[2])[1]) for name, nets in pairs.bipolar.items()}
-    max_mim = max((v, k) for k, v in mims.items())
-    max_pnp = max((v[0], k) for k, v in pnps.items())
-    max_pnp_rev = max((v[1], k) for k, v in pnps.items())
-    for name, value in mims.items():
-        if value > S6["mim"]:
-            exceedances.append({"instance": name, "model": "cap_mim_2f0_m4m5_noshield", "metric": "plate",
-                                "value_v": value, "bound_v": S6["mim"]})
-    if max_pnp_rev[0] > S6["pnp_reverse"]:
-        exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
-                            "metric": "eb_reverse", "value_v": max_pnp_rev[0], "bound_v": S6["pnp_reverse"]})
-    return {"mos_v": families, "well_v": well_max, "max_mim_v": list(max_mim), "max_pnp_eb_v": list(max_pnp),
-            "max_pnp_be_v": list(max_pnp_rev), "exceedances": exceedances}
+    drain, gate = S6_BOUNDS["10v0_asym_drain"], S6_BOUNDS["10v0_asym_gate"]
+    scored = score_stress(pairs, result, {**S6, "10v0_asym": gate}, families=FAMILIES,
+                          label_bounds={"10v0_asym": dict.fromkeys(("ds", "db"), drain)}, well_bounds=WELL_BOUND)
+    return {**scored, "max_mim_v": list(scored["max_mim_v"]), "max_pnp_eb_v": list(scored["max_pnp_eb_v"]),
+            "max_pnp_be_v": list(scored["max_pnp_be_v"])}
 
 
 # -------------------------------------------------------------------- results
@@ -453,7 +408,7 @@ def derive(record):
         "s4_entry_and_hold": bool(entry is not None and entry - m["t_en_half"] <= STARTUP_MAX_S
                                   and m["idle_min"] >= BAND[0] and m["idle_max"] <= BAND[1]),
         "loaded_band": bool(m["hold_min"] >= BAND[0] and m["hold_max"] <= BAND[1]),
-        "clamp_ceiling": bool(m["all_max"] <= CEILING_V and m["all_max"] <= S6["10v0_asym_drain"]),
+        "clamp_ceiling": bool(m["all_max"] <= CEILING_V and m["all_max"] <= S6_BOUNDS["10v0_asym_drain"]),
         "pgood_low_until_8v": bool((m["vout_at_pgood"] is None and m["pgood_high"] < 1.5)
                                    or m["vout_at_pgood"] >= BAND[0]),
     }
@@ -473,12 +428,6 @@ def make_record(unit_id, point, measurements, pairs, timeline, load_a, deck_sha2
               "measurements": measurements, **stress(pairs, measurements)}
     record["derived"] = derive(record)
     return record
-
-
-def _max_metric(records, fam, names):
-    values = [row["mos_v"][fam][name][0] for row in records
-              for name in names if name in row["mos_v"].get(fam, {})]
-    return max(values) if values else None
 
 
 def summarize(records):
@@ -503,12 +452,12 @@ def summarize(records):
                                          for r in load_rows)
     summary["forward_exceedances"] = sum(len([e for e in r["exceedances"] if e["metric"] in FORWARD_METRICS])
                                          for r in load_rows)
-    summary["thin_oxide_max_v"] = _max_metric(load_rows, "03v3", [t for t, _, _ in TERMINALS])
-    summary["six_v_max_v"] = _max_metric(load_rows, "06v0", [t for t, _, _ in TERMINALS])
-    summary["ten_v_drain_max_v"] = _max_metric(load_rows, "10v0_asym", ["ds", "db"])
-    summary["ten_v_gate_max_v"] = _max_metric(load_rows, "10v0_asym", ["gs", "gd", "gb", "sb"])
+    summary["thin_oxide_max_v"] = max_metric(load_rows, "03v3", [t for t, _, _ in TERMINALS])
+    summary["six_v_max_v"] = max_metric(load_rows, "06v0", [t for t, _, _ in TERMINALS])
+    summary["ten_v_drain_max_v"] = max_metric(load_rows, "10v0_asym", ["ds", "db"])
+    summary["ten_v_gate_max_v"] = max_metric(load_rows, "10v0_asym", ["gs", "gd", "gb", "sb"])
     summary["forward_junction_max_v"] = max(v for v in (
-        _max_metric(load_rows, fam, FORWARD_METRICS) for fam in FAMILIES) if v is not None)
+        max_metric(load_rows, fam, FORWARD_METRICS) for fam in FAMILIES) if v is not None)
     summary["max_mim_plate_v"] = max(r["max_mim_v"][0] for r in load_rows)
     summary["max_well_v"] = {fam: max((r["well_v"][fam][0] for r in load_rows if fam in r["well_v"]), default=None)
                              for fam in FAMILIES}
@@ -708,14 +657,9 @@ def record_from_log(unit_id, log, timeline=None):
     timeline = timeline or {"dc": PGOOD_TIMELINE, "clamp_dc": CLAMP_TIMELINE,
                             "en_low": EN_LOW_TIMELINE, "disable": DISABLE_TIMELINE}.get(variant, FULL_TIMELINE)
     deck, pairs, required, optional = build_deck(sentinel, variant, amps, timeline)
-    measurements = read_measurements(log, set(required), set(optional))
-    for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
-        if key in measurements:
-            measurements[key] = -measurements[key]
-    if not math.isclose(measurements["end_time"], timeline["tstop_s"], abs_tol=1e-15):
-        raise ValueError(f"{unit_id}: incomplete transient, end_time {measurements['end_time']}")
-    return make_record(unit_id, point, measurements, pairs, timeline, amps,
-                       deck_sha256=hashlib.sha256(deck.encode()).hexdigest())
+    measurements, deck_sha256 = finish_record(
+        read_measurements(log, set(required), set(optional)), timeline, CURRENT_KEYS, unit_id, deck=deck)
+    return make_record(unit_id, point, measurements, pairs, timeline, amps, deck_sha256=deck_sha256)
 
 
 def run_unit(unit_id, timeline=None):
@@ -724,11 +668,8 @@ def run_unit(unit_id, timeline=None):
         raise ValueError(f"unknown unit {unit_id}")
     sentinel, variant, amps = parse_unit(unit_id)
     deck, *_ = build_deck(sentinel, variant, amps, timeline)
-    install = verify_pdk({**MODEL_SHA, **HV_MODEL_SHA})
-    env = dict(os.environ, PDK_ROOT=str(install.path.parent))
-    with tempfile.TemporaryDirectory() as tmp:
-        shutil.copyfile(DESIGN_NETLIST, Path(tmp) / DESIGN_NETLIST.name)
-        log = run_spice(deck, Path(tmp), "ngspice", label=f"probe {unit_id}", env=env)
+    log = probe_unit(deck, DESIGN_NETLIST, DESIGN_NETLIST.name, {**MODEL_SHA, **HV_MODEL_SHA},
+                     label=f"probe {unit_id}")
     return record_from_log(unit_id, log, timeline), log
 
 
@@ -828,7 +769,7 @@ def _collect(stage, run_dirs):
         "description": "High-voltage charge-pump variant (issue #147) at the sentinel corners on the pinned GF180D models",
         "spec": {"source": "design/topology-selection-hv.md and spec/hv-variant.md (proposed rows)",
                  "target_v": TARGET_V, "band_v": list(BAND), "ceiling_v": CEILING_V, "startup_max_s": STARTUP_MAX_S,
-                 "off_max_v": OFF_MAX_V, "s6_bounds_v": S6, "well_bounds_v": WELL_BOUND},
+                 "off_max_v": OFF_MAX_V, "s6_bounds_v": S6_BOUNDS, "well_bounds_v": WELL_BOUND},
         "environment": environment,
         "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in FULL_TIMELINE.items()},
         "en_low_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in EN_LOW_TIMELINE.items()},
