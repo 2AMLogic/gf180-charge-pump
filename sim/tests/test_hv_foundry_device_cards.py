@@ -1,4 +1,8 @@
-"""Both HV deck writers read their validated foundry device cards from one shared path (issue #244)."""
+"""Both HV deck writers read their validated foundry device cards from one shared path (issue #244).
+
+The two capacitance-circuit writers also stop on one shared LVS-versus-extraction
+cross-check before they write (issue #283).
+"""
 
 import contextlib
 import gzip
@@ -11,7 +15,7 @@ import sys
 import tempfile
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import DEFAULT, Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
@@ -63,6 +67,17 @@ COMPACT_DECK = "\n".join(
         *CARDS,
         "Cwire0 c1a vss 1.5e-15",
         "Cwire1 clka clkb 2.5e-16",
+        ".ends charge_pump_hv",
+        "",
+    ]
+)
+INTERCONNECT_DECK = "\n".join(
+    [
+        "* Foundry device cards with the KLayout interconnect capacitance matrix.",
+        ".subckt charge_pump_hv vdd vss en vout pgood",
+        *CARDS,
+        "Croute0 c1a vss 1.5e-15",
+        "Croute1 clka clkb 2.5e-16",
         ".ends charge_pump_hv",
         "",
     ]
@@ -126,6 +141,7 @@ with patch.dict(sys.modules, {"klayout": klayout, "generate": generate}), patch.
     compare = load("compare", ROOT / "sim/hv-variant/compare.py")
     simulate_extracted = load("simulate_extracted", HV / "simulate_extracted.py")
     capacitance = load("capacitance", HV / "experiments/compact/capacitance.py")
+    interconnect = load("interconnect_capacitance", HV / "probes/interconnect/capacitance.py")
 
 
 @contextlib.contextmanager
@@ -164,15 +180,25 @@ def compact_inputs(work):
         (work / name).write_text(json.dumps(report))
 
 
-def write_compact(work):
+def write_deck(writer, work, here=None, caps=CAPS, terminals=DEFAULT):
     totals = {"ground": 1.5e-15, "coupling": 2.5e-16}
     with (
-        patch.object(capacitance, "verify_terminals"),
-        patch.object(capacitance, "read_caps", return_value=(CAPS, totals)),
+        patch.object(generate, "HERE", here, create=True),
+        patch.object(writer, "verify_terminals", terminals),
+        patch.object(writer, "read_caps", return_value=(caps, totals)),
         contextlib.redirect_stdout(io.StringIO()),
     ):
-        capacitance.write_circuit(work)
+        writer.write_circuit(work)
+
+
+def write_compact(work, caps=CAPS):
+    write_deck(capacitance, work, caps=caps)
     return gzip.decompress((work / "capacitance.spice.gz").read_bytes()).decode()
+
+
+def write_interconnect(work, here, caps=CAPS):
+    write_deck(interconnect, work, here, caps)
+    return (work / "capacitance.spice").read_text()
 
 
 WRITERS = (simulate_extracted.simulation_netlist, write_compact)
@@ -191,6 +217,7 @@ class SharedFoundryDeviceCards(unittest.TestCase):
         }
         (self.here / "record.json").write_text(json.dumps(self.record))
         self.enterContext(patch.object(simulate_extracted, "HERE", self.here))
+        (self.here / "charge_pump_hv.gds").write_bytes(b"gds")
         (self.work / "lvs.spice").write_text(FOUNDARY)
         (self.work / "lvs.lvsdb").write_text(json.dumps(XREF))
         (self.work / "lvs.log").write_text(MATCH + "\n")
@@ -229,6 +256,73 @@ class SharedFoundryDeviceCards(unittest.TestCase):
                     with self.subTest(writer=writer.__name__), self.assertRaisesRegex(ValueError, message):
                         writer(self.work)
                 self.assertFalse((self.work / "capacitance.spice.gz").exists())
+
+    def test_interconnect_deck_adds_its_routed_capacitance_to_the_shared_cards(self):
+        self.assertEqual(write_interconnect(self.work, self.here), INTERCONNECT_DECK)
+
+    def test_interconnect_hashes_the_layout_beside_its_module_not_the_work_copy(self):
+        (self.work / "charge_pump_hv.gds").write_bytes(b"another layout")
+        self.assertEqual(write_interconnect(self.work, self.here), INTERCONNECT_DECK)
+
+    def test_compact_deck_keeps_its_deterministic_gzip_framing(self):
+        write_compact(self.work)
+        packed = (self.work / "capacitance.spice.gz").read_bytes()
+        self.assertEqual(packed, gzip.compress(COMPACT_DECK.encode(), mtime=0))
+
+    def test_each_deck_keeps_its_own_capacitance_name_and_precision(self):
+        caps = {("c1a", "vss"): 1.2345678901234567e-13}
+        self.assertIn("Cwire0 c1a vss 1.23456789012e-13", write_compact(self.work, caps).splitlines())
+        self.assertIn(
+            "Croute0 c1a vss 1.234567890123457e-13",
+            write_interconnect(self.work, self.here, caps).splitlines(),
+        )
+
+    def test_each_writer_passes_the_extracted_devices_and_lvs_netmap_to_its_terminal_check(self):
+        devices = [{"instance_path": [{"cell": "XCAP_XC0"}, {"cell": "UNIT"}], "nets": {"a": "n05", "b": "n06"}}]
+        terminals = Mock(side_effect=ValueError("Device terminal mismatch at xcap_xc0"))
+        lvs_path, extract_path = self.work / "project-lvs.json", self.work / "extract.json"
+        lvs, extract = (json.loads(path.read_text()) for path in (lvs_path, extract_path))
+        netmap = {row["layout"]: row["reference"].lower() for row in lvs["net_correspondence"]}
+        with replaced(extract_path, json.dumps({**extract, "devices": devices})):
+            for name, writer, here in (("compact", capacitance, None), ("interconnect", interconnect, self.here)):
+                with self.subTest(writer=name), self.assertRaisesRegex(ValueError, "Device terminal mismatch at xcap_xc0"):
+                    write_deck(writer, self.work, here, terminals=terminals)
+        self.assertEqual(terminals.call_args_list, [call(devices, netmap)] * 2)
+        self.assertFalse((self.work / "capacitance.spice.gz").exists())
+        self.assertFalse((self.work / "capacitance.spice").exists())
+
+    def test_the_extraction_cross_check_stops_both_circuit_writers_before_they_write(self):
+        lvs_path, extract_path = self.work / "project-lvs.json", self.work / "extract.json"
+        lvs, extract = (json.loads(path.read_text()) for path in (lvs_path, extract_path))
+        other = "sha256:" + hashlib.sha256(b"another layout").hexdigest()
+        rows, nets = lvs["net_correspondence"], extract["nets"]
+
+        def drifted(path, report, **changes):
+            return replaced(path, json.dumps({**report, **changes}))
+
+        decks = {"compact": lambda: write_compact(self.work), "interconnect": lambda: write_interconnect(self.work, self.here)}
+        nets_message = "Project LVS and extraction disagree on the 56 nets or five ports"
+        spice_message = "Require the reported SPICE file and the 11K top metal stack"
+        cases = (
+            ("project LVS names another GDS", drifted(lvs_path, lvs, provenance={"input": {"content_hash": other}}), "Input GDS and extractor report disagree"),
+            ("extraction names another GDS", drifted(extract_path, extract, provenance={"input": {"content_hash": other}}), "Input GDS and extractor report disagree"),
+            ("project LVS does not match", drifted(lvs_path, lvs, status="mismatch"), "Require matching project LVS and a complete extraction"),
+            ("project LVS reports errors", drifted(lvs_path, lvs, error_count=1), "Require matching project LVS and a complete extraction"),
+            ("extraction is incomplete", drifted(extract_path, extract, status="partial"), "Require matching project LVS and a complete extraction"),
+            ("fewer than 56 nets", drifted(lvs_path, lvs, net_correspondence=rows[:-1]), nets_message),
+            ("two layout nets share a reference", drifted(lvs_path, lvs, net_correspondence=[rows[0], {**rows[1], "reference": rows[0]["reference"]}, *rows[2:]]), nets_message),
+            ("extraction numbers the nets differently", drifted(extract_path, extract, nets=[{**n, "net_id": {10: 11, 11: 10}.get(n["net_id"], n["net_id"])} for n in nets]), nets_message),
+            ("another set of ports", drifted(extract_path, extract, nets=[{**n, "pin": n["net_id"] < 6} for n in nets]), nets_message),
+            ("SPICE is not the reported deck", replaced(self.work / "devices.spice", "* another extraction\n"), spice_message),
+            ("another metal stack", drifted(extract_path, extract, provenance={**extract["provenance"], "deck": {"options": {"metal_top": "6K"}}}), spice_message),
+        )
+        for label, context, message in cases:
+            with self.subTest(label), context:
+                for name, deck in decks.items():
+                    with self.subTest(writer=name), self.assertRaisesRegex(ValueError, message):
+                        deck()
+                self.assertFalse((self.work / "capacitance.spice.gz").exists())
+                self.assertFalse((self.work / "capacitance.spice").exists())
 
 
 if __name__ == "__main__":

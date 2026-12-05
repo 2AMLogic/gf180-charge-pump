@@ -1,4 +1,7 @@
-"""The three HV capacitance-circuit writers share routed-capacitance and terminal gates (#278, #280)."""
+"""The three HV capacitance-circuit writers share routed-capacitance and terminal gates (#278, #280).
+
+The compact and interconnect writers also share one LVS-versus-extraction cross-check (#283).
+"""
 
 from dataclasses import dataclass
 import gzip
@@ -106,6 +109,13 @@ class OneSharedGate(unittest.TestCase):
         for name, writer in WRITERS.items():
             with self.subTest(writer=name):
                 self.assertIs(writer.check_terminals, gate.check_terminals)
+
+    def test_both_circuit_writers_bind_the_shared_extraction_cross_check(self):
+        for name in ("compact", "interconnect"):
+            with self.subTest(writer=name):
+                self.assertIs(
+                    WRITERS[name].read_matched_extraction, gate.read_matched_extraction
+                )
 
 
 class SharedReadCaps(unittest.TestCase):
