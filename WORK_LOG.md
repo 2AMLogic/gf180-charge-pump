@@ -8,8 +8,34 @@ _None yet._
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #273**: feat(hv): land the eight-unit reference bypass and rerun the records that bind it
+- **PR #272**: feat(hv): screen four 3.63 V corners and propose the HV6 corner set
+- **PR #270**: refactor(sim): share per-unit helpers between compare drivers
+- **PR #268**: fix(sim): keep fleet requests under one shared 3600 s job ceiling
+- **PR #267**: refactor(sim): fold hv-variant stress() into harness score_stress
+- **PR #263**: feat(hv): bench a reference bypass for the stage-1 reverse peak
+- **PR #261**: fix: write the well-bias fleet request once with its batch settings
+- **PR #246**: refactor(layout): reuse stripped padframe for overlap checks
+- **PR #257**: fix(hv): publish the compact HV archive only after its replay passes
+- **PR #242**: fix: write the routed fleet request once with its batch settings
+- **Issue #260** (closed): HV pump: bring the 6 V input NFET reverse peak (6.12 V) back under 6.0 V before the Run 3 GDS
+- **Issue #266** (closed): HV stress screen: four unscreened 3.63 V corners peak above the sentinels, and sf/-40 C exceeds the 6.0 V class on two nodes
+- **Issue #269** (closed): Share the per-unit record, probe-run and max-metric helpers between the two compare drivers
+- **Issue #265** (closed): Two fleet benches still render job_timeout_s above the fleet's 3600 s whole-job ceiling
+- **Issue #264** (closed): Fold hv-variant/compare.py stress() into harness score_stress
+- **Issue #259** (closed): Pass the well-bias fleet settings directly to the shared request writer
+- **Issue #245** (closed): Reuse the stripped padframe for the quarter-slot overlap check
+- **Issue #256** (closed): Reuse the routed collector’s staged write for compact HV results
+- **Issue #239** (closed): Write the routed HV fleet request once with its final batch settings
+
 ### 2026-12-04
 
+- **PR #255**: fix(sim): refuse bare @requires_* gates that never run the test body
+- **PR #253**: refactor: hash the validated deck bytes when archiving compact HV runs
+- **Issue #252** (closed): Bare @requires_pdk reports OK without running the test body
+- **Issue #251** (closed): Hash the validated deck bytes when archiving compact HV runs
 - **PR #250**: State when the compact low-line minimum occurs
 - **PR #248**: Record the compact 10 V pump's five-corner load, stress and shutdown results
 - **Issue #244** (closed): Read validated foundry device cards directly in the compact HV replay
