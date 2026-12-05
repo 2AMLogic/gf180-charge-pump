@@ -77,6 +77,10 @@ With no load, the pump enables at 0.100–0.102 µs and EN falls at 1.000–1.00
 
 Replay the ten archived logs with `python3 layout/hv/probes/routed-corners/bench.py check`. [Measurements and logs](probes/routed-corners/results) · [Fleet bench](probes/routed-corners/bench.py)
 
+### Reference bypass under study
+
+The reverse exceedance is a **start-up excursion of the bandgap reference**. `ref` rises 7–10 % through the routed coupling from `v1`, `pgood`, `vout` and `vr` and through the gates that sample it, and the clock rail follows at 2.4 ×, so the stage-1 plates reach 6.12108 V at `high_cold` and 6.02672 V at `high_hot` about 220 ns and 530 ns after EN while their settled peaks are 5.69 V and 5.76 V. Replacing the 26 × 26 µm MIM on `ref` with eight 40 × 40 µm units leaves **zero reverse exceedances at all five corners** in the same ten routed cases and moves the hold at 250 µA by at most 6.4 mV. The macro is unchanged until that change is applied and its records are rerun; the patch regenerates to a macro that passes the same DRC and LVS. [Probe record](probes/reference-decap/README.md)
+
 ## Physical verification
 
 | Check | Result |
