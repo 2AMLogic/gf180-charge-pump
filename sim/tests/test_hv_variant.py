@@ -710,6 +710,60 @@ class Record(unittest.TestCase):
 
         self.assertIn("#210", RECORD_SPEC.read_text())
 
+    def test_spec_records_run3_ruling_and_disclosed_fails(self):
+        text = RECORD_SPEC.read_text()
+        self.assertIn("Status: proposed", text)
+        self.assertNotIn("Status: RATIFIED", text)
+
+        tables = self._tables_under(text, "## 4. Proposed rows")
+        self.assertGreaterEqual(len(tables), 1)
+        rows = {row[0]: row[1:] for row in tables[0][1:]}
+        hv2 = " | ".join(rows["HV2"])
+        hv6 = " | ".join(rows["HV6"])
+
+        self.assertIn("8.0–9.0 V", hv2)
+        self.assertIn("0.25 mA", hv2)
+        self.assertIn("Run 3", hv2)
+        self.assertIn("demonstrator", hv2.lower())
+
+        self.assertIn("0.30 V", hv6)
+        self.assertIn("6.0 V", hv6)
+        self.assertIn("FAIL", hv6)
+        self.assertNotIn("reported", hv6.lower())
+
+        # Pin disclosed schematic forward FAIL against hv-variant.json.
+        data = record()
+        load_rows = [r for r in data["records"] if r["variant"] == "load"]
+        schem_fwd = [e for r in load_rows for e in r["exceedances"] if e["metric"] in compare.FORWARD_METRICS]
+        schem_fwd_peak = max(e["value_v"] for e in schem_fwd)
+        self.assertIn(f"{len(schem_fwd):,}", text)
+        self.assertIn(f"{schem_fwd_peak:.5f} V", text)
+
+        # Pin disclosed routed-capacitance FAILs against routed-corners measurements.json.
+        routed_path = ROOT / "layout/hv/probes/routed-corners/results/measurements.json"
+        routed = json.loads(routed_path.read_text(), object_pairs_hook=no_duplicate_keys)["results"]
+        routed_loads = {k: v for k, v in routed.items() if k.startswith("load-")}
+        routed_fwd_total = sum(v["forward_exceedances"] for v in routed_loads.values())
+        routed_rev_total = sum(v["reverse_exceedances"] for v in routed_loads.values())
+        routed_fwd_peak = max(v["worst_forward"]["value_v"] for v in routed_loads.values())
+        hc_rev_peak = max(f["value_v"] for f in routed_loads["load-high_cold"]["reverse_failures"])
+        hh_rev_peak = max(f["value_v"] for f in routed_loads["load-high_hot"]["reverse_failures"])
+        ll_hold_min = routed_loads["load-low_line"]["measurements"]["hold_min"]
+
+        self.assertIn(f"{routed_fwd_total}", text)
+        self.assertIn(f"{routed_rev_total}", text)
+        self.assertIn(f"{routed_fwd_peak:.5f} V", text)
+        self.assertIn(f"{hc_rev_peak:.5f} V", text)
+        self.assertIn(f"{hh_rev_peak:.5f} V", text)
+        self.assertIn(f"{ll_hold_min:.5f} V", text)
+        self.assertIn("#260", text)
+
+        # Antifuse C1 contract stays a later-run integration target, not a Run 3 row.
+        self.assertIn("9.50–9.70 V", text)
+        self.assertIn("0.030 mm²", text)
+        self.assertIn("later-run integration target", text.lower())
+        self.assertIn("#211", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,4 @@
-# hv-variant — A high-voltage charge-pump variant for the antifuse program voltage
+# hv-variant — A high-voltage charge-pump variant (Run 3 standalone demonstrator)
 
 Status: proposed
 
@@ -6,34 +6,68 @@ Issue: #147. Classification: **adds spec rows** (the variant's own HV1–HV9) an
 changes none of the 5 V rows of
 [`0001-target-spec.md`](https://github.com/2AMLogic/gf180-charge-pump/blob/97586f443446fa9032fce63cb588ce45c51ef927/spec/0001-target-spec.md)
 (PR #6 head `97586f4`) or of `run3-demo-variant.md`; both the EE review and
-the market review apply (CLAUDE.md, Ratification). Design evidence:
-[`design/topology-selection-hv.md`](../design/topology-selection-hv.md).
-The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. Moving eight of the existing plates upstream and changing the intermediate shunt from 33:10 to 35:10 keeps all 144 MIM devices and the 60:10 output divider. Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The area estimate uses the
-first-order model in `run3-demo-variant.md`.
+the market review apply before operator ratification (CLAUDE.md, Ratification).
+This record implements the 2026-12-05 operator ruling on #147 (following the
+#211 ruling of 2026-12-04: targets may be ratified before the pump meets them,
+with full qualification required before design signoff): the three-stage HV
+pump is submitted to Run 3 as a **standalone demonstrator**, all limits stay in
+the rows without relaxation, every measured miss is recorded as a **disclosed
+FAIL**, and the antifuse C1 contract is recorded as a **later-run integration
+target** rather than a Run 3 row. Design evidence:
+[`design/topology-selection-hv.md`](../design/topology-selection-hv.md). Routed
+macro and extracted-capacitance five-corner evidence:
+[`layout/hv/README.md`](../layout/hv/README.md) ·
+[`layout/hv/probes/routed-corners/results/measurements.json`](../layout/hv/probes/routed-corners/results/measurements.json).
+The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. Moving eight of the existing plates upstream and changing the intermediate shunt from 33:10 to 35:10 keeps all 144 MIM devices and the 60:10 output divider. Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The first-order area estimate uses the model in `run3-demo-variant.md`; the routed macro outline is measured from `layout/hv/charge_pump_hv.gds`.
 
 ## 1. What this record proposes
 
-A second pump beside the 5 V design, `design/charge_pump_hv.spice`, sharing
-its generator, bandgap, driver-rail LDO, error amplifier, oscillator and
-clock drivers, targeting **8.0–9.0 V at 0.25 mA** under the original supplier proposal. The antifuse integration target and pad-removal budget are listed below. The
-5 V netlist, its record and its rows are byte-unchanged.
+A second pump beside the 5 V design, `design/charge_pump_hv.spice` (routed
+macro `layout/hv/charge_pump_hv.gds`), sharing its generator, bandgap,
+driver-rail LDO, error amplifier, oscillator and clock drivers, submitted to
+Run 3 as a **standalone demonstrator** targeting **8.0–9.0 V at 0.25 mA**
+(HV2). All device-stress and electrical limits remain in the rows without
+waiver or relaxation; measured exceedances on schematic and routed-capacitance
+simulations are explicitly recorded as **disclosed FAILs** in §4. The antifuse
+C1 integration contract and pad-removal budget are recorded in §2 as a
+**later-run integration target**, not a Run 3 row. The 5 V netlist, its record
+and its rows are byte-unchanged.
 
-## 2. Target source
+## 2. Target source and later-run integration target
 
-The requirement (gf180-antifuse#637) had not landed when this was sized. The
-figures in circulation disagree: issue #147 quotes 10 V from gf180-antifuse#599's
-plate-line-driven estimate; #599's body assumes `V_bd = 8.0 V` and programs at
-1.0–1.1 times that, 8.0–8.8 V. This record **sizes to the 8 V figure with
-margin and parametrises the target** (`HV['target_v']`, 8.5 V, used to size the output divider at the nominal reference): a changed figure is a re-run of the matrix,
-not a redesign, inside 8.0–9.0 V. The 10 V figure at line needs a fourth stage
-(design record, "What must be redone if the target moves"). The antifuse access
-device's rating is an input this record does not guess: the clamp ceiling is
-proposed at 9.5 V and must be re-read against #637.
-
-The antifuse C1 working contract now asks for 9.50–9.70 V at ≤10 µA and a maximum transient of 10.0 V. It allocates 0.030 mm² to the pump when the VPP pad is removed. These are separate integration requirements and require a new design decision. [Antifuse working contract](https://github.com/2AMLogic/gf180-antifuse/issues/639)
+The original requirement (gf180-antifuse#637) had not landed when this pump was
+sized. The figures in circulation disagreed: issue #147 quotes 10 V from
+gf180-antifuse#599's plate-line-driven estimate; #599's body assumes
+`V_bd = 8.0 V` and programs at 1.0–1.1 times that, 8.0–8.8 V. This record
+**sizes to the 8 V figure with margin and parametrises the target**
+(`HV['target_v']`, 8.5 V, used to size the output divider at the nominal
+reference): a changed figure is a re-run of the matrix, not a redesign, inside
+8.0–9.0 V. The 10 V figure at line needs a fourth stage (design record, "What
+must be redone if the target moves"). The Run 3 standalone demonstrator keeps
+the output ceiling at 9.5 V (HV3); any later antifuse integration must check
+its access-device rating against #637.
 
 The load is 0.25 mA, a quarter of the demo's estimated 1 mA ballast current
 ("well under 1 mA", issue #147); the whole 0.1–1.0 mA load line is recorded.
+
+### Later-run integration target (not a Run 3 row)
+
+Per the 2026-12-05 operator ruling on #147, the antifuse C1 working contract
+([gf180-antifuse#639](https://github.com/2AMLogic/gf180-antifuse/issues/639),
+gf180-antifuse#637) is recorded here as the **later-run integration target**
+and is **not** a Run 3 specification row:
+
+- **Program voltage and load:** **9.50–9.70 V at ≤ 10 µA**, maximum transient
+  **10.0 V**.
+- **Area allocation:** **0.030 mm²** when the dedicated VPP pad is removed.
+- **Disabled external-VPP backfeed:** **≤ 50 µA at 10 V** on a shared VPP pin.
+
+The three-stage Run 3 demonstrator does not meet this integration contract: at
+10 µA nominal it settles at **8.52901–8.68101 V** even with its output shunt
+removed, occupies **0.460377 mm²** first-order (**0.852973 mm²** routed with
+five pads), and sinks **42.43 mA at 10 V** when disabled with VOUT driven
+externally (`layout/hv/README.md`). Addressing the antifuse C1 contract belongs
+to a later run.
 
 ## 3. Topology and the `*_10v0_asym` justification
 
@@ -60,19 +94,43 @@ and the gate bound (6.0 V, from the oxide) are **name-plates, unconfirmed**, and
 
 ## 4. Proposed rows
 
-HV2–HV8 below use the explicit-finger five-corner sweep. The separate historical sections retain the earlier grouped-model measurements. HV9 uses the current 18-unit reservoir halves. Issue #147 requires zero terminal-stress exceedances. The proposed reporting treatment in HV6 has no waiver or ratification.
+Per the 2026-12-05 operator ruling on #147 (following #211: target rows may be
+ratified before the circuit meets them, with full qualification required before
+design signoff), every limit in HV1–HV9 stays intact with no relaxation and no
+waiver. **HV2** is the Run 3 standalone demonstrator row (8.0–9.0 V at
+0.25 mA). **HV6** retains both **forward body junction ≤ 0.30 V, zero
+exceedances** and the **6.0 V** device limit (zero exceedances); measured
+misses are explicitly recorded below as **disclosed FAILs**. Schematic figures
+come from the 42-case explicit-finger five-corner sweep (`61f53006ee4c`),
+paired with the routed-capacitance five-corner results
+(`layout/hv/probes/routed-corners/results/measurements.json`); separate
+historical sections retain earlier grouped-model measurements. HV9 uses the
+current 18-unit reservoir first-order model and the routed macro GDS.
 
 | # | Parameter | Proposed target | Load / corner | Basis |
 |---|---|---|---|---|
 | HV1 | Input range | 2.97–3.63 V (the 5 V S1 range) | — | shared input, shared periphery with the 5 V design |
-| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 18-unit reservoir. High-cold measures 8.01166–8.20801 V over 10–20 µs. All five corners meet HV2 |
-| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | Maximum over 20–21 µs across all loads 8.70916 V, maximum anywhere 8.715 V. The access-device rating comes from #637 |
-| HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; worst measured 0.487 µs |
+| HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included (**Run 3 standalone demonstrator row**) | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 18-unit reservoir. Schematic (`61f53006ee4c`): 8.01166–8.54059 V over 10–20 µs (high-cold 8.01166–8.20801 V; **PASS** on all five schematic corners). Routed capacitance (`layout/hv`): four corners pass; `low_line` dips to **7.99816 V** (−1.84 mV below 8.0 V; **disclosed FAIL** on routed capacitance). The antifuse C1 contract (9.50–9.70 V at ≤10 µA) is a later-run integration target (§2), not a Run 3 row |
+| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | Schematic maximum over 20–21 µs across all loads 8.70916 V, maximum anywhere **8.715 V** (`8.71500 V`, **PASS**); routed-capacitance maximum including startup 9.02037 V (**PASS**). Later antifuse access-device rating comes from #637 / #639 |
+| HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; worst measured 0.487 µs (**PASS**) |
 | HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.141–1.416 kΩ | five sentinels | current 42-case sweep and load-line table in the design record |
-| HV6 | Device stress | Zero exceedances of the reverse terminal, MIM-plate, well and PNP bounds on **every** instance, transients included; forward body junction **reported** (fails the 5 V 0.30 V bound, as the 5 V design does) | four loads × five sentinels | current five-corner screen below and device bounds in the design record. The forward limit remains open under #147 |
-| HV7 | Ripple | **reported**, not gated | 0.25 mA, five sentinels | settled peak-to-peak 143.40–182.24 mV at 0.25 mA (199.98 mV across 0.1–1.0 mA); the program path has no ripple requirement until #637 |
-| HV8 | Off state | **VOUT ≤ 0.1 V** over 0.5–10 µs from cold start with EN low, and over 100–150 µs after EN reaches zero with VOUT initially charged to ≥8 V. Report the last falling 0.1 V crossing and standby current | zero load, all five sentinels | cold-start maximum 0.03654 V, standby 0.3955–0.8600 mA across corners. All five charged-output cases pass the discharge and hold limits below. Gated current remains under #144 |
-| HV9 | Area | **reported**: the variant does not fit the antifuse demo core | first-order model of `run3-demo-variant.md` | first-order estimate of 0.460377 mm² against the earlier demo allocation of 0.093632 mm² |
+| HV6 | Device stress | **Zero exceedances** on **every** instance, transients included: reverse terminal bounds (**3.63 V** for 3.3 V MOS, **6.0 V** for 6 V MOS and 10 V gate/`sb`, **10.0 V** for 10 V drain), MIM-plate (**6.0 V**), well-to-substrate (**3.63 / 6.0 / 10.0 V**), PNP reverse (**3.63 V**), and **forward body junction ≤ 0.30 V, zero exceedances** | four loads × five sentinels (schematic); five sentinels at 0.25 mA (routed capacitance) | **Disclosed FAIL (forward body junction ≤ 0.30 V):** 1,808 exceedances across 20 schematic load transients peaking at **0.99521 V** (`xdut.xn2.xm`, `db_forward`, `hv-high_cold-i0p1`), and 488 exceedances across five routed-capacitance corners peaking at **0.98541 V** (`xdut.xm257`, `db_forward`, `high_cold`). **Disclosed FAIL (6.0 V reverse device limit on routed capacitance):** 0 reverse exceedances on the 42-case schematic screen (6 V peak 5.89438 V), but **12 reverse exceedances** on routed capacitance across two 6 V input NFETs (`xdut.xm254`/`xm255`/`xm257`/`xm258`): **6.12108 V** at `high_cold` (`gb`/`db`, plus 6.00902 V on paired terminals) and **6.02672 V** at `high_hot` (`gb`/`db`); bounded fix tracked in **#260** (open, non-blocking for Run 3). All 6 V, 10 V and MIM bounds remain unconfirmed name-plates |
+| HV7 | Ripple | **reported**, not gated | 0.25 mA, five sentinels | settled peak-to-peak 143.40–182.24 mV at 0.25 mA (199.98 mV across 0.1–1.0 mA); the Run 3 standalone demonstrator has no ripple limit |
+| HV8 | Off state | **VOUT ≤ 0.1 V** over 0.5–10 µs from cold start with EN low, and over 100–150 µs after EN reaches zero with VOUT initially charged to ≥8 V. Report the last falling 0.1 V crossing and standby current | zero load, all five sentinels | cold-start maximum 0.03654 V, standby 0.3955–0.8600 mA across corners. All five charged-output cases pass on schematic (≤0.03944 V, last 0.1 V crossing 13.779–31.163 µs) and routed capacitance (≤0.03903 V, last 0.1 V crossing 14.159–31.082 µs) (**PASS**). Gated current remains under #144 |
+| HV9 | Area | **reported**: standalone Run 3 demonstrator fits the smallest shuttle slot; does not fit the later-run antifuse C1 budget | first-order model of `run3-demo-variant.md` and routed macro GDS | first-order estimate of **0.460377 mm²** (vs earlier 0.093632 mm² demo core); routed macro occupies **0.852973 mm²** (966.29 × 882.73 µm including five pads), which fits the 1052 × 1647 µm `slot_0p5x0p5` core (#210) and exceeds the later-run antifuse C1 0.030 mm² budget (§2) |
+
+### Disclosed FAILs and Run 3 disposition
+
+| Row | Requirement (unrelaxed) | Schematic (`61f53006ee4c`) | Routed capacitance (`b5079f7f`) | Run 3 disposition (2026-12-05 ruling, #147) |
+|---|---|---|---|---|
+| HV6 | Forward body junction ≤ 0.30 V, zero exceedances | **FAIL** — 1,808 exceedances across 20 load transients; peak **0.99521 V** (`xdut.xn2.xm`, `nfet_06v0`, `db_forward`, `hv-high_cold-i0p1`) | **FAIL** — 488 exceedances across 5 corners at 0.25 mA; peak **0.98541 V** (`xdut.xm257`, `nfet_06v0`, `db_forward`, `high_cold`) | Limit kept at 0.30 V; disclosed FAIL accepted for the Run 3 standalone demonstrator; full qualification required before design signoff (#211) |
+| HV6 | 6 V device reverse limit ≤ 6.0 V, zero exceedances | **PASS** — 0 reverse exceedances across 42 cases (6 V peak 5.89438 V) | **FAIL** — 12 reverse exceedances on two input 6 V NFETs (4 fingers `xdut.xm254`/`xm255`/`xm257`/`xm258`): **6.12108 V** at `high_cold` (`gb`/`db`, plus 6.00902 V) and **6.02672 V** at `high_hot` (`gb`/`db`) | Limit kept at 6.0 V; disclosed FAIL for Run 3; bounded fix tracked in **#260** to land before the 2026-12-16 GDS if feasible (non-blocking) |
+| HV2 | Loaded hold 8.0–9.0 V at 0.25 mA across five sentinels | **PASS** — 8.01166–8.54059 V over 10–20 µs across all five corners | **FAIL** at `low_line` — four corners pass; `low_line` dips to **7.99816 V** (−1.84 mV below 8.0 V) | Limit kept at 8.0–9.0 V; routed-capacitance dip disclosed beside schematic pass; physical wire resistance remains unresolved (`layout/hv/README.md`) |
+
+This record is opened `Status: proposed`. Ratification requires distinct EE and
+market reviews recorded against the final PR head, followed by operator
+ratification per CLAUDE.md. The December 10 precheck checkpoint on #210 is
+unchanged.
 
 ## Five-corner schematic results with redistributed flying capacitors
 
@@ -88,7 +146,7 @@ The 42 ngspice 47 cases use the pinned GF180D models and netlist SHA-256 `61f530
 
 At 250 µA, all five schematic corners hold 8.0–9.0 V throughout 10–20 µs. Across all four loads and five corners, the maximum over the release window is 8.70916 V and the maximum including startup is **8.71500 V**. Removing the output shunt gives 8.88824 V at release and 8.49607 V at high cold.
 
-The 20 load transients record 0 reverse-stress exceedances and 1,808 forward-junction exceedances. The worst forward excursion is **0.99521 V** at `xdut.xn2.xm` (`db_forward` in `hv-high_cold-i0p1`), against the 0.30 V limit. The largest 10 V-device drain and gate stresses are 8.71500 V and 5.55944 V respectively. Their ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [Simulator logs](../sim/hv-variant/records/logs) · [Earlier 37-case sweep](https://github.com/2AMLogic/gf180-charge-pump/tree/bd9849b7fe089ffc03b1f96566cd8f3b91b09015/sim/hv-variant/records)
+The 20 load transients record 0 reverse-stress exceedances and 1,808 forward-junction exceedances (**FAIL** against the 0.30 V HV6 limit). The worst forward excursion is **0.99521 V** at `xdut.xn2.xm` (`db_forward` in `hv-high_cold-i0p1`), against the 0.30 V limit. The largest 10 V-device drain and gate stresses are 8.71500 V and 5.55944 V respectively. Their ratings remain unconfirmed. With routed capacitance extracted from `layout/hv/charge_pump_hv.gds`, the five 250 µA corners record 488 forward exceedances (peak **0.98541 V** at `xdut.xm257`, `high_cold`) and **12 reverse exceedances** on two 6 V input NFETs (**6.12108 V** at `high_cold`, **6.02672 V** at `high_hot`, **FAIL** against the 6.0 V limit; bounded fix in #260). [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [Simulator logs](../sim/hv-variant/records/logs) · [Routed-capacitance five-corner record](../layout/hv/probes/routed-corners/results/measurements.json) · [Earlier 37-case sweep](https://github.com/2AMLogic/gf180-charge-pump/tree/bd9849b7fe089ffc03b1f96566cd8f3b91b09015/sim/hv-variant/records)
 
 The five cold-start EN-low controls hold the discharged pump disabled for 10 µs, then re-enable it for another 10 µs. The standby current is averaged over 1–10 µs, and peak VOUT is measured over 0.5–10 µs.
 
@@ -209,16 +267,27 @@ the specific on-resistance of the 6 V devices; a sourced MIM rating above 7 V
 and a smaller program current are the levers. Producer:
 `python3 sim/hv-variant/compare.py area`.
 
+The routed macro (`layout/hv/charge_pump_hv.gds`, #210) measures **966.29 ×
+882.73 µm** (**0.852973 mm²**) including its five interface pads, which fits
+inside the 1052 × 1647 µm core of the smallest standalone shuttle slot
+(`slot_0p5x0p5`). The antifuse C1 0.030 mm² pad-removal budget is deferred to
+a later run (§2).
+
 ## 8. Not verified here
 
-Silicon, the 10 V and MIM ratings, the access device's rating (#637), the
-forward body-junction excursions (gap 1 of the 5 V design, deeper here), a
+Silicon, foundry confirmation of the 6 V / 10 V / MIM ratings, physical wire
+resistance in the routed layout (`layout/hv/README.md` — capacitance-only
+five-corner runs are complete, while resistive RC extraction remains
+unresolved), closing the disclosed forward body-junction FAIL (HV6, 0.30 V
+limit) and routed 6 V input NFET reverse-peak FAIL (#260, 6.0 V limit), a
 gated standby (#144's cut), the 135-corner grid (five sentinels and four loads
-only, at the 0.2 ns step alone), extracted parasitics, electromigration, and
-the `nfet_10v0_asym` PCell's native-DRC findings. Layout, DRC, LVS and precheck
-follow under #210 (superseding the earlier #113/#115/#117 5 V layout reference).
-Ripple, efficiency and idle current are reported, not
-gated, pending #637.
+only, at the 0.2 ns step alone), electromigration, and full-die fill /
+foundry-fix or waiver disposition for the `pfet_10v0_asym` shuttle-deck
+markers (`3 × DF.13_MV`, `3 × MDN.17`; December 10 precheck checkpoint under
+#210, superseding the earlier #113/#115/#117 5 V layout reference). The
+antifuse C1 contract and access-device rating (#637 / #639) are deferred to a
+later run (§2). Ripple, efficiency and idle current are reported, not gated,
+for the Run 3 standalone demonstrator.
 
 ## Reproduce
 
