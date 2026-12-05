@@ -182,12 +182,6 @@ def compose(
     top = layout.create_cell(TOP_CELL)
     top.copy_tree(chip)
 
-    # Keep a clean copy of the frame-only layout for non-overlap verification.
-    frame_check_layout = db.Layout()
-    frame_check_layout.dbu = template.dbu
-    frame_check_top = frame_check_layout.create_cell(TOP_CELL)
-    frame_check_top.copy_tree(chip)
-
     summary: dict = {
         "frame_input_sha256": frame_digest,
         "frame_instances": len(frame_insts),
@@ -204,11 +198,7 @@ def compose(
             )
         )
         summary["pump_gds_sha256"] = pump_digest
-        summary.update(
-            verify_macro_geometry(
-                layout, top, pump_src, frame_check_layout, frame_check_top
-            )
-        )
+        summary.update(verify_macro_geometry(layout, top, pump_src, template, chip))
     else:
         summary.update(
             {
