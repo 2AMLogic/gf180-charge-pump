@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout/hv"
 SCREEN = HV / "probes/screen-corners"
 BYPASS = HV / "probes/reference-decap"
-ROUTED = HV / "probes/routed-corners"
-INTERCONNECT = HV / "probes/interconnect"
+#: The pump as routed before the bypass landed: its circuit and its ten fleet cases, frozen beside the study.
+AS_ROUTED = BYPASS / "as-routed"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 BOUND_V = 6.0
 MARGIN_V = 0.1
@@ -137,7 +137,7 @@ class SameBench(unittest.TestCase):
 
     def test_the_recorded_circuits_derive_from_the_routed_circuit_by_one_card(self):
         screen, bypass = self.screen, self.screen.bypass
-        routed_text = gzip.decompress((INTERCONNECT / "capacitance.spice.gz").read_bytes()).decode()
+        routed_text = gzip.decompress(bypass.ROUTED_CIRCUIT.read_bytes()).decode()
         self.assertEqual(bypass.circuit_text(0), routed_text)
         for units in screen.RECORD_UNITS[1:]:
             self.assertEqual(bypass.circuit_text(units), routed_text.replace(
@@ -146,6 +146,24 @@ class SameBench(unittest.TestCase):
         self.assertEqual(screen.RECORD_UNITS[1], bypass.UNITS)
         self.assertEqual(gzip.decompress((BYPASS / "capacitance.spice.gz").read_bytes()).decode(),
                          bypass.circuit_text(bypass.UNITS))
+
+    def test_the_routed_bench_is_returned_as_the_landed_pump_after_a_circuit(self):
+        """A circuit swaps the netlist and its inventory together, and puts both back when it exits, even on error."""
+        screen, routed = self.screen, self.screen.routed
+        landed = routed.NETLIST, routed.INVENTORY
+        reference = routed.deck("high_cold", "load")
+        for units in (0, screen.RECORD_UNITS[-1]):
+            with self.subTest(units=units):
+                with screen.circuit(units):
+                    self.assertEqual(gzip.decompress(routed.NETLIST.read_bytes()).decode(),
+                                     screen.bypass.circuit_text(units))
+                    self.assertEqual(routed.INVENTORY, screen.bypass.AS_ROUTED_INVENTORY)
+                self.assertEqual((routed.NETLIST, routed.INVENTORY), landed)
+                self.assertEqual(routed.deck("high_cold", "load"), reference)
+        with self.assertRaises(ValueError), screen.circuit(screen.RECORD_UNITS[1]):
+            raise ValueError("a deck that failed inside the circuit")
+        self.assertEqual((routed.NETLIST, routed.INVENTORY), landed)
+        self.assertEqual(routed.deck("high_cold", "load"), reference)
 
 
 class FleetRecord(unittest.TestCase):
@@ -163,11 +181,12 @@ class FleetRecord(unittest.TestCase):
                          {f"load-{corner}-bypass{units}" for corner in ADDED for units in (0, 8, 64)})
         self.assertEqual(document["corners"], {name: list(values) for name, values in screen.CORNERS.items()})
         self.assertEqual(document["screened_corners"], [*SENTINELS, *ADDED])
+        as_routed = json.loads((AS_ROUTED / "measurements.json").read_text())
         for key in ("gds_sha256", "wire_resistance", "wire_capacitance_corner", "engine",
                     "pdk_model_hashes_on_submit_host"):
-            self.assertEqual(document[key], json.loads((ROUTED / "results/measurements.json").read_text())[key])
+            self.assertEqual(document[key], as_routed[key])
         self.assertEqual(document["routed_device_and_capacitance_netlist_sha256"],
-                         sha256(gzip.decompress((INTERCONNECT / "capacitance.spice.gz").read_bytes())).hexdigest())
+                         sha256(gzip.decompress(screen.bypass.ROUTED_CIRCUIT.read_bytes())).hexdigest())
         self.assertEqual(document["device_and_capacitance_netlist_sha256"], {
             f"bypass{units}": sha256(screen.bypass.circuit_text(units).encode()).hexdigest() for units in (0, 8, 64)})
         self.assertEqual(document["device_and_capacitance_netlist_sha256"]["bypass8"], json.loads(
