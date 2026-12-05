@@ -27,8 +27,9 @@ def physical_pairs():
     return pairs
 
 
-def deck(corner, mode):
-    point = compare.Point(*compare.SENTINELS[corner])
+def deck(corner, mode, point=None):
+    """The load or charged-shutdown deck at sentinel `corner`, or at `point` when a bench screens another corner."""
+    point = point or compare.Point(*compare.SENTINELS[corner])
     lines = [*compare.header(point, mode), '.include "charge_pump_hv.spice"',
              DUT, f"vinput vdd 0 {point.vin:g}"]
     if mode == "load":

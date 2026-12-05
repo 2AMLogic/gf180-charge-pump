@@ -1,0 +1,442 @@
+"""The four 3.63 V corners outside the sentinel set (issue #266): the fleet screen, the bypass sweep and the record."""
+
+import contextlib
+import gzip
+import importlib.util
+import io
+import json
+from hashlib import sha256
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+HV = ROOT / "layout/hv"
+SCREEN = HV / "probes/screen-corners"
+BYPASS = HV / "probes/reference-decap"
+ROUTED = HV / "probes/routed-corners"
+INTERCONNECT = HV / "probes/interconnect"
+SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
+BOUND_V = 6.0
+MARGIN_V = 0.1
+#: The two fingers of each stage-1 NMOS switch of the routed pump, whose plates overshoot.
+SWITCHES = {"xdut.xm254", "xdut.xm255", "xdut.xm257", "xdut.xm258"}
+SENTINELS = ("nominal", "low_line", "release", "high_cold", "high_hot")
+ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
+ROUTED_BATCH = {"job_timeout_s": 3600, "capacity_wait_s": 600, "max_units_per_job": 1,
+                "max_concurrent_jobs": 3, "interrupted_grace_s": 180}
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_screen():
+    """The bench with the two benches and the HV `compare` it imports, apart from other screens' modules."""
+    with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
+        # A cached topology-compare/compare.py would mask the bench's hv-variant/compare.py.
+        for stem in ("compare", "routed_corners_bench", "reference_bypass_bench", "bench"):
+            sys.modules.pop(stem, None)
+        return load("screen_corners", SCREEN / "bench.py")
+
+
+def record():
+    return json.loads((SCREEN / "results/measurements.json").read_text())
+
+
+def sweep():
+    document = json.loads((SCREEN / "sweep/measurements.json").read_text())
+    return {row["id"]: row["measurements"] for row in document["probes"]}
+
+
+def peak(measurements):
+    return max(measurements["c1a"]["max"], measurements["c1b"]["max"])
+
+
+def label(corner):
+    """The name the records give a corner in prose and in their tables: `fs`, −40 °C, or `nominal`."""
+    if corner in SENTINELS:
+        return f"`{corner}`"
+    mos, temp = corner.split("_")
+    return f"`{mos}`, {temp.removesuffix('c').replace('m', '\u2212')} °C"
+
+
+def margin_v(corner, units, rows):
+    """The thinnest margin of the larger stage-1 plate to 6.0 V at `corner` with `units`, as the tables print it."""
+    return f"{(BOUND_V - peak(rows[f'{corner}-bypass{units}-plain'])) * 1000:.1f}".replace("-", "\u2212")
+
+
+def extrema(screen, uid):
+    """The signed extrema of every saved terminal pair over the whole 24 us transient, from an archived log."""
+    pairs = screen.routed.physical_pairs()
+    raw = gzip.decompress((SCREEN / "results" / f"{uid}.log.gz").read_bytes()).decode()
+    return pairs.extrema(screen.compare.read_measurements(raw, pairs.keys))
+
+
+def plate_peak(screen, uid):
+    """The larger stage-1 plate peak over the whole 24 us transient."""
+    pairs = extrema(screen, uid)
+    return max(pairs[pair][1] for pair in (("xdut.c1a", "0"), ("xdut.c1b", "0")))
+
+
+class SameBench(unittest.TestCase):
+    def setUp(self):
+        self.screen = load_screen()
+
+    def test_each_deck_is_the_routed_load_deck_at_an_added_corner(self):
+        """The corner head differs; the 10 V models, the screen and the stimulus are the routed bench's own."""
+        screen, compare = self.screen, self.screen.compare
+        reference = screen.routed.deck("high_cold", "load")
+        tail = lambda text: text[text.index(".options method=gear"):]
+        sentinel = compare.Point(*compare.SENTINELS["high_cold"])
+        self.assertEqual(screen.routed.deck("high_cold", "load", point=sentinel), reference)
+        for units in screen.RECORD_UNITS:
+            for corner in screen.CORNERS:
+                with self.subTest(corner=corner, units=units):
+                    deck, point = screen.deck(corner, units), screen.point(corner)
+                    lines = deck.splitlines()
+                    self.assertEqual(lines[0], f"* HV variant: load {point.key()}")
+                    self.assertEqual([line for line in lines if line.startswith(".lib ")][:4], [
+                        f'.lib "{compare.FLEET_MODELS}/sm141064.ngspice" {section}' for section in point.sections()])
+                    self.assertIn(f".temp {point.temp}", lines)
+                    self.assertIn(f'.lib "{compare.FLEET_MODELS}/{compare.HV_MODELS}" {point.mos}', lines)
+                    # Every added corner is a 3.63 V corner, so the stimulus equals `high_cold`'s.
+                    self.assertEqual(tail(deck).replace(f'{compare.HV_MODELS}" {point.mos}',
+                                                        f'{compare.HV_MODELS}" ff'), tail(reference))
+        self.assertEqual({self.screen.point(corner).vin for corner in screen.CORNERS}, {3.63})
+        self.assertEqual({self.screen.point(corner).temp for corner in screen.CORNERS}, {-40, 25, 125})
+
+    def test_the_requests_carry_the_routed_bench_s_fleet_settings(self):
+        screen = self.screen
+        with patch.dict(screen.compare.render_deck_request.__globals__, verify_pdk=lambda *a, **kw: None), tempfile.TemporaryDirectory() as temp:
+            screen.render(Path(temp) / "records")
+            screen.render_sweep(Path(temp) / "sweep")
+            for units in screen.RECORD_UNITS:
+                folder = Path(temp) / f"records/bypass{units}"
+                request = json.loads((folder / "request.json").read_text())
+                self.assertEqual(request["batch"], ROUTED_BATCH)
+                self.assertEqual([deck["id"] for deck in request["decks"]],
+                                 [f"load-{corner}" for corner in screen.CORNERS])
+                self.assertEqual({deck["timeout_s"] for deck in request["decks"]}, {3600})
+                self.assertEqual((folder / "decks/charge_pump_hv.spice").read_text(), screen.bypass.circuit_text(units))
+                for deck in request["decks"]:
+                    name = deck["deck"].removesuffix(".cir").removeprefix("decks/")
+                    self.assertEqual(sha256((folder / deck["deck"]).read_bytes()).hexdigest(),
+                                     sha256(screen.deck(name.removeprefix("load-"), units).encode()).hexdigest())
+            for units in screen.SWEEP_UNITS:
+                request = json.loads((Path(temp) / f"sweep/bypass{units}/request.json").read_text())
+                self.assertEqual(len(request["decks"]), len(screen.SCREENED))
+                bound = request["batch"]["max_units_per_job"] * request["decks"][0]["timeout_s"] + 120
+                self.assertLessEqual(bound, request["batch"]["job_timeout_s"])
+                self.assertEqual({deck["timeout_s"] for deck in request["decks"]}, {600})
+
+    def test_the_recorded_circuits_derive_from_the_routed_circuit_by_one_card(self):
+        screen, bypass = self.screen, self.screen.bypass
+        routed_text = gzip.decompress((INTERCONNECT / "capacitance.spice.gz").read_bytes()).decode()
+        self.assertEqual(bypass.circuit_text(0), routed_text)
+        for units in screen.RECORD_UNITS[1:]:
+            self.assertEqual(bypass.circuit_text(units), routed_text.replace(
+                bypass.ROUTED_BYPASS, "XC436 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u"
+                                      + ("" if units == 1 else f" m={units}")))
+        self.assertEqual(screen.RECORD_UNITS[1], bypass.UNITS)
+        self.assertEqual(gzip.decompress((BYPASS / "capacitance.spice.gz").read_bytes()).decode(),
+                         bypass.circuit_text(bypass.UNITS))
+
+
+class FleetRecord(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.screen = load_screen()
+        cls.record = record()
+
+    def test_results_replay(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.screen.check(SCREEN / "results")
+        self.assertIn(f"Verified {len(self.screen.CASES)} routed simulations", out.getvalue())
+        document, screen = self.record, self.screen
+        self.assertEqual(set(document["results"]),
+                         {f"load-{corner}-bypass{units}" for corner in ADDED for units in (0, 8, 64)})
+        self.assertEqual(document["corners"], {name: list(values) for name, values in screen.CORNERS.items()})
+        self.assertEqual(document["screened_corners"], [*SENTINELS, *ADDED])
+        for key in ("gds_sha256", "wire_resistance", "wire_capacitance_corner", "engine",
+                    "pdk_model_hashes_on_submit_host"):
+            self.assertEqual(document[key], json.loads((ROUTED / "results/measurements.json").read_text())[key])
+        self.assertEqual(document["routed_device_and_capacitance_netlist_sha256"],
+                         sha256(gzip.decompress((INTERCONNECT / "capacitance.spice.gz").read_bytes())).hexdigest())
+        self.assertEqual(document["device_and_capacitance_netlist_sha256"], {
+            f"bypass{units}": sha256(screen.bypass.circuit_text(units).encode()).hexdigest() for units in (0, 8, 64)})
+        self.assertEqual(document["device_and_capacitance_netlist_sha256"]["bypass8"], json.loads(
+            (BYPASS / "results/measurements.json").read_text())["device_and_capacitance_netlist_sha256"])
+
+    def row(self, corner, units):
+        return self.record["results"][f"load-{corner}-bypass{units}"]
+
+    def test_the_routed_design_exceeds_the_reverse_bounds_at_three_added_corners(self):
+        """`C1B` takes the switches over 6.0 V at three corners; the hot fast corner stays 196 mV under it."""
+        routed = {corner: self.row(corner, 0) for corner in ADDED}
+        self.assertEqual({corner: row["reverse_exceedances"] for corner, row in routed.items()},
+                         {"ff_25c": 4, "ff_125c": 0, "fs_m40c": 8, "sf_m40c": 99})
+        # `C1B` is the gate-body of `XN1` and the drain-body of `XN2`; `C1A` crosses only at the cold corners.
+        both = {(instance, metric) for instance in SWITCHES for metric in ("gb", "db")}
+        gates = {("xdut.xm254", "gb"), ("xdut.xm255", "gb"), ("xdut.xm257", "db"), ("xdut.xm258", "db")}
+        self.assertEqual({corner: {(f["instance"], f["metric"]) for f in row["reverse_failures"]
+                                   if f["instance"] in SWITCHES} for corner, row in routed.items()},
+                         {"ff_25c": gates, "ff_125c": set(), "fs_m40c": both, "sf_m40c": both})
+        peaks = {}
+        for corner, row in routed.items():
+            with self.subTest(corner=corner):
+                self.assertEqual(len(row["reverse_failures"]), row["reverse_exceedances"])
+                self.assertTrue(all(failure["bound_v"] == BOUND_V for failure in row["reverse_failures"]))
+                self.assertTrue(all(failure["model"] == "nfet_06v0" for failure in row["reverse_failures"]
+                                    if failure["instance"] in SWITCHES))
+                peaks[corner] = plate_peak(self.screen, f"load-{corner}-bypass0")
+                if corner == "ff_125c":
+                    self.assertLess(peaks[corner], BOUND_V - 0.19)
+                else:
+                    self.assertEqual(max(failure["value_v"] for failure in row["reverse_failures"]), peaks[corner])
+                    self.assertGreater(peaks[corner], BOUND_V)
+        self.assertEqual(max(peaks, key=peaks.get), "sf_m40c")
+
+    def test_sf_m40c_overstresses_the_intermediate_tap_as_routed(self):
+        """The second node: `v1` leaves the 6.0 V class at `sf`/−40 °C and takes 51 devices with it, nowhere else."""
+        others = {corner: [failure for failure in self.row(corner, 0)["reverse_failures"]
+                           if failure["instance"] not in SWITCHES] for corner in ADDED}
+        self.assertEqual([corner for corner, failures in others.items() if failures], ["sf_m40c"])
+        # The 40 fingers of the first shunt, the four cascode gates, one stage-1 well and six MIM units sit on `v1`.
+        expected = ({(f"xdut.xm{n}", metric) for n in range(212, 252) for metric in ("ds", "db")}
+                    | {(f"xdut.xm{n}", "gb") for n in range(260, 264)}
+                    | {("xdut.xm96", "well_reverse")}
+                    | {(f"xdut.xc{n}", "plate") for n in (429, 430, 431, 438, 439, 440)})
+        self.assertEqual(len(expected), 91)
+        self.assertEqual({(failure["instance"], failure["metric"]) for failure in others["sf_m40c"]}, expected)
+        self.assertTrue(all(failure["bound_v"] == BOUND_V for failure in others["sf_m40c"]))
+        tap = extrema(self.screen, "load-sf_m40c-bypass0")[("xdut.v1", "0")][1]
+        self.assertGreater(tap, BOUND_V)
+        self.assertTrue(all(failure["value_v"] == tap for failure in others["sf_m40c"]))
+        for units in (8, 64):
+            for corner in ADDED:
+                with self.subTest(corner=corner, units=units):
+                    self.assertEqual((self.row(corner, units)["reverse_exceedances"],
+                                      self.row(corner, units)["reverse_failures"]), (0, []))
+        for uid in ("load-ff_25c-bypass0", "load-ff_125c-bypass0", "load-fs_m40c-bypass0",
+                    "load-sf_m40c-bypass8", "load-sf_m40c-bypass64"):
+            with self.subTest(case=uid):
+                self.assertLess(extrema(self.screen, uid)[("xdut.v1", "0")][1], BOUND_V - 0.2)
+
+    def test_the_output_rows_at_the_added_corners(self):
+        """The 250 µA hold stays inside 8.0–9.0 V at three corners and under the 9.5 V ceiling everywhere.
+
+        The hot fast corner sags below the floor through its settled window, as routed and with either bypass.
+        """
+        for units in (0, 8, 64):
+            for corner in ADDED:
+                row = self.row(corner, units)["measurements"]
+                with self.subTest(corner=corner, units=units):
+                    self.assertLess(row["all_max"], 9.5)
+                    self.assertLess(row["hold_max"], 9.0)
+                    if corner == "ff_125c":
+                        self.assertLess(row["settled_max"], 7.97)
+                        self.assertLess(row["hold_min"], 8.0 - 0.17)
+                    else:
+                        self.assertGreater(row["hold_min"], 8.0)
+        for corner in ADDED:
+            base = self.row(corner, 0)["measurements"]
+            for units in (8, 64):
+                fixed = self.row(corner, units)["measurements"]
+                with self.subTest(corner=corner, units=units):
+                    self.assertLess(abs(fixed["hold_min"] - base["hold_min"]), 0.014)
+                    self.assertLess(abs(fixed["hold_max"] - base["hold_max"]), 0.014)
+                    self.assertLess(fixed["all_max"], base["all_max"])
+
+    def readme_row(self, corner, cells):
+        return f"| {label(corner)} | " + " | ".join(cells) + " |"
+
+    def test_the_readme_tables_are_the_record_s(self):
+        """Every screen and output row the README prints for an added corner is read from the archived logs."""
+        text = (SCREEN / "README.md").read_text()
+        for corner in ADDED:
+            for units, name in ((0, "as routed"), (8, "eight units"), (64, "64 units")):
+                ext = extrema(self.screen, f"load-{corner}-bypass{units}")
+                row = self.readme_row(corner, [
+                    name, *(f"{ext[(node, '0')][1]:.5f}" for node in ("xdut.c1b", "xdut.c1a", "xdut.v1")),
+                    str(self.row(corner, units)["reverse_exceedances"])])
+                with self.subTest(corner=corner, circuit=name):
+                    self.assertTrue(row in text, row)
+            base, eight, sixty_four = (self.row(corner, units)["measurements"] for units in (0, 8, 64))
+            hold = lambda m: f"{m['hold_min']:.5f}–{m['hold_max']:.5f}"
+            row = self.readme_row(corner, [
+                hold(base), hold(eight), hold(sixty_four), f"{base['settled_min']:.5f}–{base['settled_max']:.5f}",
+                f"{base['release_peak']:.5f}", " / ".join(f"{m['all_max']:.5f}" for m in (base, eight, sixty_four))])
+            with self.subTest(corner=corner, table="output"):
+                self.assertTrue(row in text, row)
+
+    def test_the_plate_peaks_over_the_whole_transient_match_the_start_up_probes(self):
+        rows = sweep()
+        for units in (0, 8, 64):
+            for corner in ADDED:
+                with self.subTest(corner=corner, units=units):
+                    self.assertAlmostEqual(plate_peak(self.screen, f"load-{corner}-bypass{units}"),
+                                           peak(rows[f"{corner}-bypass{units}-plain"]), delta=5e-4)
+
+    def test_eight_units_clear_the_bound_and_64_keep_the_100_mV_rule(self):
+        margins = {units: {corner: BOUND_V - plate_peak(self.screen, f"load-{corner}-bypass{units}")
+                           for corner in ADDED} for units in (8, 64)}
+        self.assertEqual(min(margins[8], key=margins[8].get), "fs_m40c")
+        self.assertGreater(min(margins[8].values()), 0.04)
+        self.assertLess(min(margins[8].values()), MARGIN_V)
+        self.assertGreaterEqual(min(margins[64].values()), MARGIN_V)
+        self.assertEqual(min(margins[64], key=margins[64].get), "fs_m40c")
+
+    def test_the_forward_miss_is_the_disclosed_one(self):
+        for uid, row in self.record["results"].items():
+            with self.subTest(case=uid):
+                self.assertGreater(row["forward_exceedances"], 0)
+                self.assertEqual(row["worst_forward"]["bound_v"], 0.30)
+                self.assertEqual(row["worst_forward"]["metric"], "db_forward")
+                self.assertLess(row["measurements"]["all_max"], 9.5)
+
+
+class BypassSweep(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.screen = load_screen()
+        cls.document = json.loads((SCREEN / "sweep/measurements.json").read_text())
+        cls.rows = sweep()
+
+    def document_row(self, uid):
+        return next(row for row in self.document["probes"] if row["id"] == uid)
+
+    def test_the_sweep_replays(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.screen.check_sweep(SCREEN / "sweep")
+        self.assertIn(f"Verified {len(self.screen.PROBES)} start-up probes", out.getvalue())
+
+    def test_every_probe_binds_its_circuit_and_deck(self):
+        screen = self.screen
+        self.assertEqual(set(self.rows), screen.PROBES)
+        self.assertEqual({(row["corner"], row["units"], row["control"]) for row in self.document["probes"]},
+                         {(corner, units, None) for corner in screen.SCREENED for units in screen.SWEEP_UNITS})
+        for row in self.document["probes"]:
+            with self.subTest(probe=row["id"]):
+                text, keys = screen.bypass.probe_deck(row["corner"], row["units"])
+                self.assertEqual(row["deck_sha256"], sha256(text.encode()).hexdigest())
+                self.assertEqual(row["circuit_sha256"],
+                                 sha256(screen.bypass.circuit_text(row["units"]).encode()).hexdigest())
+                self.assertEqual(set(row["measurements"]), {*keys, "out"})
+                for values in row["measurements"].values():
+                    self.assertLessEqual(values["late_max"], values["max"])
+        self.assertEqual(self.document["engine"], "ngspice 47")
+        self.assertEqual(self.document["routed_device_and_capacitance_netlist_sha256"], screen.bypass.routed_hash())
+        self.assertEqual(self.document["tstop_s"], screen.bypass.PROBE_STOP_S)
+
+    def test_the_fleet_probes_reproduce_the_local_ones(self):
+        """Every probe `../reference-decap` ran locally is repeated here on the fleet to within 10 uV."""
+        local = {row["id"]: row for row in json.loads((BYPASS / "probes.json").read_text())["probes"]
+                 if row["control"] is None}
+        self.assertLessEqual(set(local), set(self.rows))
+        for uid, row in local.items():
+            with self.subTest(probe=uid):
+                self.assertEqual(peak(self.rows[uid]), peak(row["measurements"]))
+                self.assertEqual(self.document_row(uid)["deck_sha256"], row["deck_sha256"])
+                self.assertEqual(self.document_row(uid)["circuit_sha256"], row["circuit_sha256"])
+
+    def test_the_peak_falls_with_every_unit_and_the_rule_first_holds_at_64(self):
+        rows, screen = self.rows, self.screen
+        for corner in screen.SCREENED:
+            peaks = [peak(rows[f"{corner}-bypass{units}-plain"]) for units in screen.SWEEP_UNITS]
+            with self.subTest(corner=corner):
+                # No count raises a corner by more than 3 mV, and 64 units lower every corner but `low_line`.
+                self.assertLessEqual(max(later - earlier for earlier, later in zip(peaks, peaks[1:])), 0.0031)
+                self.assertLessEqual(peaks[-1], peaks[0] + (0.001 if corner == "low_line" else -0.01))
+                if screen.point(corner).vin > 3.6:
+                    # Every 3.63 V corner is kicked through its reference, and the bypass removes part of it.
+                    self.assertEqual(peaks, sorted(peaks, reverse=True))
+                    self.assertGreater(peaks[0] - peaks[-1], 0.1)
+        passing = [units for units in screen.SWEEP_UNITS if all(
+            peak(rows[f"{corner}-bypass{units}-plain"]) <= BOUND_V - MARGIN_V for corner in screen.SCREENED)]
+        self.assertEqual(passing, [64])
+        self.assertEqual(screen.RECORD_UNITS[-1], passing[-1])
+        sized = {corner: peak(rows[f"{corner}-bypass{screen.bypass.UNITS}-plain"]) for corner in screen.SCREENED}
+        self.assertLessEqual(max(sized[corner] for corner in SENTINELS), BOUND_V - MARGIN_V)
+        self.assertGreater(sized["fs_m40c"], BOUND_V - MARGIN_V)
+        under = [units for units in screen.SWEEP_UNITS if all(
+            peak(rows[f"{corner}-bypass{units}-plain"]) < BOUND_V for corner in ADDED)]
+        self.assertEqual(under, [4, 6, 8, 16, 32, 64])
+        for corner in ADDED:
+            with self.subTest(corner=corner):
+                # As routed, three of the four cross the bound; the hot fast corner stays 196 mV under it.
+                routed = peak(rows[f"{corner}-bypass0-plain"])
+                if corner == "ff_125c":
+                    self.assertLess(routed, BOUND_V - 0.19)
+                else:
+                    self.assertGreater(routed, BOUND_V)
+                self.assertLessEqual(peak(rows[f"{corner}-bypass3-plain"]), BOUND_V + 0.03)
+
+    def test_the_cold_fast_corners_set_the_count(self):
+        rows = self.rows
+        for units in self.screen.SWEEP_UNITS:
+            with self.subTest(units=units):
+                self.assertIn(max((peak(value), key.split("-bypass")[0]) for key, value in rows.items()
+                                  if key.endswith(f"-bypass{units}-plain"))[1], ("fs_m40c", "sf_m40c"))
+
+    def test_the_readme_tables_are_the_sweep_s(self):
+        """The README's margin and plate-peak tables print this sweep's 72 probes and nothing else."""
+        text, screen = (SCREEN / "README.md").read_text(), self.screen
+        for corner in screen.SCREENED:
+            name = label(corner)
+            values = [peak(self.rows[f"{corner}-bypass{units}-plain"]) for units in screen.SWEEP_UNITS]
+            with self.subTest(corner=corner):
+                margins = f"| {name} | " + " | ".join(margin_v(corner, units, self.rows)
+                                                     for units in screen.SWEEP_UNITS) + " |"
+                self.assertTrue(margins in text, margins)
+                self.assertTrue(f"| {name} | " + " | ".join(f"{value:.4f}" for value in values) + " |" in text)
+
+
+class DecisionRecord(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.screen = load_screen()
+        cls.spec = SPEC.read_text()
+
+    def test_the_record_is_proposed_and_indexed(self):
+        spec = self.spec
+        self.assertIn("Status: proposed", spec)
+        self.assertIn("| [0004 — HV6 stress-screen corner set](0004-hv-stress-screen-corners.md) | proposed |",
+                      (ROOT / "spec/README.md").read_text())
+        self.assertIn("probes/screen-corners/README.md", (HV / "README.md").read_text())
+        self.assertNotIn("{{", spec)
+        self.assertIn("**changes a spec row and no bound**", spec)
+        self.assertIn("| proposed |", spec)
+        self.assertNotIn("| ratified |", spec.lower())
+
+    def test_the_record_s_figures_are_the_records_s(self):
+        """The count, its thinnest margin, the screen table and the margin table are read from the fleet records."""
+        screen, spec = self.screen, self.spec
+        units = screen.RECORD_UNITS[-1]
+        margins = {corner: BOUND_V - plate_peak(screen, f"load-{corner}-bypass{units}") for corner in ADDED}
+        thinnest = min(margins, key=margins.get)
+        statements = (f"**{units} 40 × 40 µm units**", f"**{margins[thinnest] * 1000:.1f} mV at {label(thinnest)}**")
+        for statement in statements:
+            self.assertTrue(statement in spec, statement)
+        record = json.loads((SCREEN / "results/measurements.json").read_text())["results"]
+        for corner in ADDED:
+            tap = extrema(screen, f"load-{corner}-bypass0")[("xdut.v1", "0")][1]
+            peaks = [plate_peak(screen, f"load-{corner}-bypass{n}") for n in (0, 8, units)]
+            row = (f"| {label(corner)} | {peaks[0]:.5f} | {peaks[1]:.5f} | {peaks[2]:.5f} | {tap:.5f} "
+                   f"| {record[f'load-{corner}-bypass0']['reverse_exceedances']} / 0 / 0 |")
+            with self.subTest(corner=corner, table="screen"):
+                self.assertTrue(row in spec, row)
+        rows = sweep()
+        for corner in screen.SCREENED:
+            row = f"| {label(corner)} | " + " | ".join(margin_v(corner, n, rows) for n in (0, 8, 32, units)) + " |"
+            with self.subTest(corner=corner, table="margins"):
+                self.assertTrue(row in spec, row)
+
+
+if __name__ == "__main__":
+    unittest.main()
