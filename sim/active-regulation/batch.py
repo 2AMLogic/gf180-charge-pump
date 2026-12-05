@@ -47,10 +47,9 @@ MODELS = FLEET_MODELS
 TRACE = "trace.txt"
 SCREEN_SUITES = ("pvt", "mim-cross", "controls", "isolation", "smoke")
 SUITES = (*SCREEN_SUITES, "host-pulses", "cold-start")
-#: Per-unit wall-clock budgets: a 24 us transient, a 119 us one, and a job of four units.
+#: Wall-clock budgets: any one unit, a 24 us or a 119 us transient, and a job of four of them.
 UNIT_TIMEOUT_S = 3000
-LONG_TIMEOUT_S = 9000
-JOB_TIMEOUT_S = LONG_TIMEOUT_S + 400
+JOB_TIMEOUT_S = UNIT_TIMEOUT_S + 400
 MAX_CONCURRENT_JOBS = 10
 
 
@@ -87,7 +86,7 @@ def plan():
         units.append({
             "id": f"host-pulses-{position:03d}-{point.slug()}", "suite": "host-pulses", "position": position,
             "text": text, "parse": later(host_pulses.parse, point, pairs, measurements),
-            "inputs": [], "outputs": [], "timeout_s": LONG_TIMEOUT_S,
+            "inputs": [], "outputs": [], "timeout_s": UNIT_TIMEOUT_S,
         })
     pilots = [(p, True) for p in cold_start.PILOT] + [(p, False) for p in cold_start.PILOT]
     for position, (point, fixture) in enumerate(pilots):

@@ -543,6 +543,28 @@ class DeckList(unittest.TestCase):
             self.assertEqual(tuned["decks"], request["decks"])
             self.assertEqual((Path(temp) / "request.json").read_text(), json.dumps(tuned, indent=2) + "\n")
 
+    def test_write_deck_request_refuses_a_job_bound_above_the_fleet_ceiling_before_writing_anything(self):
+        decks = [{"id": "a", "text": "* a\n", "inputs": [], "outputs": [], "timeout_s": 3000}]
+        ceiling = ngspice_screen.FLEET_JOB_CEILING_S
+        self.assertEqual(ceiling, 3600)
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "refused"
+            for bound in (ceiling + 1, 4000, 9400):
+                with self.subTest(job_timeout_s=bound):
+                    with self.assertRaises(ValueError) as failure:
+                        ngspice_screen.write_deck_request(destination, decks, timeout_s=3000, job_timeout_s=bound,
+                                                          max_concurrent_jobs=3)
+                    self.assertEqual(str(failure.exception),
+                                     f"batch.job_timeout_s {bound:g}s exceeds the fleet's whole-job ceiling of "
+                                     f"{ceiling:g}s")
+            self.assertFalse(destination.exists())
+            request = ngspice_screen.write_deck_request(temp, decks, timeout_s=3600, job_timeout_s=ceiling,
+                                                        max_concurrent_jobs=3, max_units_per_job=1,
+                                                        interrupted_grace_s=180)
+            self.assertEqual(request["batch"], {"job_timeout_s": ceiling, "capacity_wait_s": 600,
+                                                "max_units_per_job": 1, "max_concurrent_jobs": 3,
+                                                "interrupted_grace_s": 180})
+
     def test_routed_bench_writes_one_fleet_request_holding_both_of_its_batch_settings(self):
         """The routed bench's only ``request.json`` write carries its own unit limit and grace period."""
         # A cached topology-compare/compare.py would mask the bench's hv-variant/compare.py.
@@ -589,9 +611,10 @@ class DeckList(unittest.TestCase):
                 runpy.run_path(str(WELL / "bench.py"), run_name="__main__")
                 written = (Path(temp) / "request.json").read_text()
             self.assertEqual([request["batch"] for request in writes], [{
-                "job_timeout_s": 4000, "capacity_wait_s": 600, "max_units_per_job": 1,
+                "job_timeout_s": 3600, "capacity_wait_s": 600, "max_units_per_job": 1,
                 "max_concurrent_jobs": 3, "interrupted_grace_s": 180}])
             self.assertEqual(written, json.dumps(writes[0], indent=2) + "\n")
+            self.assertEqual({deck["timeout_s"] for request in writes for deck in request["decks"]}, {3600})
             ids[circuit] = [deck["id"] for deck in writes[0]["decks"]]
         for circuit in ("native", "routed"):
             self.assertLess(set(ids[circuit]), set(ids["schematic"]))
