@@ -11,17 +11,17 @@ klayout-tools build ``measurements.json`` names.
 """
 
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter
 import gzip
 import hashlib
 import json
-import math
 from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 import generate as hv
+from routed_capacitance import read_caps
 from simulate_extracted import foundry_device_cards
 
 
@@ -67,34 +67,6 @@ def verify_terminals(devices, netmap):
         )
     if len(devices) != json.loads((hv.HERE / "record.json").read_text())["instances"]:
         raise ValueError(f"Unexpected physical device count: {len(devices)}")
-
-
-def read_caps(spice, report, netmap):
-    def base(node):
-        return "vss" if node in ("vsubs", "0") else netmap[node.split("__")[0]]
-
-    caps, totals, counts = defaultdict(float), defaultdict(float), Counter()
-    for line in spice.decode().replace("\n+ ", " ").splitlines():
-        if not line.startswith("C") or line.startswith("C$"):
-            continue
-        name, left, right, value = line.split()
-        kind = "coupling" if name.startswith("Ccc") else "ground"
-        counts[kind] += 1
-        totals[kind] += float(value)
-        a, b = base(left), base(right)
-        if a != b:
-            caps[tuple(sorted((a, b)))] += float(value)
-    for kind, count, total in (
-        ("ground", "c_count", "total_capacitance_ff"),
-        ("coupling", "cc_count", "total_coupling_capacitance_ff"),
-    ):
-        if counts[kind] != report[count] or not math.isclose(
-            totals[kind] * 1e15, report[total], rel_tol=5e-6
-        ):
-            raise ValueError(
-                f"SPICE and extraction report disagree on {kind} capacitance"
-            )
-    return caps, totals
 
 
 def write_circuit(work):

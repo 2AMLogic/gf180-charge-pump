@@ -56,15 +56,15 @@ MODEL_SHA = {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
 @contextmanager
 def circuit(units):
     """The routed bench on the circuit with `units` 40 x 40 um units on `ref` (0: as routed)."""
-    plain = routed.NETLIST
+    restore = routed.NETLIST, routed.INVENTORY
     with tempfile.TemporaryDirectory() as tmp:
         variant = Path(tmp) / "capacitance.spice.gz"
         variant.write_bytes(gzip.compress(bypass.circuit_text(units).encode(), mtime=0))
-        routed.NETLIST = variant
+        routed.NETLIST, routed.INVENTORY = variant, bypass.AS_ROUTED_INVENTORY
         try:
             yield variant
         finally:
-            routed.NETLIST = plain
+            routed.NETLIST, routed.INVENTORY = restore
 
 
 def point(corner):
