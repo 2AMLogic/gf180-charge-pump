@@ -2,7 +2,6 @@
 
 import contextlib
 import gzip
-import importlib.util
 import io
 import json
 from hashlib import sha256
@@ -23,15 +22,11 @@ AS_ROUTED = BYPASS / "as-routed"
 #: The landed pump: the re-extracted circuit and its ten fleet cases.
 ROUTED = HV / "probes/routed-corners"
 INTERCONNECT = HV / "probes/interconnect"
+sys.path.insert(0, str(ROOT))
+from sim.tests.support import load  # noqa: E402
+
 BOUND_V = 6.0
 MARGIN_V = 0.1
-
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def load_bypass():

@@ -9,7 +9,6 @@ the simulator-gated tests.
 """
 
 import contextlib
-import hashlib
 import io
 import json
 import re
@@ -26,6 +25,7 @@ SIM = ROOT / "sim"
 LAYOUT = ROOT / "layout"
 LVS = LAYOUT / "lvs"
 DESIGN = ROOT / "design"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(LAYOUT))
 sys.path.insert(0, str(LAYOUT / "lvs"))
@@ -33,6 +33,7 @@ import generate_layout  # noqa: E402
 import run_lvs  # noqa: E402
 from harness import simgate  # noqa: E402
 from harness.strict_json import no_duplicate_keys  # noqa: E402
+from sim.tests.support import sha256_hex  # noqa: E402
 
 RUNNER = LVS / "run_lvs.py"
 REQUEST = LVS / "request.json"
@@ -54,10 +55,6 @@ PLAIN_RESISTOR_CLASS = "ppolyf_u"
 HIGH_RS_RESISTOR_CLASS = "ppolyf_u_1k"
 #: the whole-stream layout's top-level pins (#117): the five labelled Metal5 interface pads
 INTERFACE_PINS = 5
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def load(path):
@@ -236,7 +233,7 @@ class CellReference(unittest.TestCase):
 
     def test_cell_reference_regenerates_byte_identically(self):
         self.assertEqual(run_lvs.fresh_files()[CELL_REFERENCE], CELL_REFERENCE.read_bytes())
-        self.assertEqual(load(CELLS)["reference"]["sha256"], digest(CELL_REFERENCE.read_bytes()))
+        self.assertEqual(load(CELLS)["reference"]["sha256"], sha256_hex(CELL_REFERENCE.read_bytes()))
 
     def test_one_circuit_per_design_subcircuit_cell(self):
         self.assertEqual([header.split()[1] for header in self.headers], list(self.summaries))
@@ -310,13 +307,13 @@ class Report(unittest.TestCase):
 
     def test_report_binds_the_committed_stream(self):
         sha = "sha256:" + self.record["stream"]["sha256"]
-        self.assertEqual(sha, "sha256:" + digest(STREAM.read_bytes()))
+        self.assertEqual(sha, "sha256:" + sha256_hex(STREAM.read_bytes()))
         self.assertEqual(self.report["provenance"]["input"]["content_hash"], sha)
         self.assertEqual(self.report["provenance"]["input"]["role"], "layout")
         self.assertEqual(self.report["environment"]["layout_sha256"], self.record["stream"]["sha256"])
 
     def test_report_binds_the_committed_reference(self):
-        self.assertEqual(self.report["environment"]["reference_sha256"], digest(REFERENCE.read_bytes()))
+        self.assertEqual(self.report["environment"]["reference_sha256"], sha256_hex(REFERENCE.read_bytes()))
 
     def test_report_records_the_pinned_deck_and_engine(self):
         deck = self.report["provenance"]["deck"]
@@ -380,13 +377,13 @@ class Report(unittest.TestCase):
         self.assertNotIn(PLAIN_RESISTOR_CLASS, {row["device"]["class"] for row in self.report["mismatches"] if row["device"]})
 
     def test_binding_problems_notices_a_report_that_stopped_pinning_its_inputs(self):
-        self.assertEqual(run_lvs.binding_problems(self.report, self.record["stream"]["sha256"], digest(REFERENCE.read_bytes())), [])
-        self.assertEqual(run_lvs.binding_problems(self.report, "0" * 64, digest(REFERENCE.read_bytes())),
+        self.assertEqual(run_lvs.binding_problems(self.report, self.record["stream"]["sha256"], sha256_hex(REFERENCE.read_bytes())), [])
+        self.assertEqual(run_lvs.binding_problems(self.report, "0" * 64, sha256_hex(REFERENCE.read_bytes())),
                          ["provenance.input.content_hash does not pin the committed stream"])
         self.assertEqual(run_lvs.binding_problems(self.report, self.record["stream"]["sha256"], "f" * 64),
                          ["environment.reference_sha256 does not pin the committed reference"])
         other = {**self.report, "provenance": {**self.report["provenance"], "deck": {"name": "gf180mcu", "content_hash": "sha256:" + "0" * 64}}}
-        self.assertEqual(run_lvs.binding_problems(other, self.record["stream"]["sha256"], digest(REFERENCE.read_bytes())),
+        self.assertEqual(run_lvs.binding_problems(other, self.record["stream"]["sha256"], sha256_hex(REFERENCE.read_bytes())),
                          ["provenance.deck.content_hash is not the pinned deck"])
 
 
@@ -520,7 +517,7 @@ class Check(unittest.TestCase):
         self.assertEqual(rows["rewire_device"][2]["nets"], base["nets"] - 1)
         self.assertEqual(rows["rewire_device"][2]["devices"], 564)
         self.assertEqual(rows["rewire_device"][2]["anchored"], ["EN", "PGOOD", "VDD", "VOUT"])
-        self.assertEqual(digest(STREAM.read_bytes()), load(RECORD)["stream"]["sha256"])
+        self.assertEqual(sha256_hex(STREAM.read_bytes()), load(RECORD)["stream"]["sha256"])
         self.assertEqual(run_lvs.fresh_files()[REFERENCE], REFERENCE.read_bytes())
 
     @simgate.requires_layout()
@@ -645,12 +642,12 @@ class Cells(unittest.TestCase):
         stream_sha = load(RECORD)["stream"]["sha256"]
         self.assertEqual(self.cells["layout"], {"path": "layout/charge_pump.gds", "sha256": stream_sha,
                                                 "top": "one subcircuit cell per compare"})
-        self.assertEqual(self.cells["reference"], {"path": "layout/lvs/cells.spice", "sha256": digest(CELL_REFERENCE.read_bytes()),
+        self.assertEqual(self.cells["reference"], {"path": "layout/lvs/cells.spice", "sha256": sha256_hex(CELL_REFERENCE.read_bytes()),
                                                    "form": "subckt-call", "top": "the cell's own .subckt, named like the cell"})
         self.assertEqual(self.cells["deck"], {"name": "gf180mcu", "content_hash": run_lvs.DECK_HASH})
         self.assertIs(self.cells["options"]["anchor_top_level_pins"], True)
         self.assertIs(self.cells["options"]["strict_top_level_pin_count"], True)
-        reference_sha = digest(CELL_REFERENCE.read_bytes())
+        reference_sha = sha256_hex(CELL_REFERENCE.read_bytes())
         self.assertEqual(run_lvs.cell_binding_problems(self.cells, self.summaries, stream_sha, reference_sha), [])
         stale = {**self.cells, "layout": {**self.cells["layout"], "sha256": "0" * 64}}
         self.assertEqual(run_lvs.cell_binding_problems(stale, self.summaries, stream_sha, reference_sha),
