@@ -113,7 +113,7 @@ class SameBench(unittest.TestCase):
 
     def test_the_requests_carry_the_routed_bench_s_fleet_settings(self):
         screen = self.screen
-        with patch.object(screen.compare, "verify_pdk"), tempfile.TemporaryDirectory() as temp:
+        with patch.dict(screen.compare.render_deck_request.__globals__, verify_pdk=lambda *a, **kw: None), tempfile.TemporaryDirectory() as temp:
             screen.render(Path(temp) / "records")
             screen.render_sweep(Path(temp) / "sweep")
             for units in screen.RECORD_UNITS:
