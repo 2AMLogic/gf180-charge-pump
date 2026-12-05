@@ -106,10 +106,12 @@ class CompactArchive(unittest.TestCase):
                 (folder / "bench.cir").write_bytes(spec)
                 (folder / "version.txt").write_text("ngspice-47\n")
         self.output = self.root / "results"
+        self.simulate.RESULTS = self.output
 
     def archive(self):
-        """Run the archiver into a scratch `results/`, listing the decks each phase renders."""
+        """Run the archiver into a scratch `results/`, listing the decks each phase renders and the directory the replay reads."""
         renders = {"record construction": [], "final replay": []}
+        self.staged = []
         phase = ["record construction"]
         deck, check = self.simulate.deck, self.simulate.check
 
@@ -117,17 +119,16 @@ class CompactArchive(unittest.TestCase):
             renders[phase[0]].append(case)
             return deck(case)
 
-        def replayed():
+        def replayed(directory):
             phase[0] = "final replay"
-            return check()
+            self.staged.append((directory, sorted(p.name for p in directory.iterdir()), self.output.exists()))
+            return check(directory)
 
-        with patch.multiple(self.simulate, RESULTS=self.output, deck=rendered, check=replayed):
+        with patch.multiple(self.simulate, deck=rendered, check=replayed):
             self.simulate.archive(self.batch_runs, self.local_runs)
         return renders
 
-    @requires_pdk()
-    def test_archive_rebuilds_the_committed_measurements_and_logs(self):
-        self.archive()
+    def assertPublishedArchive(self):
         names = sorted(path.name for path in self.committed.iterdir())
         self.assertEqual(sorted(path.name for path in self.output.iterdir()), names)
         self.assertEqual((self.output / "measurements.json").read_bytes(),
@@ -137,6 +138,11 @@ class CompactArchive(unittest.TestCase):
                 with gzip.open(self.output / name, "rb") as produced, \
                         gzip.open(self.committed / name, "rb") as log:
                     self.assertEqual(produced.read(), log.read(), name)
+
+    @requires_pdk()
+    def test_archive_rebuilds_the_committed_measurements_and_logs(self):
+        self.archive()
+        self.assertPublishedArchive()
 
     @requires_pdk()
     def test_record_construction_renders_each_deck_once_and_the_replay_one_more(self):
@@ -158,3 +164,33 @@ class CompactArchive(unittest.TestCase):
                 self.archive()
             self.assertFalse(self.output.exists())
             deck.write_bytes(original)
+
+    @requires_pdk()
+    def test_the_replay_reads_the_staged_files_before_the_directory_is_published(self):
+        self.archive()
+        (directory, names, published), = self.staged
+        self.assertFalse(published)
+        self.assertEqual(directory.parent.parent, self.root)
+        self.assertEqual(names, sorted(path.name for path in self.committed.iterdir()))
+
+    @requires_pdk()
+    def test_a_rejected_replay_leaves_no_output_and_the_retry_publishes(self):
+        log = self.local_runs["external"] / "stdout.bin"
+        original = log.read_bytes()
+        log.write_bytes(original.replace(self.simulate.NO_COMPATIBILITY,
+                                         b"Compatibility modes selected: hs a"))
+        with self.assertRaisesRegex(ValueError, "external: run used an ngspice compatibility mode"):
+            self.simulate.archive(self.batch_runs, self.local_runs)
+        self.assertEqual(sorted(path.name for path in self.root.iterdir()), ["batch", "local"])
+        log.write_bytes(original)
+        self.simulate.archive(self.batch_runs, self.local_runs)
+        self.assertPublishedArchive()
+
+    @requires_pdk()
+    def test_an_existing_output_is_refused_and_left_untouched(self):
+        self.simulate.archive(self.batch_runs, self.local_runs)
+        (self.output / "keep.txt").write_text("previous archive\n")
+        before = {path.name: path.read_bytes() for path in self.output.iterdir()}
+        with self.assertRaisesRegex(ValueError, "output already exists"):
+            self.simulate.archive(self.batch_runs, self.local_runs)
+        self.assertEqual({path.name: path.read_bytes() for path in self.output.iterdir()}, before)

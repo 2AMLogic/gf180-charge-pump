@@ -121,11 +121,9 @@ def render(destination, cases):
         timeout_s=3600,
         job_timeout_s=4000,
         max_concurrent_jobs=3,
+        max_units_per_job=1,
+        interrupted_grace_s=180,
     )
-    path = destination / "request.json"
-    request = json.loads(path.read_text())
-    request["batch"].update(max_units_per_job=1, interrupted_grace_s=180)
-    path.write_text(json.dumps(request, indent=2) + "\n")
 
 
 def measure(uid, log):

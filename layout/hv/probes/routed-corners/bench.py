@@ -82,11 +82,8 @@ def render(destination, units=()):
     if units and {r["id"] for r in entries} != set(units):
         raise ValueError("unknown case name")
     compare.render_deck_request(destination, entries, model_sha={**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
-                                timeout_s=3600, job_timeout_s=4000, max_concurrent_jobs=3)
-    path = destination / "request.json"
-    req = json.loads(path.read_text())
-    req["batch"].update(max_units_per_job=1, interrupted_grace_s=180)
-    path.write_text(json.dumps(req, indent=2) + "\n")
+                                timeout_s=3600, job_timeout_s=4000, max_concurrent_jobs=3,
+                                max_units_per_job=1, interrupted_grace_s=180)
 
 
 def read_case(corner, mode, log):
@@ -153,6 +150,21 @@ def check(directory, expected_inputs=None):
     print(f"Verified {len(CASES)} routed simulations against the GDS, model, decks and logs.")
 
 
+def publish(output, logs, document, verify=None):
+    """Expose the compressed logs and `document` as `output` by one rename, after `verify` accepts the staged directory."""
+    if output.exists():
+        raise ValueError(f"output already exists: {output}")
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        staged = Path(tmp) / "results"
+        staged.mkdir()
+        for uid, raw in logs.items():
+            (staged / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
+        (staged / "measurements.json").write_text(document)
+        if verify is not None:
+            verify(staged)
+        staged.rename(output)
+
+
 def collect(runs, output):
     model = gzip.decompress(NETLIST.read_bytes())
     sha = sha256(model).hexdigest()
@@ -191,15 +203,7 @@ def collect(runs, output):
         "results": dict(sorted(cases.items())),
     }
     # Publish the complete directory only after all the deck bindings and measurements verify.
-    if output.exists():
-        raise ValueError(f"output already exists: {output}")
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
-        staged = Path(tmp) / "results"
-        staged.mkdir()
-        for uid, raw in logs.items():
-            (staged / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
-        (staged / "measurements.json").write_text(json.dumps(result, indent=2) + "\n")
-        staged.rename(output)
+    publish(output, logs, json.dumps(result, indent=2) + "\n")
 
 
 if __name__ == "__main__":

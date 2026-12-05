@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import inspect
 import os
 import shutil
 import unittest
@@ -43,10 +44,36 @@ def can_run_layout() -> bool:
     return importlib.util.find_spec("klayout") is not None and shutil.which("klt") is not None
 
 
-def _requires(probe, what: str, message: str):
-    """Skip when ``probe()`` is false, or fail if REQUIRE_SIM is set."""
+def _requires(probe, gate, what: str, message: str):
+    """Skip when ``probe()`` is false, or fail if REQUIRE_SIM is set.
+
+    ``probe`` must be callable with no arguments. A bare ``@requires_pdk``
+    passes the test method itself as ``probe``. Reject a required argument
+    at declaration. A variadic wrapper can only be distinguished from a
+    probe when unittest calls the decorator as a bound test method.
+    """
+    name = gate.__name__
+    if not callable(probe):
+        raise TypeError(f"@{name} needs a zero-argument probe")
+    try:
+        signature = inspect.signature(probe)
+    except (TypeError, ValueError):
+        pass  # Some callables have no inspectable signature. Evaluate them at test time.
+    else:
+        try:
+            signature.bind()
+        except TypeError:
+            raise TypeError(
+                f"@{name} needs a zero-argument probe. A bare @{name} takes the test method as its "
+                f"probe, so the test body never runs: write @{name}()"
+            ) from None
 
     def decorate(fn):
+        if isinstance(fn, unittest.TestCase):
+            # Bare gate: fn is the test instance and probe is the test method.
+            gated_method = gate()(probe)
+            return gated_method(fn)
+
         @functools.wraps(fn)
         def wrapper(self, *args, **kwargs):
             if not probe():
@@ -65,14 +92,14 @@ def requires_sim(can_simulate=can_simulate):
 
     ``can_simulate`` is a zero-argument callable evaluated at call time.
     """
-    return _requires(can_simulate, "the simulator", MESSAGE)
+    return _requires(can_simulate, requires_sim, "the simulator", MESSAGE)
 
 
 def requires_layout(can_run=can_run_layout):
     """Decorator: skip without the layout toolchain, or fail if REQUIRE_SIM is set."""
-    return _requires(can_run, "the layout toolchain", LAYOUT_MESSAGE)
+    return _requires(can_run, requires_layout, "the layout toolchain", LAYOUT_MESSAGE)
 
 
 def requires_pdk(can_find=can_find_pdk):
     """Decorator: skip without the PDK, or fail if REQUIRE_SIM is set."""
-    return _requires(can_find, "the PDK", PDK_MESSAGE)
+    return _requires(can_find, requires_pdk, "the PDK", PDK_MESSAGE)
