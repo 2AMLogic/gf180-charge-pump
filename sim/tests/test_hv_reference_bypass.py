@@ -326,7 +326,11 @@ class LowLineAttribution(unittest.TestCase):
     """The 30.6 mV drop of the landed pump's low-line hold is its routing's, not the bypass's."""
 
     def setUp(self):
-        self.probe = load("low_line_attribution", ATTRIBUTION / "bench.py")
+        # The probe's bench imports the HV `compare` by name: drop any cached namesake first, as load_bypass does.
+        with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
+            for stem in ("compare", "routed_corners_bench"):
+                sys.modules.pop(stem, None)
+            self.probe = load("low_line_attribution", ATTRIBUTION / "bench.py")
         self.record = json.loads((ATTRIBUTION / "measurements.json").read_text())
 
     @staticmethod
