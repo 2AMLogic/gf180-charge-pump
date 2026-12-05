@@ -1,10 +1,10 @@
 # Reference bypass on the routed pump
 
-**The stage-1 reverse peak is a start-up excursion of the bandgap reference, and one device change removes it in simulation.** At the two 3.63 V sentinels the stage-1 flying plates exceed the 6.0 V class of their `nfet_06v0` switches because `ref` rises 7–10 % during the first microsecond after EN, through the routed coupling from `v1`, `pgood`, `vout` and `vr` and through the gates that sample it, and the regulated clock rail follows at 2.4 ×. Replacing the 26 × 26 µm MIM on `ref` with eight 40 × 40 µm units holds the stage-1 plates at **5.82536 V at `high_cold` and 5.89615 V at `high_hot`** over the whole 24 µs transient and leaves **zero reverse exceedances at all five corners** in the same ten routed fleet cases. The 8.0–9.0 V row at 0.25 mA moves by at most **6.4 mV**. The committed macro is not changed here: [the patch](reference-bypass.patch) regenerates to a macro that passes the same verification as the committed one, and landing it is a separate change to the design and the layout. [Start-up probes](probes.json) · [Fleet record](results/measurements.json) · [Macro receipt](macro.json) · [Bench](bench.py)
+**The stage-1 reverse peak is a start-up excursion of the bandgap reference, and one device change removes it in simulation.** At the two 3.63 V sentinels the stage-1 flying plates exceed the 6.0 V class of their `nfet_06v0` switches because `ref` rises 7–10 % during the first microsecond after EN, through the routed coupling from `v1`, `pgood`, `vout` and `vr` and through the gates that sample it, and the regulated clock rail follows at 2.4 ×. Replacing the 26 × 26 µm MIM on `ref` with eight 40 × 40 µm units holds the stage-1 plates at **5.82536 V at `high_cold` and 5.89615 V at `high_hot`** over the whole 24 µs transient and leaves **zero reverse exceedances at all five corners** in the same ten routed fleet cases. The 8.0–9.0 V row at 0.25 mA moves by at most **6.4 mV**. The change has since landed (issue #260): the committed macro is the one [the patch](reference-bypass.patch) regenerates to, and the committed HV records are rerun on it. This directory keeps the study that sized it, with the circuit it ran on before the change frozen beside it. [Start-up probes](probes.json) · [Fleet record](results/measurements.json) · [Macro receipt](macro.json) · [Bench](bench.py)
 
 ## Devices and node
 
-The four instances are the two fingers of each stage-1 NMOS switch of the routed pump: `XM254` and `XM255` (`XN1`: drain `C1A`, gate `C1B`) and `XM257` and `XM258` (`XN2`: drain `C1B`, gate `C1A`). The node that overshoots is the pair of stage-1 flying plates. `C1B` reaches **6.12108 V** at `high_cold`, as the gate-body of `XN1` and the drain-body of `XN2`; `C1A` reaches 6.00902 V on the other two instances. At `high_hot` `C1B` reaches **6.02672 V** and `C1A` stays at 5.93876 V. [Routed record](../routed-corners/results/measurements.json)
+The four instances are the two fingers of each stage-1 NMOS switch of the routed pump: `XM254` and `XM255` (`XN1`: drain `C1A`, gate `C1B`) and `XM257` and `XM258` (`XN2`: drain `C1B`, gate `C1A`). The node that overshoots is the pair of stage-1 flying plates. `C1B` reaches **6.12108 V** at `high_cold`, as the gate-body of `XN1` and the drain-body of `XN2`; `C1A` reaches 6.00902 V on the other two instances. At `high_hot` `C1B` reaches **6.02672 V** and `C1A` stays at 5.93876 V. [As-routed record](as-routed/measurements.json)
 
 ## What sets the peak
 
@@ -31,7 +31,7 @@ The plate peak is the larger of `C1A` and `C1B`. Each probe is 1.2 µs from the 
 
 ## The change
 
-The HV variant's bandgap takes `xdec ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8` in place of its 26 × 26 µm unit. [The patch](reference-bypass.patch) carries it as an HV-only generator parameter; the 5 V design's netlist stays byte-identical. This bench applies the same device to the routed circuit: [the variant](capacitance.spice.gz) differs from the routed capacitance circuit by that one card and by nothing else, so the ten decks and the screen are the routed bench's own.
+The HV variant's bandgap takes `xdec ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8` in place of its 26 × 26 µm unit. [The patch](reference-bypass.patch) carries it as an HV-only generator parameter; the 5 V design's netlist stays byte-identical. This bench applies the same device to the routed circuit as it was before the change, [`as-routed.capacitance.spice.gz`](as-routed.capacitance.spice.gz): [the variant](capacitance.spice.gz) differs from it by that one card and by nothing else, so the ten decks and the screen are the routed bench's own. The ten cases of that earlier circuit, which the study called its routed arm, are in [`as-routed/`](as-routed).
 
 | 40 × 40 µm units | Bypass (pF) | `high_cold` plate peak (V) | `high_cold` `ref` peak (V) | `high_hot` plate peak (V) | `high_hot` `ref` peak (V) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -66,9 +66,9 @@ The plate peak is the larger of `C1A` and `C1B` over 0–24 µs, read from the a
 | `high_cold` | 8.01924–8.18765 | 8.04990–8.17792 | 8.21125 | 8.49086 | 88 | 0.98542 | 0 | 14.20 | 0.03340 |
 | `high_hot` | 8.17025–8.39548 | 8.17855–8.29509 | 8.40829 | 8.57000 | 88 | 0.76952 | 0 | 26.16 | 0.03703 |
 
-All five charged outputs discharge through 0.1 V within 0.07 µs of the routed record and hold below it. [Measurements and logs](results)
+All five charged outputs discharge through 0.1 V within 0.07 µs of the as-routed record and hold below it. [Measurements and logs](results)
 
-The 8.0–9.0 V row (HV2) is judged on the whole hold at 0.25 mA, `hold_min` to `hold_max` over 10–20 µs with the 1 ns edges inside. `all_max` is the output's maximum anywhere in the transient, the HV3 quantity. At `low_line` the output reaches 7.99810 V over the hold, 1.90 mV under the floor where the routed record reaches 7.99816 V: that disclosed miss stands, and this change does not address it.
+The 8.0–9.0 V row (HV2) is judged on the whole hold at 0.25 mA, `hold_min` to `hold_max` over 10–20 µs with the 1 ns edges inside. `all_max` is the output's maximum anywhere in the transient, the HV3 quantity. At `low_line` the output reaches 7.99810 V over the hold, 1.90 mV under the floor where the as-routed record reaches 7.99816 V: that disclosed miss stands, and this change does not address it.
 
 ## Corners outside the sentinel set
 
@@ -90,9 +90,9 @@ At `sf`, −40 °C the intermediate tap `v1` also reaches 6.0541 V as routed, ab
 
 ## The macro the change regenerates
 
-`macro.py` applies the patch to a scratch copy, regenerates the netlist and the macro there, and runs `layout/hv/verify.py` in that copy. [Receipt](macro.json)
+The study applied the patch to a scratch copy, regenerated the netlist and the macro there, and ran `layout/hv/verify.py` in that copy; [the receipt](macro.json) is that run. Now that the change has landed, `macro.py --check` binds the committed design to the patch: reversing it in a scratch copy gives the netlist the study started from, and the committed stream record and verification receipt equal the receipt's.
 
-| Quantity | Committed macro | Regenerated with the bypass |
+| Quantity | Macro before the change | Regenerated with the bypass |
 | --- | ---: | ---: |
 | Instances, of which MIM | 448, 144 | 455, 151 |
 | Nets and pins | 56, 5 | 56, 5 |
@@ -106,25 +106,24 @@ At `sf`, −40 °C the intermediate tap `v1` also reaches 6.0541 V as routed, ab
 
 The verification receipt equals the committed one in every entry that does not count devices: shuttle image and PDK, foundry DRC, the 10 V junction geometry, project DRC and the project VOUT-open control. The regenerated outline still fits the 1052 × 1647 µm core of `slot_0p5x0p5`.
 
-## Landing the change
+## Landing
 
-Applying the patch changes the design netlist, and every committed HV record binds that file by hash. The change lands through this chain, each step a rerun of an existing script:
+The patch landed with issue #260, and every committed HV record that binds the design netlist was rerun:
 
-1. `design/generate_netlist.py --hv` and the HV matrix record, which binds the netlist and the generator.
-2. `layout/hv/generate.py` (six seconds), then `layout/hv/verify.py` for DRC and LVS as above.
-3. `layout/hv/simulate_extracted.py` and the interconnect extraction, then this bench on the re-extracted capacitance.
-4. The quarter-slot die record: **it must be refreshed.** `layout/hv/precheck` binds `charge_pump_hv.gds` and the composed `charge_pump_hv_quarter.oas` by hash, and the regenerated outline is taller, so the die is composed and prechecked again.
+1. `design/generate_netlist.py --hv` and the 42-case HV matrix record on the committed netlist.
+2. `layout/hv/generate.py`, then `layout/hv/verify.py` for DRC and LVS as above.
+3. `layout/hv/simulate_extracted.py` and the interconnect extraction, then the routed bench on the re-extracted capacitance: [`../routed-corners`](../routed-corners).
+4. The quarter-slot die record under [`../../precheck`](../../precheck), composed and prechecked again for the taller outline.
 
-The wiring of the new units adds a few femtofarads to `ref` and is not in this record.
+On the re-extracted macro the stage-1 plates peak at 5.80820 V at `high_cold` and 5.88029 V at `high_hot`, with zero reverse exceedances at all five corners as in the study. Two things differ from the study's variant on the earlier circuit. The hold at 250 µA at `low_line` reads 7.96753–8.40744 V, 30.6 mV lower at `hold_min` than either arm here, with the regenerated macro's routing rather than the bypass: swapping the device alone moved it by 0.06 mV here and by [0.04 mV on the landed circuit](../low-line-attribution/README.md). And on the schematic matrix PGOOD asserts during start-up at 7.98417 V at `high_hot`, 15.8 mV under the 8.0 V floor, where it asserted at 8.05319 V before: the bypass removes the kick of `ref` that used to lift the trip. Both are recorded where they were measured, in [the layout record](../../README.md#five-corners-with-routed-capacitance) and in [the selection record](../../../../design/topology-selection-hv.md).
 
 ## Reproduce
 
-Set `GF180_PDK_PATH` to the pinned `gf180mcuD` installation. `python3 layout/hv/probes/reference-decap/bench.py circuit` writes the variant circuit and `probe` runs the thirty local start-up probes, about a quarter of an hour on two workers. `render DIRECTORY` writes the ten-case fleet request; collect a run with `collect RUN --output results`. `check` replays the committed logs against the circuit, the decks and the GDS:
+Set `GF180_PDK_PATH` to the pinned `gf180mcuD` installation. `python3 layout/hv/probes/reference-decap/bench.py circuit` writes the variant circuit and `probe` runs the thirty local start-up probes, about a quarter of an hour on two workers. `render DIRECTORY` writes the ten-case fleet request. `check` replays the committed logs of both arms against their circuits, the decks and the GDS:
 
 ```sh
 python3 layout/hv/probes/reference-decap/bench.py check
-python3 layout/hv/probes/reference-decap/macro.py --python LAYOUT_PYTHON \
-    --drc-klt DRC_KLT --lvs-klt LVS_KLT --check
+python3 layout/hv/probes/reference-decap/macro.py --check
 ```
 
-`LAYOUT_PYTHON` carries the layout toolchain of `layout/hv/README.md`; `DRC_KLT` and `LVS_KLT` are the klayout-tools builds the project decks were run with. `macro.py` needs the shuttle container image pulled.
+`macro.py --check` reads the repository and regenerates nothing; it needs no layout toolchain and does not run the shuttle container.

@@ -13,6 +13,7 @@ sys.path.insert(0, str(PROBES / "routed-corners"))
 import bench
 
 bench.NETLIST = HERE / "capacitance.spice.gz"
+bench.INVENTORY = (267, 144, 10)
 RESULTS = HERE / "results"
 BACKFEED_KEYS = {
     "i_backfeed_10v_ss", "i_backfeed_10v_pk", "i_backfeed_6v_ss",

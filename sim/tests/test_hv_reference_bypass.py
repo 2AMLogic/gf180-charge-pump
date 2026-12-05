@@ -1,4 +1,4 @@
-"""Reference bypass on the routed pump (issue #260): the variant circuit, its probes and its fleet record."""
+"""Reference bypass on the routed pump (issue #260): the study that sized it, and the landed pump."""
 
 import contextlib
 import gzip
@@ -7,8 +7,6 @@ import io
 import json
 from hashlib import sha256
 from pathlib import Path
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,6 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 HV = ROOT / "layout/hv"
 BYPASS = HV / "probes/reference-decap"
+ATTRIBUTION = HV / "probes/low-line-attribution"
+#: The pump as routed before the bypass landed: its circuit and its ten fleet cases, frozen beside the study.
+AS_ROUTED_CIRCUIT = BYPASS / "as-routed.capacitance.spice.gz"
+AS_ROUTED = BYPASS / "as-routed"
+#: The landed pump: the re-extracted circuit and its ten fleet cases.
 ROUTED = HV / "probes/routed-corners"
 INTERCONNECT = HV / "probes/interconnect"
 BOUND_V = 6.0
@@ -51,7 +54,25 @@ def peak(measurements):
 class VariantCircuit(unittest.TestCase):
     def setUp(self):
         self.bypass = load_bypass()
-        self.routed_text = gzip.decompress((INTERCONNECT / "capacitance.spice.gz").read_bytes()).decode()
+        self.routed_text = gzip.decompress(AS_ROUTED_CIRCUIT.read_bytes()).decode()
+
+    def test_the_frozen_circuit_is_the_one_the_study_ran_on(self):
+        bypass = self.bypass
+        self.assertEqual(sha256(self.routed_text.encode()).hexdigest(), bypass.AS_ROUTED_CIRCUIT_SHA256)
+        self.assertEqual(bypass.routed_hash(), bypass.AS_ROUTED_CIRCUIT_SHA256)
+        self.assertEqual(bypass.input_hashes()["gds_sha256"], bypass.AS_ROUTED_GDS_SHA256)
+        self.assertNotEqual(bypass.AS_ROUTED_GDS_SHA256, sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        with patch.object(bypass, "ROUTED_CIRCUIT", INTERCONNECT / "capacitance.spice.gz"), self.assertRaises(ValueError):
+            bypass.routed_hash()
+
+    def test_the_landed_circuit_carries_the_bypass(self):
+        landed = gzip.decompress((INTERCONNECT / "capacitance.spice.gz").read_bytes()).decode()
+        self.assertNotIn(self.bypass.ROUTED_BYPASS, landed.splitlines())
+        cards = [line.split() for line in landed.splitlines()
+                 if line.split()[1:4] == ["ref", "vss", "cap_mim_2f0_m4m5_noshield"]]
+        self.assertEqual(len(cards), self.bypass.UNITS)
+        for card in cards:
+            self.assertEqual(card[4:], ["c_length=40u", "c_width=40u"])
 
     def test_only_the_reference_bypass_changes(self):
         bypass = self.bypass
@@ -107,30 +128,30 @@ class SameBench(unittest.TestCase):
                          sha256(bypass.circuit_text().encode()).hexdigest())
 
 
-class ProposedChange(unittest.TestCase):
-    """`reference-bypass.patch`, and the verification receipt of the macro it regenerates."""
+class LandedChange(unittest.TestCase):
+    """`reference-bypass.patch` is the committed change, and the committed macro is the one it proposed."""
 
     def setUp(self):
         self.macro = load("reference_macro", BYPASS / "macro.py")
         self.receipt = json.loads((BYPASS / "macro.json").read_text())
 
-    def test_patch_moves_only_the_hv_bandgap_bypass(self):
+    def test_the_patch_is_exactly_the_landed_change(self):
         with tempfile.TemporaryDirectory() as temp:
-            shutil.copytree(ROOT / "design", Path(temp) / "design", ignore=shutil.ignore_patterns("__pycache__"))
-            subprocess.run(["git", "apply", str(BYPASS / "reference-bypass.patch")], cwd=temp, check=True)
-            committed, patched = self.macro.regenerated_netlists(temp, sys.executable)
-        self.assertEqual([line for line in committed.splitlines() if line.startswith("xdec ref vss")],
-                         ["xdec ref vss cap_mim_2f0_m4m5_noshield c_length=26u c_width=26u"])
-        self.assertEqual(patched.replace(self.macro.BYPASS, "xdec ref vss cap_mim_2f0_m4m5_noshield"
-                                                         " c_length=26u c_width=26u"), committed)
-        self.assertEqual(self.receipt["design_netlist_sha256"], sha256(patched.encode()).hexdigest())
+            former = self.macro.unpatched_netlist(Path(temp) / "scratch", sys.executable)
+        landed = (ROOT / "design/charge_pump_hv.spice").read_text()
+        self.assertEqual([line for line in former.splitlines() if line.startswith("xdec ref vss")],
+                         [self.macro.FORMER])
+        self.assertEqual(landed.replace(self.macro.BYPASS, self.macro.FORMER), former)
+        self.assertEqual(len(former.splitlines()), len(landed.splitlines()))
+        self.assertEqual(self.receipt["committed_design_netlist_sha256"], sha256(former.encode()).hexdigest())
+        self.assertEqual(self.receipt["design_netlist_sha256"], sha256(landed.encode()).hexdigest())
 
-    def test_receipt_binds_the_patch_to_a_verified_macro(self):
+    def test_the_landed_macro_is_the_proposed_one(self):
         receipt, macro = self.receipt, self.macro
         self.assertEqual(receipt["patch_sha256"], sha256((BYPASS / "reference-bypass.patch").read_bytes()).hexdigest())
-        self.assertEqual(receipt["committed_design_netlist_sha256"],
-                         sha256((ROOT / "design/charge_pump_hv.spice").read_bytes()).hexdigest())
         record, verification = receipt["record"], receipt["verification"]
+        self.assertEqual(json.loads((HV / "record.json").read_text()), record)
+        self.assertEqual(json.loads((HV / "verification.json").read_text()), verification)
         self.assertEqual((record["instances"], record["instances_by_model"]["cap_mim_2f0_m4m5_noshield"]), (455, 151))
         self.assertEqual((verification["gds_sha256"], record["netlist_sha256"]),
                          (record["gds_sha256"], receipt["design_netlist_sha256"]))
@@ -142,10 +163,19 @@ class ProposedChange(unittest.TestCase):
         self.assertEqual(verification["klt_drc"]["violations"], 0)
         self.assertEqual((verification["native_vout_open"]["status"], verification["klt_vout_open"]["status"]),
                          ("mismatch", "mismatch"))
-        committed = json.loads((HV / "verification.json").read_text())
         self.assertEqual(receipt["entries_equal_to_the_committed_macro"], sorted(macro.UNCHANGED))
-        for entry in macro.UNCHANGED:
-            self.assertEqual(verification[entry], committed[entry])
+        # The pre-landing macro: the same checks on 448 devices and 144 MIM plates.
+        self.assertEqual(receipt["entries_differing_from_the_committed_macro"],
+                         ["gds_sha256", "klt_lvs", "native_lvs", "native_vout_open"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.macro.main(["--check"])
+        self.assertIn("binds the landed macro to the patch", out.getvalue())
+        with tempfile.TemporaryDirectory() as temp:
+            altered = Path(temp) / "macro.json"
+            altered.write_text(json.dumps({**self.receipt, "design_netlist_sha256": "0" * 64}))
+            with patch.object(self.macro, "RECEIPT", altered), self.assertRaises(SystemExit) as refused:
+                self.macro.main(["--check"])
+        self.assertIn("['design_netlist_sha256']", str(refused.exception))
 
 
 class StartUpProbes(unittest.TestCase):
@@ -221,13 +251,16 @@ class StartUpProbes(unittest.TestCase):
 
 
 class FleetRecord(unittest.TestCase):
+    """The study's two arms: ten cases as routed, without the bypass, and the same ten with it."""
+
     def setUp(self):
         self.bypass = load_bypass()
         self.fixed = json.loads((BYPASS / "results/measurements.json").read_text())
-        self.routed = json.loads((ROUTED / "results/measurements.json").read_text())
+        self.routed = json.loads((AS_ROUTED / "measurements.json").read_text())
         self.corners = list(self.bypass.compare.SENTINELS)
 
-    def plate_peak(self, directory, corner):
+    def plate_peak(self, directory, corner, adopt):
+        adopt()
         pairs = self.bypass.routed.physical_pairs()
         raw = gzip.decompress((directory / f"load-{corner}.log.gz").read_bytes()).decode()
         extrema = pairs.extrema(self.bypass.compare.read_measurements(raw, pairs.keys))
@@ -235,12 +268,12 @@ class FleetRecord(unittest.TestCase):
 
     def test_results_replay(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.bypass.routed.check(BYPASS / "results", self.bypass.input_hashes())
-        self.assertIn("Verified 10 routed simulations", out.getvalue())
+            self.bypass.main(["check"])
+        self.assertEqual(out.getvalue().count("Verified 10 routed simulations"), 2)
         self.assertEqual(self.fixed["device_and_capacitance_netlist_sha256"],
                          sha256(self.bypass.circuit_text().encode()).hexdigest())
         self.assertEqual(self.fixed["routed_device_and_capacitance_netlist_sha256"],
-                         sha256(gzip.decompress((INTERCONNECT / "capacitance.spice.gz").read_bytes())).hexdigest())
+                         sha256(gzip.decompress(AS_ROUTED_CIRCUIT.read_bytes())).hexdigest())
         self.assertEqual(self.fixed["reference_bypass_units"], self.bypass.UNITS)
         for key in ("gds_sha256", "wire_resistance", "wire_capacitance_corner", "engine",
                     "pdk_model_hashes_on_submit_host"):
@@ -259,15 +292,17 @@ class FleetRecord(unittest.TestCase):
     def test_the_plate_peaks_over_the_whole_transient_match_the_start_up_probes(self):
         rows = {row["id"]: row for row in probes()["probes"]}
         for corner in self.corners:
-            for label, directory, suffix in (("routed", ROUTED / "results", "bypass0"),
-                                             ("bypass", BYPASS / "results", f"bypass{self.bypass.UNITS}")):
+            for label, directory, suffix, adopt in (
+                ("routed", AS_ROUTED, "bypass0", self.bypass.adopt_as_routed),
+                ("bypass", BYPASS / "results", f"bypass{self.bypass.UNITS}", self.bypass.adopt),
+            ):
                 with self.subTest(sentinel=corner, circuit=label):
                     probe = rows[f"{corner}-{suffix}-plain"]["measurements"]
-                    self.assertAlmostEqual(self.plate_peak(directory, corner),
+                    self.assertAlmostEqual(self.plate_peak(directory, corner, adopt),
                                            max(probe["c1a"]["max"], probe["c1b"]["max"]), delta=5e-4)
         for corner in self.bypass.FAILING:
-            self.assertLess(self.plate_peak(BYPASS / "results", corner), BOUND_V - MARGIN_V)
-            self.assertGreater(self.plate_peak(ROUTED / "results", corner), BOUND_V)
+            self.assertLess(self.plate_peak(BYPASS / "results", corner, self.bypass.adopt), BOUND_V - MARGIN_V)
+            self.assertGreater(self.plate_peak(AS_ROUTED, corner, self.bypass.adopt_as_routed), BOUND_V)
 
     def test_the_sizing_row_is_unchanged(self):
         for corner in self.corners:
@@ -285,6 +320,41 @@ class FleetRecord(unittest.TestCase):
                 off, before = (record[f"shutdown-{corner}"] for record in (self.fixed["results"], self.routed["results"]))
                 self.assertTrue(off["shutdown_pass"])
                 self.assertAlmostEqual(off["discharge_to_0p1_us"], before["discharge_to_0p1_us"], delta=0.1)
+
+
+class LowLineAttribution(unittest.TestCase):
+    """The 30.6 mV drop of the landed pump's low-line hold is its routing's, not the bypass's."""
+
+    def setUp(self):
+        self.probe = load("low_line_attribution", ATTRIBUTION / "bench.py")
+        self.record = json.loads((ATTRIBUTION / "measurements.json").read_text())
+
+    @staticmethod
+    def is_unit(line):
+        parts = line.split()
+        return parts[1:5] == ["ref", "vss", "cap_mim_2f0_m4m5_noshield", "c_length=40u"] and parts[5:] == ["c_width=40u"]
+
+    def test_the_probe_is_the_landed_circuit_with_only_the_bypass_reverted(self):
+        landed = gzip.decompress((INTERCONNECT / "capacitance.spice.gz").read_bytes()).decode().splitlines()
+        reverted = gzip.decompress((ATTRIBUTION / "reverted.capacitance.spice.gz").read_bytes()).decode().splitlines()
+        self.assertEqual(len([line for line in landed if self.is_unit(line)]), 8)
+        self.assertEqual(len(landed) - len(reverted), 7)
+        self.assertEqual([line for line in reverted if line.startswith("XC900 ")], [self.probe.UNIT])
+        self.assertEqual(sorted(line for line in landed if not self.is_unit(line)),
+                         sorted(line for line in reverted if line != self.probe.UNIT))
+
+    def test_the_archived_log_replays_and_places_the_drop_with_the_routing(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.probe.check()
+        routed = json.loads((ROUTED / "results/measurements.json").read_text())
+        landed = routed["results"]["load-low_line"]["measurements"]["hold_min"]
+        earlier = json.loads((BYPASS / "as-routed/measurements.json").read_text())["results"]["load-low_line"]["measurements"]["hold_min"]
+        reverted = self.record["measurements"]["hold_min"]
+        self.assertEqual((round(earlier - landed, 4), round(earlier - reverted, 4), round(reverted - landed, 4)),
+                         (0.0306, 0.0306, 0.0))
+        self.assertEqual((self.record["forward_exceedances"], self.record["reverse_exceedances"]), (104, 0))
+        self.assertEqual(self.record["pdk_model_hashes_on_submit_host"], routed["pdk_model_hashes_on_submit_host"])
+        self.assertIn(f"{reverted:.5f} V without the bypass, {landed:.5f} V with it.", out.getvalue())
 
 
 if __name__ == "__main__":
