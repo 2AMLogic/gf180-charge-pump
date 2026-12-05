@@ -1,5 +1,5 @@
 {
-  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
   "consumer_revision": "730cd6f8cce67a5f048eeb1dd5f665fc9d2cf27a",
   "consumer_deck_sha256": "95967da43df73ffad6a941e9b9ed6652e78389b529e282fea88ae8fc2a6fa564",
   "simulator": "ngspice 47",
@@ -10,57 +10,57 @@
   "cases": {
     "backfeed-extracted": {
       "operating_point": false,
-      "device_netlist_sha256": "7ac4ca36b1ba88c975db129c7bcc1e89ee62be342a111e0219d771b7a84eba3e",
-      "deck_sha256": "95967da43df73ffad6a941e9b9ed6652e78389b529e282fea88ae8fc2a6fa564",
-      "log_sha256": "9ddad32747153dd5861d0887b33263bfd6396ab518b43b0af8e35811366cf7bb",
+      "device_netlist_sha256": "f7d5b62beaaf4def3972f4660ea7311aa79c7d8a8b99973b77f44e1e70a3b5db",
+      "deck_sha256": "17df318e784ba9c1f6742c935e7672a293d0b56d56d57f0b24d7a15c4a430d2c",
+      "log_sha256": "5b7cf8a24816677062eeb5521d9f1834cb7ca6387d9d9db4b87efcb3b6b545a8",
       "measurements": {
-        "i_backfeed_10v_ss": 0.0424337,
-        "i_backfeed_10v_pk": 0.0425561,
-        "i_backfeed_6v_ss": 0.000202981,
-        "i_backfeed_6v_pk": 0.00127073,
-        "vout_en_low_idle": 0.211988,
-        "idd_en_low": 0.000610356
+        "i_backfeed_10v_ss": 0.0348168,
+        "i_backfeed_10v_pk": 0.0348271,
+        "i_backfeed_6v_ss": 0.000202842,
+        "i_backfeed_6v_pk": 0.0179471,
+        "vout_en_low_idle": 0.29142,
+        "idd_en_low": 0.00061075
       }
     },
     "schematic-uic": {
       "operating_point": false,
-      "device_netlist_sha256": "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca",
-      "deck_sha256": "95967da43df73ffad6a941e9b9ed6652e78389b529e282fea88ae8fc2a6fa564",
-      "log_sha256": "a5c32f5b737031b9405767dc56492d06cb57b0100c9ae9853cad6b9d3f81b97e",
+      "device_netlist_sha256": "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312",
+      "deck_sha256": "17df318e784ba9c1f6742c935e7672a293d0b56d56d57f0b24d7a15c4a430d2c",
+      "log_sha256": "cacdf895b20ca190aab30ba7003a0be2e646e49858283abe0b129f17a1c1044d",
       "measurements": {
-        "i_backfeed_10v_ss": 0.0424189,
-        "i_backfeed_10v_pk": 0.0425221,
-        "i_backfeed_6v_ss": 0.00020298,
-        "i_backfeed_6v_pk": 0.00127038,
-        "vout_en_low_idle": 0.212152,
-        "idd_en_low": 0.000610315
+        "i_backfeed_10v_ss": 0.0348169,
+        "i_backfeed_10v_pk": 0.0348271,
+        "i_backfeed_6v_ss": 0.000202842,
+        "i_backfeed_6v_pk": 0.0179187,
+        "vout_en_low_idle": 0.292248,
+        "idd_en_low": 0.000610708
       }
     },
     "extracted-op": {
       "operating_point": true,
-      "device_netlist_sha256": "7ac4ca36b1ba88c975db129c7bcc1e89ee62be342a111e0219d771b7a84eba3e",
-      "deck_sha256": "d5c06f9c909475d5c037b257edc12288ecee46e248439e9ded52c6346a60f62e",
-      "log_sha256": "83bbff35151d47af778d9360fd2f4756eca810ff0cfb47201b1aa9e9a117fb2f",
+      "device_netlist_sha256": "f7d5b62beaaf4def3972f4660ea7311aa79c7d8a8b99973b77f44e1e70a3b5db",
+      "deck_sha256": "df8152d2d837d7a9c535ecb60c61440bf4304a659ee45acd69a5c7088f485230",
+      "log_sha256": "27a773eac761f54b1f7401f102bab21de44e12649cd1f97be4dee47fe28b3adf",
       "measurements": {
-        "i_backfeed_10v_ss": 0.03485,
-        "i_backfeed_10v_pk": 0.0378324,
-        "i_backfeed_6v_ss": 0.000182394,
-        "i_backfeed_6v_pk": 0.00107645,
-        "vout_en_low_idle": 0.0328094,
+        "i_backfeed_10v_ss": 0.0348501,
+        "i_backfeed_10v_pk": 0.0378296,
+        "i_backfeed_6v_ss": 0.000182395,
+        "i_backfeed_6v_pk": 0.00107641,
+        "vout_en_low_idle": 0.0328053,
         "idd_en_low": 0.000608618
       }
     },
     "schematic-op": {
       "operating_point": true,
-      "device_netlist_sha256": "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca",
-      "deck_sha256": "d5c06f9c909475d5c037b257edc12288ecee46e248439e9ded52c6346a60f62e",
-      "log_sha256": "5999697494598ddb2337601c16db403b1cadfe92757d86efedb996d5f3f0e9dc",
+      "device_netlist_sha256": "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312",
+      "deck_sha256": "df8152d2d837d7a9c535ecb60c61440bf4304a659ee45acd69a5c7088f485230",
+      "log_sha256": "b6a33fb7b27e06c64d871a42750829ce8fab9cf16c79fe5799d8bcbbbfa6b3ad",
       "measurements": {
-        "i_backfeed_10v_ss": 0.03485,
-        "i_backfeed_10v_pk": 0.0378625,
+        "i_backfeed_10v_ss": 0.0348501,
+        "i_backfeed_10v_pk": 0.0378487,
         "i_backfeed_6v_ss": 0.000182387,
-        "i_backfeed_6v_pk": 0.00107738,
-        "vout_en_low_idle": 0.0328152,
+        "i_backfeed_6v_pk": 0.00107733,
+        "vout_en_low_idle": 0.0328164,
         "idd_en_low": 0.000608618
       }
     }
