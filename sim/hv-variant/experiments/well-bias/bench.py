@@ -13,7 +13,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
+sys.path.insert(0, str(HERE.parents[2]))
 import compare
+from harness.ngspice_screen import FLEET_JOB_CEILING_S
 
 SOURCE = HERE / "charge_pump_hv.spice"
 RESULTS = HERE / "results"
@@ -119,7 +121,7 @@ def render(destination, cases):
         rows,
         model_sha=MODELS,
         timeout_s=3600,
-        job_timeout_s=4000,
+        job_timeout_s=FLEET_JOB_CEILING_S,
         max_concurrent_jobs=3,
         max_units_per_job=1,
         interrupted_grace_s=180,
