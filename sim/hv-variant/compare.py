@@ -67,16 +67,18 @@ from harness.ngspice_screen import (
     archive_unit_log,
     corner_header,
     digest,
+    finish_record,
     fleet_environment,
     load_deck_report,
     pdk_pin,
+    probe_unit,
     read_measurements,
     render_deck_request,
     run_spice,
     verify_pdk,
 )
 from harness.strict_json import no_duplicate_keys
-from harness.terminal_stress import FORWARD_METRICS, S6, TERMINALS, TerminalPairs, score_stress
+from harness.terminal_stress import FORWARD_METRICS, S6, TERMINALS, TerminalPairs, max_metric, score_stress
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump_hv.spice"
 RECORD = HERE / "records" / "hv-variant.json"
@@ -428,12 +430,6 @@ def make_record(unit_id, point, measurements, pairs, timeline, load_a, deck_sha2
     return record
 
 
-def _max_metric(records, fam, names):
-    values = [row["mos_v"][fam][name][0] for row in records
-              for name in names if name in row["mos_v"].get(fam, {})]
-    return max(values) if values else None
-
-
 def summarize(records):
     """Key figures the selection record quotes."""
     summary = {}
@@ -456,12 +452,12 @@ def summarize(records):
                                          for r in load_rows)
     summary["forward_exceedances"] = sum(len([e for e in r["exceedances"] if e["metric"] in FORWARD_METRICS])
                                          for r in load_rows)
-    summary["thin_oxide_max_v"] = _max_metric(load_rows, "03v3", [t for t, _, _ in TERMINALS])
-    summary["six_v_max_v"] = _max_metric(load_rows, "06v0", [t for t, _, _ in TERMINALS])
-    summary["ten_v_drain_max_v"] = _max_metric(load_rows, "10v0_asym", ["ds", "db"])
-    summary["ten_v_gate_max_v"] = _max_metric(load_rows, "10v0_asym", ["gs", "gd", "gb", "sb"])
+    summary["thin_oxide_max_v"] = max_metric(load_rows, "03v3", [t for t, _, _ in TERMINALS])
+    summary["six_v_max_v"] = max_metric(load_rows, "06v0", [t for t, _, _ in TERMINALS])
+    summary["ten_v_drain_max_v"] = max_metric(load_rows, "10v0_asym", ["ds", "db"])
+    summary["ten_v_gate_max_v"] = max_metric(load_rows, "10v0_asym", ["gs", "gd", "gb", "sb"])
     summary["forward_junction_max_v"] = max(v for v in (
-        _max_metric(load_rows, fam, FORWARD_METRICS) for fam in FAMILIES) if v is not None)
+        max_metric(load_rows, fam, FORWARD_METRICS) for fam in FAMILIES) if v is not None)
     summary["max_mim_plate_v"] = max(r["max_mim_v"][0] for r in load_rows)
     summary["max_well_v"] = {fam: max((r["well_v"][fam][0] for r in load_rows if fam in r["well_v"]), default=None)
                              for fam in FAMILIES}
@@ -661,14 +657,9 @@ def record_from_log(unit_id, log, timeline=None):
     timeline = timeline or {"dc": PGOOD_TIMELINE, "clamp_dc": CLAMP_TIMELINE,
                             "en_low": EN_LOW_TIMELINE, "disable": DISABLE_TIMELINE}.get(variant, FULL_TIMELINE)
     deck, pairs, required, optional = build_deck(sentinel, variant, amps, timeline)
-    measurements = read_measurements(log, set(required), set(optional))
-    for key in CURRENT_KEYS:  # positive = current delivered by the VIN source
-        if key in measurements:
-            measurements[key] = -measurements[key]
-    if not math.isclose(measurements["end_time"], timeline["tstop_s"], abs_tol=1e-15):
-        raise ValueError(f"{unit_id}: incomplete transient, end_time {measurements['end_time']}")
-    return make_record(unit_id, point, measurements, pairs, timeline, amps,
-                       deck_sha256=hashlib.sha256(deck.encode()).hexdigest())
+    measurements, deck_sha256 = finish_record(
+        read_measurements(log, set(required), set(optional)), timeline, CURRENT_KEYS, unit_id, deck=deck)
+    return make_record(unit_id, point, measurements, pairs, timeline, amps, deck_sha256=deck_sha256)
 
 
 def run_unit(unit_id, timeline=None):
@@ -677,11 +668,8 @@ def run_unit(unit_id, timeline=None):
         raise ValueError(f"unknown unit {unit_id}")
     sentinel, variant, amps = parse_unit(unit_id)
     deck, *_ = build_deck(sentinel, variant, amps, timeline)
-    install = verify_pdk({**MODEL_SHA, **HV_MODEL_SHA})
-    env = dict(os.environ, PDK_ROOT=str(install.path.parent))
-    with tempfile.TemporaryDirectory() as tmp:
-        shutil.copyfile(DESIGN_NETLIST, Path(tmp) / DESIGN_NETLIST.name)
-        log = run_spice(deck, Path(tmp), "ngspice", label=f"probe {unit_id}", env=env)
+    log = probe_unit(deck, DESIGN_NETLIST, DESIGN_NETLIST.name, {**MODEL_SHA, **HV_MODEL_SHA},
+                     label=f"probe {unit_id}")
     return record_from_log(unit_id, log, timeline), log
 
 

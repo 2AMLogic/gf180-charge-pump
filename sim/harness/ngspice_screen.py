@@ -22,6 +22,12 @@ the batch scripts that render and collect the same way, and
 collect helpers refuse with ``SystemExit``: both collect commands always did,
 and they end a collection rather than return to one.
 
+``topology-compare`` and ``hv-variant`` also share the step around one
+unit's record: :func:`probe_unit` runs one deck locally, as a probe and
+never as the matrix, and :func:`finish_record` signs a unit's source
+currents as its record states them, refuses a transient that stopped short
+and stamps the deck.
+
 The corner vocabulary is here too, once: :data:`MODEL_SHA` are the pinned
 model hashes, :data:`FLEET_MODELS` is where the fleet resolves them,
 :class:`Point` is the 6-axis corner every record key names, :data:`SENTINELS`
@@ -40,10 +46,12 @@ import hashlib
 from itertools import product
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 
 from . import pdk, toolchain
 from .strict_json import no_duplicate_keys
@@ -214,6 +222,24 @@ def read_measurements(output, required, optional=frozenset()):
     return values
 
 
+def finish_record(measurements, timeline, current_keys, unit_id, *, deck):
+    """Finish one unit's parsed ``measurements`` and return them with the ``deck``'s hash.
+
+    A record states each key of ``current_keys`` as the current the VIN
+    source delivers, the negative of what ngspice prints, so every one that
+    is present is negated in place and an absent one stays absent. The
+    transient must have reached ``timeline``'s ``tstop_s``: one that stopped
+    short raises ``ValueError`` naming ``unit_id``. The hash is of ``deck``,
+    the text the unit was rendered from.
+    """
+    for key in current_keys:
+        if key in measurements:
+            measurements[key] = -measurements[key]
+    if not math.isclose(measurements["end_time"], timeline["tstop_s"], abs_tol=1e-15):
+        raise ValueError(f"{unit_id}: incomplete transient, end_time {measurements['end_time']}")
+    return measurements, hashlib.sha256(deck.encode()).hexdigest()
+
+
 def pdk_pin():
     """The ``open_pdks <commit>`` line ``sim/toolchain.json`` pins, as a SOURCES file spells it."""
     return toolchain.load_pins(SIM)["pdk_version"]
@@ -234,6 +260,22 @@ def verify_pdk(model_sha, *, variant=PDK_VARIANT):
     if {name: digest(install.model_lib.parent / name) for name in model_sha} != model_sha:
         raise RuntimeError("GF180D model hashes differ from the pinned models")
     return install
+
+
+def probe_unit(deck, design_netlist, copy_name, model_sha, label):
+    """Run one deck locally, as a probe and never as the matrix, and return its log.
+
+    ``verify_pdk`` refuses an unpinned install first and supplies the
+    ``PDK_ROOT`` the run inherits. ``design_netlist`` is copied beside the
+    deck as ``copy_name``, the name a deck's ``.include`` asks for, and both
+    leave with the scratch folder. ``label`` names the probe in the
+    ``ValueError`` a failed run raises.
+    """
+    install = verify_pdk(model_sha)
+    env = dict(os.environ, PDK_ROOT=str(install.path.parent))
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copyfile(design_netlist, Path(tmp) / copy_name)
+        return run_spice(deck, Path(tmp), "ngspice", label=label, env=env)
 
 
 def write_deck_request(destination, decks, *, timeout_s, job_timeout_s, max_concurrent_jobs,
