@@ -409,7 +409,7 @@ class Record(unittest.TestCase):
                     self.assertLessEqual(row["measurements"]["hold_max"], compare.BAND[1])
 
     def test_nominal_charged_disable_probe_replays(self):
-        probe = RECORD.parent / "probes" / "61f5300-hv-nominal-disable"
+        probe = RECORD.parent / "probes" / "b1df672-hv-nominal-disable"
         unit = "hv-nominal-disable"
         deck, *_ = compare.build_deck(*compare.parse_unit(unit))
         with gzip.open(probe.with_suffix(".cir.gz"), "rt") as saved:
@@ -417,9 +417,9 @@ class Record(unittest.TestCase):
         with gzip.open(probe.with_suffix(".log.gz"), "rt") as saved:
             row = compare.record_from_log(unit, saved.read())
         self.assertTrue(row["derived"]["discharged"], row["measurements"])
-        self.assertAlmostEqual(row["derived"]["discharge_us"], 21.674, places=3)
+        self.assertAlmostEqual(row["derived"]["discharge_us"], 21.683, places=3)
         self.assertEqual(digest(NETLIST.read_bytes()),
-                         "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca")
+                         "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312")
 
     def test_hv8_charged_disable_at_every_sentinel(self):
         rows = {r["sentinel"]: r for r in record()["records"] if r["variant"] == "disable"}
@@ -494,8 +494,38 @@ class Record(unittest.TestCase):
         self.assertGreater(area["pump_total_mm2"], 4 * area["antifuse_core_mm2"])
         self.assertEqual(area["mim_units_by_bank"]["c3aa"], compare.HV["stage3_flying_units"])
         self.assertEqual(area["mos_width_um"]["pfet_10v0_asym"], 8 * 40 * compare.HV["hv_fingers"])  # 8 switches
-        self.assertIn(f"{area['pump_total_mm2']:.6f} mm²", RECORD_SPEC.read_text())
-        self.assertIn(f"{summary['all_max_v']:.3f} V", RECORD_SPEC.read_text())
+        self.assertEqual(area["mim_units_by_bank"]["ref.xdec"], compare.HV["ref_bypass_units"])
+        self.assertIn(f"{area['pump_total_mm2']:.6f} mm²", SELECTION.read_text())
+
+    def test_pgood_start_up_assertion_is_recorded_against_the_floor(self):
+        """The reference bypass moved the start-up trip under the 8.0 V floor at one sentinel; the record says so."""
+        load_rows = [r for r in record()["records"] if r["variant"] == "load"]
+        early = {r["id"] for r in load_rows if not r["derived"]["checks"]["pgood_low_until_8v"]}
+        self.assertEqual(early, {f"hv-high_hot-{suffix}" for suffix in ("i0p1", "i0p25", "i0p5", "i1")})
+        for uid in sorted(early):
+            self.assertIn(f"`{uid}`", SELECTION.read_text())
+        text = SELECTION.read_text()
+        self.assertIn("**PGOOD asserts below the 8.0 V floor during start-up at `high_hot`.**", text)
+        self.assertNotIn("PGOOD never asserts below 8.0 V during startup (", text)
+
+    def test_the_spec_quotes_the_sweep_before_the_reference_bypass(self):
+        """Issue #260 changes no spec row: `spec/hv-variant.md` still quotes netlist `61f53006ee4c`. The selection
+        record keeps that sweep's key figures beside the current ones and says that the spec lags."""
+        spec, selection = RECORD_SPEC.read_text(), SELECTION.read_text()
+        archived = selection.split("## Edge-inclusive 42-case sweep before the reference bypass (`61f53006ee4c`)", 1)[1]
+        superseded = dict(line.split(" = ") for line in archived.split("```text\n", 1)[1].split("```", 1)[0].splitlines())
+        self.assertNotEqual("\n".join(compare.key_figures(record())) + "\n",
+                            "\n".join(f"{k} = {v}" for k, v in superseded.items()) + "\n")
+        self.assertIn("netlist SHA-256 `61f53006ee4c", spec)
+        self.assertIn("`spec/hv-variant.md` still quotes the sweep before the reference bypass", selection)
+        # the figures the spec's rows quote are the superseded sweep's
+        self.assertIn(f"maximum including startup is **{superseded['all_max_v']} V**", spec)
+        self.assertIn(f"forward-junction exceedances. The worst forward excursion is **{superseded['forward_junction_max_v']} V**", spec)
+        former = NETLIST.read_text().replace(
+            "xdec ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8",
+            "xdec ref vss cap_mim_2f0_m4m5_noshield c_length=26u c_width=26u")
+        self.assertNotEqual(former, NETLIST.read_text())
+        self.assertIn(f"{compare.area(former)['pump_total_mm2']:.6f} mm²", spec)
 
     def test_key_figures_skip_new_per_corner_results(self):
         summary = {"peak_v": 12.5, "peak_v_by_corner": {"tt": 12.5}, "cases": 1}
@@ -634,7 +664,7 @@ class Record(unittest.TestCase):
                 per_unit[key] = max(per_unit.get(key, 0.0), e["value_v"])
             for key, v in per_unit.items():
                 by_switch.setdefault(key, []).append(v)
-        self.assertEqual(sum(check_totals.values()), 1808)
+        self.assertEqual(sum(check_totals.values()), 1744)
         parsed_sw = {
             (r[0].strip("`"), r[1].strip("`"), r[2].strip("`")): (r[3], int(r[4]), r[5])
             for r in tables[2][1:]
@@ -653,7 +683,7 @@ class Record(unittest.TestCase):
         dc_rows = {r["sentinel"]: r for r in records if r["variant"] == "dc"}
         text = SELECTION.read_text()
 
-        # Open-clamp negative control table for 61f53006ee4c.
+        # Open-clamp negative control table for the committed netlist.
         oc_tables = self._tables_under(text, "### Current open-clamp negative control")
         self.assertEqual(len(oc_tables), 1)
         self.assertEqual(oc_tables[0][0], [
