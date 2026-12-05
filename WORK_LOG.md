@@ -10,6 +10,16 @@ _None yet._
 
 ### 2026-12-05
 
+- **PR #285**: refactor(hv): share the extraction cross-check across two HV writers
+- **PR #284**: refactor(tests): share script loader and sha256 helpers in sim/tests
+- **PR #281**: refactor(hv): share terminal check across HV capacitance writers
+- **PR #279**: refactor(hv): share read_caps across three HV capacitance writers
+- **PR #277**: fix(hv): bind screen-corners to the frozen as-routed pump circuit
+- **Issue #283** (closed): Share the extraction cross-check across the two HV capacitance-circuit writers
+- **Issue #282** (closed): Consolidate duplicated module-loader and sha256 helpers in sim/tests
+- **Issue #280** (closed): Share one verify_terminals across the three HV capacitance-circuit writers
+- **Issue #278** (closed): Share one read_caps across the three HV capacitance-circuit writers
+- **Issue #276** (closed): CI red on main: test_hv_screen_corners fails after PR #273 changed routed inventory and froze reference-decap as-routed netlist
 - **PR #273**: feat(hv): land the eight-unit reference bypass and rerun the records that bind it
 - **PR #272**: feat(hv): screen four 3.63 V corners and propose the HV6 corner set
 - **PR #270**: refactor(sim): share per-unit helpers between compare drivers
