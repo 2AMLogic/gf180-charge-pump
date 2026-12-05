@@ -1,7 +1,60 @@
-"""Parse the extracted routed capacitance and fail closed against the extraction report."""
+"""Shared device-terminal and routed-capacitance gates for the HV writers."""
 
-from collections import Counter, defaultdict
 import math
+from collections import Counter, defaultdict
+
+
+def check_terminals(
+    devices,
+    netmap,
+    components,
+    expected_count,
+    *,
+    extra_rules=(),
+    mismatch="Device terminal mismatch",
+):
+    rules = dict(extra_rules)
+    paths = {device.cell_name.lower(): device for device in components}
+
+    # Parallel fingers sharing all device attributes may be combined into one PCell.
+    def signature(part):
+        return part.model, part.width, part.length, part.nets
+
+    checked = Counter()
+    for device in devices:
+        path = device["instance_path"][-2]["cell"].lower()
+        part = paths[path]
+        nets = tuple(n.replace(".", "_").lower() for n in part.nets)
+        actual = {pin: netmap[net] for pin, net in device["nets"].items()}
+        if part.model in rules:
+            check, _ = rules[part.model]
+            valid = check(device, actual, nets)
+        elif part.model.startswith(("nfet", "pfet")):
+            ends = (actual["d"], actual["s"])
+            expected = (nets[0], nets[2])
+            valid = (actual["b"], actual["g"]) == (nets[3], nets[1]) and (
+                ends == expected
+                if "10v0" in part.model
+                else sorted(ends) == sorted(expected)
+            )
+        elif part.model.startswith("pnp"):
+            valid = tuple(actual[k] for k in "cbe") == nets
+        else:
+            valid = sorted(actual[k] for k in "ab") == sorted(nets[:2]) and (
+                "w" not in actual or actual["w"] == nets[2]
+            )
+        if not valid:
+            raise ValueError(f"{mismatch} at {path}")
+        checked[signature(part)] += 1
+    expected = Counter()
+    for part in components:
+        _, factor = rules.get(part.model, (None, 1))
+        expected[signature(part)] += part.m * factor
+    if checked != expected:
+        extra, missing = checked - expected, expected - checked
+        raise ValueError(f"Unexpected physical multiplicity: {extra}, {missing}")
+    if len(devices) != expected_count:
+        raise ValueError(f"Unexpected physical device count: {len(devices)}")
 
 
 def read_caps(spice, report, netmap):

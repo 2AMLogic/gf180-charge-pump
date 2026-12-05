@@ -1,7 +1,6 @@
 """Join native device cards to the routed capacitance matrix through both layout netlists."""
 
 import argparse
-from collections import Counter
 import gzip
 import hashlib
 import json
@@ -12,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[3] / "layout/hv"))
 
 import layout
-from routed_capacitance import read_caps
+from routed_capacitance import check_terminals, read_caps
 
 PHYSICAL = HERE / "physical"
 PORTS = {"vdd", "vss", "en", "vout", "pgood"}
@@ -55,47 +54,21 @@ def verify_terminals(devices, netmap):
     g.TERMINALS["schottky"] = ("A", "K", "SUB")
     source = layout.physical_circuit(layout.SOURCE.read_text())
     _, components, _, _ = g.flatten(source, "charge_pump_hv", allow_ldmos=True)
-    paths = {device.cell_name.lower(): device for device in components}
 
-    # Parallel fingers sharing all device attributes may be combined into one PCell.
-    def signature(part):
-        return part.model, part.width, part.length, part.nets
+    def valid_schottky(device, actual, nets):
+        return (actual["a"], actual["c"]) == nets[:2] and device["params"] == {
+            "area_um2": 12.4,
+            "perimeter_um": 41.24,
+        }
 
-    checked = Counter()
-    for device in devices:
-        path = device["instance_path"][-2]["cell"].lower()
-        part = paths[path]
-        nets = tuple(g.label_of(n).lower() for n in part.nets)
-        actual = {pin: netmap[net] for pin, net in device["nets"].items()}
-        if part.model == "sc_diode":
-            valid = (actual["a"], actual["c"]) == nets[:2] and device["params"] == {
-                "area_um2": 12.4,
-                "perimeter_um": 41.24,
-            }
-        elif part.model.startswith(("nfet", "pfet")):
-            ends = (actual["d"], actual["s"])
-            expected = (nets[0], nets[2])
-            valid = (actual["b"], actual["g"]) == (nets[3], nets[1]) and (
-                ends == expected
-                if "10v0" in part.model
-                else sorted(ends) == sorted(expected)
-            )
-        elif part.model.startswith("pnp"):
-            valid = tuple(actual[k] for k in "cbe") == nets
-        else:
-            valid = sorted(actual[k] for k in "ab") == sorted(nets[:2]) and (
-                "w" not in actual or actual["w"] == nets[2]
-            )
-        if not valid:
-            raise ValueError(f"Terminal or Schottky geometry mismatch at {path}")
-        checked[signature(part)] += 1
-    expected = Counter()
-    for part in components:
-        expected[signature(part)] += part.m * (4 if part.model == "sc_diode" else 1)
-    if checked != expected or len(devices) != 756:
-        raise ValueError(
-            f"Unexpected physical multiplicity: {checked - Counter(expected)}, {Counter(expected) - checked}"
-        )
+    check_terminals(
+        devices,
+        netmap,
+        components,
+        756,
+        extra_rules={"sc_diode": (valid_schottky, 4)},
+        mismatch="Terminal or Schottky geometry mismatch",
+    )
 
 
 def join(lvs_path, report_path, spice_path, spef_path, destination):
