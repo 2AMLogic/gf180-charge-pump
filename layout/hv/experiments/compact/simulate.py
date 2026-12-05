@@ -103,25 +103,22 @@ def archive(batch_runs, local_runs):
                 "backend_by_case": backends,
                 "results": {uid: row for uid, row in records.items() if uid != "external"},
                 "external": records["external"]}
-    RESULTS.mkdir()
-    for uid, raw in logs.items():
-        (RESULTS / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
-    (RESULTS / "measurements.json").write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
-    check()
+    bench.publish(RESULTS, logs, json.dumps(document, indent=2, allow_nan=False) + "\n", verify=check)
 
 
-def check():
-    bench.check(RESULTS, expected_inputs=input_hashes())
-    recorded = json.loads((RESULTS / "measurements.json").read_text())
+def check(directory=None):
+    folder = RESULTS if directory is None else directory
+    bench.check(folder, expected_inputs=input_hashes())
+    recorded = json.loads((folder / "measurements.json").read_text())
     if set(recorded["backend_by_case"]) != bench.CASES | {"external"}:
         raise ValueError("Recorded backends do not cover every case")
     for uid in recorded["backend_by_case"]:
-        raw = gzip.decompress((RESULTS / f"{uid}.log.gz").read_bytes())
+        raw = gzip.decompress((folder / f"{uid}.log.gz").read_bytes())
         if NO_COMPATIBILITY not in raw:
             raise ValueError(f"{uid}: run used an ngspice compatibility mode")
         if uid != "external" and b"ngspice-47 done" not in raw:
             raise ValueError(f"{uid}: log is not a completed ngspice 47 run")
-    log = gzip.decompress((RESULTS / "external.log.gz").read_bytes())
+    log = gzip.decompress((folder / "external.log.gz").read_bytes())
     if case_record("external", deck("external").encode(), log) != recorded["external"]:
         raise ValueError("External VPP deck, log or measurements differ")
     print("Verified the compact pump's disabled external VPP measurement.")
