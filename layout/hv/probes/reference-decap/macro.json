@@ -1,0 +1,356 @@
+{
+  "patch_sha256": "c37ff94d218d64ebbe570304e63b23d7659d44343a91f306071071ed714f8465",
+  "committed_design_netlist_sha256": "61f53006ee4cc5b4f5bc84bd60a304c0e300f11ef950040d4a61d716dd314aca",
+  "design_netlist_sha256": "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312",
+  "record": {
+    "layout_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "cell": "CHARGE_PUMP_HV",
+    "ports": [
+      "vdd",
+      "vss",
+      "en",
+      "vout",
+      "pgood"
+    ],
+    "netlist_sha256": "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312",
+    "gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
+    "unit_pcells": [
+      {
+        "cell": "MIM_MIM_B_W20_L20",
+        "instances": 2
+      },
+      {
+        "cell": "MIM_MIM_B_W40_L40",
+        "instances": 146
+      },
+      {
+        "cell": "MIM_MIM_B_W8_L8",
+        "instances": 3
+      },
+      {
+        "cell": "NFET_03V3_W10_L0P28",
+        "instances": 37
+      },
+      {
+        "cell": "NFET_03V3_W10_L1",
+        "instances": 2
+      },
+      {
+        "cell": "NFET_03V3_W30_L2",
+        "instances": 2
+      },
+      {
+        "cell": "NFET_03V3_W36_L1",
+        "instances": 6
+      },
+      {
+        "cell": "NFET_03V3_W8_L1",
+        "instances": 1
+      },
+      {
+        "cell": "NFET_06V0_W30_L0P7",
+        "instances": 40
+      },
+      {
+        "cell": "NFET_06V0_W40_L0P7",
+        "instances": 4
+      },
+      {
+        "cell": "NFET_06V0_W4_L0P7",
+        "instances": 2
+      },
+      {
+        "cell": "NFET_06V0_W8_L0P7",
+        "instances": 2
+      },
+      {
+        "cell": "NFET_10V0_ASYM_PAIR_W40_L0P6",
+        "instances": 4
+      },
+      {
+        "cell": "PFET_03V3_W20_L0P28",
+        "instances": 37
+      },
+      {
+        "cell": "PFET_03V3_W20_L1",
+        "instances": 2
+      },
+      {
+        "cell": "PFET_03V3_W40_L0P28",
+        "instances": 40
+      },
+      {
+        "cell": "PFET_03V3_W60_L1",
+        "instances": 6
+      },
+      {
+        "cell": "PFET_03V3_W60_L2",
+        "instances": 2
+      },
+      {
+        "cell": "PFET_03V3_W8_L1",
+        "instances": 1
+      },
+      {
+        "cell": "PFET_03V3_W8_L2",
+        "instances": 3
+      },
+      {
+        "cell": "PFET_06V0_W80_L0P7",
+        "instances": 4
+      },
+      {
+        "cell": "PFET_06V0_W8_L0P7",
+        "instances": 4
+      },
+      {
+        "cell": "PFET_10V0_ASYM_PAIR_W40_L0P6",
+        "instances": 32
+      },
+      {
+        "cell": "PNP_05P00X05P00",
+        "instances": 10
+      },
+      {
+        "cell": "PPOLYF_U_1K_6P0_W1_L10",
+        "instances": 3
+      },
+      {
+        "cell": "PPOLYF_U_1K_6P0_W1_L100",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_6P0_W1_L1000",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_6P0_W1_L14",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_6P0_W1_L2200",
+        "instances": 8
+      },
+      {
+        "cell": "PPOLYF_U_1K_6P0_W1_L260",
+        "instances": 2
+      },
+      {
+        "cell": "PPOLYF_U_1K_6P0_W1_L30",
+        "instances": 2
+      },
+      {
+        "cell": "PPOLYF_U_1K_6P0_W1_L35",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_W1_L0P8",
+        "instances": 2
+      },
+      {
+        "cell": "PPOLYF_U_1K_W1_L10",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_W1_L1P25",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_W1_L48",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_W1_L5",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_W1_L60",
+        "instances": 1
+      },
+      {
+        "cell": "PPOLYF_U_1K_W1_L700",
+        "instances": 1
+      }
+    ],
+    "reference_sha256": "3f9b1623b351a80a096af12566e0e86aeabc0bbea149388a129d1284ba4e41d6",
+    "ldmos_source_sha256": "b40f2133bf7ae1f590c71f3450b4ba4d30ac2bbd5b0278a0c7a0b4aaa5bfb025",
+    "instances_by_model": {
+      "cap_mim_2f0_m4m5_noshield": 151,
+      "nfet_03v3": 48,
+      "nfet_06v0": 48,
+      "nfet_10v0_asym": 8,
+      "pfet_03v3": 91,
+      "pfet_06v0": 8,
+      "pfet_10v0_asym": 64,
+      "pnp_05p00x05p00": 10,
+      "ppolyf_u_1k": 8,
+      "ppolyf_u_1k_6p0": 19
+    },
+    "instances": 455,
+    "outline_xywh_um": [
+      -17.6,
+      0.0,
+      831.31,
+      1014.03
+    ],
+    "device_rectangle_xywh_um": [
+      2.6,
+      0.0,
+      809.81,
+      986.63
+    ],
+    "device_rectangle_um2": 798982.8402999999,
+    "functional_projection": {
+      "open_um2": 426518.869,
+      "open_fraction": 0.5338273207968419
+    },
+    "conducting_projection": {
+      "open_um2": 459771.5791,
+      "open_fraction": 0.5754461246343741
+    },
+    "omitted_parasitics": [
+      [
+        "oscillator",
+        "cr0 r0 vss {wire_c}"
+      ],
+      [
+        "oscillator",
+        "cr1 r1 vss {wire_c}"
+      ],
+      [
+        "oscillator",
+        "cr2 r2 vss {wire_c}"
+      ],
+      [
+        "charge_pump_hv",
+        "cpa c1a vss 0.2576p"
+      ],
+      [
+        "charge_pump_hv",
+        "cpb c1b vss 0.2576p"
+      ]
+    ]
+  },
+  "verification": {
+    "gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
+    "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+    "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+    "native_drc": {
+      "markers": 6,
+      "rule_counts": {
+        "DF.13_MV": 3,
+        "MDN.17": 3
+      }
+    },
+    "native_lvs": {
+      "devices": {
+        "Match": 455
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      },
+      "status": "match"
+    },
+    "native_ldmos_junctions": {
+      "status": "match",
+      "parameters": [
+        "L_um",
+        "W_um",
+        "AD_um2",
+        "PD_um",
+        "AS_um2",
+        "PS_um"
+      ],
+      "groups": [
+        {
+          "model": "nfet_10v0_asym",
+          "fingers": 8,
+          "values": [
+            0.6,
+            40.0,
+            37.6,
+            41.88,
+            17.6,
+            80.88
+          ]
+        },
+        {
+          "model": "pfet_10v0_asym",
+          "fingers": 64,
+          "values": [
+            0.6,
+            40.0,
+            37.6,
+            41.88,
+            17.6,
+            80.88
+          ]
+        }
+      ]
+    },
+    "native_vout_open": {
+      "devices": {
+        "Match": 455
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      },
+      "status": "mismatch"
+    },
+    "klt_drc": {
+      "klt_commit": "a0916f72aede7e6116ba9b36562d11237ef339af",
+      "violations": 0,
+      "rule_counts": {}
+    },
+    "klt_lvs": {
+      "klt_commit": "57e1fcf7be4a4252944f7ce7554072b501dbd42b",
+      "status": "match",
+      "counts": {
+        "nets": {
+          "layout": 56,
+          "reference": 56,
+          "matched": 56
+        },
+        "devices": {
+          "layout": 455,
+          "reference": 455,
+          "matched": 455
+        },
+        "pins": {
+          "layout": 5,
+          "reference": 5,
+          "matched": 5
+        }
+      },
+      "errors": {}
+    },
+    "klt_vout_open": {
+      "status": "mismatch",
+      "errors": {
+        "device.unmatched": 57,
+        "hints.rejected": 1,
+        "net.split": 1
+      }
+    }
+  },
+  "entries_differing_from_the_committed_macro": [
+    "gds_sha256",
+    "klt_lvs",
+    "native_lvs",
+    "native_vout_open"
+  ],
+  "entries_equal_to_the_committed_macro": [
+    "klt_drc",
+    "klt_vout_open",
+    "native_drc",
+    "native_ldmos_junctions",
+    "shuttle_image",
+    "shuttle_pdk"
+  ]
+}
