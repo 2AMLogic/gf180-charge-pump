@@ -82,7 +82,7 @@ def render(destination, units=()):
     if units and {r["id"] for r in entries} != set(units):
         raise ValueError("unknown case name")
     compare.render_deck_request(destination, entries, model_sha={**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
-                                timeout_s=3600, job_timeout_s=4000, max_concurrent_jobs=3,
+                                timeout_s=3600, job_timeout_s=3600, max_concurrent_jobs=3,
                                 max_units_per_job=1, interrupted_grace_s=180)
 
 
