@@ -9,9 +9,9 @@ that circuit and deck and replays its measurements.
 
 import argparse
 import gzip
-from hashlib import sha256
 import importlib.util
 import json
+from hashlib import sha256
 from pathlib import Path
 import sys
 

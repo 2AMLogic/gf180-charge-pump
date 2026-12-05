@@ -55,7 +55,6 @@ def unpatched_netlist(scratch, python):
 
 def landing(scratch):
     """Compare the committed design and macro with the proposal's receipt."""
-    receipt = json.loads(RECEIPT.read_text())
     former, landed = unpatched_netlist(scratch, sys.executable), (ROOT / "design/charge_pump_hv.spice").read_text()
     if [(o, n) for o, n in zip(former.splitlines(), landed.splitlines()) if o != n] != [(FORMER, BYPASS)]:
         raise ValueError("the committed HV netlist differs from the study's by more than the bypass")
