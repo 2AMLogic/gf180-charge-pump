@@ -61,7 +61,7 @@ For electrical replay, run foundry LVS against the generated `foundry-reference.
 python "$study/capacitance.py" "$work"
 ```
 
-Replay the measurements from the archived raw logs, or run one case with ngspice 47. The standalone deck uses the checked-in capacitance model in its working directory. Valid case names include `load-nominal`, `shutdown-low_line` and `external`. `simulate.py archive` rebuilds `results/` from completed fleet units and local runs, and refuses any run that does not bind the deck, the model and ngspice 47.
+Replay the measurements from the archived raw logs, or run one case with ngspice 47. The standalone deck uses the checked-in capacitance model in its working directory. Valid case names include `load-nominal`, `shutdown-low_line` and `external`. `simulate.py archive` rebuilds `results/` from completed fleet units and local runs, and refuses any run that does not bind the deck, the model and ngspice 47. It replays the staged directory before renaming it to `results/`, so a rejected archive leaves nothing to clear; an existing `results/` is refused.
 
 ```sh
 python "$study/simulate.py" check
