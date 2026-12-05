@@ -517,7 +517,7 @@ block. None of these is assumed here.
 | Program current | the load line gives the output impedance (0.58–1.86 kΩ per sentinel); 1 mA needs about twice the upper-stage banks and a re-run |
 | The access device's rating (#637) | Set the clamp target below the confirmed rating with margin and measure the worst transient, including load release |
 | #144's gated standby | apply the bias cut to this netlist; its recovery re-check (S4) must include the 0.147–0.338 µs entry |
-| Any 10 V or MIM rating | the bounds in `sim/hv-variant/compare.py` (`S6`, `WELL_BOUND`) and the stacks |
+| Any 10 V or MIM rating | the 10 V bounds in `sim/hv-variant/compare.py` (`S6_BOUNDS`, `WELL_BOUND`), the MIM plate bound in the shared `S6` (`sim/harness/terminal_stress.py`), and the stacks |
 
 ## Reproduce
 
