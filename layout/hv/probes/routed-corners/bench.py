@@ -22,9 +22,13 @@ INVENTORY = (267, 151, 10)
 
 
 def physical_pairs():
-    netlist = gzip.decompress(NETLIST.read_bytes()).decode()
+    return circuit_pairs(gzip.decompress(NETLIST.read_bytes()).decode(), INVENTORY)
+
+
+def circuit_pairs(netlist, inventory):
+    """Screen the terminal pairs of this specific circuit and check its device counts."""
     pairs = compare.well_pairs(compare.TerminalPairs.of(netlist, DUT, reverse_pnp=True))
-    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != INVENTORY:
+    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != inventory:
         raise ValueError("unexpected foundry MOS, MIM or PNP inventory")
     return pairs
 
