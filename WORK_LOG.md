@@ -8,6 +8,17 @@ _None yet._
 
 ## Entries
 
+### 2026-12-06
+
+- **PR #298**: refactor(signoff): run the LVS freshness check once per signoff
+- **PR #296**: refactor: share klt ERC execution and provenance checks
+- **PR #295**: refactor: share fleet unit verification between HV corner collectors
+- **PR #291**: refactor: share start-up probe scoring across local and fleet runs
+- **Issue #297** (closed): Run the whole-stream LVS freshness check once per signoff
+- **Issue #294** (closed): Share the klt erc runner and provenance check between the core and HV ERC scripts
+- **Issue #292** (closed): Share fleet result validation between the two HV corner collectors
+- **Issue #290** (closed): Share start-up probe scoring between the local bypass bench and the fleet sweep
+
 ### 2026-12-05
 
 - **PR #288**: feat(hv): add supply and well-tie ERC evidence for the routed HV macro
