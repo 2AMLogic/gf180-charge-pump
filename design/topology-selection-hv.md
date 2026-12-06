@@ -678,7 +678,7 @@ divider moves from 35:10 to 36:10 squares, so the shunt holds the intermediate t
   puts `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body, the stage-1 flying plates,
   at **6.00249 V** at `high_hot` in all four load transients: 8 reverse exceedances,
   where the committed netlist has none and its 6 V MOS peak is 5.87893 V.
-  The open-clamp control at `high_cold` crosses too. On the device cards, with the 24 µs
+  `hv-high_hot-en_low` (6.00249 V) and `hv-high_hot-disable` (6.00243 V) cross too, 2 each, 14 reverse exceedances across all 42 cases, and so does the open-clamp control at `high_cold`. On the device cards, with the 24 µs
   load deck, the same plates reach 6.12360 V at `fs`, −40 °C,
   4 reverse exceedances, where the landed circuit leaves
   44 mV and counts none. A topology

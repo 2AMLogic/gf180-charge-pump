@@ -64,7 +64,7 @@ At the sizing load the repair moves the nominal output by +2.29 to +1.16 mV. The
 
 ## The nine corners, paired with the landed circuit
 
-The routed bench's 24 µs load deck ran on the batch fleet at the five sentinels and the four added 3.63 V corners, twice: on the candidate's 495 device cards and on the landed macro's 455, each with the schematic's five wiring and plate estimates and ideal conductors. No routed capacitance is in either circuit, so the pair shows what the repair moves and not what the routed extraction costs: the landed macro reads lower still with its routed capacitance, 7.96753–8.40744 V at `low_line` and 7.81855–8.06907 V at `ff`, 125 °C. The hold is 10–20 µs at 250 µA with the 1 ns load edge inside. [Candidate record](corners/measurements.json) · [Landed control](control/measurements.json) · [Bench](bench.py)
+The routed bench's 24 µs load deck ran on the batch fleet at the five sentinels and the four added 3.63 V corners, twice: on the candidate's 495 device cards and on the landed macro's 455, each with the schematic's five wiring and plate estimates and ideal conductors. No routed capacitance is in either circuit, so the pair shows what the repair moves and not what the routed extraction costs: the landed macro reads lower still with its routed capacitance, 7.96753–8.40744 V at `low_line`. No routed 24 µs figure exists for the landed macro at `ff`, 125 °C: the 7.81855–8.06907 V in the layout README is the earlier eight-unit bypass study (GDS `b5079f7f…`), not the landed extraction. The hold is 10–20 µs at 250 µA with the 1 ns load edge inside. [Candidate record](corners/measurements.json) · [Landed control](control/measurements.json) · [Bench](bench.py)
 
 | Corner | Landed hold (V) | Candidate hold (V) | Candidate settled (V) | Candidate maximum anywhere (V) |
 | --- | ---: | ---: | ---: | ---: |
@@ -133,7 +133,7 @@ The reverse exceedances all fall on `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm`
 
 ## What this record does not show
 
-- **No routed capacitance was extracted for the candidate.** The nine-corner screen carries the schematic's five wiring and plate estimates. On the landed macro the routed capacitance lowers the hold, by 30.6 mV at `low_line`. The schematic sweep is complete, and it is the one that fails.
+- **No routed capacitance was extracted for the candidate.** The nine-corner screen carries the schematic's five wiring and plate estimates. On the landed macro (GDS `38102cdc…`) the routed capacitance lowers the 24 µs hold minimum, against its own device cards, by 96.6 mV at `low_line` (8.06411 to 7.96753 V), 75.8 mV at `high_hot`, 6.4 mV at `release` and by less than 2 mV at `nominal` and `high_cold` (`control/` against `../../probes/routed-corners/`). The 30.6 mV in the layout README is a different comparison, between two routed macros. The schematic sweep is complete, and it is the one that fails.
 - **No other repair circuit is measured.** The diodes with a divider step finer than one square, and the diodes with the 35:10 divider and added drive, have no netlist, layout or measurement.
 - **The candidate is not landed.** The committed netlist, macro, 42-case record and every probe bound to them still describe the macro with the original shunt, and their figures are the ones the spec quotes.
 - **One load and one deck on the device cards.** The 0.1, 0.5 and 1.0 mA points of HV5 and the charged-shutdown case did not run there; the 42-case sweep carries them for the schematic netlist.
