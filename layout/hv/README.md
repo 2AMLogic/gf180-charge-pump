@@ -77,6 +77,12 @@ With no load, the pump enables at 0.100–0.102 µs and EN falls at 1.000–1.00
 
 Replay the ten archived logs with `python3 layout/hv/probes/routed-corners/bench.py check`. [Measurements and logs](probes/routed-corners/results) · [Fleet bench](probes/routed-corners/bench.py)
 
+### A deep n-well diode on the output pad
+
+The proposed `diode_dw2ps` junction on `PUMP_OUT` is **`not compatible` at both sizes** under criterion (b). Drop it from the output pad. At 50 × 50 µm the largest forward excursion rises by 0.817 µV at `nominal`, 3.319 µV at `low_line`, and 4.155 µV at `high_hot`. The 1.7 × 1.9 µm PCell junction raises the largest reverse excursion by 42.321 µV at `low_line` and the largest forward excursion at four corners.
+
+With the pad junction at 250 µA, `hold_min` rises by 0.52–1.24 mV and `hold_max` falls by 0.03–0.81 mV. The `low_line` floor miss shrinks from 32.47 to 31.23 mV. All three runs have 456 forward and zero reverse exceedances. The pad's worst discharge is 31.227 µs against a 100 µs limit, and its highest reverse voltage is 8.68698 V against a 30.48 V breakdown. At the 8.52874 V peak at `high_hot` (125 °C), the pad’s modeled junction leakage is 1.24320 nA, or 0.00049728 % of the load. The minimum PCell peaks at 8.52967 V at the same corner and leaks 3.13922 pA. The control reproduces the original routed record. The study makes no ESD claim. [Probe record](probes/output-diode/README.md)
+
 ### Reference bypass
 
 The reverse exceedance was a **start-up excursion of the bandgap reference**. On the macro before the change, `ref` rose 7–10 % through the routed coupling from `v1`, `pgood`, `vout` and `vr` and through the gates that sample it, and the clock rail followed at 2.4 ×, so the stage-1 plates reached 6.12108 V at `high_cold` and 6.02672 V at `high_hot` about 220 ns and 530 ns after EN. The bandgap’s 26 × 26 µm MIM on `ref` is now eight 40 × 40 µm units: the generator carries the change and the macro above is regenerated from it (issue #260; the study that sized it is PR #263). On the re-extracted circuit the table above has **zero reverse exceedances at all five corners**, and the stage-1 plates peak at 5.80820 V at `high_cold` and 5.88029 V at `high_hot`.
