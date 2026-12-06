@@ -12,7 +12,7 @@ The control reproduces the original ten routed cases. At 250 µA it already miss
 
 The card is the foundry `diode_dw2ps`, deep n-well against the p-substrate, in the pinned `sm141064.ngspice`: `bv` is 30.48 V. It is instantiated as the PDK's own symbol spells it, `d<name> <substrate> out diode_dw2ps area=<width × length> pj=<2 × (width + length)> m=1`, with the anode on the substrate through a 0 V source and the cathode on `out`. The model file's diode section follows each corner's MOS section (`diode_typical`, `diode_ss`, `diode_ff`; the `sf` section has no diode library, so `high_hot` takes `diode_typical`, as it takes the resistor and bipolar sections). Two sizes were run: the PCell's default and smallest geometry, and 50 × 50 µm. The proposal leaves the junction size open. The pad case uses 2500 µm² of area and 200 µm of perimeter. The minimum PCell uses 3.23 µm² and 7.2 µm.
 
-At the operating point the 50 × 50 µm junction adds 379–484 fF at the hold level, against the 58 pF of the reservoir's 18 MIM units on `out`, and leaks up to 1.25173 nA at the transient peak at 125 °C, 0.00050 % of the 250 µA load.
+At the operating point the 50 × 50 µm junction adds 379–484 fF at the hold level, against the 58 pF of the reservoir's 18 MIM units on `out`, and leaks up to 1.24320 nA at the transient peak at 125 °C, 0.00049728 % of the 250 µA load.
 
 ## The decks
 
@@ -84,22 +84,22 @@ Across load, release and shutdown, the pad junction reaches 8.68698 V at `releas
 
 ### Operating-point leakage
 
-Each operating-point deck biases two copies of the same diode at the same temperature. One uses the mean output voltage from 18–20 µs at 250 µA. The other uses the highest reverse voltage measured across the load and charged-shutdown transients at that corner. The share of load is the DC current divided by 250 µA, expressed as a percentage.
+Each operating-point deck biases two copies of the same diode at the same temperature. One uses the mean output voltage from 18–20 µs at 250 µA. The other uses the highest reverse voltage measured across the load and charged-shutdown transients at that corner. The isolated DC deck sets `gmin=0` to exclude the simulator’s numerical shunt from the measured junction current. The share of load is that current divided by 250 µA, expressed as a percentage.
 
 | Junction | Corner | Leakage at loaded hold | Leakage at transient peak | Share of 250 µA, hold / peak (%) |
 | --- | --- | --- | --- | ---: |
-| `pad` | `nominal` | 8.352 pA at 8.34696 V | 8.671 pA at 8.66558 V | 3.341e-06 / 3.468e-06 |
-| `pad` | `low_line` | 1.06477 nA at 8.04822 V | 1.06513 nA at 8.41090 V | 4.259e-04 / 4.261e-04 |
-| `pad` | `release` | 8.444 pA at 8.43970 V | 8.691 pA at 8.68698 V | 3.378e-06 / 3.477e-06 |
-| `pad` | `high_cold` | 8.115 pA at 8.11512 V | 8.445 pA at 8.44524 V | 3.246e-06 / 3.378e-06 |
-| `pad` | `high_hot` | 1.25143 nA at 8.23037 V | 1.25173 nA at 8.52874 V | 5.006e-04 / 5.007e-04 |
-| `pcell` | `nominal` | 8.347 pA at 8.34696 V | 8.667 pA at 8.66669 V | 3.339e-06 / 3.467e-06 |
-| `pcell` | `low_line` | 10.717 pA at 8.04824 V | 11.080 pA at 8.41191 V | 4.287e-06 / 4.432e-06 |
-| `pcell` | `release` | 8.440 pA at 8.43969 V | 8.688 pA at 8.68764 V | 3.376e-06 / 3.475e-06 |
-| `pcell` | `high_cold` | 8.115 pA at 8.11511 V | 8.445 pA at 8.44507 V | 3.246e-06 / 3.378e-06 |
-| `pcell` | `high_hot` | 11.370 pA at 8.23040 V | 11.669 pA at 8.52967 V | 4.548e-06 / 4.668e-06 |
+| `pad` | `nominal` | 5.2e-15 A at 8.34696 V | 5.2e-15 A at 8.66558 V | 2.080e-09 / 2.080e-09 |
+| `pad` | `low_line` | 1.05672 nA at 8.04822 V | 1.05672 nA at 8.41090 V | 4.227e-04 / 4.227e-04 |
+| `pad` | `release` | 4.42e-15 A at 8.43970 V | 4.42e-15 A at 8.68698 V | 1.768e-09 / 1.768e-09 |
+| `pad` | `high_cold` | 8.038e-21 A at 8.11512 V | 8.038e-21 A at 8.44524 V | 3.215e-15 / 3.215e-15 |
+| `pad` | `high_hot` | 1.24320 nA at 8.23037 V | 1.24320 nA at 8.52874 V | 4.973e-04 / 4.973e-04 |
+| `pcell` | `nominal` | 1.366e-17 A at 8.34696 V | 1.366e-17 A at 8.66669 V | 5.464e-12 / 5.464e-12 |
+| `pcell` | `low_line` | 2.66834 pA at 8.04824 V | 2.66834 pA at 8.41191 V | 1.067e-06 / 1.067e-06 |
+| `pcell` | `release` | 1.161e-17 A at 8.43969 V | 1.161e-17 A at 8.68764 V | 4.644e-12 / 4.644e-12 |
+| `pcell` | `high_cold` | 2.208e-23 A at 8.11511 V | 2.208e-23 A at 8.44507 V | 8.833e-18 / 8.833e-18 |
+| `pcell` | `high_hot` | 3.13922 pA at 8.23040 V | 3.13922 pA at 8.52967 V | 1.256e-06 / 1.256e-06 |
 
-At the two 125 °C corners the pad's peak leakage is 1.06513 nA at `low_line` and 1.25173 nA at `high_hot`. At 25 °C and −40 °C the pad readings are 8.1–8.7 pA, consistent with the simulator's minimum conductance of 1 pA/V. The model's own current is about 5 fA at 25 °C. No spec row assigns `PUMP_OUT` a leakage budget. Leakage affects the decision through the measured hold voltage.
+At the two 125 °C corners the pad's peak leakage is 1.05672 nA at `low_line` and 1.24320 nA at `high_hot`. The minimum PCell reaches 3.13922 pA at the 8.52967 V `high_hot` peak. The default 1 pS shunt at that bias adds 8.52967 pA to the source current. No spec row assigns `PUMP_OUT` a leakage budget. Leakage affects the decision through the measured hold voltage.
 
 ## Decision rule
 

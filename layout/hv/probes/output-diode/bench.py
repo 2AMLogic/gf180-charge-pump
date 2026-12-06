@@ -403,12 +403,13 @@ def leakage_deck(arm, corner, hold_v, peak_v):
     card, one biased at the mean of the loaded hold and one at the transient peak, each with the
     transient's 0 V source in its anode. In the transient the terminal current is the junction
     capacitance charging on every ripple edge, so the leakage is read where nothing moves. The
-    operating point also gives the junction's capacitance at the hold."""
+    isolated DC deck sets gmin to zero so the source current measures only model leakage.
+    The operating point also gives the junction's capacitance at the hold."""
     card = " ".join(size(arm)["card"].split()[3:])
     return "\n".join([
         f"* {MODEL} leakage: {arm} at {corner}",
         f'.lib "{compare.FLEET_MODELS}/{MODEL_FILE}" {section(corner)}',
-        f".temp {compare.Point(*compare.SENTINELS[corner]).temp}", ".options method=gear maxord=2",
+        f".temp {compare.Point(*compare.SENTINELS[corner]).temp}", ".options method=gear maxord=2 gmin=0",
         f"vhold khold 0 {hold_v}", f"vpeak kpeak 0 {peak_v}",
         "vpsub_hold psub_hold 0 0", "vpsub_peak psub_peak 0 0",
         f"dhold psub_hold khold {card}", f"dpeak psub_peak kpeak {card}",

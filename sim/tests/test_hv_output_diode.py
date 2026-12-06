@@ -262,14 +262,16 @@ class FleetRecord(unittest.TestCase):
                 self.assertGreater(row["hold_a"], 0.0)
                 for level in ("hold", "peak"):
                     self.assertEqual(row[f"{level}_share_of_load_pct"], 100 * row[f"{level}_a"] / 250e-6)
-        # Diagnostic: the hot corners leak about a nanoampere, half a thousandth of a percent of the load.
-        self.assertAlmostEqual(leakage["pad"]["low_line"]["hold_a"] * 1e9, 1.065, places=3)
-        self.assertAlmostEqual(leakage["pad"]["high_hot"]["hold_a"] * 1e9, 1.251, places=3)
-        self.assertAlmostEqual(leakage["pad"]["low_line"]["peak_a"] * 1e9, 1.06513, places=5)
-        self.assertAlmostEqual(leakage["pad"]["high_hot"]["peak_a"] * 1e9, 1.25173, places=5)
-        self.assertLess(max(row["hold_share_of_load_pct"] for row in leakage["pad"].values()), 1e-3)
-        self.assertGreater(max(row["hold_share_of_load_pct"] for row in leakage["pad"].values()), 5e-4)
-        self.assertLess(max(row["hold_a"] for row in leakage["pcell"].values()), 1.2e-11)
+        # At the high_hot peak, default gmin alone would add 8.53 pA to the PCell.
+        self.assertAlmostEqual(leakage["pcell"]["high_hot"]["peak_a"] * 1e12, 3.13922, places=5)
+        self.assertAlmostEqual(leakage["pcell"]["low_line"]["peak_a"] * 1e12, 2.66834, places=5)
+        self.assertAlmostEqual(leakage["pad"]["low_line"]["hold_a"] * 1e9, 1.05672, places=5)
+        self.assertAlmostEqual(leakage["pad"]["high_hot"]["hold_a"] * 1e9, 1.24320, places=5)
+        self.assertAlmostEqual(leakage["pad"]["low_line"]["peak_a"] * 1e9, 1.05672, places=5)
+        self.assertAlmostEqual(leakage["pad"]["high_hot"]["peak_a"] * 1e9, 1.24320, places=5)
+        self.assertAlmostEqual(max(row["hold_share_of_load_pct"] for row in leakage["pad"].values()),
+                               0.00049728, places=8)
+        self.assertLess(max(row["hold_a"] for row in leakage["pcell"].values()), 3.14e-12)
         self.assertTrue(all(0 < row["capacitance_at_hold_f"] < 1e-12 for row in leakage["pcell"].values()))
         self.assertTrue(all(3e-13 < row["capacitance_at_hold_f"] < 5e-13 for row in leakage["pad"].values()))
 
@@ -399,7 +401,14 @@ def readme_rows(document):
         rows.append(f"| `{corner}` | {terminals['vr_hold_v'][0]:.5f}–{terminals['vr_hold_v'][1]:.5f} | {plain(terminals['vr_max_v'])} | "
                     f"{plain(terminals['vr_min_v'])} | {signed(terminals['i_terminal_min_a'] * 1e6, 1, 1)} / "
                     f"{signed(terminals['i_terminal_max_a'] * 1e6, 1, 1)} |")
-    current = lambda a: f"{a * 1e12:.3f} pA" if abs(a) < 1e-9 else f"{a * 1e9:.5f} nA"
+
+    def current(amps):
+        if abs(amps) >= 1e-9:
+            return f"{amps * 1e9:.5f} nA"
+        if abs(amps) >= 1e-12:
+            return f"{amps * 1e12:.5f} pA"
+        return f"{amps:.4g} A"
+
     for arm in ("pad", "pcell"):
         for corner in CORNERS:
             leak = leakage[arm][corner]
@@ -430,7 +439,7 @@ class Readme(unittest.TestCase):
     def test_the_layout_readme_states_both_verdicts(self):
         text = (HV / "README.md").read_text()
         for statement in ("**`not compatible` at both sizes**", "50 × 50 µm", "1.7 × 1.9 µm",
-                          "probes/output-diode/README.md", "0.00050 % of the load"):
+                          "probes/output-diode/README.md", "0.00049728 % of the load"):
             self.assertIn(statement, text)
 
 
