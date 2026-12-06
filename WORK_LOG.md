@@ -10,10 +10,14 @@ _None yet._
 
 ### 2026-12-06
 
+- **PR #299**: feat(hv): verdict and record for a dw2ps diode on the pump output pad
+- **PR #301**: fix(hv): verify staged HV screen and sweep records before publishing
 - **PR #298**: refactor(signoff): run the LVS freshness check once per signoff
 - **PR #296**: refactor: share klt ERC execution and provenance checks
 - **PR #295**: refactor: share fleet unit verification between HV corner collectors
 - **PR #291**: refactor: share start-up probe scoring across local and fleet runs
+- **Issue #293** (closed): Check a dw2ps diode on PUMP_OUT does not affect the 10 V pump (before 12-16)
+- **Issue #300** (closed): Replay the staged measurements file before publishing the HV corner screen and bypass sweep
 - **Issue #297** (closed): Run the whole-stream LVS freshness check once per signoff
 - **Issue #294** (closed): Share the klt erc runner and provenance check between the core and HV ERC scripts
 - **Issue #292** (closed): Share fleet result validation between the two HV corner collectors
