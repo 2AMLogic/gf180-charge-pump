@@ -155,7 +155,7 @@ def score(uid, raw):
 def collect(runs, output):
     """Collect one fleet run per recorded circuit, `{units: run directory}`, into `output`.
 
-    The directory is published only after its replays equal the document.
+    The directory is published only after `check` accepts it as staged.
     """
     logs = {}
     for units, run in sorted(runs.items()):
@@ -167,14 +167,13 @@ def collect(runs, output):
         raise ValueError(f"incomplete cases: {sorted(CASES - logs.keys())}")
     document = {**input_hashes(), **environment(), "screen": "load",
                 "results": {uid: score(uid, raw) for uid, raw in sorted(logs.items())}}
-    routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check(staged, input_hashes(), document))
+    routed.publish(output, logs, json.dumps(document, indent=2) + "\n", verify=check)
 
 
-def check(directory, expected_inputs=None, expected=None):
+def check(directory):
     """Replay the archived load logs of `directory` against the GDS, the circuits, the decks and the logs."""
-    expected_inputs = input_hashes() if expected_inputs is None else expected_inputs
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    expected_inputs = input_hashes()
+    document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in {**expected_inputs, **environment()}.items())
             or document["engine"] != "ngspice 47"
             or set(document["results"]) != CASES):
@@ -196,7 +195,10 @@ def score_probe(corner, units, raw):
 
 
 def collect_sweep(runs, output):
-    """Collect one fleet run per swept count, `{units: run directory}`, into `output`."""
+    """Collect one fleet run per swept count, `{units: run directory}`, into `output`.
+
+    The directory is published only after `check_sweep` accepts it as staged.
+    """
     logs = {}
     for units, run in sorted(runs.items()):
         if units not in SWEEP_UNITS:
@@ -210,13 +212,12 @@ def collect_sweep(runs, output):
                 "tstop_s": bypass.PROBE_STOP_S, "late_window_s": [bypass.PROBE_LATE_S, bypass.PROBE_STOP_S],
                 "probes": [score_probe(corner, units, logs[bypass.probe_id(corner, units)])
                            for units in SWEEP_UNITS for corner in SCREENED]}
-    routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check_sweep(staged, document))
+    routed.publish(output, logs, json.dumps(document, indent=2) + "\n", verify=check_sweep)
 
 
-def check_sweep(directory, expected=None):
+def check_sweep(directory):
     """Replay the archived probe logs of `directory` against the circuits and the decks."""
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if (document["engine"] != "ngspice 47" or document["pdk_model_hashes"] != MODEL_SHA
             or document["routed_device_and_capacitance_netlist_sha256"] != bypass.routed_hash()
             or document["tstop_s"] != bypass.PROBE_STOP_S
