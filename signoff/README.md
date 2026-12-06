@@ -15,8 +15,8 @@ extraction and runs the simulation-gate unit tests, for item 2 binds
 `layout/charge_pump.gds` by hash after re-running its regeneration check, and
 for item 3 re-runs the pinned DRC deck on that stream and requires the
 committed report byte-for-byte, and for item 4 verifies the committed LVS
-reports (`klt lvs --check`, a fresh compare reproducing the whole-stream report and those of the smallest and the
-largest subcircuit cell, and the whole-stream negative controls).
+reports (`klt lvs --check` through the LVS runner, a fresh compare reproducing the whole-stream report and those of the
+smallest and the largest subcircuit cell, and the whole-stream negative controls).
 CI also runs the entire simulation suite with the PDK and ngspice required.
 The attestations cover the design sources (1), the committed layout stream
 (2), reproducible testbenches (9) and repository hygiene (10); DRC (3) and LVS
@@ -88,8 +88,10 @@ reports and the entry:
     python3 layout/lvs/run_lvs.py --cells
 
 The report's verdict is whatever the compare says; the item is `met` only when
-the report is `status: match`. A stale stream, reference or deck makes
-`klt lvs --check layout/lvs/report.json` and the runner's `--check` exit 3,
-which fails this script before the grader runs.
+the report is `status: match`. A stale stream, reference or deck makes the
+runner's `--check` exit 3, which fails this script before the grader runs. The
+runner regenerates the request and both references first, then passes the
+whole-stream report and the two committed cell reports through
+`klt lvs --check`, which names the hash that moved.
 
 Run signoff/check.sh again after regenerating and review the resulting diff.
