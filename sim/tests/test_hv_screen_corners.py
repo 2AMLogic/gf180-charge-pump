@@ -520,11 +520,11 @@ class DecisionRecord(unittest.TestCase):
     def test_the_record_is_proposed_and_indexed(self):
         spec = self.spec
         self.assertIn("Status: proposed", spec)
-        self.assertIn("| [0004 — HV6 stress-screen corner set](0004-hv-stress-screen-corners.md) | proposed |",
+        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | proposed |",
                       (ROOT / "spec/README.md").read_text())
         self.assertIn("probes/screen-corners/README.md", (HV / "README.md").read_text())
         self.assertNotIn("{{", spec)
-        self.assertIn("**changes a spec row and no bound**", spec)
+        self.assertIn("**changes spec rows and no bound**", spec)
         self.assertIn("| proposed |", spec)
         self.assertNotIn("| ratified |", spec.lower())
 
