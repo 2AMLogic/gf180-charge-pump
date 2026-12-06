@@ -120,15 +120,7 @@ def read_run(run, units, prefix, spec_of, corners):
             raise ValueError(f"unknown unit {unit['id']}")
         if unit["status"] != "pass":
             continue
-        spec = spec_of(corner).encode()
-        record = json.loads((run / unit["id"] / "unit.json").read_text())
-        if (unit["deck_sha256"] != sha256(spec).hexdigest()
-                or record["key"]["includes"].get("charge_pump_hv.spice") != sha
-                or (run / unit["id"] / unit["deck"]).read_bytes() != spec
-                or (run / unit["id"] / "charge_pump_hv.spice").read_bytes() != model
-                or str(unit["engine_version"]) != "47"):
-            raise ValueError(f"{unit['id']}: deck, device model or engine differs")
-        yield corner, (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
+        yield corner, routed.read_unit(run, unit, spec_of(corner).encode(), model, sha)
 
 
 # ------------------------------------------------------------------ fleet records

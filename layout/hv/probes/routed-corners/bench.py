@@ -168,6 +168,23 @@ def publish(output, logs, document, verify=None):
         staged.rename(output)
 
 
+def read_unit(run, unit, spec, model, sha):
+    """The stdout-then-stderr log of the passed fleet `unit` of `run`, bound to the deck `spec` and the circuit `model`.
+
+    `sha` is `model`'s digest. The deck the fleet reports, the include the unit recorded, the two files in its folder
+    and its engine must all be those, or the unit is refused by name before its log is read.
+    """
+    uid = unit["id"]
+    record = json.loads((run / uid / "unit.json").read_text())
+    if (unit["deck_sha256"] != sha256(spec).hexdigest()
+            or record["key"]["includes"].get("charge_pump_hv.spice") != sha
+            or (run / uid / unit["deck"]).read_bytes() != spec
+            or (run / uid / "charge_pump_hv.spice").read_bytes() != model
+            or str(unit["engine_version"]) != "47"):
+        raise ValueError(f"{uid}: deck, device model or engine differs")
+    return (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
+
+
 def collect(runs, output):
     model = gzip.decompress(NETLIST.read_bytes())
     sha = sha256(model).hexdigest()
@@ -186,15 +203,7 @@ def collect(runs, output):
             mode, corner = uid.split("-", 1)
             if mode not in modes:
                 continue
-            spec = deck(corner, mode).encode()
-            record = json.loads((run / uid / "unit.json").read_text())
-            if (unit["deck_sha256"] != sha256(spec).hexdigest()
-                    or record["key"]["includes"].get("charge_pump_hv.spice") != sha
-                    or (run / uid / unit["deck"]).read_bytes() != spec
-                    or (run / uid / "charge_pump_hv.spice").read_bytes() != model
-                    or str(unit["engine_version"]) != "47"):
-                raise ValueError(f"{uid}: deck, device model or engine differs")
-            raw = (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
+            raw = read_unit(run, unit, deck(corner, mode).encode(), model, sha)
             cases[uid] = {**read_case(corner, mode, raw.decode()),
                           "deck_sha256": unit["deck_sha256"], "log_sha256": sha256(raw).hexdigest()}
             logs[uid] = raw
