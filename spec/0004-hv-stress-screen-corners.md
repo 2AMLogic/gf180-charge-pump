@@ -1,15 +1,18 @@
-# 0004 — HV6 stress-screen corner set
+# 0004 — HV stress-screen and output-row corner set
 
 Status: proposed
 
-Issue: #266. Classification: **changes a spec row and no bound**: the corner
-column of HV6 in [`hv-variant.md`](hv-variant.md) grows from five sentinels
-to nine corners, and every bound that row screens stays as it is. Both the EE
-review and the market review apply (CLAUDE.md, Ratification). Evidence: [the
+Issues: #266 (D1, D2) and #271 (D3). Classification: **changes spec rows and no bound**
+(Their corner columns in [`hv-variant.md`](hv-variant.md) grow from five
+sentinels to nine corners, and every bound those rows screen stays as it is.
+D1 moves HV6's column; D3 moves HV2, HV3, HV5 and HV7.)
+Both the EE review and the market review apply (CLAUDE.md, Ratification).
+Evidence: [the
 screen at the added corners](../layout/hv/probes/screen-corners/README.md),
 its [fleet record](../layout/hv/probes/screen-corners/results/measurements.json)
-and [bypass sweep](../layout/hv/probes/screen-corners/sweep/measurements.json).
-The simulations use the routed macro's 448 foundry device cards and its
+and [bypass sweep](../layout/hv/probes/screen-corners/sweep/measurements.json),
+and for D3 [the trace of the fast-hot hold miss](../layout/hv/probes/shunt-knee/README.md).
+The bypass study uses the earlier routed macro's 448 foundry device cards and its
 capacitance matrix, ideal conductors and ngspice 47 on the batch fleet, at
 open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 
@@ -19,6 +22,7 @@ open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 | --- | --- | --- |
 | D1 | The four 3.63 V corners outside the sentinel set — `ff` at 25 °C, `ff` at 125 °C, `fs` at −40 °C and `sf` at −40 °C — join the corners HV6 screens. No HV6 claim covers fewer than these nine corners. | proposed |
 | D2 | The reference bypass carries the count that #263's sizing rule gives on all nine corners: **64 40 × 40 µm units**, the fewest swept count that keeps every screened corner at least 100 mV under the 6.0 V class. Its thinnest margin is **104.0 mV at `fs`, −40 °C**. | proposed |
+| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the landed 24 µs HV2 failure at `low_line`, the 4 µs fast-hot probe shortfall, and the four full-window measurements still due on the landed extraction. | proposed |
 
 The corners are adopted, not declined. The routed overstress at them is not
 acceptable and is not recorded as such anywhere in this record.
@@ -137,22 +141,74 @@ landing chain already requires.
 
 - **No bound.** HV6's bounds, and every other row of `hv-variant.md`, are as
   they were.
-- **HV2–HV5, HV7 and HV8 keep their five sentinels.** This record moves no
-  output, timing, ripple or off-state row. The added corners' output rows are
-  reported with the screen, and one of them needs its own decision: at `ff`,
-  125 °C, 3.63 V the output holds 7.81732–8.06749 V at 250 µA and settles at
-  7.81981–7.95904 V, 180 mV under the HV2 floor, where the deepest miss inside
-  the sentinel set is 1.84 mV at `low_line`. The bypass moves that hold by
-  less than 2 mV with eight units and 8 mV with 64, and does not address it.
-- **The committed macro.** As routed it fails the nine-corner screen at three
-  corners, as it already fails the five-corner one at two. Landing the bypass
-  is #260's change to the design and the layout and does not happen here.
+- **HV4 and HV8 keep their five sentinels.** This record moves no timing or
+  off-state row. The bypass study reports output rows on its earlier extraction,
+  and D3 (§8) is the decision on them: at `ff`, 125 °C, 3.63 V the output
+  holds 7.81732–8.06749 V at 250 µA and settles at 7.81981–7.95904 V, 180 mV
+  under the HV2 floor, where the deepest miss inside the sentinel set is
+  1.84 mV at `low_line`. The bypass moves that hold by less than 2 mV with
+  eight units and 8 mV with 64, and does not address it.
+- **The D1/D2 baseline.** The pre-bypass extraction fails the stress screen at
+  three added corners and two sentinels. §4 records the bypass substitutions
+  on that extraction. §8 identifies the evidence on the landed extraction.
 - **The 6 V input reverse peak at the sentinels**, which stays with #260.
 
 ## 7. Ratification
 
-D1 and D2 are ratified separately or together by marking their rows. On D1's
-ratification the corner column of HV6 reads nine corners; on D2's, the count
-of the reference bypass that #260 lands is the count stated there. The status
-line of this record changes in the ratifying pull request, after the EE and
-the market reviews that CLAUDE.md requires.
+D1, D2 and D3 are ratified separately or together by marking their rows. On
+D1's ratification the corner column of HV6 reads nine corners; on D2's, the
+count of the reference bypass that #260 lands is the count stated there; on
+D3's, the corner columns of HV2, HV3, HV5 and HV7 read nine corners, and the
+landed macro requires full-window measurements at the four added corners.
+The measured `low_line` failure and fast-hot probe shortfall remain disclosed (§8). The status line of this record changes in the ratifying pull request,
+after the EE and the market reviews that CLAUDE.md requires.
+
+## 8. D3: the output rows at the added corners
+
+Issue #271. The four added corners are inside the HV1 input range and on the
+S9 grid, the spec row HV2 is sized for is the output under load at the worst
+corner, and a screen that leaves out a supported corner does not screen the
+worst case. The output rows therefore take the same nine corners as HV6.
+
+The four rows below come from the **earlier eight-unit bypass study**. It
+substituted the bypass on GDS `b5079f7f…` (study netlist `e734718a…`). Each
+24 µs run measures the whole 250 µA hold from 10 to 20 µs, including the 1 ns
+load edge, the settled window from 18 to 20 µs, and the maximum anywhere.
+All four 24 µs HV2 and HV3 baselines remain unmeasured on the unmodified landed
+extraction (GDS `38102cdc…`, netlist `43699eb6…`).
+
+| Corner | Hold at 250 µA (V) | Settled (V) | HV2 | Maximum anywhere (V) | HV3, 9.5 V ceiling |
+| --- | ---: | ---: | --- | ---: | --- |
+| `ff`, 25 °C | 8.11008–8.28509 | 8.11368–8.24653 | pass | 8.47834 | pass |
+| `ff`, 125 °C | 7.81855–8.06907 | 7.81936–7.95850 | **FAIL** | 8.17336 | pass |
+| `fs`, −40 °C | 8.09162–8.25883 | 8.12441–8.25883 | pass | 8.52599 | pass |
+| `sf`, −40 °C | 8.16635–8.32578 | 8.20063–8.31177 | pass | 8.79450 | pass |
+
+- **The study fails HV2 at `ff`, 125 °C, 3.63 V.** Its hold minimum is
+  181 mV below the floor. On the landed extraction the 4 µs ammeter probe
+  independently measures 7.80092–8.05627 V during the 2–4 µs hold. At the
+  `low_line` sentinel the landed 24 µs run reaches 7.96753 V, 32.5 mV below
+  the floor. [Landed sentinel record](../layout/hv/probes/routed-corners/results/measurements.json)
+- **The study passes HV3 at all four added corners.** Its highest output is
+  8.79450 V at `sf`, −40 °C. The landed sentinel record peaks at 8.68731 V.
+- **HV5 and HV7 are evidenced at one load only.** The study ran the 250 µA
+  case. The 0.1, 0.5 and 1.0 mA points of HV5 were not run at the added
+  corners, and the settled ripple there, 111–139 mV peak to peak, is reported
+  from the same case. Ratifying D3 adopts the nine-corner scope; it does not
+  make the missing HV5 points a pass.
+- **The fast-hot miss is traced, and its repair is not on the GDS.**
+  In the landed 4 µs probe the stage-1 shunt draws 1.3 mA at that corner
+  while the tap is 0.2 V below its regulation level. The clamp draws 2.9 times
+  the current delivered to the upper stages. A diode-connected `nfet_06v0` under each of its 40 clamp fingers,
+  screened on the same 24 µs deck, holds 7.99416–8.20986 V there with zero
+  reverse exceedances: the settled window clears the floor, and the load edge
+  still misses it by 5.8 mV. With the tap divider at 36:10 squares
+  the same diodes hold 8.09583–8.32294 V, and every corner where the shunt
+  regulates then holds the tap 0.12 V higher. The tap is a 6.0 V class node,
+  and at the missing corner it peaks at
+  5.65367 V on the diodes alone and 5.71849 V with the 36:10 divider. The
+  earlier eight-unit study peaked at 5.29511 V on its own extraction.
+  [The trace and the two circuits](../layout/hv/probes/shunt-knee/README.md)
+  record both. Neither is in the routed macro, so this record claims no
+  repaired figure, and qualification still requires
+  measuring a re-extracted macro.

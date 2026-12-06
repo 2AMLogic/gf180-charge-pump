@@ -93,6 +93,10 @@ Against that earlier macro the hold at 250 µA moves by −5.6 to +1.5 mV at `no
 
 The five sentinels miss the worst case of that excursion. Screened on the fleet with the same 24 µs deck, three of the four 3.63 V corners outside the sentinel set exceed the 6.0 V class as routed: **6.26319 V at `sf`, −40 °C**, where the intermediate tap `v1` also reaches 6.05411 V and 99 reverse exceedances fall on 55 instances; 6.19240 V at `fs`, −40 °C; and 6.04932 V at `ff`, 25 °C. With eight units none remains, but the thinnest margin is 50.4 mV at `fs`, −40 °C, and the 100 mV rule the bypass was sized by first holds at 64 units, with 104.0 mV. A proposed decision record adds the four corners to HV6. [Corner record](probes/screen-corners/README.md) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
 
+### The fast-hot hold miss
+
+The earlier eight-unit bypass study holds 7.81855–8.06907 V at `ff`, 125 °C, 3.63 V during the 10–20 µs load window. On the landed extraction a 4 µs ammeter probe measures **7.80092–8.05627 V** during the 2–4 µs hold. All four added corners still need a 24 µs run on the unmodified landed extraction. The stage-1 shunt is the cause: its clamp draws 1.26 mA while the tap sits 0.2 V below its regulation level, and the tap falls until stage 1 can supply the clamp and the upper stages together. A diode-connected `nfet_06v0` under each of the 40 clamp fingers holds **7.99416–8.20986 V** there on the same 24 µs deck, 5.8 mV under the floor at the load edge. With the tap divider at 36:10 squares it holds **8.09583–8.32294 V**, and holds the tap 0.12 V higher at every corner where the shunt regulates. Both repairs are netlist edits. The landed fast-hot probe shortfall and the measured 24 µs `low_line` failure remain disclosed. [Trace and repair record](probes/shunt-knee/README.md) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
+
 ## Physical verification
 
 | Check | Result |
