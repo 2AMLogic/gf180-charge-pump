@@ -149,7 +149,7 @@ class FleetRecord(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.bench.check(DIODE / "results")
         self.assertIn("Verified 30 routed simulations against the GDS, model, decks and logs, and the verdicts "
-                      "against the rule: pcell not compatible, pad compatible.", out.getvalue())
+                      "against the rule: pcell not compatible, pad not compatible.", out.getvalue())
         document = self.record
         self.assertEqual(set(document["results"]), {f"{arm}-{mode}-{corner}" for arm in ARMS for mode in MODES for corner in CORNERS})
         self.assertEqual(document["fleet_runs"], {"control": 1, "pad": 1, "pcell": 2})
@@ -177,18 +177,21 @@ class FleetRecord(unittest.TestCase):
 
     def test_the_verdicts_and_what_decided_them(self):
         verdict = self.record["verdict"]
-        self.assertEqual((verdict["pad"]["verdict"], verdict["pad"]["decided_by"], verdict["pad"]["tripped"]),
-                         ("compatible", [], []))
-        self.assertEqual((verdict["pcell"]["verdict"], verdict["pcell"]["decided_by"]), ("not compatible", ["b"]))
-        self.assertEqual(len(verdict["pcell"]["tripped"]), 1)
-        trip = verdict["pcell"]["tripped"][0]
-        self.assertEqual((trip["criterion"], trip["corner"]), ("b", "low_line"))
-        self.assertIn("5.51930 V on xdut.xm256", trip["finding"])
-        self.assertIn("5.51934 V on xdut.xm256", trip["finding"])
-        # Read class by class, (b) trips both junctions: ten of the 65 stress-class peaks are higher with each.
-        for arm in ("pcell", "pad"):
-            self.assertEqual(len(verdict[arm]["classes_higher"]), 10)
-            self.assertTrue(all(row["diode_v"] - row["control_v"] > 1e-5 for row in verdict[arm]["classes_higher"]))
+        expected = {"pad": [("nominal", "forward"), ("low_line", "forward"), ("high_hot", "forward")],
+                    "pcell": [("nominal", "forward"), ("low_line", "forward"), ("low_line", "reverse"),
+                              ("high_cold", "forward"), ("high_hot", "forward")]}
+        for arm, trips in expected.items():
+            with self.subTest(arm=arm):
+                self.assertEqual((verdict[arm]["verdict"], verdict[arm]["decided_by"]), ("not compatible", ["b"]))
+                findings = verdict[arm]["tripped"]
+                self.assertEqual([(row["corner"], row["criterion"]) for row in findings],
+                                 [(corner, "b") for corner, _ in trips])
+                for row, (corner, direction) in zip(findings, trips):
+                    for variant in ("control", arm):
+                        worst = self.record["results"][f"{variant}-load-{corner}"][f"worst_{direction}"]
+                        self.assertIn(f"{worst['value_v']} V on {worst['instance']}", row["finding"])
+                self.assertEqual(len(verdict[arm]["classes_higher"]), {"pcell": 17, "pad": 16}[arm])
+                self.assertTrue(all(row["diode_v"] > row["control_v"] for row in verdict[arm]["classes_higher"]))
         largest = max(verdict["pad"]["classes_higher"], key=lambda row: row["diode_v"] - row["control_v"])
         self.assertEqual((largest["corner"], largest["class"]), ("low_line", "forward_10v0_asym"))
         self.assertAlmostEqual((largest["diode_v"] - largest["control_v"]) * 1e3, 2.049, places=3)
@@ -250,15 +253,20 @@ class FleetRecord(unittest.TestCase):
             self.assertEqual(set(corners), set(CORNERS))
             for corner, row in corners.items():
                 terminals = self.record["verdict"][arm]["terminals"][corner]
-                self.assertEqual((row["hold_v"], row["idle_v"]), (terminals["vr_hold_mean_v"], terminals["vr_idle_v"]))
-                self.assertEqual(sha256(bench.leakage_deck(arm, corner, row["hold_v"], row["idle_v"]).encode()).hexdigest(),
+                measured_peak = max(self.record["results"][f"{arm}-{mode}-{corner}"]["diode"]["diode_vr_max"]
+                                    for mode in MODES)
+                self.assertEqual((row["hold_v"], row["peak_v"]), (terminals["vr_hold_mean_v"], measured_peak))
+                self.assertNotEqual(row["peak_v"], terminals["vr_idle_v"])
+                self.assertEqual(sha256(bench.leakage_deck(arm, corner, row["hold_v"], row["peak_v"]).encode()).hexdigest(),
                                  row["deck_sha256"])
                 self.assertGreater(row["hold_a"], 0.0)
-                for level in ("hold", "idle"):
+                for level in ("hold", "peak"):
                     self.assertEqual(row[f"{level}_share_of_load_pct"], 100 * row[f"{level}_a"] / 250e-6)
         # Diagnostic: the hot corners leak about a nanoampere, half a thousandth of a percent of the load.
         self.assertAlmostEqual(leakage["pad"]["low_line"]["hold_a"] * 1e9, 1.065, places=3)
         self.assertAlmostEqual(leakage["pad"]["high_hot"]["hold_a"] * 1e9, 1.251, places=3)
+        self.assertAlmostEqual(leakage["pad"]["low_line"]["peak_a"] * 1e9, 1.06513, places=5)
+        self.assertAlmostEqual(leakage["pad"]["high_hot"]["peak_a"] * 1e9, 1.25173, places=5)
         self.assertLess(max(row["hold_share_of_load_pct"] for row in leakage["pad"].values()), 1e-3)
         self.assertGreater(max(row["hold_share_of_load_pct"] for row in leakage["pad"].values()), 5e-4)
         self.assertLess(max(row["hold_a"] for row in leakage["pcell"].values()), 1.2e-11)
@@ -274,8 +282,15 @@ class TheRule(unittest.TestCase):
         cls.bench = load_bench()
         cls.record = record()
 
+    def setUp(self):
+        # Give the pad the control's two stress extrema so each injected fault can decide the verdict alone.
+        self.document = copy.deepcopy(self.record)
+        for corner in CORNERS:
+            for key in ("worst_forward", "worst_reverse"):
+                self.document["results"][f"pad-load-{corner}"][key] = self.record["results"][f"control-load-{corner}"][key]
+
     def decide(self, arm, corner, mode="load", **fields):
-        document = copy.deepcopy(self.record)
+        document = copy.deepcopy(self.document)
         row = document["results"][f"{arm}-{mode}-{corner}"]
         for key, value in fields.items():
             if isinstance(value, dict):
@@ -284,42 +299,70 @@ class TheRule(unittest.TestCase):
                 row[key] = value
         return self.bench.decide(document, arm)["decided_by"]
 
-    def test_the_record_s_verdicts_and_a_new_miss(self):
-        for arm, corner in (("pad", "nominal"), ("pcell", "nominal"), ("pcell", "high_hot")):
-            self.assertEqual(self.decide(arm, corner), [] if arm == "pad" else self.decide(arm, corner))
+    def test_a_new_hold_miss(self):
+        self.assertEqual(self.decide("pad", "nominal"), [])
         self.assertEqual(self.decide("pad", "high_cold", measurements={"hold_min": 7.99999}), ["a"])
         self.assertEqual(self.decide("pad", "high_hot", measurements={"hold_max": 9.00001}), ["a"])
         self.assertEqual(self.decide("pad", "high_cold", measurements={"hold_min": 7.99999, "hold_max": 9.00001}), ["a"])
 
-    def test_a_miss_the_control_already_has_grows_only_beyond_resolution_and_reproducibility(self):
-        self.assertEqual(self.decide("pad", "low_line", measurements={"hold_min": 7.96752}), [])
-        self.assertEqual(self.decide("pad", "low_line", measurements={"hold_min": 7.96751}), ["a"])
-        self.assertEqual(sorted(self.decide("pcell", "low_line", measurements={"hold_min": 7.96751})), ["a", "b"])
-        # A control 0.2 mV off the record makes 0.1 mV of growth its reproducibility, and 0.3 mV a trip.
-        document = copy.deepcopy(self.record)
-        control = document["results"]["control-load-low_line"]["measurements"]
-        control["hold_min"] -= 2e-4
-        for hold_min, expected in ((control["hold_min"] - 1e-4, []), (control["hold_min"] - 3e-4, ["a"])):
-            document["results"]["pad-load-low_line"]["measurements"]["hold_min"] = hold_min
-            self.assertEqual(self.bench.decide(document, "pad")["decided_by"], expected)
+    def test_an_existing_miss_can_only_grow_by_the_measured_reproducibility(self):
+        self.assertEqual(self.decide("pad", "low_line", measurements={"hold_min": 7.96753}), [])
+        self.assertEqual(self.decide("pad", "low_line", measurements={"hold_min": 7.96752}), ["a"])
+        # A nonzero control deviation permits growth up to and including that exact deviation.
+        self.document["results"]["control-load-low_line"]["measurements"]["hold_min"] = 7.96733
+        for hold_min, expected in ((7.96723, []), (7.96713, []), (7.96712, ["a"])):
+            self.assertEqual(self.decide("pad", "low_line", measurements={"hold_min": hold_min}), expected)
 
     def test_a_new_exceedance_or_a_larger_worst_excursion(self):
         row = self.record["results"]["pad-load-nominal"]
         new = sorted(set(map(tuple, row["exceedances"])) | {("xdut.xm1", "db")})
         self.assertEqual(self.decide("pad", "nominal", exceedances=[list(pair) for pair in new]), ["b"])
         self.assertEqual(self.decide("pad", "nominal", exceedances=row["exceedances"][:-1]), [])
-        forward = row["worst_forward"]
-        self.assertEqual(self.decide("pad", "nominal", worst_forward={**forward, "value_v": forward["value_v"] + 5e-6}), [])
-        self.assertEqual(self.decide("pad", "nominal", worst_forward={**forward, "value_v": forward["value_v"] + 15e-6}), ["b"])
+        forward = self.document["results"]["control-load-nominal"]["worst_forward"]
+        self.assertEqual(self.decide("pad", "nominal", worst_forward={**forward, "value_v": forward["value_v"] + 5e-6}), ["b"])
+        self.assertEqual(self.decide("pad", "nominal", worst_forward={**forward, "value_v": forward["value_v"]}), [])
         # Another device's reverse excursion is read at its own bound: 3.00 V on a 3.63 V well is below 5.82 V on 6.0 V.
         other = lambda value: {"instance": "xdut.xm1", "metric": "well_reverse", "value_v": value, "bound_v": 3.63}
         self.assertEqual(self.decide("pad", "nominal", worst_reverse=other(3.0)), [])
         self.assertEqual(self.decide("pad", "nominal", worst_reverse=other(3.55)), ["b"])
 
-    def test_discharge_and_breakdown(self):
-        self.assertEqual(self.decide("pad", "nominal", "shutdown", discharge_to_0p1_us=100.0), [])
-        self.assertEqual(self.decide("pad", "nominal", "shutdown", discharge_to_0p1_us=100.001), ["c"])
-        self.assertEqual(self.decide("pad", "nominal", "shutdown", measurements={"end_hold_max": 0.10001}), ["c"])
+    def test_charged_shutdown_from_the_log(self):
+        uid = "pad-shutdown-nominal"
+        lines = gzip.decompress((DIODE / "results" / f"{uid}.log.gz").read_bytes()).decode().splitlines()
+        for replacements, reason in (
+            ({"last_crossing_s": "0.000101002", "end_hold_max": "0.1", "charged_v": "8"}, None),
+            ({"last_crossing_s": "0.000101003"}, "100.001"),
+            ({"last_crossing_s": "0.000001"}, "-0.002"),
+            ({"end_hold_max": "0.10001"}, "end hold 0.10001 V"),
+            ({"last_crossing_s": None, "end_hold_max": "0.20"}, "no falling 0.1 V crossing"),
+            ({"charged_v": "7.99"}, "initial charge 7.99 V"),
+        ):
+            with self.subTest(replacements=replacements):
+                edited = []
+                for line in lines:
+                    key = line.partition("=")[0].strip()
+                    if key not in replacements:
+                        edited.append(line)
+                    elif replacements[key] is not None:
+                        edited.append(f"{key} = {replacements[key]}")
+                self.document["results"][uid] = self.bench.read(uid, "\n".join(edited).encode())
+                result = self.bench.decide(self.document, "pad")
+                if reason is None:
+                    self.assertEqual(result["verdict"], "compatible")
+                else:
+                    self.assertEqual((result["verdict"], result["decided_by"]), ("not compatible", ["c"]))
+                    self.assertIn(reason, result["tripped"][0]["finding"])
+                if "last_crossing_s" in replacements and replacements["last_crossing_s"] is None:
+                    self.assertIsNone(result["change"]["nominal"]["discharge_us"])
+
+    def test_missing_control_crossing_has_no_discharge_comparison(self):
+        self.document["results"]["control-shutdown-nominal"].update(discharge_to_0p1_us=None, shutdown_pass=False)
+        verdict = self.bench.verdicts(self.document)
+        self.assertIsNone(verdict["baseline"]["worst_discharge_us"])
+        self.assertIsNone(verdict["reproducibility"]["nominal"]["discharge_us"])
+        self.assertIsNone(verdict["pad"]["change"]["nominal"]["discharge_us"])
+
+    def test_breakdown(self):
         self.assertEqual(self.decide("pad", "release", "shutdown", diode={"diode_vr_max": 30.47999}), [])
         self.assertEqual(self.decide("pad", "release", "shutdown", diode={"diode_vr_max": 30.48}), ["d"])
         self.assertEqual(self.decide("pad", "release", diode={"diode_vr_max": 30.48}), ["d"])
@@ -349,15 +392,20 @@ def readme_rows(document):
         control, pad, pcell = (results[f"{arm}-load-{corner}"] for arm in ("control", "pad", "pcell"))
         rows.append(f"| `{corner}` | {control['forward_exceedances']} / {control['reverse_exceedances']} \u2192 "
                     f"{pad['forward_exceedances']} / {pad['reverse_exceedances']} \u2192 {pcell['forward_exceedances']} / "
-                    f"{pcell['reverse_exceedances']} | " + " \u2192 ".join(f"{row['worst_forward']['value_v']:.5f}" for row in (control, pad, pcell))
+                    f"{pcell['reverse_exceedances']} | " + " \u2192 ".join(f"{row['worst_forward']['value_v']:.10f}" for row in (control, pad, pcell))
                     + " | " + " \u2192 ".join(f"{row['peaks']['06v0']:.5f}" for row in (control, pad, pcell)) + " |")
-    current = lambda a: f"{a * 1e12:.3f} pA" if abs(a) < 1e-9 else f"{a * 1e9:.3f} nA"
     for corner in CORNERS:
-        terminals, leak = verdict["pad"]["terminals"][corner], leakage["pad"][corner]
-        rows.append(f"| `{corner}` | {terminals['vr_hold_v'][0]:.5f}\u2013{terminals['vr_hold_v'][1]:.5f} | {plain(terminals['vr_max_v'])} | "
+        terminals = verdict["pad"]["terminals"][corner]
+        rows.append(f"| `{corner}` | {terminals['vr_hold_v'][0]:.5f}–{terminals['vr_hold_v'][1]:.5f} | {plain(terminals['vr_max_v'])} | "
                     f"{plain(terminals['vr_min_v'])} | {signed(terminals['i_terminal_min_a'] * 1e6, 1, 1)} / "
-                    f"{signed(terminals['i_terminal_max_a'] * 1e6, 1, 1)} | {current(leak['hold_a'])} at {leak['hold_v']:.5f} V | "
-                    f"{current(leak['idle_a'])} at {leak['idle_v']:.5f} V | {leak['hold_share_of_load_pct']:.2e} / {leak['idle_share_of_load_pct']:.2e} % |")
+                    f"{signed(terminals['i_terminal_max_a'] * 1e6, 1, 1)} |")
+    current = lambda a: f"{a * 1e12:.3f} pA" if abs(a) < 1e-9 else f"{a * 1e9:.5f} nA"
+    for arm in ("pad", "pcell"):
+        for corner in CORNERS:
+            leak = leakage[arm][corner]
+            rows.append(f"| `{arm}` | `{corner}` | {current(leak['hold_a'])} at {leak['hold_v']:.5f} V | "
+                        f"{current(leak['peak_a'])} at {leak['peak_v']:.5f} V | "
+                        f"{leak['hold_share_of_load_pct']:.3e} / {leak['peak_share_of_load_pct']:.3e} |")
     return rows
 
 
@@ -369,19 +417,19 @@ class Readme(unittest.TestCase):
     def test_the_probe_readme_tables_are_the_record_s(self):
         text = (DIODE / "README.md").read_text()
         rows = readme_rows(self.record)
-        self.assertEqual(len(rows), 25)
+        self.assertEqual(len(rows), 35)
         for row in rows:
             with self.subTest(row=row[:40]):
                 self.assertTrue(row in text, row)
-        for statement in ("**Verdict, 50 × 50 µm junction (2500 µm², 200 µm perimeter, the order of a bare pad): `compatible`.**",
-                          "**Verdict, 1.7 × 1.9 µm junction (3.23 µm², 7.2 µm, the foundry PCell's smallest geometry): `not compatible`, on criterion (b) alone.**",
+        for statement in ("**The 50 × 50 µm pad junction is `not compatible`.**",
+                          "**The 1.7 × 1.9 µm PCell junction is `not compatible`.**",
                           "31.10 µs is the worst measured baseline", "**No ESD claim is made.**", "HV2 is `Status: proposed`"):
             self.assertTrue(statement in text, statement)
         self.assertIn("`low_line` is below the floor", text)
 
     def test_the_layout_readme_states_both_verdicts(self):
         text = (HV / "README.md").read_text()
-        for statement in ("**`compatible` at 50 × 50 µm**", "**`not compatible` at the foundry PCell's 1.7 × 1.9 µm**",
+        for statement in ("**`not compatible` at both sizes**", "50 × 50 µm", "1.7 × 1.9 µm",
                           "probes/output-diode/README.md", "0.00050 % of the load"):
             self.assertIn(statement, text)
 

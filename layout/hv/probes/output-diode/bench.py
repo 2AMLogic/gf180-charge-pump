@@ -15,22 +15,19 @@ With the diode the pump is ``not compatible`` if at any corner
 (a) the hold at 250 uA newly leaves 8.0-9.0 V, or a miss the control already has grows;
 (b) a terminal-stress exceedance appears that the control has not, or the largest forward or
     reverse excursion grows;
-(c) the discharge through 0.1 V takes more than 100 us, or the output does not stay under 0.1 V
-    for the following 50 us;
+(c) charged shutdown fails: the output must charge to at least 8 V, cross 0.1 V within
+    0-100 us after disable and stay at or below 0.1 V for the following 50 us;
 (d) the diode's own reverse voltage reaches its modelled breakdown.
 
-Every voltage comparison is made at the record's resolution: a difference of 10 uV or less, the
-last digit the layout record states its voltages in, is no difference. A miss the control
-already has grows only when it grows by more than both that and the control's own deviation from
-the recorded value, which is its reproducibility. Nothing in the rule moves a bound.
+For an existing hold miss the allowed growth is the control's absolute deviation from the
+recorded hold extremum at that corner. Stress comparisons use the values read from the logs.
 
-The junction's leakage is not read from the transient: there its terminal current is the junction
-capacitance charging on every ripple edge. ``leakage`` reads it at the operating point, on this
-host's pinned models, with the transient's card biased at the mean of the loaded hold and at the
-unloaded level the output settles at after the release.
+``leakage`` measures the DC current on the pinned models at the mean loaded hold voltage and
+at the highest reverse voltage across the load and shutdown transients.
 """
 
 import argparse
+from decimal import Decimal
 from functools import lru_cache
 from hashlib import sha256
 import gzip
@@ -68,18 +65,7 @@ FLEET = {"timeout_s": 3600, "job_timeout_s": 3600, "max_concurrent_jobs": 3, "ma
          "interrupted_grace_s": 180}
 MODEL_SHA = {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
 BAND = compare.BAND
-DISCHARGE_LIMIT_US = 100.0
-OFF_MAX_V = 0.1
 LOAD_A = 250e-6
-#: The last digit of the layout record's voltages: the resolution of every comparison here.
-RESOLUTION_V = 1e-5
-#: Room for the round-off of two printed voltages, so a change of exactly one resolution is not one beyond it.
-EPSILON_V = 1e-12
-
-
-def exceeds(later, earlier, later_bound=1.0, earlier_bound=1.0):
-    """Whether `later` exceeds `earlier` by more than the record's resolution, each at its own bound."""
-    return later * earlier_bound / later_bound - earlier > RESOLUTION_V + EPSILON_V
 
 
 def _e(value):
@@ -148,8 +134,7 @@ def diode_measures(mode):
     """The diode's own measurements in `mode`: the voltage from its cathode to its anode, which the
     0 V source holds at ground, and the current through that anode, positive when the junction
     leaks in reverse. The current's extremes are the junction capacitance charging. In the load
-    deck the averages are the leakage at the loaded hold and at the unloaded level it settles at
-    after the release, each with the voltage it is read at."""
+    deck the window averages include ripple charging current at hold and after release."""
     stop = "24u" if mode == "load" else "151.002u"
     whole = [f"meas tran diode_{name} {op} {signal} from=0 to={stop}"
              for name, op, signal in (("vr_min", "MIN", "v(out)"), ("vr_max", "MAX", "v(out)"),
@@ -287,6 +272,12 @@ def recorded_decks():
 # ---------------------------------------------------------------------- the rule
 
 
+def discharge_delta(later, earlier):
+    if later is None or earlier is None:
+        return None
+    return later - earlier
+
+
 def decide(document, arm):
     """Apply the rule to `arm` beside the control: the verdict, what tripped it and the figures compared."""
     results, landed, tripped = document["results"], recorded(), []
@@ -306,10 +297,12 @@ def decide(document, arm):
             if here >= 0 and there < 0:
                 tripped.append({"criterion": "a", "corner": corner,
                                 "finding": f"{key} {d[key]:.5f} V newly leaves the band"})
-            grown = sign * (d[key] - c[key])
-            if here < 0 and grown - max(RESOLUTION_V, abs(c[key] - r[key])) > EPSILON_V:
+            # Compare the decimal readings so equality at the reproducibility limit stays equality.
+            before, after, reference = (Decimal(str(values[key])) for values in (c, d, r))
+            grown = sign * (after - before)
+            if here < 0 and grown > abs(before - reference):
                 tripped.append({"criterion": "a", "corner": corner,
-                                "finding": f"the {edge} miss grows by {grown * 1e3:.5f} mV"})
+                                "finding": f"the {edge} miss grows by {grown * 1000:.5f} mV"})
         # (b) A new exceedance, or a larger worst excursion in either direction, read at one bound.
         new = sorted(set(map(tuple, diode["exceedances"])) - set(map(tuple, control["exceedances"])))
         if new:
@@ -317,15 +310,16 @@ def decide(document, arm):
                             "finding": f"{len(new)} new terminal-stress exceedance(s), the first on {new[0][0]}"})
         for direction in ("forward", "reverse"):
             first, second = control[f"worst_{direction}"], diode[f"worst_{direction}"]
-            if exceeds(second["value_v"], first["value_v"], second["bound_v"], first["bound_v"]):
+            if second["value_v"] / second["bound_v"] > first["value_v"] / first["bound_v"]:
                 tripped.append({"criterion": "b", "corner": corner,
-                                "finding": f"the largest {direction} excursion grows from {first['value_v']:.5f} V "
-                                           f"on {first['instance']} to {second['value_v']:.5f} V on {second['instance']}"})
+                                "finding": f"the largest {direction} excursion grows from {first['value_v']} V "
+                                           f"on {first['instance']} to {second['value_v']} V on {second['instance']}"})
         off_control, off_diode = results[uid_of("control", corner, "shutdown")], results[uid_of(arm, corner, "shutdown")]
         # Beside the rule: every stress class whose largest excursion is higher with the diode, the two
         # figures above being one reading of "the worst excursion" and this the class-by-class one.
         higher += [{"corner": corner, "class": key, "control_v": control["peaks"][key], "diode_v": diode["peaks"][key]}
-                  for key in sorted(control["peaks"]) if exceeds(diode["peaks"][key], control["peaks"][key])]
+                  for key in sorted(control["peaks"]) if diode["peaks"][key] > control["peaks"][key]]
+        discharge = off_diode["discharge_to_0p1_us"]
         change[corner] = {
             **{key + "_v": d[key] - c[key] for key in LOAD_KEYS},
             "worst_forward_v": diode["worst_forward"]["value_v"] - control["worst_forward"]["value_v"],
@@ -334,14 +328,17 @@ def decide(document, arm):
             and diode["worst_reverse"]["instance"] == control["worst_reverse"]["instance"] else None,
             "forward_exceedances": diode["forward_exceedances"] - control["forward_exceedances"],
             "reverse_exceedances": diode["reverse_exceedances"] - control["reverse_exceedances"],
-            "discharge_us": off_diode["discharge_to_0p1_us"] - off_control["discharge_to_0p1_us"],
+            "discharge_us": discharge_delta(discharge, off_control["discharge_to_0p1_us"]),
             "end_hold_max_v": off_diode["measurements"]["end_hold_max"] - off_control["measurements"]["end_hold_max"],
         }
-        # (c) Discharge through 0.1 V in 100 us, then under 0.1 V for the following 50 us.
-        if off_diode["discharge_to_0p1_us"] > DISCHARGE_LIMIT_US or off_diode["measurements"]["end_hold_max"] > OFF_MAX_V:
+        # (c) Use the routed bench's full charged-shutdown check.
+        if not off_diode["shutdown_pass"]:
+            measures = off_diode["measurements"]
+            crossing = "no falling 0.1 V crossing" if discharge is None else f"discharge {discharge:.5f} us"
             tripped.append({"criterion": "c", "corner": corner,
-                            "finding": f"discharge {off_diode['discharge_to_0p1_us']:.3f} us against 100 us, "
-                                       f"then {off_diode['measurements']['end_hold_max']:.5f} V against 0.1 V"})
+                            "finding": f"initial charge {measures['charged_v']} V (minimum 8 V), "
+                                       f"{crossing} (required within 0–100 us after disable), "
+                                       f"end hold {measures['end_hold_max']} V (maximum 0.1 V)"})
         # (d) The diode's own reverse voltage against its modelled breakdown, every transient included.
         held, off = diode["diode"], off_diode["diode"]
         peak = max(held["diode_vr_max"], off["diode_vr_max"])
@@ -369,8 +366,8 @@ def reproducibility(document):
             "worst_forward_v": c["worst_forward"]["value_v"] - r["worst_forward"]["value_v"],
             "forward_exceedances": c["forward_exceedances"] - r["forward_exceedances"],
             "reverse_exceedances": c["reverse_exceedances"] - r["reverse_exceedances"],
-            "discharge_us": results[uid_of("control", corner, "shutdown")]["discharge_to_0p1_us"]
-            - landed[f"shutdown-{corner}"]["discharge_to_0p1_us"],
+            "discharge_us": discharge_delta(results[uid_of("control", corner, "shutdown")]["discharge_to_0p1_us"],
+                                            landed[f"shutdown-{corner}"]["discharge_to_0p1_us"]),
         }
     return out
 
@@ -380,6 +377,7 @@ def baseline(document):
     results = document["results"]
     floors = {corner: results[uid_of("control", corner, "load")]["measurements"]["hold_min"] - BAND[0]
               for corner in CORNERS}
+    discharges = [results[uid_of("control", corner, "shutdown")]["discharge_to_0p1_us"] for corner in CORNERS]
     low = min(floors, key=floors.get)
     return {"floor_miss_corner": low, "floor_miss_v": -floors[low],
             "in_band_corners": [corner for corner in CORNERS if floors[corner] >= 0 and results[
@@ -388,8 +386,7 @@ def baseline(document):
                                        for corner in CORNERS),
             "reverse_exceedances": sum(results[uid_of("control", corner, "load")]["reverse_exceedances"]
                                        for corner in CORNERS),
-            "worst_discharge_us": max(results[uid_of("control", corner, "shutdown")]["discharge_to_0p1_us"]
-                                      for corner in CORNERS)}
+            "worst_discharge_us": None if None in discharges else max(discharges)}
 
 
 def verdicts(document):
@@ -401,9 +398,9 @@ def verdicts(document):
 # --------------------------------------------------------------------- leakage
 
 
-def leakage_deck(arm, corner, hold_v, idle_v):
+def leakage_deck(arm, corner, hold_v, peak_v):
     """A DC operating point of the arm's junction alone at `corner`: two copies of the transient's
-    card, one biased at the mean of the loaded hold and one at the unloaded level, each with the
+    card, one biased at the mean of the loaded hold and one at the transient peak, each with the
     transient's 0 V source in its anode. In the transient the terminal current is the junction
     capacitance charging on every ripple edge, so the leakage is read where nothing moves. The
     operating point also gives the junction's capacitance at the hold."""
@@ -412,11 +409,11 @@ def leakage_deck(arm, corner, hold_v, idle_v):
         f"* {MODEL} leakage: {arm} at {corner}",
         f'.lib "{compare.FLEET_MODELS}/{MODEL_FILE}" {section(corner)}',
         f".temp {compare.Point(*compare.SENTINELS[corner]).temp}", ".options method=gear maxord=2",
-        f"vhold khold 0 {hold_v:.6g}", f"vidle kidle 0 {idle_v:.6g}",
-        "vpsub_hold psub_hold 0 0", "vpsub_idle psub_idle 0 0",
-        f"dhold psub_hold khold {card}", f"didle psub_idle kidle {card}",
+        f"vhold khold 0 {hold_v}", f"vpeak kpeak 0 {peak_v}",
+        "vpsub_hold psub_hold 0 0", "vpsub_peak psub_peak 0 0",
+        f"dhold psub_hold khold {card}", f"dpeak psub_peak kpeak {card}",
         ".control", "set num_threads=1", "set numdgt=10", "op",
-        "let i_hold = i(vpsub_hold)", "print i_hold", "let i_idle = i(vpsub_idle)", "print i_idle",
+        "let i_hold = i(vpsub_hold)", "print i_hold", "let i_peak = i(vpsub_peak)", "print i_peak",
         "let c_hold = @dhold[cd]", "print c_hold", "quit", ".endc", ".end", "",
     ])
 
@@ -431,14 +428,14 @@ def measure_leakage(document):
         for arm in SIZES:
             for corner in CORNERS:
                 terminals = document["verdict"][arm]["terminals"][corner]
-                deck = leakage_deck(arm, corner, terminals["vr_hold_mean_v"], terminals["vr_idle_v"])
+                deck = leakage_deck(arm, corner, terminals["vr_hold_mean_v"], terminals["vr_max_v"])
                 log = compare.run_spice(deck, Path(tmp), "ngspice", label=f"{arm} {corner} leakage", env=env)
-                current = compare.read_measurements(log, {"i_hold", "i_idle", "c_hold"})
+                current = compare.read_measurements(log, {"i_hold", "i_peak", "c_hold"})
                 out[arm][corner] = {
                     "deck_sha256": sha256(deck.encode()).hexdigest(), "capacitance_at_hold_f": current["c_hold"],
-                    **{f"{level}_v": terminals[f"vr_{name}_v"] for level, name in (("hold", "hold_mean"), ("idle", "idle"))},
-                    **{f"{level}_a": current[f"i_{level}"] for level in ("hold", "idle")},
-                    **{f"{level}_share_of_load_pct": 100 * current[f"i_{level}"] / LOAD_A for level in ("hold", "idle")},
+                    "hold_v": terminals["vr_hold_mean_v"], "peak_v": terminals["vr_max_v"],
+                    **{f"{level}_a": current[f"i_{level}"] for level in ("hold", "peak")},
+                    **{f"{level}_share_of_load_pct": 100 * current[f"i_{level}"] / LOAD_A for level in ("hold", "peak")},
                 }
     return out
 
@@ -513,11 +510,11 @@ def leakage_expectation(document):
             row = document["leakage"][arm][corner]
             terminals = document["verdict"][arm]["terminals"][corner]
             out[arm][corner] = {
-                "deck_sha256": sha256(leakage_deck(arm, corner, terminals["vr_hold_mean_v"], terminals["vr_idle_v"]).encode()).hexdigest(),
+                "deck_sha256": sha256(leakage_deck(arm, corner, terminals["vr_hold_mean_v"], terminals["vr_max_v"]).encode()).hexdigest(),
                 "capacitance_at_hold_f": row["capacitance_at_hold_f"],
-                **{f"{level}_v": terminals[name] for level, name in (("hold", "vr_hold_mean_v"), ("idle", "vr_idle_v"))},
-                **{f"{level}_share_of_load_pct": 100 * row[f"{level}_a"] / LOAD_A for level in ("hold", "idle")},
-                **{f"{level}_a": row[f"{level}_a"] for level in ("hold", "idle")},
+                "hold_v": terminals["vr_hold_mean_v"], "peak_v": terminals["vr_max_v"],
+                **{f"{level}_share_of_load_pct": 100 * row[f"{level}_a"] / LOAD_A for level in ("hold", "peak")},
+                **{f"{level}_a": row[f"{level}_a"] for level in ("hold", "peak")},
             }
     return out
 
@@ -562,4 +559,4 @@ if __name__ == "__main__":
     elif args.command == "leakage":
         check_leakage(json.loads(args.directory.joinpath("measurements.json").read_text()))
     else:
-        print(json.dumps(json.loads(args.directory.joinpath("measurements.json").read_text())["verdict"], indent=2))
+        print(json.dumps(verdicts(json.loads(args.directory.joinpath("measurements.json").read_text())), indent=2))

@@ -6820,8 +6820,28 @@
       "tripped": [
         {
           "criterion": "b",
+          "corner": "nominal",
+          "finding": "the largest forward excursion grows from 0.9082992855 V on xdut.xm258 to 0.9082992925 V on xdut.xm258"
+        },
+        {
+          "criterion": "b",
           "corner": "low_line",
-          "finding": "the largest reverse excursion grows from 5.51930 V on xdut.xm256 to 5.51934 V on xdut.xm256"
+          "finding": "the largest forward excursion grows from 0.7686372005 V on xdut.xm258 to 0.7686376909 V on xdut.xm258"
+        },
+        {
+          "criterion": "b",
+          "corner": "low_line",
+          "finding": "the largest reverse excursion grows from 5.5192987565 V on xdut.xm256 to 5.5193410773 V on xdut.xm256"
+        },
+        {
+          "criterion": "b",
+          "corner": "high_cold",
+          "finding": "the largest forward excursion grows from 0.9851404729 V on xdut.xm258 to 0.9851405859 V on xdut.xm258"
+        },
+        {
+          "criterion": "b",
+          "corner": "high_hot",
+          "finding": "the largest forward excursion grows from 0.7677035889 V on xdut.xm258 to 0.7677036246 V on xdut.xm258"
         }
       ],
       "change": {
@@ -7015,6 +7035,18 @@
         },
         {
           "corner": "nominal",
+          "class": "forward_06v0",
+          "control_v": 0.9082992855,
+          "diode_v": 0.9082992925
+        },
+        {
+          "corner": "nominal",
+          "class": "pnp_eb_forward",
+          "control_v": 0.72613984952,
+          "diode_v": 0.72613986968
+        },
+        {
+          "corner": "nominal",
           "class": "well_10v0_asym",
           "control_v": 8.6664874523,
           "diode_v": 8.6666858223
@@ -7030,6 +7062,12 @@
           "class": "10v0_asym_gate",
           "control_v": 5.3396650726,
           "diode_v": 5.3396929972
+        },
+        {
+          "corner": "low_line",
+          "class": "forward_06v0",
+          "control_v": 0.7686372005,
+          "diode_v": 0.7686376909
         },
         {
           "corner": "low_line",
@@ -7057,16 +7095,58 @@
         },
         {
           "corner": "release",
+          "class": "pnp_eb_reverse",
+          "control_v": -0.676247735,
+          "diode_v": -0.6762477349
+        },
+        {
+          "corner": "release",
           "class": "well_10v0_asym",
           "control_v": 8.6873122985,
           "diode_v": 8.6876422612
+        },
+        {
+          "corner": "high_cold",
+          "class": "forward_06v0",
+          "control_v": 0.9851404729,
+          "diode_v": 0.9851405859
+        },
+        {
+          "corner": "high_hot",
+          "class": "forward_06v0",
+          "control_v": 0.7677035889,
+          "diode_v": 0.7677036246
+        },
+        {
+          "corner": "high_hot",
+          "class": "forward_10v0_asym",
+          "control_v": 0.70837787018,
+          "diode_v": 0.70838105501
         }
       ]
     },
     "pad": {
-      "verdict": "compatible",
-      "decided_by": [],
-      "tripped": [],
+      "verdict": "not compatible",
+      "decided_by": [
+        "b"
+      ],
+      "tripped": [
+        {
+          "criterion": "b",
+          "corner": "nominal",
+          "finding": "the largest forward excursion grows from 0.9082992855 V on xdut.xm258 to 0.9083001029 V on xdut.xm258"
+        },
+        {
+          "criterion": "b",
+          "corner": "low_line",
+          "finding": "the largest forward excursion grows from 0.7686372005 V on xdut.xm258 to 0.7686405193 V on xdut.xm258"
+        },
+        {
+          "criterion": "b",
+          "corner": "high_hot",
+          "finding": "the largest forward excursion grows from 0.7677035889 V on xdut.xm258 to 0.7677077443 V on xdut.xm258"
+        }
+      ],
       "change": {
         "nominal": {
           "hold_min_v": 0.0005199999999998539,
@@ -7252,15 +7332,33 @@
         },
         {
           "corner": "nominal",
+          "class": "forward_06v0",
+          "control_v": 0.9082992855,
+          "diode_v": 0.9083001029
+        },
+        {
+          "corner": "nominal",
           "class": "mim",
           "control_v": 5.5651279732,
           "diode_v": 5.5654748532
         },
         {
           "corner": "nominal",
+          "class": "pnp_eb_reverse",
+          "control_v": -0.6717358008,
+          "diode_v": -0.6717358006
+        },
+        {
+          "corner": "nominal",
           "class": "well_06v0",
           "control_v": 5.5651279732,
           "diode_v": 5.5654748532
+        },
+        {
+          "corner": "low_line",
+          "class": "forward_06v0",
+          "control_v": 0.7686372005,
+          "diode_v": 0.7686405193
         },
         {
           "corner": "low_line",
@@ -7294,15 +7392,33 @@
         },
         {
           "corner": "high_cold",
+          "class": "pnp_eb_reverse",
+          "control_v": -0.7848517024,
+          "diode_v": -0.7848517021
+        },
+        {
+          "corner": "high_cold",
           "class": "well_10v0_asym",
           "control_v": 8.4450962208,
           "diode_v": 8.4452357496
         },
         {
           "corner": "high_hot",
+          "class": "forward_06v0",
+          "control_v": 0.7677035889,
+          "diode_v": 0.7677077443
+        },
+        {
+          "corner": "high_hot",
           "class": "forward_10v0_asym",
           "control_v": 0.70837787018,
           "diode_v": 0.70876822937
+        },
+        {
+          "corner": "high_hot",
+          "class": "pnp_eb_reverse",
+          "control_v": -0.4915213999,
+          "diode_v": -0.4915213998
         }
       ]
     }
@@ -7310,106 +7426,106 @@
   "leakage": {
     "pcell": {
       "nominal": {
-        "deck_sha256": "cdc422f22d30fc974e2afa24d522e411df057b164cbf5043d6bcc70930b77da0",
+        "deck_sha256": "29b3cdb4b7ef643be10b041d208e4218aca1ef48a265edf4140c7cafcef7923c",
         "capacitance_at_hold_f": 3.2578337881e-15,
         "hold_v": 8.34696,
-        "idle_v": 8.34993,
+        "peak_v": 8.66669,
         "hold_a": 8.3469736595e-12,
-        "idle_a": 8.3499436595e-12,
+        "peak_a": 8.6667036595e-12,
         "hold_share_of_load_pct": 3.3387894638e-06,
-        "idle_share_of_load_pct": 3.3399774638e-06
+        "peak_share_of_load_pct": 3.4666814637999997e-06
       },
       "low_line": {
-        "deck_sha256": "fea22f8d9fa374fb8a5c3d94033e105634ad3787d95dca901a9e6cd91365d3fc",
+        "deck_sha256": "5a60d4ed886036d6cd022f4854eeabe383f5e88c218f846d4481e2c99198f234",
         "capacitance_at_hold_f": 3.6103235699e-15,
         "hold_v": 8.04824,
-        "idle_v": 8.34653,
+        "peak_v": 8.41191,
         "hold_a": 1.0716576923e-11,
-        "idle_a": 1.1014866951e-11,
+        "peak_a": 1.1080246956e-11,
         "hold_share_of_load_pct": 4.2866307692e-06,
-        "idle_share_of_load_pct": 4.4059467804e-06
+        "peak_share_of_load_pct": 4.4320987824e-06
       },
       "release": {
-        "deck_sha256": "66fa9ce87c248ef22d232731e320b2ade2d6e9b15546a52ebdf8a29a0ca3007e",
+        "deck_sha256": "4af59049a235792d1983cfd98064ce0903fdaa894a7447f93fc94458fe8f58b9",
         "capacitance_at_hold_f": 3.5763904453e-15,
         "hold_v": 8.43969,
-        "idle_v": 8.46237,
+        "peak_v": 8.68764,
         "hold_a": 8.4397016104e-12,
-        "idle_a": 8.4623816104e-12,
+        "peak_a": 8.6876516104e-12,
         "hold_share_of_load_pct": 3.37588064416e-06,
-        "idle_share_of_load_pct": 3.3849526441600002e-06
+        "peak_share_of_load_pct": 3.4750606441600002e-06
       },
       "high_cold": {
-        "deck_sha256": "c9dc609a017da30c3d056d002defd5fe479f32228f1b4f1f7ae549de0973cc50",
+        "deck_sha256": "5d86ad444443d82aba0ebc187103487ea3aaf361ba2b9e1735ee25dfbcfcd1bb",
         "capacitance_at_hold_f": 2.8458715082e-15,
         "hold_v": 8.11511,
-        "idle_v": 8.11714,
+        "peak_v": 8.44507,
         "hold_a": 8.1151099996e-12,
-        "idle_a": 8.1171399996e-12,
+        "peak_a": 8.4450699996e-12,
         "hold_share_of_load_pct": 3.2460439998399996e-06,
-        "idle_share_of_load_pct": 3.24685599984e-06
+        "peak_share_of_load_pct": 3.37802799984e-06
       },
       "high_hot": {
-        "deck_sha256": "1c4402ffe9ff34ce6d82e69ff9d13f7bf87a1aa30c30116e2a4d9939064b9242",
+        "deck_sha256": "05420f2c1b8d394acf4f81be2948857d1a83bfb0a819a0f4ef2d918376524285",
         "capacitance_at_hold_f": 3.2684585698e-15,
         "hold_v": 8.2304,
-        "idle_v": 8.33544,
+        "peak_v": 8.52967,
         "hold_a": 1.136961993e-11,
-        "idle_a": 1.1474659941e-11,
+        "peak_a": 1.166888996e-11,
         "hold_share_of_load_pct": 4.547847972e-06,
-        "idle_share_of_load_pct": 4.5898639764e-06
+        "peak_share_of_load_pct": 4.6675559839999996e-06
       }
     },
     "pad": {
       "nominal": {
-        "deck_sha256": "a1444f468bd72bd87745690d8137942becf2b08c5e67bab613c21c5d2e7e2951",
+        "deck_sha256": "b4c1f4c0246eb35c6576491a3616a0175cd1398c63928f82ea205135fc373301",
         "capacitance_at_hold_f": 4.3590420928e-13,
         "hold_v": 8.34696,
-        "idle_v": 8.34989,
+        "peak_v": 8.66558,
         "hold_a": 8.3521599998e-12,
-        "idle_a": 8.3550899998e-12,
+        "peak_a": 8.6707799998e-12,
         "hold_share_of_load_pct": 3.34086399992e-06,
-        "idle_share_of_load_pct": 3.34203599992e-06
+        "peak_share_of_load_pct": 3.46831199992e-06
       },
       "low_line": {
-        "deck_sha256": "60195606ea38655a2fefbbb9bc7b9bf342f85e9b48c86e7f6ab925c2cd48a1a8",
+        "deck_sha256": "8a9b08d935f8091876f9c0ffba01824ee0e2ad7c14fa605f076e1cc0b3aa463b",
         "capacitance_at_hold_f": 4.8357965962e-13,
         "hold_v": 8.04822,
-        "idle_v": 8.34654,
+        "peak_v": 8.4109,
         "hold_a": 1.0647678409e-09,
-        "idle_a": 1.065066172e-09,
+        "peak_a": 1.0651305342e-09,
         "hold_share_of_load_pct": 0.00042590713635999995,
-        "idle_share_of_load_pct": 0.00042602646879999994
+        "peak_share_of_load_pct": 0.00042605221367999997
       },
       "release": {
-        "deck_sha256": "ea0f38c25f550206a0e9933db9d028c39346f2db873f57c1b4ca28388e540ed6",
+        "deck_sha256": "f2c405c0746623383fa781171b0a6324ce09d6e47f3925c5ba3cd1fb6bee2412",
         "capacitance_at_hold_f": 4.7870163453e-13,
         "hold_v": 8.4397,
-        "idle_v": 8.46237,
+        "peak_v": 8.68698,
         "hold_a": 8.4441199998e-12,
-        "idle_a": 8.4667899998e-12,
+        "peak_a": 8.6913999998e-12,
         "hold_share_of_load_pct": 3.37764799992e-06,
-        "idle_share_of_load_pct": 3.3867159999199996e-06
+        "peak_share_of_load_pct": 3.47655999992e-06
       },
       "high_cold": {
-        "deck_sha256": "7c8862d107c0a8a0aa771c8d55145a3d112e03e2b03397d2716f3f076bbfb0c4",
+        "deck_sha256": "04fa88022f4be798654c930e01e709370f2107930fe6cfd96c31d1e52f3ca453",
         "capacitance_at_hold_f": 3.7859247923e-13,
         "hold_v": 8.11512,
-        "idle_v": 8.11713,
+        "peak_v": 8.44524,
         "hold_a": 8.115120008e-12,
-        "idle_a": 8.117130008e-12,
+        "peak_a": 8.445240008e-12,
         "hold_share_of_load_pct": 3.2460480032e-06,
-        "idle_share_of_load_pct": 3.2468520032000004e-06
+        "peak_share_of_load_pct": 3.3780960032000005e-06
       },
       "high_hot": {
-        "deck_sha256": "4da6e6efc86c50184e80dd038b794d7166a0becf98caa5be36e8eea50487dbb5",
+        "deck_sha256": "da77185b326ee0d94a8da72f697749d5e7c84b40c63a915cd99028f155e3ed70",
         "capacitance_at_hold_f": 4.381151698e-13,
         "hold_v": 8.23037,
-        "idle_v": 8.33541,
+        "peak_v": 8.52874,
         "hold_a": 1.2514299322e-09,
-        "idle_a": 1.2515349766e-09,
+        "peak_a": 1.2517283142e-09,
         "hold_share_of_load_pct": 0.00050057197288,
-        "idle_share_of_load_pct": 0.0005006139906400001
+        "peak_share_of_load_pct": 0.0005006913256799999
       }
     }
   }
