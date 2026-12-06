@@ -199,14 +199,8 @@ def check(directory, expected_inputs=None, expected=None):
 
 def score_probe(corner, units, raw):
     """`../reference-decap`'s reading of one probe log, with the hashes of its deck, circuit and log."""
-    text, keys = bypass.probe_deck(corner, units)
-    log = raw.decode()
-    if re.findall(r"(?m)^ngspice-(\d+) done\s*$", log) != ["47"]:
-        raise ValueError(f"probe {corner} bypass={units} is not a completed ngspice 47 run")
-    return {"id": bypass.probe_id(corner, units), "corner": corner, "units": units, "control": None,
-            "circuit_sha256": sha256(bypass.circuit_text(units).encode()).hexdigest(),
-            "deck_sha256": sha256(text.encode()).hexdigest(), "log_sha256": sha256(raw).hexdigest(),
-            "measurements": bypass.read_probe(log, keys)}
+    deck, keys = bypass.probe_deck(corner, units)
+    return bypass.score_probe(corner, units, None, bypass.circuit_text(units), deck, keys, raw)
 
 
 def collect_sweep(runs, output):
