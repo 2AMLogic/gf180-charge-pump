@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-06
 
+- **PR #299**: feat(hv): verdict and record for a dw2ps diode on the pump output pad
+- **PR #301**: fix(hv): verify staged HV screen and sweep records before publishing
 - **PR #298**: refactor(signoff): run the LVS freshness check once per signoff
 - **PR #296**: refactor: share klt ERC execution and provenance checks
 - **PR #295**: refactor: share fleet unit verification between HV corner collectors
