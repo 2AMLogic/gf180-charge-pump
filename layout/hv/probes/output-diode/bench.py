@@ -73,6 +73,13 @@ OFF_MAX_V = 0.1
 LOAD_A = 250e-6
 #: The last digit of the layout record's voltages: the resolution of every comparison here.
 RESOLUTION_V = 1e-5
+#: Room for the round-off of two printed voltages, so a change of exactly one resolution is not one beyond it.
+EPSILON_V = 1e-12
+
+
+def exceeds(later, earlier, later_bound=1.0, earlier_bound=1.0):
+    """Whether `later` exceeds `earlier` by more than the record's resolution, each at its own bound."""
+    return later * earlier_bound / later_bound - earlier > RESOLUTION_V + EPSILON_V
 
 
 def _e(value):
@@ -211,6 +218,24 @@ def reverse_bound(family, metric):
     return compare.S6_BOUNDS[{"10v0_asym": "10v0_asym_gate"}.get(family, family)]
 
 
+def class_peaks(scored):
+    """Each stress class's largest excursion over the transient: the reverse terminal pairs of the three MOS
+    families (the 10 V asymmetric-drain devices as drain and as gate pairs, the bench's two bounds), the
+    forward junction of each family, the MIM plates, the PNP base-emitter and each family's well."""
+    peaks = {"mim": scored["max_mim_v"][0], "pnp_eb_reverse": scored["max_pnp_be_v"][0],
+             "pnp_eb_forward": scored["max_pnp_eb_v"][0]}
+    for family, metrics in scored["mos_v"].items():
+        for metric, (value, _) in metrics.items():
+            forward = metric in compare.FORWARD_METRICS
+            label = metric.removesuffix("_forward")
+            key = (("forward_" if forward else "") + family
+                   + ("_drain" if not forward and family == "10v0_asym" and label in ("ds", "db")
+                      else "_gate" if not forward and family == "10v0_asym" else ""))
+            peaks[key] = max(peaks.get(key, 0.0), value)
+    peaks.update({"well_" + family: value for family, (value, _) in scored["well_v"].items()})
+    return peaks
+
+
 def worst_reverse(scored):
     """The reverse-biased terminal pair, plate, junction or well closest to its bound."""
     entries = [(value, reverse_bound(family, metric), instance, metric)
@@ -237,7 +262,7 @@ def read(uid, raw):
         if (len(forward) != row["forward_exceedances"]
                 or len(scored["exceedances"]) - len(forward) != row["reverse_exceedances"]):
             raise ValueError(f"{uid}: the stress screen disagrees with the routed reading")
-        row.update(worst_reverse=worst_reverse(scored),
+        row.update(worst_reverse=worst_reverse(scored), peaks=class_peaks(scored),
                    exceedances=sorted([failure["instance"], failure["metric"]] for failure in scored["exceedances"]))
     if arm != "control":
         row["diode"] = compare.read_measurements(raw.decode(), DIODE_KEYS[mode])
@@ -265,7 +290,7 @@ def recorded_decks():
 def decide(document, arm):
     """Apply the rule to `arm` beside the control: the verdict, what tripped it and the figures compared."""
     results, landed, tripped = document["results"], recorded(), []
-    change, absolute, terminals = {}, {}, {}
+    change, absolute, terminals, higher = {}, {}, {}, []
     for corner in CORNERS:
         control, diode = results[uid_of("control", corner, "load")], results[uid_of(arm, corner, "load")]
         c, d, r = control["measurements"], diode["measurements"], landed[f"load-{corner}"]["measurements"]
@@ -282,7 +307,7 @@ def decide(document, arm):
                 tripped.append({"criterion": "a", "corner": corner,
                                 "finding": f"{key} {d[key]:.5f} V newly leaves the band"})
             grown = sign * (d[key] - c[key])
-            if here < 0 and grown > max(RESOLUTION_V, abs(c[key] - r[key])):
+            if here < 0 and grown - max(RESOLUTION_V, abs(c[key] - r[key])) > EPSILON_V:
                 tripped.append({"criterion": "a", "corner": corner,
                                 "finding": f"the {edge} miss grows by {grown * 1e3:.5f} mV"})
         # (b) A new exceedance, or a larger worst excursion in either direction, read at one bound.
@@ -292,11 +317,15 @@ def decide(document, arm):
                             "finding": f"{len(new)} new terminal-stress exceedance(s), the first on {new[0][0]}"})
         for direction in ("forward", "reverse"):
             first, second = control[f"worst_{direction}"], diode[f"worst_{direction}"]
-            if second["value_v"] > (first["value_v"] + RESOLUTION_V) * second["bound_v"] / first["bound_v"]:
+            if exceeds(second["value_v"], first["value_v"], second["bound_v"], first["bound_v"]):
                 tripped.append({"criterion": "b", "corner": corner,
                                 "finding": f"the largest {direction} excursion grows from {first['value_v']:.5f} V "
                                            f"on {first['instance']} to {second['value_v']:.5f} V on {second['instance']}"})
         off_control, off_diode = results[uid_of("control", corner, "shutdown")], results[uid_of(arm, corner, "shutdown")]
+        # Beside the rule: every stress class whose largest excursion is higher with the diode, the two
+        # figures above being one reading of "the worst excursion" and this the class-by-class one.
+        higher += [{"corner": corner, "class": key, "control_v": control["peaks"][key], "diode_v": diode["peaks"][key]}
+                  for key in sorted(control["peaks"]) if exceeds(diode["peaks"][key], control["peaks"][key])]
         change[corner] = {
             **{key + "_v": d[key] - c[key] for key in LOAD_KEYS},
             "worst_forward_v": diode["worst_forward"]["value_v"] - control["worst_forward"]["value_v"],
@@ -327,7 +356,7 @@ def decide(document, arm):
             "i_terminal_max_a": max(held["diode_i_peak"], off["diode_i_peak"]),
         }
     return {"verdict": "not compatible" if tripped else "compatible", "decided_by": sorted({row["criterion"] for row in tripped}),
-            "tripped": tripped, "change": change, "absolute": absolute, "terminals": terminals}
+            "tripped": tripped, "change": change, "absolute": absolute, "terminals": terminals, "classes_higher": higher}
 
 
 def reproducibility(document):
@@ -376,7 +405,8 @@ def leakage_deck(arm, corner, hold_v, idle_v):
     """A DC operating point of the arm's junction alone at `corner`: two copies of the transient's
     card, one biased at the mean of the loaded hold and one at the unloaded level, each with the
     transient's 0 V source in its anode. In the transient the terminal current is the junction
-    capacitance charging on every ripple edge, so the leakage is read where nothing moves."""
+    capacitance charging on every ripple edge, so the leakage is read where nothing moves. The
+    operating point also gives the junction's capacitance at the hold."""
     card = " ".join(size(arm)["card"].split()[3:])
     return "\n".join([
         f"* {MODEL} leakage: {arm} at {corner}",
@@ -387,7 +417,7 @@ def leakage_deck(arm, corner, hold_v, idle_v):
         f"dhold psub_hold khold {card}", f"didle psub_idle kidle {card}",
         ".control", "set num_threads=1", "set numdgt=10", "op",
         "let i_hold = i(vpsub_hold)", "print i_hold", "let i_idle = i(vpsub_idle)", "print i_idle",
-        "quit", ".endc", ".end", "",
+        "let c_hold = @dhold[cd]", "print c_hold", "quit", ".endc", ".end", "",
     ])
 
 
@@ -403,9 +433,9 @@ def measure_leakage(document):
                 terminals = document["verdict"][arm]["terminals"][corner]
                 deck = leakage_deck(arm, corner, terminals["vr_hold_mean_v"], terminals["vr_idle_v"])
                 log = compare.run_spice(deck, Path(tmp), "ngspice", label=f"{arm} {corner} leakage", env=env)
-                current = compare.read_measurements(log, {"i_hold", "i_idle"})
+                current = compare.read_measurements(log, {"i_hold", "i_idle", "c_hold"})
                 out[arm][corner] = {
-                    "deck_sha256": sha256(deck.encode()).hexdigest(),
+                    "deck_sha256": sha256(deck.encode()).hexdigest(), "capacitance_at_hold_f": current["c_hold"],
                     **{f"{level}_v": terminals[f"vr_{name}_v"] for level, name in (("hold", "hold_mean"), ("idle", "idle"))},
                     **{f"{level}_a": current[f"i_{level}"] for level in ("hold", "idle")},
                     **{f"{level}_share_of_load_pct": 100 * current[f"i_{level}"] / LOAD_A for level in ("hold", "idle")},
@@ -484,6 +514,7 @@ def leakage_expectation(document):
             terminals = document["verdict"][arm]["terminals"][corner]
             out[arm][corner] = {
                 "deck_sha256": sha256(leakage_deck(arm, corner, terminals["vr_hold_mean_v"], terminals["vr_idle_v"]).encode()).hexdigest(),
+                "capacitance_at_hold_f": row["capacitance_at_hold_f"],
                 **{f"{level}_v": terminals[name] for level, name in (("hold", "vr_hold_mean_v"), ("idle", "vr_idle_v"))},
                 **{f"{level}_share_of_load_pct": 100 * row[f"{level}_a"] / LOAD_A for level in ("hold", "idle")},
                 **{f"{level}_a": row[f"{level}_a"] for level in ("hold", "idle")},
