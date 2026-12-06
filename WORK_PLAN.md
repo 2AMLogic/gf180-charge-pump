@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T13:00:29Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T16:15:24Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,7 +28,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
 - **#258**: Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
-- **#293**: Check a dw2ps diode on PUMP_OUT does not affect the 10 V pump (before 12-16)
 
 ## Ready
 
@@ -49,21 +48,19 @@ Issues currently being built (`loom:building`).
 - **#1**: Ratify the target spec
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
-- **#293**: Check a dw2ps diode on PUMP_OUT does not affect the 10 V pump (before 12-16)
-- **#300**: Replay the staged measurements file before publishing the HV corner screen and bypass sweep
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#299**: feat(hv): verdict and record for a dw2ps diode on the pump output pad
-- **#301**: fix(hv): verify staged HV screen and sweep records before publishing
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold: spec rows await EE+market reviews and operator ratification at f13e74a)*
+- **#303**: feat(hv): trace the fast-hot hold miss to the stage-1 shunt and screen two repair circuits
 
 ## Proposed
 
@@ -77,7 +74,6 @@ Issues carrying `loom:curated`.
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(curated)* *(held)*
 - **#258**: Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die *(curated)*
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)*
-- **#293**: Check a dw2ps diode on PUMP_OUT does not affect the 10 V pump (before 12-16) *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -93,13 +89,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 1 |
-| Important | 5 |
+| Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 5 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 6 |
-| PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 9 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 8 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
