@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parents[1] / "active-regulation"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE.parent))
-from harness import terminal_stress  # noqa: E402
+from harness import ngspice_screen, terminal_stress  # noqa: E402
 from sim.tests.test_ngspice_screen import BANNER_46, TOOLS_NGSPICE, load_script  # noqa: E402
 
 
@@ -412,10 +412,7 @@ class ActiveRegulation(unittest.TestCase):
         self.assertEqual([u["position"] for u in units if u["suite"] == "cold-start"], list(range(6)))
         self.assertEqual([u["suite"] for u in units if u["outputs"]], ["cold-start"] * 6)
         self.assertEqual({tuple(u["outputs"]) for u in units if u["suite"] == "cold-start"}, {("trace.txt",)})
-        self.assertEqual({u["timeout_s"] for u in units},
-                         {module["UNIT_TIMEOUT_S"], module["LONG_TIMEOUT_S"]})
-        self.assertEqual({u["suite"] for u in units if u["timeout_s"] == module["LONG_TIMEOUT_S"]},
-                         {"host-pulses"})
+        self.assertEqual({u["timeout_s"] for u in units}, {module["UNIT_TIMEOUT_S"]})
         with tempfile.TemporaryDirectory() as temp:
             request = module["render"](temp)
             decks = Path(temp) / "decks"
@@ -438,7 +435,10 @@ class ActiveRegulation(unittest.TestCase):
             self.assertEqual((request["backend"], request["engine"], request["models"]),
                              ("batch", "ngspice", {"pdk": "gf180mcuD"}))
             self.assertEqual(request["batch"]["capacity_wait_s"], 600)
-            self.assertGreater(request["batch"]["job_timeout_s"], module["LONG_TIMEOUT_S"])
+            self.assertEqual(request["batch"]["job_timeout_s"], module["JOB_TIMEOUT_S"])
+            self.assertLessEqual(module["JOB_TIMEOUT_S"], ngspice_screen.FLEET_JOB_CEILING_S)
+            self.assertLessEqual(max(deck["timeout_s"] for deck in request["decks"]),
+                                 request["batch"]["job_timeout_s"])
 
     def test_committed_later_logs_replay_every_superseding_record(self):
         module = batch()

@@ -19,8 +19,9 @@ TOP_CELL = "charge_pump_hv_quarter"
 PUMP_CELL = "CHARGE_PUMP_HV"
 DIE_EXTENT_UM = (0.0, 0.0, 1936.0, 2531.0)
 CORE_AREA_UM = (442.0, 442.0, 1494.0, 2089.0)
-PLACEMENT_DX_UM = 502.0
-PLACEMENT_DY_UM = 824.0
+# The macro is centered on the core window and the translation truncated to whole microns.
+PLACEMENT_DX_UM = 569.0
+PLACEMENT_DY_UM = 758.0
 
 # Accepted frame inputs:
 # - S18 0p5x0p5_5v template chip_top.gds from wafer-space/gf180mcu-project-template@01a69b1d
@@ -29,7 +30,7 @@ PLACEMENT_DY_UM = 824.0
 TEMPLATE_GDS_SHA256 = "02e8be71bef73b4cd4beb5eeccb375a32bda9332e04c23e1f8fd0fb66c218c4a"
 SOURCE_FRAME_OAS_SHA256 = "cb5752e9528a2d300628ce06dcf242bca2f2bb30ff55359fefd31c59276ece60"
 COMMITTED_FRAME_OAS_SHA256 = "bc5ffc942b2a49320c36a3e9395181ba86a47da926d11008c1e3eedc28fe0307"
-PUMP_GDS_SHA256 = "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525"
+PUMP_GDS_SHA256 = "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8"
 
 
 def file_sha256(path: Path) -> str:

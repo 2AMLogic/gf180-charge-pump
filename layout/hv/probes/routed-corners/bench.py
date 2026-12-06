@@ -17,18 +17,21 @@ import compare
 DUT = "xdut vdd 0 en out pgood charge_pump_hv"
 NETLIST = HERE.parent / "interconnect/capacitance.spice.gz"
 CASES = {f"{mode}-{corner}" for mode in ("load", "shutdown") for corner in compare.SENTINELS}
+#: Foundry MOS, MIM and PNP cards the circuit must carry.
+INVENTORY = (267, 151, 10)
 
 
 def physical_pairs():
     netlist = gzip.decompress(NETLIST.read_bytes()).decode()
     pairs = compare.well_pairs(compare.TerminalPairs.of(netlist, DUT, reverse_pnp=True))
-    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != (267, 144, 10):
+    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != INVENTORY:
         raise ValueError("unexpected foundry MOS, MIM or PNP inventory")
     return pairs
 
 
-def deck(corner, mode):
-    point = compare.Point(*compare.SENTINELS[corner])
+def deck(corner, mode, point=None):
+    """The load or charged-shutdown deck at sentinel `corner`, or at `point` when a bench screens another corner."""
+    point = point or compare.Point(*compare.SENTINELS[corner])
     lines = [*compare.header(point, mode), '.include "charge_pump_hv.spice"',
              DUT, f"vinput vdd 0 {point.vin:g}"]
     if mode == "load":
@@ -82,7 +85,7 @@ def render(destination, units=()):
     if units and {r["id"] for r in entries} != set(units):
         raise ValueError("unknown case name")
     compare.render_deck_request(destination, entries, model_sha={**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
-                                timeout_s=3600, job_timeout_s=4000, max_concurrent_jobs=3,
+                                timeout_s=3600, job_timeout_s=3600, max_concurrent_jobs=3,
                                 max_units_per_job=1, interrupted_grace_s=180)
 
 

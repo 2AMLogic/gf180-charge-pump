@@ -28,7 +28,7 @@
   "placement": {
     "top_cell": "charge_pump_hv_quarter",
     "macro_cell": "CHARGE_PUMP_HV",
-    "pump_gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+    "pump_gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
     "dbu_um": 0.001,
     "die_extent_um": [
       0.0,
@@ -43,23 +43,23 @@
       2089.0
     ],
     "placement_transform": {
-      "dx_um": 502.0,
-      "dy_um": 824.0,
+      "dx_um": 569.0,
+      "dy_um": 758.0,
       "rotation_deg": 0,
       "mirror": false,
       "scale": 1.0
     },
     "placed_macro_extent_um": [
-      484.4,
-      824.0,
-      1450.69,
-      1706.73
+      551.4,
+      758.0,
+      1382.71,
+      1772.03
     ],
     "core_clearances_um": {
-      "left": 42.4,
-      "right": 43.31,
-      "bottom": 382.0,
-      "top": 382.27
+      "left": 109.4,
+      "right": 111.29,
+      "bottom": 316.0,
+      "top": 316.97
     },
     "xor_layers_checked": 29,
     "xor_diff_polygons": 0,
@@ -96,19 +96,19 @@
   ],
   "runs": {
     "charge_pump_hv_quarter.oas": {
-      "input_sha256": "4e10eba9b26b9fa2b60a2627f81b3cddde308d4c16e132464a85623ed5a837b8",
-      "input_bytes": 173631,
+      "input_sha256": "32dd4d3235560e3c8e7f18c62a0d17b9612b0355815b81038701ef6ad5ba7b3a",
+      "input_bytes": 173500,
       "exit_code": 1,
       "metrics": {
-        "klayout__density_error__count": 125,
+        "klayout__density_error__count": 122,
         "klayout__zero_area_polygons__count": 0,
         "klayout__antenna_error__count": 0,
-        "magic__drc_error__count": 1004,
+        "magic__drc_error__count": 1008,
         "klayout__drc_error__count": 6
       },
       "rule_counts": {
         "density": {
-          "DCF.1a": 122,
+          "DCF.1a": 119,
           "M1.4": 1,
           "M2.4": 1,
           "PL.8": 1
@@ -117,7 +117,7 @@
         "antenna": {},
         "magic_drc": {
           "HRES.3": 2,
-          "HRES.7": 54,
+          "HRES.7": 58,
           "PL.4": 364,
           "PL.5a": 296,
           "PL.6": 288
@@ -128,10 +128,10 @@
         }
       },
       "warnings": [
-        "1004 Magic DRC errors found."
+        "1008 Magic DRC errors found."
       ],
       "errors": [
-        "125 KLayout density errors found. - deferred",
+        "122 KLayout density errors found. - deferred",
         "6 KLayout DRC errors found. - deferred"
       ]
     },
@@ -168,7 +168,7 @@
     "density": {
       "DCF.1a": {
         "shared": 58,
-        "with_pump_only": 64,
+        "with_pump_only": 61,
         "frame_only_only": 1
       },
       "M1.4": {

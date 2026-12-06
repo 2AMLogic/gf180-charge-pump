@@ -344,6 +344,13 @@ HV = {
     "driver_copies": 12,
     # Stage-1 plate parasitic, 1% of eight nominal 3.22 pF units.
     "plate_parasitic": "0.2576p",
+    # Bandgap reference bypass. The routed `ref` node couples to v1, pgood,
+    # vout and vr and to the gates of the four amplifiers that sample it;
+    # their start-up raised it 7-10 % and, through vr = 2.4 x ref, the
+    # stage-1 plates to 6.12 V at high_cold (issue #260). Eight units hold
+    # both 3.63 V sentinels 100 mV under the 6.0 V class.
+    "ref_bypass_side": "40u",
+    "ref_bypass_units": 8,
 }
 
 HV_MIM_STACK_NOTE = (
@@ -450,6 +457,16 @@ def _mim_stack(prefix: str, top: str, bottom: str, units: int, side: str, bleed:
     ]
 
 
+def _hv_bandgap(d: dict) -> list[str]:
+    """The shared bandgap with the HV variant's larger reference bypass."""
+    block = _block(_regulators(DESIGN), "bandgap")
+    old = f"xdec ref vss {_mim('26u')}"
+    if block.count(old) != 1:
+        raise ValueError("shared bandgap does not carry exactly one reference bypass")
+    new = f"xdec ref vss {_mim(d['ref_bypass_side'], d['ref_bypass_units'])}"
+    return [new if line == old else line for line in block]
+
+
 def _hv_top_level(d: dict) -> list[str]:
     fingers, units = d["switch_fingers"], d["flying_units"]
     hw = d["hv_switch_w"]
@@ -519,8 +536,10 @@ def hv_netlist() -> str:
     shared = _device_wrappers() + _regulators(DESIGN)
     blocks = ["n6", "p6", "inv6", "inv3", "mn3", "mp3", "n6reg", "poly", "hpoly",
               "ota", "bandgap", "otan", "regdriver"]
+    merged = {**DESIGN, **HV}
     lines = [HEADER_HV]
-    lines += [line for name in blocks for line in _block(shared, name)]
+    lines += [line for name in blocks
+              for line in (_hv_bandgap(merged) if name == "bandgap" else _block(shared, name))]
     lines += _hv_device_wrappers()
     lines += _hv_regulators({**DESIGN, **HV})
     lines += _block(_oscillator(HV), "oscillator")

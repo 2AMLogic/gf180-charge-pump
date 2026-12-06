@@ -4,7 +4,6 @@ from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 import csv
 from hashlib import sha256
-import importlib.util
 from io import StringIO
 import json
 from pathlib import Path
@@ -18,17 +17,11 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
 PRECHECK = HV / "precheck"
+sys.path.insert(0, str(ROOT))
+from sim.tests.support import load  # noqa: E402
 
-
-def _load_module(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-compare_markers = _load_module("hv_precheck_compare_markers", PRECHECK / "compare_markers.py")
-run_precheck = _load_module("hv_precheck_run_precheck", PRECHECK / "run_precheck.py")
+compare_markers = load("hv_precheck_compare_markers", PRECHECK / "compare_markers.py")
+run_precheck = load("hv_precheck_run_precheck", PRECHECK / "run_precheck.py")
 
 
 def _file_sha256(path: Path) -> str:
@@ -458,7 +451,7 @@ class ReadmeLayoutSection(unittest.TestCase):
         self.assertIn("layout/hv/charge_pump_hv.gds", section)
         self.assertIn("layout/hv/README.md", section)
         self.assertIn("layout/hv/precheck/README.md", section)
-        self.assertIn("966.29 × 882.73 µm", section)
+        self.assertIn("831.31 × 1014.03 µm", section)
         self.assertIn("slot_0p5x0p5", section)
 
     def test_hv_readme_links_full_die_precheck(self):

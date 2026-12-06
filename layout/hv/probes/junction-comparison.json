@@ -1,8 +1,8 @@
 {
-  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
   "project_git_commit": "90b99d3b3149eb11ad4a51dc076a9629c87ed590",
   "klayout_version": "0.30.13",
-  "project_extracted_devices": 448,
+  "project_extracted_devices": 455,
   "foundry_reference": "verification.json#native_ldmos_junctions",
   "project_matches_native": true,
   "parameters": [

@@ -3,7 +3,6 @@
 The regeneration and routing tests use the pinned KLayout and klt tools.
 """
 
-import hashlib
 import json
 import re
 import shutil
@@ -17,12 +16,14 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 LAYOUT = ROOT / "layout"
 DESIGN = ROOT / "design"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(LAYOUT))
 import generate_layout  # noqa: E402
 import toolchain_pin  # noqa: E402
 from harness import simgate  # noqa: E402
 from harness.strict_json import no_duplicate_keys  # noqa: E402
+from sim.tests.support import sha256_hex  # noqa: E402
 
 GENERATOR = LAYOUT / "generate_layout.py"
 STREAM = LAYOUT / "charge_pump.gds"
@@ -42,10 +43,6 @@ PARASITICS = {
     ("charge_pump", "cpa cfa vss 1.8004p"),
     ("charge_pump", "cpb cfb vss 1.8004p"),
 }
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def record():
@@ -167,7 +164,7 @@ class Record(unittest.TestCase):
     def test_record_binds_the_committed_stream_and_its_inputs(self):
         data = record()
         raw = STREAM.read_bytes()
-        self.assertEqual(data["stream"]["sha256"], digest(raw))
+        self.assertEqual(data["stream"]["sha256"], sha256_hex(raw))
         self.assertEqual(data["stream"]["bytes"], len(raw))
         self.assertEqual(data["stream"]["path"], "layout/charge_pump.gds")
         self.assertEqual((data["cell"], data["stream"]["library"]), ("CHARGE_PUMP", "CHARGE_PUMP"))
@@ -179,7 +176,7 @@ class Record(unittest.TestCase):
                            ("layout_generator", GENERATOR), ("toolchain_pin", LAYOUT / "toolchain_pin.py"),
                            ("floorplan", LAYOUT / "floorplan.json"), ("layout_toolchain", PINS), ("harness_toolchain", HARNESS_TOOLCHAIN),
                            ("harness_strict_json", HARNESS_STRICT_JSON)):
-            self.assertEqual(digest(path.read_bytes()), data["inputs"][name]["sha256"], name)
+            self.assertEqual(sha256_hex(path.read_bytes()), data["inputs"][name]["sha256"], name)
             self.assertEqual(data["inputs"][name]["path"], path.relative_to(ROOT).as_posix())
 
     def test_record_outline_hierarchy_and_layer_map_describe_the_design(self):
@@ -626,7 +623,7 @@ class Regeneration(unittest.TestCase):
     def test_fresh_generation_matches_the_recorded_hash_and_pins(self):
         pins, pdk_report = toolchain_pin.require_pinned()
         data, fresh = generate_layout.generate(Path(pdk_report["root"]) / pdk_report["variant"], pins, pdk_report)
-        self.assertEqual(digest(data), record()["stream"]["sha256"])
+        self.assertEqual(sha256_hex(data), record()["stream"]["sha256"])
         self.assertEqual(data, STREAM.read_bytes())
         self.assertEqual(fresh["interface"]["pins"], netlist_pins())
         self.assertEqual([pin["name"] for pin in fresh["pins"]], INTERFACE)
