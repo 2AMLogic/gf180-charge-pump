@@ -6,7 +6,10 @@ import io
 import json
 import re
 import sys
+import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
@@ -22,8 +25,6 @@ from sim.tests.support import load
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
 #: The corner whose hold misses the HV2 floor on the landed macro.
 MISSING = "ff_125c"
-#: The landed macro's cases at the added corners, with its eight-unit reference bypass.
-LANDED_UNITS = 8
 
 
 def bench():
@@ -40,12 +41,6 @@ def label(corner):
     """The name the records give a corner in prose and in their tables: `ff`, 125 °C."""
     mos, temp = corner.split("_")
     return f"`{mos}`, {temp.removesuffix('c').replace('m', '\u2212')} °C"
-
-
-def landed(corner):
-    """The landed macro's measurements at an added corner, from the screen-corner record."""
-    record = json.loads((SCREEN / "results/measurements.json").read_text())["results"]
-    return record[f"load-{corner}-bypass{LANDED_UNITS}"]["measurements"]
 
 
 def repaired(name):
@@ -109,9 +104,15 @@ class Circuits(unittest.TestCase):
             self.assertEqual(sum(line.startswith(("XM", "XD")) and moved in line for line in landed), count, moved)
         for gone in (" vsh1 vss ", " xsh2_cs ", " vdd1 ", " v1s ", " v2s "):
             self.assertNotIn(gone, self.landed.decode())
-        knee = bench.circuit_text("knee", ammeters=True).decode().splitlines()
-        self.assertIn("VSH1 xsh1_cs vss 0", knee)
-        self.assertNotIn("VSH1 vsh1 vss 0", knee)
+        for variant in bench.VARIANTS:
+            with self.subTest(variant=variant):
+                metered = bench.circuit_text(variant, ammeters=True).decode().splitlines()
+                diodes = [line.split() for line in metered if line.startswith("XD")]
+                self.assertEqual(len(diodes), 40)
+                self.assertTrue(all(card[1:5] == ["xsh1_cs", "xsh1_cs", "vsh1", "vss"] for card in diodes))
+                self.assertEqual([line for line in metered if "vsh1" in line and not line.startswith("XD")],
+                                 ["VSH1 vsh1 vss 0"])
+                self.assertNotIn("VSH1 xsh1_cs vss 0", metered)
 
     def test_the_routed_bench_screens_each_repair_circuit_and_its_new_devices(self):
         bench = self.bench
@@ -152,20 +153,26 @@ class DecisionRecord(unittest.TestCase):
         self.assertIn("- **HV4 and HV8 keep their five sentinels.**", spec)
         self.assertNotIn("HV2–HV5, HV7 and HV8 keep their five sentinels", spec)
 
-    def test_d3_s_table_is_the_landed_macro_s_record_at_the_added_corners(self):
-        record = json.loads((SCREEN / "results/measurements.json").read_text())["results"]
+    def test_d3_table_identifies_the_eight_unit_study_at_the_added_corners(self):
+        study = json.loads((SCREEN / "results/measurements.json").read_text())
+        provenance = bench().screen.input_hashes()
+        self.assertEqual(study["gds_sha256"], provenance["gds_sha256"])
+        self.assertEqual(study["device_and_capacitance_netlist_sha256"]["bypass8"],
+                         provenance["device_and_capacitance_netlist_sha256"]["bypass8"])
         spec = " ".join(self.spec.split())
         for corner in ADDED:
-            measurements = landed(corner)
-            verdict = "pass" if measurements["hold_min"] >= 8.0 else "**FAIL**"
+            measurements = study["results"][f"load-{corner}-bypass8"]["measurements"]
+            verdict = "pass" if 8.0 <= measurements["hold_min"] <= measurements["hold_max"] <= 9.0 else "**FAIL**"
             row = (f"| {label(corner)} | {measurements['hold_min']:.5f}–{measurements['hold_max']:.5f} "
                    f"| {measurements['settled_min']:.5f}–{measurements['settled_max']:.5f} | {verdict} "
                    f"| {measurements['all_max']:.5f} | {'pass' if measurements['all_max'] <= 9.5 else '**FAIL**'} |")
             with self.subTest(corner=corner):
                 self.assertIn(row, spec)
-                self.assertEqual(record[f"load-{corner}-bypass{LANDED_UNITS}"]["measurements"], measurements)
-        self.assertEqual(sum(landed(corner)["hold_min"] < 8.0 for corner in ADDED), 1)
-        self.assertIn("The stage-1 shunt draws 1.3 mA at that corner", spec)
+        self.assertIn("earlier eight-unit bypass study", spec)
+        self.assertIn("All four 24 µs HV2 and HV3 baselines remain unmeasured", spec)
+        self.assertIn(provenance["gds_sha256"][:8], spec)
+        self.assertIn(provenance["device_and_capacitance_netlist_sha256"]["bypass8"][:8], spec)
+        self.assertIn("the stage-1 shunt draws 1.3 mA at that corner", spec)
         self.assertIn("its repair is not on the GDS", spec)
 
 
@@ -195,6 +202,24 @@ class Record(unittest.TestCase):
         self.assertEqual(document["gds_sha256"],
                          json.loads((bench.LANDED.with_name("measurements.json")).read_text())["gds_sha256"])
 
+    def test_the_readme_identifies_the_extraction_for_each_baseline(self):
+        receipts = self.bench.routed.input_hashes()
+        sentinels = json.loads((KNEE.parent / "routed-corners/results/measurements.json").read_text())
+        for key, digest in receipts.items():
+            self.assertEqual(sentinels[key], digest)
+            self.assertIn(digest[:8], SPEC.read_text())
+        readme = (KNEE / "README.md").read_text()
+        study = json.loads((SCREEN / "results/measurements.json").read_text())
+        for corner in self.bench.screen.SCREENED:
+            if corner in ADDED:
+                source = f"{label(corner)} | study, eight units"
+                row = study["results"][f"load-{corner}-bypass8"]
+            else:
+                source = f"`{corner}` | landed"
+                row = sentinels["results"][f"load-{corner}"]
+            m = row["measurements"]
+            self.assertIn(f"| {source} | {m['hold_min']:.5f}–{m['hold_max']:.5f} |", readme)
+
     def test_the_decision_record_quotes_both_repair_circuits(self):
         spec = " ".join(SPEC.read_text().split())
         for uid, row in sorted(self.rows.items()):
@@ -214,12 +239,12 @@ class Record(unittest.TestCase):
         spec = " ".join(SPEC.read_text().split())
 
         def tap_max(name, path):
-            with self.bench.screen.circuit(self.bench.LANDED_UNITS) if name == "landed" else self.bench.circuit(name):
+            with self.bench.screen.circuit(8) if name == "study" else self.bench.circuit(name):
                 pairs = self.bench.routed.physical_pairs()
             raw = gzip.decompress(path.read_bytes()).decode()
             return pairs.extrema(self.bench.compare.read_measurements(raw, pairs.keys))[("xdut.v1", "0")][1]
 
-        for name, path in (("landed", KNEE.parent / "screen-corners/results" / f"{self.bench.LANDED_CASE}.log.gz"),
+        for name, path in (("study", SCREEN / "results" / f"load-{MISSING}-bypass8.log.gz"),
                            *[(name, KNEE / "results" / f"load-{MISSING}-{name}.log.gz") for name in self.bench.VARIANTS]):
             with self.subTest(circuit=name):
                 self.assertIn(f"{tap_max(name, path):.5f} V", spec)
@@ -250,9 +275,80 @@ class Probes(unittest.TestCase):
             self.bench.check_probes()
         self.assertIn(f"Verified {len(self.rows)} local probes against the circuits, decks and logs.", out.getvalue())
 
+    def test_mixed_concurrent_decks_match_serial_and_preserve_routed_inputs(self):
+        bench = self.bench
+        plan = bench.plan_of(["landed+ammeters@ff_125c", "knee@ff_125c"])
+        expected = [bench.probe_deck(*item) for item in plan]
+        self.assertNotEqual(*expected)
+        inputs = bench.routed.NETLIST, bench.routed.INVENTORY
+        original = bench.routed.circuit_pairs
+        both_workers = threading.Barrier(2)
+
+        def interleave(netlist, inventory):
+            both_workers.wait(timeout=5)
+            self.assertEqual((bench.routed.NETLIST, bench.routed.INVENTORY), inputs)
+            return original(netlist, inventory)
+
+        with patch.object(bench.routed, "circuit_pairs", interleave), ThreadPoolExecutor(max_workers=2) as pool:
+            actual = list(pool.map(lambda item: bench.probe_deck(*item), plan))
+        self.assertEqual(actual, expected)
+        self.assertEqual((bench.routed.NETLIST, bench.routed.INVENTORY), inputs)
+
+    def test_collector_and_replay_reject_swapped_logs_even_with_matching_record_hashes(self):
+        bench = self.bench
+        target = bench.probe_id(bench.point(MISSING), "knee", False)
+
+        def archived(uid, suffix):
+            return gzip.decompress((KNEE / "probes" / f"{uid}.{suffix}.gz").read_bytes())
+
+        for wrong_item in ("knee@high_cold", "diode@ff_125c", "landed+ammeters@ff_125c"):
+            point, variant, ammeters = bench.plan_of([wrong_item])[0]
+            wrong = bench.probe_id(point, variant, ammeters)
+            raw = archived(wrong, "log")
+            with self.subTest(wrong=wrong), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                folder = root / target
+                folder.mkdir()
+                for dest, suffix in (("deck.cir", "cir"), ("charge_pump_hv.spice", "spice")):
+                    (folder / dest).write_bytes(archived(target, suffix))
+                (folder / "log.txt").write_bytes(raw)
+                with self.assertRaisesRegex(ValueError, "legacy probe log"):
+                    bench.collect_probes_folders([folder], root / "collected")
+                self.assertFalse((root / "collected").exists())
+
+                for suffix in ("cir", "spice", "log"):
+                    blob = raw if suffix == "log" else archived(target, suffix)
+                    (root / f"{target}.{suffix}.gz").write_bytes(gzip.compress(blob))
+                row = {**self.rows[target], "log_sha256": sha256(raw).hexdigest(),
+                       "measurements": self.rows[wrong]["measurements"]}
+                with self.assertRaisesRegex(ValueError, "legacy probe log"):
+                    bench.check_probes(root, {**self.document, "probes": [row]})
+
+    def test_new_simulator_titles_bind_point_variant_and_instrumentation(self):
+        bench = self.bench
+        point = bench.point(MISSING)
+        # Use an original log's measurement lines with the title a new deck emits.
+        uid = bench.probe_id(point, "knee", False)
+        raw = gzip.decompress((KNEE / "probes" / f"{uid}.log.gz").read_bytes())
+        deck = bench.probe_deck(point, "knee").encode()
+        circuit = bench.circuit_text("knee")
+        for item in ("knee@ff_125c", "diode@ff_125c", "knee+ammeters@ff_125c", "knee@high_cold"):
+            other = bench.probe_deck(*bench.plan_of([item])[0]).splitlines()[0].lower().encode()
+            log = re.sub(rb"(?m)^Circuit: .*", b"Circuit: " + other, raw)
+            with self.subTest(item=item):
+                if item == "knee@ff_125c":
+                    self.assertEqual(bench.verified_probe(point, "knee", False, circuit, deck, log),
+                                     self.rows[uid]["measurements"])
+                else:
+                    with self.assertRaisesRegex(ValueError, "identity"):
+                        bench.verified_probe(point, "knee", False, circuit, deck, log)
+
     def test_the_landed_shunt_takes_more_than_the_upper_stages_receive_at_the_missing_corner(self):
         bench = self.bench
         trace = self.rows[bench.probe_id(bench.point(MISSING), "landed", True)]["measurements"]
+        hold = f"{trace['hold_min']:.5f}–{trace['hold_max']:.5f} V"
+        for path in (KNEE / "README.md", HV / "README.md", SPEC):
+            self.assertIn(hold, path.read_text(), path)
         self.assertLess(trace["settled_min"], 8.0)
         self.assertGreater(trace["shunt1_avg"], 2 * abs(trace["stage2_avg"]))
         self.assertLess(trace["shunt2_avg"], 0.1 * abs(trace["stage2_avg"]))

@@ -1,10 +1,10 @@
 """Trace and repair the fast-hot hold miss of the landed pump (issue #271).
 
-At `ff`, 125 C and 3.63 V the landed pump holds 7.82-7.96 V at 250 uA, under the HV2
-floor. This bench traces the miss to the intermediate shunt and screens the repair on
-the routed bench's own 24 us load deck, with its six terminal pairs per MOSFET, every
-MIM plate, both PNP polarities and every raised well, so the repair's own stress is in
-the record. Two circuits are recorded beside the landed one:
+At `ff`, 125 C and 3.63 V a 4 us ammeter probe of the landed pump measures
+7.80092-8.05627 V during the 250 uA hold, crossing the HV2 floor. This bench traces
+the miss to the intermediate shunt and screens two repair circuits on the routed
+bench's 24 us load deck. It covers six terminal pairs per MOSFET, every MIM plate,
+both PNP polarities and every raised well:
 
 - `diode`: a diode-connected `nfet_06v0`, the clamp finger's own geometry, under each
   of the 40 fingers of the stage-1 shunt. The clamp's gate must now rise one junction
@@ -48,10 +48,6 @@ CORNERS = screen.CORNERS
 #: The corner whose hold misses the HV2 floor on the landed macro, and the 24 us fleet cases: it, on each circuit.
 MISSING = "ff_125c"
 CASES = {f"load-{MISSING}-{name}" for name in VARIANTS}
-#: The landed macro at that corner in the corner record: its eight-unit bypass row.
-LANDED_UNITS = 8
-LANDED_CASE = f"load-{MISSING}-bypass{LANDED_UNITS}"
-LANDED_RECORD = HERE.parent / "screen-corners/results/measurements.json"
 #: The fleet settings of the routed bench: one unit per job, each under the 3600 s whole-job ceiling.
 FLEET = dict(screen.FLEET)
 MODEL_SHA = {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
@@ -93,15 +89,16 @@ def circuit_text(name="landed", ammeters=False):
         if len(fingers) != 40:
             raise ValueError("landed circuit does not carry 40 stage-1 clamp fingers")
         text = _sub(text, AMMETERS["shunt1"][0], r"\1 xsh1_cs vss nfet_06v0", 40)
-        cards += [f"XD{index} xsh1_cs xsh1_cs vss vss nfet_06v0 {geometry}" for index, geometry in enumerate(fingers)]
+        diode_source = "vsh1" if ammeters else "vss"
+        cards.extend(f"XD{index} xsh1_cs xsh1_cs {diode_source} vss nfet_06v0 {geometry}"
+                     for index, geometry in enumerate(fingers))
     if ammeters:
-        # With the diode the shunt-1 ammeter sits under the diodes, where the clamp's return already is.
-        for key in ["shunt2", "stage1", "stage2", "stage3"] + ([] if diode else ["shunt1"]):
+        for key in ("shunt2", "stage1", "stage2", "stage3", "shunt1"):
             pattern, repl, count, source = AMMETERS[key]
-            text = _sub(text, pattern, repl, count)
+            # The series diodes already return through vsh1 on a metered repair.
+            if key != "shunt1" or not diode:
+                text = _sub(text, pattern, repl, count)
             cards.append(source)
-        if diode:
-            cards.append("VSH1 xsh1_cs vss 0")
     if name == "knee":
         old = TAP.format(n="(\\d+)", squares="35")
         text, hits = re.subn(old, lambda m: TAP.format(n=m.group(1), squares=squares), text, flags=re.MULTILINE)
@@ -224,11 +221,6 @@ def check(directory=None, expected_inputs=None, expected=None):
         measured = score(uid, gzip.decompress((directory / f"{uid}.log.gz").read_bytes()))
         if measured != recorded:
             raise ValueError(f"{uid}: archived log, deck or measurements differ")
-    landed = json.loads(LANDED_RECORD.read_text())
-    baseline = landed["results"][LANDED_CASE]["measurements"]
-    # The corner record is bound to the macro as routed before the bypass, so only its case is compared here.
-    if landed["corners"] != environment()["corners"] or baseline["hold_min"] >= 8.0:
-        raise ValueError("the screen-corner record is not the missing-corner evidence this bench starts from")
     print(f"Verified {len(CASES)} routed simulations against the GDS, model, decks and logs.")
     for uid, row in sorted(document["results"].items()):
         m = row["measurements"]
@@ -268,11 +260,10 @@ def _measure(name, expr, window, kind):
 
 def probe_deck(point, name="landed", ammeters=False):
     """The load deck of a 4 us probe at `point` on circuit `name`, reading `PROBE_KEYS` and every ammeter."""
-    with circuit(name, ammeters):
-        pairs = routed.physical_pairs()
+    pairs = routed.circuit_pairs(circuit_text(name, ammeters).decode(), inventory(name, ammeters))
     on, off = PROBE_TIMELINE["en_edge_s"]
     start, stop, step = PROBE_TIMELINE["load_on_s"], PROBE_TIMELINE["load_off_s"], PROBE_TIMELINE["step"]
-    lines = [*compare.header(point, "probe"), '.include "charge_pump_hv.spice"', routed.DUT,
+    lines = [*compare.header(point, probe_id(point, name, ammeters)), '.include "charge_pump_hv.spice"', routed.DUT,
              f"vinput vdd 0 {point.vin:g}",
              f"ven en 0 pwl(0 0 {on:g} 0 {off:g} {point.vin:g})",
              f"iload out 0 pwl(0 0 {start:g} 0 {start + 1e-9:g} 250u {stop:g} 250u {stop + 1e-9:g} 0)",
@@ -347,6 +338,27 @@ def _publish(output, files, document, verify=None):
         staged.rename(output)
 
 
+def verified_probe(point, name, ammeters, circuit, deck, raw):
+    """Check the run identity in ngspice's title before reading any measurements."""
+    uid = probe_id(point, name, ammeters)
+    expected = probe_deck(point, name, ammeters).encode()
+    title, body = expected.split(b"\n", 1)
+    # The original twelve decks named only the point in their title. Accept those
+    # exact archived logs under their recorded IDs. Every new run prints its full ID.
+    if deck != expected:
+        original = compare.header(point, "probe")[0].encode()
+        if deck != original + b"\n" + body:
+            raise ValueError(f"{uid}: probe deck differs")
+        archived = json.loads((HERE / "legacy-probe-log-hashes.json").read_text())
+        if sha256(raw).hexdigest() != archived.get(uid):
+            raise ValueError(f"{uid}: unrecognized legacy probe log")
+        title = original
+    titles = re.findall(rb"^Circuit: ([^\r\n]+)", raw, re.MULTILINE)
+    if titles != [title.lower()] or circuit != circuit_text(name, ammeters):
+        raise ValueError(f"{uid}: probe circuit or log identity differs")
+    return read_probe(raw.decode(), ammeters)
+
+
 def collect_probes_folders(folders, output):
     """Bind the probe `folders` into `output`: its document and the compressed deck, circuit and log of each."""
     rows, files = {}, {}
@@ -361,14 +373,14 @@ def collect_probes_folders(folders, output):
             raise ValueError(f"no circuit is recorded under {name}")
         circuit, deck = (folder / "charge_pump_hv.spice").read_bytes(), (folder / "deck.cir").read_bytes()
         raw = (folder / "log.txt").read_bytes()
-        if circuit != circuit_text(name, ammeters) or deck != probe_deck(point, name, ammeters).encode():
-            raise ValueError(f"{folder.name}: archived circuit or deck differs from the bench's")
+        if folder.name != probe_id(point, name, ammeters):
+            raise ValueError(f"{folder.name}: noncanonical probe ID")
         if folder.name in rows:
             raise ValueError(f"probe {folder.name} is collected twice")
         rows[folder.name] = {"id": folder.name, "circuit": name, "ammeters": ammeters, "point": point.key(),
                              "deck_sha256": sha256(deck).hexdigest(), "log_sha256": sha256(raw).hexdigest(),
                              "circuit_sha256": sha256(circuit).hexdigest(),
-                             "measurements": read_probe(raw.decode(), ammeters)}
+                             "measurements": verified_probe(point, name, ammeters, circuit, deck, raw)}
         for suffix, blob in (("cir", deck), ("log", raw), ("spice", circuit)):
             files[f"{folder.name}.{suffix}.gz"] = blob
     if not rows:
@@ -382,6 +394,8 @@ def collect_probes_folders(folders, output):
 
 def check_probes(directory=None, expected=None):
     """Replay the archived probe logs of `directory` against the circuits and the decks."""
+    # Tie the source of the regenerated (including metered) circuits to the GDS and extraction receipt.
+    routed.input_hashes()
     directory = PROBES if directory is None else directory
     document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
     if (document["engine"] != "ngspice 47" or document["load_a"] != 250e-6
@@ -390,15 +404,15 @@ def check_probes(directory=None, expected=None):
         raise ValueError("recorded inputs or probe list differ")
     for row in document["probes"]:
         point, name, ammeters = compare.Point.parse(row["point"]), row["circuit"], row["ammeters"]
+        if row["id"] != probe_id(point, name, ammeters):
+            raise ValueError(f"{row['id']}: probe ID differs from the recorded run")
         circuit = gzip.decompress((directory / f"{row['id']}.spice.gz").read_bytes())
         deck = gzip.decompress((directory / f"{row['id']}.cir.gz").read_bytes())
         raw = gzip.decompress((directory / f"{row['id']}.log.gz").read_bytes())
-        if (row["id"] != probe_id(point, name, ammeters) or circuit != circuit_text(name, ammeters)
-                or deck != probe_deck(point, name, ammeters).encode()
-                or sha256(circuit).hexdigest() != row["circuit_sha256"]
+        if (sha256(circuit).hexdigest() != row["circuit_sha256"]
                 or sha256(deck).hexdigest() != row["deck_sha256"] or sha256(raw).hexdigest() != row["log_sha256"]):
             raise ValueError(f"{row['id']}: archived circuit, deck or log differs")
-        if read_probe(raw.decode(), ammeters) != row["measurements"]:
+        if verified_probe(point, name, ammeters, circuit, deck, raw) != row["measurements"]:
             raise ValueError(f"{row['id']}: archived log does not replay the recorded figures")
     print(f"Verified {len(document['probes'])} local probes against the circuits, decks and logs.")
 
