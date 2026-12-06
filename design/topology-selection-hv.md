@@ -618,7 +618,7 @@ forward_junction_max_v = 0.99521
 max_mim_plate_v = 5.54624
 ```
 
-`spec/hv-variant.md` still quotes the sweep before the reference bypass: issue #260 changes no spec row, and its rows are refreshed through the record's own review.
+The [proposed Run 3 rows](../spec/hv-variant.md#4-proposed-rows) cite the sweep on the landed eight-unit bypass. The figures below preserve the circuit measured before #260.
 
 ## Edge-inclusive 42-case sweep before the reference bypass (`61f53006ee4c`)
 
