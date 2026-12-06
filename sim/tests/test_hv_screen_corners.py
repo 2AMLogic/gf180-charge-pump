@@ -424,7 +424,12 @@ class DecisionRecord(unittest.TestCase):
                       (ROOT / "spec/README.md").read_text())
         self.assertIn("probes/screen-corners/README.md", (HV / "README.md").read_text())
         self.assertNotIn("{{", spec)
-        self.assertIn("**changes a spec row and no bound**", spec)
+        (d3,) = (line for line in spec.splitlines() if line.startswith("| D3 |"))
+        self.assertIn("HV2–HV5, HV7 and HV8", d3)
+        self.assertIn("all nine corners", d3)
+        self.assertIn("disclosed HV2 FAIL", d3)
+        self.assertIn("2026-12-16", d3)
+        self.assertTrue(d3.endswith("| proposed |"))
         self.assertIn("| proposed |", spec)
         self.assertNotIn("| ratified |", spec.lower())
 
