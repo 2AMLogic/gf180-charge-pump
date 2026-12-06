@@ -330,6 +330,13 @@ class BypassSweep(unittest.TestCase):
             self.screen.check_sweep(SCREEN / "sweep")
         self.assertIn(f"Verified {len(self.screen.PROBES)} start-up probes", out.getvalue())
 
+    def test_probe_requires_one_ngspice_47_completion_marker(self):
+        raw = gzip.decompress((SCREEN / "sweep/nominal-bypass0-plain.log.gz").read_bytes())
+        marker = b"ngspice-47 done"
+        for replacement in (b"", marker + b"\n" + marker, b"ngspice-46 done"):
+            with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, "completed ngspice 47"):
+                self.screen.score_probe("nominal", 0, raw.replace(marker, replacement))
+
     def test_every_probe_binds_its_circuit_and_deck(self):
         screen = self.screen
         self.assertEqual(set(self.rows), screen.PROBES)
