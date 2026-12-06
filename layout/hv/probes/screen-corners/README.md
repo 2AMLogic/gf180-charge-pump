@@ -129,4 +129,4 @@ python3 layout/hv/probes/screen-corners/bench.py collect \
 python3 layout/hv/probes/screen-corners/bench.py check
 ```
 
-`render` and `sweep` verify the pinned `gf180mcuD` models that `layout/hv/README.md` describes. `collect` refuses a run whose decks, include or engine are not the ones this bench renders, and publishes its directory only after the replays equal the document. `collect-sweep` does the same for the eight sweep runs.
+`render` and `sweep` verify the pinned `gf180mcuD` models that `layout/hv/README.md` describes. `collect` refuses a run whose decks, include or engine are not the ones this bench renders, and publishes its directory only after `check` accepts it as staged, by the same replay of the staged `measurements.json` and logs that `check` later runs on the committed directory. `collect-sweep` does the same for the eight sweep runs, through `check_sweep`.

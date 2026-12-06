@@ -172,6 +172,17 @@ def changed_input(run, uid, name):
     return lambda: path.write_bytes(original)
 
 
+def altered_engine(screen, engine):
+    """A context manager under which the shared publisher serializes `engine` for the document's own, and hands on
+    the logs and the verifier as the collector gave them."""
+    publish = screen.routed.publish
+
+    def publish_altered(output, logs, document, verify=None):
+        publish(output, logs, json.dumps({**json.loads(document), "engine": engine}, indent=2) + "\n", verify)
+
+    return patch.object(screen.routed, "publish", publish_altered)
+
+
 class SameBench(unittest.TestCase):
     def setUp(self):
         self.screen = load_screen()
@@ -597,6 +608,22 @@ class FleetCollection(unittest.TestCase):
                         restore()
             with self.subTest(path=name, restored=True):
                 self.assertRebuilds(collect, runs, archive, self.root / name / "restored")
+
+    def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
+        """With only the engine of the staged `measurements.json` changed, each screen collector refuses before the
+        rename and publishes nothing; the same runs collected unaltered reproduce the committed archive."""
+        for name, collect, runs, archive in self.paths:
+            if name not in ("screen", "sweep"):
+                continue
+            folder = self.root / name / "staged"
+            folder.mkdir()
+            with self.subTest(path=name, staged="another engine"), altered_engine(self.screen, "ngspice 46"):
+                output = folder / "rejected"
+                with self.assertRaisesRegex(ValueError, "recorded inputs or (case|probe) list differ"):
+                    collect(runs, output)
+                self.assertFalse(output.exists(), "a rejected collection published its directory")
+            with self.subTest(path=name, staged="the collector's document"):
+                self.assertRebuilds(collect, runs, archive, folder / "published")
 
 
 if __name__ == "__main__":
