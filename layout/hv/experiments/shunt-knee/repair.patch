@@ -1,0 +1,126 @@
+diff --git a/design/generate_netlist.py b/design/generate_netlist.py
+index 9b698cb..db36081 100644
+--- a/design/generate_netlist.py
++++ b/design/generate_netlist.py
+@@ -297,8 +297,8 @@ HV = {
+     "switch_fingers": 2,
+     "flying_units": 8,
+     "stage1_reservoir_units": 6,
+-    # The intermediate 35:10 divider regulates the stage-1 tap at 4.5 x ref.
+-    "shunt1_hi_squares": 35,
++    # The intermediate 36:10 divider regulates the stage-1 tap at 4.6 x ref.
++    "shunt1_hi_squares": 36,
+     "shunt_lo_squares": 10,
+     # Stages 2 and 3: all-PMOS cross-coupled doublers on pfet_10v0_asym with
+     # their wells on the stage output. The model card is binned to w <= 50 um
+@@ -395,7 +395,8 @@ def _hv_regulators(d: dict) -> list[str]:
+ 
+     Both error amplifiers are powered from the regulated clock rail ``vr``
+     (3.3 V devices below 3.63 V, as in the 5 V design). The intermediate-node
+-    shunt dissipates into a 6 V NMOS; the output shunt into an
++    shunt dissipates into a 6 V NMOS whose source returns through a
++    diode-connected copy of itself (issue #271); the output shunt into an
+     ``nfet_10v0_asym`` whose gate never leaves the ``vr``-referred amplifier
+     output, so its gate-to-body stays inside the 6 V oxide class while its
+     drain holds the full VOUT. Its compensation capacitor returns to vss, not
+@@ -408,13 +409,15 @@ def _hv_regulators(d: dict) -> list[str]:
+     ratio = (hi + lo) / lo
+     return [
+         "* ---- HV shunts and PGOOD --------------------------------------------",
+-        "* Intermediate-node shunt: low-side 6 V NMOS, divider",
+-        f"* {d['shunt1_hi_squares']}:{d['shunt_lo_squares']} squares regulate v1, the intermediate tap.",
++        "* Intermediate-node shunt: low-side 6 V NMOS in series with a",
++        "* diode-connected copy of itself, divider",
++        f"* {d['shunt1_hi_squares']}:{lo} squares ({(d['shunt1_hi_squares'] + lo) / lo:g} x ref) regulate v1, the intermediate tap.",
+         ".subckt regshunt1 ref vr vout vss",
+         f"xhi vout fb vss hpoly units={d['shunt1_hi_squares']}",
+         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
+         "xerr fb ref gate vr vss otan tail=.8",
+-        "xclamp vout gate vss vss n6reg width=30u len=.7u copies=40",
++        "xclamp vout gate cs vss n6reg width=30u len=.7u copies=40",
++        "xdiode cs cs vss vss n6reg width=30u len=.7u copies=40",
+         f"xcomp gate vout {_mim(d['cap_unit_side'], 2)}",
+         ".ends",
+         "* Output shunt: two nfet_10v0_asym in cascode, divider",
+diff --git a/layout/hv/erc/supply-spec.json b/layout/hv/erc/supply-spec.json
+index 28de874..d41a8c4 100644
+--- a/layout/hv/erc/supply-spec.json
++++ b/layout/hv/erc/supply-spec.json
+@@ -35,14 +35,14 @@
+     {"name": "bandgap_base", "well_layer": "21/0", "well_requires": ["118/5"],
+      "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vss"},
+     {"name": "vout_wells", "well_layer": "12/0",
+-     "well_requires_boxes": [[143.42, 937.63, 150.22, 983.27], [157.94, 937.63, 164.74, 983.27],
+-                             [172.46, 937.63, 179.26, 983.27], [186.98, 937.63, 193.78, 983.27],
+-                             [608.68, 851.86, 615.48, 897.5], [623.2, 851.86, 630.0, 897.5],
+-                             [637.72, 851.86, 644.52, 897.5], [652.24, 851.86, 659.04, 897.5],
+-                             [675.86, 851.86, 682.66, 897.5], [690.38, 851.86, 697.18, 897.5],
+-                             [704.9, 851.86, 711.7, 897.5], [719.42, 851.86, 726.22, 897.5],
+-                             [742.24, 851.86, 749.04, 897.5], [756.76, 851.86, 763.56, 897.5],
+-                             [771.28, 851.86, 778.08, 897.5], [785.8, 851.86, 792.6, 897.5]],
++     "well_requires_boxes": [[143.42, 939.61, 150.22, 985.25], [157.94, 939.61, 164.74, 985.25],
++                             [172.46, 939.61, 179.26, 985.25], [186.98, 939.61, 193.78, 985.25],
++                             [608.68, 853.84, 615.48, 899.48], [623.2, 853.84, 630.0, 899.48],
++                             [637.72, 853.84, 644.52, 899.48], [652.24, 853.84, 659.04, 899.48],
++                             [675.86, 853.84, 682.66, 899.48], [690.38, 853.84, 697.18, 899.48],
++                             [704.9, 853.84, 711.7, 899.48], [719.42, 853.84, 726.22, 899.48],
++                             [742.24, 853.84, 749.04, 899.48], [756.76, 853.84, 763.56, 899.48],
++                             [771.28, 853.84, 778.08, 899.48], [785.8, 853.84, 792.6, 899.48]],
+      "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vout"}
+   ],
+   "ties_disclosure": {
+diff --git a/layout/hv/precheck/compose_die.py b/layout/hv/precheck/compose_die.py
+index 7984bce..496d5db 100644
+--- a/layout/hv/precheck/compose_die.py
++++ b/layout/hv/precheck/compose_die.py
+@@ -21,7 +21,7 @@ DIE_EXTENT_UM = (0.0, 0.0, 1936.0, 2531.0)
+ CORE_AREA_UM = (442.0, 442.0, 1494.0, 2089.0)
+ # The macro is centered on the core window and the translation truncated to whole microns.
+ PLACEMENT_DX_UM = 569.0
+-PLACEMENT_DY_UM = 758.0
++PLACEMENT_DY_UM = 757.0
+ 
+ # Accepted frame inputs:
+ # - S18 0p5x0p5_5v template chip_top.gds from wafer-space/gf180mcu-project-template@01a69b1d
+@@ -30,7 +30,7 @@ PLACEMENT_DY_UM = 758.0
+ TEMPLATE_GDS_SHA256 = "02e8be71bef73b4cd4beb5eeccb375a32bda9332e04c23e1f8fd0fb66c218c4a"
+ SOURCE_FRAME_OAS_SHA256 = "cb5752e9528a2d300628ce06dcf242bca2f2bb30ff55359fefd31c59276ece60"
+ COMMITTED_FRAME_OAS_SHA256 = "bc5ffc942b2a49320c36a3e9395181ba86a47da926d11008c1e3eedc28fe0307"
+-PUMP_GDS_SHA256 = "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8"
++PUMP_GDS_SHA256 = "1e62cecd8f3c9e32dfd1c0e812dbd38cc6b7c95425f4ba7fd7f24564df5a29e7"
+ 
+ 
+ def file_sha256(path: Path) -> str:
+diff --git a/layout/hv/precheck/run_precheck.py b/layout/hv/precheck/run_precheck.py
+index 1e5a951..4ceb5f0 100644
+--- a/layout/hv/precheck/run_precheck.py
++++ b/layout/hv/precheck/run_precheck.py
+@@ -231,23 +231,23 @@ def collect_results(die_work: Path, frame_work: Path) -> tuple[dict, list[list]]
+         "placement": {
+             "top_cell": TOP_CELL,
+             "macro_cell": "CHARGE_PUMP_HV",
+-            "pump_gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
++            "pump_gds_sha256": "1e62cecd8f3c9e32dfd1c0e812dbd38cc6b7c95425f4ba7fd7f24564df5a29e7",
+             "dbu_um": 0.001,
+             "die_extent_um": [0.0, 0.0, 1936.0, 2531.0],
+             "core_area_um": [442.0, 442.0, 1494.0, 2089.0],
+             "placement_transform": {
+                 "dx_um": 569.0,
+-                "dy_um": 758.0,
++                "dy_um": 757.0,
+                 "rotation_deg": 0,
+                 "mirror": False,
+                 "scale": 1.0,
+             },
+-            "placed_macro_extent_um": [551.4, 758.0, 1382.71, 1772.03],
++            "placed_macro_extent_um": [551.4, 757.0, 1382.71, 1773.01],
+             "core_clearances_um": {
+                 "left": 109.4,
+                 "right": 111.29,
+-                "bottom": 316.0,
+-                "top": 316.97,
++                "bottom": 315.0,
++                "top": 315.99,
+             },
+             "xor_layers_checked": 29,
+             "xor_diff_polygons": 0,
