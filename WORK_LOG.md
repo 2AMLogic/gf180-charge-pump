@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-05
 
+- **PR #288**: feat(hv): add supply and well-tie ERC evidence for the routed HV macro
+- **Issue #286** (closed): Run klt erc supply and well-tie checks on the routed CHARGE_PUMP_HV macro and commit the report
 - **PR #285**: refactor(hv): share the extraction cross-check across two HV writers
 - **PR #284**: refactor(tests): share script loader and sha256 helpers in sim/tests
 - **PR #281**: refactor(hv): share terminal check across HV capacitance writers
