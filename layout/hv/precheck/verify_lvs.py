@@ -220,7 +220,6 @@ def _run_foundry_lvs(
             sig: [ln for ln in lines if "diode_pd2nw_06v0" not in ln]
             for sig, lines in sorted(top_elements_on_signal.items())
         },
-        "extracted_spice_sha256": file_sha256(scratch / f"{name}.spice"),
     }
 
 

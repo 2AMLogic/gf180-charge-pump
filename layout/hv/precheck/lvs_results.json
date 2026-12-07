@@ -60,8 +60,7 @@
       "PGOOD": [
         "X$1 VDD PGOOD EN VSS CHARGE_PUMP_HV"
       ]
-    },
-    "extracted_spice_sha256": "c18ffc8d43c3bda05d97e5519c677da3ae72545abe3f75bff0f303e8059536e4"
+    }
   },
   "negative_control_en_open": {
     "mutation": "Removed EN M4 horizontal jog in PAD_ROUTING",
