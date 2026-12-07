@@ -365,8 +365,114 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         self.assertFalse(neg["pad_connections_match"])
         self.assertFalse(neg["en_connected_to_pad"])
 
+    def test_composed_stream_dummy_fill_obeys_agreed_keepouts(self):
+        """Bind the #258 Option A fill keepouts directly to the composed OASIS."""
+        from klayout import db  # noqa: PLC0415
 
+        die_assembly = load("hv_precheck_die_assembly", PRECHECK / "die_assembly.py")
+        layout = db.Layout()
+        layout.read(str(PRECHECK / "charge_pump_hv_quarter.oas"))
+        top = layout.cell("charge_pump_hv_quarter")
+        compose = json.loads((PRECHECK / run_precheck.COMPOSE_RECORD).read_text())
 
+        def layer_region(layer_info):
+            idx = layout.find_layer(layer_info)
+            if idx is None:
+                return db.Region()
+            return db.Region(top.begin_shapes_rec(idx))
+
+        def cell_layer_region(cell_name, layer_info):
+            idx = layout.find_layer(layer_info)
+            region = db.Region()
+            if idx is None:
+                return region
+            for inst in top.each_inst():
+                if inst.cell.name == cell_name:
+                    region.insert(
+                        db.Region(inst.cell.begin_shapes_rec(idx)).transformed(
+                            inst.trans
+                        )
+                    )
+            return region
+
+        def um(val):
+            return int(round(val / layout.dbu))
+
+        pump_inst = die_assembly._pump_instance(top)
+        macro_bbox = db.Region(pump_inst.bbox())
+        pad = layer_region(die_assembly.LY_PAD)
+        guard_ring_mk = layer_region(die_assembly.LY_GUARD_RING_MK)
+        mim_plates = cell_layer_region(die_assembly.PUMP_CELL, db.LayerInfo(75, 0))
+        self.assertFalse(mim_plates.is_empty(), "CHARGE_PUMP_HV must carry FuseTop MIM plates")
+
+        fill_specs = [
+            ("COMP_FILL", die_assembly.LY_COMP_DUMMY),
+            ("POLY2_FILL", die_assembly.LY_POLY2_DUMMY),
+            ("METAL1_FILL", die_assembly.LY_M1_DUMMY),
+            ("METAL2_FILL", die_assembly.LY_M2_DUMMY),
+        ]
+        fill_regions = {}
+        for cell_name, layer_info in fill_specs:
+            tiles = cell_layer_region(cell_name, layer_info)
+            self.assertEqual(
+                tiles.count(),
+                compose["dummy_fill"]["cells"][cell_name]["tile_count"],
+                cell_name,
+            )
+            self.assertTrue((tiles & pad).is_empty(), f"{cell_name} overlaps PAD openings")
+            self.assertTrue(
+                (tiles & guard_ring_mk).is_empty(), f"{cell_name} overlaps GUARD_RING_MK"
+            )
+            fill_regions[cell_name] = tiles
+
+        # COMP_FILL (22/4): FEOL-device keepout (operator Option A on #258).
+        # Must stay strictly clear of every FEOL device layer and its documented
+        # spacing halo; bare substrate under BEOL MIM plates (75/0) is permitted
+        # so the die meets GF180 DCF.1a density.
+        comp_tiles = fill_regions["COMP_FILL"]
+        feol_keepouts = [
+            ("COMP", die_assembly.LY_COMP, 4.0),
+            ("Poly2", die_assembly.LY_POLY2, 2.0),
+            ("NWELL", die_assembly.LY_NWELL, 1.8),
+            ("DNWELL", die_assembly.LY_DNWELL, 4.5),
+            ("LVPWELL", die_assembly.LY_LVPWELL, 1.8),
+            ("DUALGATE", die_assembly.LY_DUALGATE, 1.8),
+            ("RES_MK", die_assembly.LY_RES_MK, 4.0),
+            ("NDMY", die_assembly.LY_NDMY, 4.0),
+            ("IND_MK", die_assembly.LY_IND_MK, 3.5),
+            ("DRC_BJT", die_assembly.LY_DRC_BJT, 4.0),
+            ("LVS_BJT", die_assembly.LY_LVS_BJT, 4.0),
+            ("LDMOS_XTOR", die_assembly.LY_LDMOS_XTOR, 4.5),
+        ]
+        for name, layer_info, halo_um in feol_keepouts:
+            reg = layer_region(layer_info)
+            if not reg.is_empty():
+                self.assertTrue(
+                    (comp_tiles & reg).is_empty(),
+                    f"COMP_FILL overlaps FEOL layer {name}",
+                )
+                self.assertTrue(
+                    (comp_tiles & reg.sized(um(halo_um))).is_empty(),
+                    f"COMP_FILL violates {halo_um} um keepout around {name}",
+                )
+        self.assertGreater(
+            comp_tiles.overlapping(mim_plates).count(),
+            0,
+            "COMP_FILL should cover bare substrate under BEOL MIM plates for DCF.1a",
+        )
+
+        # POLY2_FILL, METAL1_FILL, METAL2_FILL: strictly outside the full
+        # CHARGE_PUMP_HV macro bounding box (and therefore clear of MIM plates).
+        for cell_name in ("POLY2_FILL", "METAL1_FILL", "METAL2_FILL"):
+            tiles = fill_regions[cell_name]
+            self.assertTrue(
+                (tiles & macro_bbox).is_empty(),
+                f"{cell_name} overlaps CHARGE_PUMP_HV macro bounding box",
+            )
+            self.assertTrue(
+                (tiles & mim_plates).is_empty(),
+                f"{cell_name} overlaps CHARGE_PUMP_HV MIM plates",
+            )
 
 
 class SharedShuttlePin(unittest.TestCase):
