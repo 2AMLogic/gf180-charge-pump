@@ -677,8 +677,10 @@ divider moves from 35:10 to 36:10 squares, so the shunt holds the intermediate t
   higher. The 42-case sweep of the candidate netlist, the sweep a landed repair has to pass,
   puts `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body, the stage-1 flying plates,
   at **6.00249 V** at `high_hot` in all four load transients: 8 reverse exceedances,
-  where the committed netlist has none and its 6 V MOS peak is 5.87893 V.
-  `hv-high_hot-en_low` (6.00249 V) and `hv-high_hot-disable` (6.00243 V) cross too, 2 each, 14 reverse exceedances across all 42 cases, and so does the open-clamp control at `high_cold`. On the device cards, with the 24 µs
+  where the committed netlist has none and its load-case 6 V MOS peak is 5.87893 V.
+  High-hot EN-low (6.00249 V), high-hot disable (6.00243 V) and the high-cold open-clamp
+  control (6.05577 V) each add two reverse exceedances, bringing the 42-case total to 14.
+  On the device cards, with the 24 µs
   load deck, the same plates reach 6.12360 V at `fs`, −40 °C,
   4 reverse exceedances, where the landed circuit leaves
   44 mV and counts none. A topology
@@ -689,15 +691,17 @@ divider moves from 35:10 to 36:10 squares, so the shunt holds the intermediate t
   macro's measured 24 µs failure there, 7.96753 V with routed capacitance, is a separate
   loss and stays disclosed.
 
-| Figure | Committed netlist | Candidate netlist |
+| Figure (20 schematic load cases unless specified) | Committed netlist | Candidate netlist |
 | --- | ---: | ---: |
 | 6 V MOS terminal peak (V) | 5.87893 | 6.00249 |
 | MIM plate peak (V) | 5.54624 | 5.72690 |
 | 10 V gate peak (V) | 5.54624 | 5.72690 |
 | Lowest whole-hold output at 250 µA (V) | 8.01188 | 8.01539 |
 | Largest output anywhere (V) | 8.69393 | 8.69458 |
-| Reverse exceedances, 42 cases | 0 | 8 |
-| Forward exceedances, 42 cases | 1744 | 1744 |
+| Reverse exceedances, 20 load cases | 0 | 8 |
+| Forward exceedances, 20 load cases | 1744 | 1744 |
+| Reverse exceedances, all 42 cases | 0 | 14 |
+| Forward exceedances, all 42 cases | 2832 | 2832 |
 
 **What follows for the choice.** The repair has to buy its fast-hot margin somewhere other
 than the tap's level, or buy less of it: a divider step finer than one whole square, or the
@@ -709,10 +713,10 @@ measurement. `knee` stays the reference both are measured against.
 the candidate: a patch to `design/generate_netlist.py` and three record files, the netlist it
 generates (`d48587ab7d7f…`), the macro the unchanged layout
 generator draws from it, and the receipts of the committed tools on that stream. Foundry LVS
-matches 495 devices, 57 nets and five pins; the foundry deck reports the six disclosed 10 V
-PCell markers and no new one; the supply ERC and the quarter-slot precheck read as the landed
-macro's. The sweep of the candidate netlist is collected beside this record's, not in place
-of it. Its key figures:
+matches 495 devices, 57 nets and five pins. Supply ERC passes. Both composed dies fail the
+quarter-slot precheck with exit 1 and the six disclosed 10 V PCell DRC errors. The unfilled
+candidate die has 120 density errors and the landed die has 122. The candidate sweep reports
+the following figures for its 20 load cases.
 
 ```text
 sizing_load_ma = 0.25000

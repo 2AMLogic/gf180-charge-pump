@@ -1,6 +1,10 @@
 # The stage-1 shunt repair candidate: `knee`, generated and laid out
 
-**`knee` was the circuit to start with, and the stress check it was staged for does not pass.** It clears the fast-hot hold: on its own 495 foundry device cards it holds **8.15983–8.36486 V** at 250 µA over the whole 10–20 µs at `ff`, 125 °C and 3.63 V, against 7.88003–8.14679 V on the landed circuit beside it. It is physically clean: foundry LVS matches 495 devices, 57 nets and 5 pins, the foundry deck reports the six disclosed 10 V PCell markers and no new one, the supply ERC is clean and the quarter-slot precheck reads as the landed macro's. But it holds the tap 0.12 V higher at every corner where the shunt regulates, and the stage-1 flying plates ride on the tap, against the 6.0 V class of their switches. On the schematic netlist `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body reach **6.00249 V** at `high_hot` in all four load transients, eight reverse exceedances where the committed netlist has none; on the device cards the same plates peak at 5.99395 V there, and with the 24 µs load deck they reach **6.12360 V** at `fs`, −40 °C, 4 reverse exceedances, where the landed circuit leaves 44 mV. A topology that meets the output by exceeding a rating is a failing result, so the circuit is not adopted as it stands and the EE choice stays open. Nothing here is landed: `design/charge_pump_hv.spice`, `layout/hv/charge_pump_hv.gds` and every record bound to them are unchanged. [Repair patch](repair.patch) · [Candidate netlist](charge_pump_hv.spice) · [GDS](charge_pump_hv.gds) · [Record](record.json) · [Verification](verification.json) · [EE choice](../../../../design/topology-selection-hv.md#stage-1-shunt-repair-the-ee-choice-issue-271)
+**`knee` was the circuit to start with, and the stress check it was staged for does not pass.** It clears the fast-hot hold: on its own 495 foundry device cards it holds **8.15983–8.36486 V** at 250 µA over the whole 10–20 µs at `ff`, 125 °C and 3.63 V, against 7.88003–8.14679 V on the landed circuit beside it.
+
+Foundry LVS matches 495 devices, 57 nets and five pins, and supply ERC passes. The candidate and landed composed dies both fail the quarter-slot precheck (exit 1) with six disclosed KLayout DRC errors each. The unfilled candidate die has 120 density errors and the landed die has 122.
+
+The candidate holds the tap 0.12 V higher at every corner where the shunt regulates, and the stage-1 flying plates ride on the tap, against the 6.0 V class of their switches. On the schematic netlist `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body reach **6.00249 V** at `high_hot` in all four load transients, eight reverse exceedances where the committed netlist has none; on the device cards the same plates peak at 5.99395 V there, and with the 24 µs load deck they reach **6.12360 V** at `fs`, −40 °C, 4 reverse exceedances, where the landed circuit leaves 44 mV. A topology that meets the output by exceeding a rating is a failing result, so the circuit is not adopted as it stands and the EE choice stays open. Nothing here is landed: `design/charge_pump_hv.spice`, `layout/hv/charge_pump_hv.gds` and every record bound to them are unchanged. [Repair patch](repair.patch) · [Candidate netlist](charge_pump_hv.spice) · [GDS](charge_pump_hv.gds) · [Record](record.json) · [Verification](verification.json) · [EE choice](../../../../design/topology-selection-hv.md#stage-1-shunt-repair-the-ee-choice-issue-271)
 
 Issue #271.
 
@@ -11,7 +15,7 @@ Issue #271.
 - **The cause it addresses.** At `ff`, 125 °C and 3.63 V the clamp's gate rests at 0.49 V, where that corner's threshold turns 1.2 mm of NMOS on: the clamp draws 1.26 mA while the tap sits 0.2 V under its regulation level, 2.9 times what the upper stages receive. The shunt loads the node it is meant to hold.
 - **The diodes alone miss by 5.8 mV.** With the 35:10 divider the same diodes hold 7.99416–8.20986 V at the missing corner on the landed device cards and routed capacitance; the settled window clears the floor and the load edge does not.
 - **With the divider moved, the hold clears.** The probe read 8.09583–8.32294 V there on the landed device cards and routed capacitance; this macro's own device cards read 8.15983–8.36486 V beside 7.88003–8.14679 V on the landed circuit.
-- **And the tap's margin goes.** The 42-case schematic sweep counts 8 reverse exceedances against 0 on the committed netlist, all on the stage-1 switches at `high_hot`, where their terminals reach 6.00249 V against the 6.0 V class and 5.87893 V on the committed netlist. The 6 V MOS peak rises by 123.6 mV and the MIM plate and 10 V gate peaks by 180.7 mV. On the device cards, with the 24 µs load deck, the plates reach **6.12360 V** at `fs`, −40 °C, 124 mV over the class and 4 reverse exceedances, where the landed circuit leaves 44 mV. They sit 6 mV under the class at `high_hot` and 23 mV under it at `ff`, 125 °C.
+- **And the tap's margin goes.** The 20 schematic load cases count 8 reverse exceedances against 0 on the committed netlist, all on the stage-1 switches at `high_hot`, where their terminals reach 6.00249 V against the 6.0 V class and 5.87893 V on the committed netlist. The 6 V MOS peak rises by 123.6 mV and the MIM plate and 10 V gate peaks by 180.7 mV. On the device cards, with the 24 µs load deck, the plates reach **6.12360 V** at `fs`, −40 °C, 124 mV over the class and 4 reverse exceedances, where the landed circuit leaves 44 mV. They sit 6 mV under the class at `high_hot` and 23 mV under it at `ff`, 125 °C.
 - **The open-clamp control crosses too.** With the output shunt removed at `high_cold` the candidate's stage-1 switches reach 6.05577 V, two more reverse exceedances, and its unregulated output 8.90614 V against 8.46726 V on the committed netlist.
 - **At `low_line` the repair moves nothing.** The tap is below its regulation level at that corner on every circuit screened, so the divider change does not reach it. The landed macro's measured 24 µs failure there, 7.96753 V with routed capacitance, is a separate loss and stays disclosed.
 
@@ -44,7 +48,7 @@ The layout generator needed no change: it reads the netlist, draws the diode-con
 | 10 V junction geometry | match | match |
 | Control: VOUT pad via removed | foundry mismatch, klt mismatch | foundry mismatch, klt mismatch |
 | Supply ERC | clean, 0 findings | clean, 0 findings |
-| Quarter-slot precheck, composed die | 6 KLayout DRC, 0 antenna, 0 zero-area, 1008 Magic DRC, 122 density markers | 6 KLayout DRC, 0 antenna, 0 zero-area, 1008 Magic DRC, 120 density markers |
+| Quarter-slot precheck, composed die | Failed (exit 1), 6 KLayout DRC, 0 antenna, 0 zero-area, 1008 Magic DRC, 122 density markers | Failed (exit 1), 6 KLayout DRC, 0 antenna, 0 zero-area, 1008 Magic DRC, 120 density markers |
 | Quarter-slot precheck, frame-only control | 62 density markers, 0 KLayout DRC | 62 density markers, 0 KLayout DRC |
 
 The checks ran with the tools and pins of the landed record: the same shuttle image and PDK, the same klt commits for the project DRC and LVS, klt 0.9.2 for the ERC and precheck 1.8.2. The six DRC markers are the disclosed ones inside `PFET_10V0_ASYM_PAIR_W40_L0P6`; the Magic DRC warnings and the density markers of the unfilled frame are the open items of the landed record and are unchanged in kind. The composed die places the candidate at dy = 757 µm instead of 758 µm, with 0 XOR differences over 29 layers and no frame overlap. [Precheck record](precheck/results.json) · [Markers](precheck/markers.tsv) · [ERC report](erc/report.json)
@@ -101,7 +105,7 @@ The stage-1 plates are the gate of one stage-1 switch and the drain of the other
 
 The sentinel matrix of `sim/hv-variant/compare.py` on the candidate netlist `d48587ab7d7f…`, 42 cases as a `klt sim` deck list on the batch fleet in ngspice 47, collected beside the committed record without replacing it. This is the sweep a landed repair has to pass, and this one does not: its 6 V MOS peak is over the class and it counts reverse exceedances. [Record](schematic/hv-variant.json)
 
-| Key figure | Landed netlist | Candidate netlist |
+| Summary of the 20 schematic load cases | Landed netlist | Candidate netlist |
 | --- | ---: | ---: |
 | `hold_min_v` | 8.01188 | 8.01539 |
 | `hold_max_v` | 8.54317 | 8.54320 |
@@ -129,47 +133,71 @@ The sentinel matrix of `sim/hv-variant/compare.py` on the candidate netlist `d48
 | `high_cold` | 8.01188–8.20946 | 8.01539–8.21334 |
 | `high_hot` | 8.21496–8.44045 | 8.25551–8.45520 |
 
-The reverse exceedances all fall on `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body, the stage-1 plates: in the four `high_hot` load transients and in `hv-high_hot-en_low`, at 6.00249 V, 2.5 mV over the class, in `hv-high_hot-disable` at 6.00243 V, and in `hv-high_cold-open_clamp`, where they reach 6.05577 V. The five sentinels still hold 8.0–9.0 V at 250 µA, and the forward body-junction exceedances are unchanged at 1744. [Per-case record](schematic/hv-variant.json)
+Across all 42 cases the candidate has 14 reverse exceedances and the landed netlist has none. They all occur on the two stage-1 plates, `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body. Each crosses 6.0 V in four `high_hot` load transients (6.00249 V), high-hot EN-low (6.00249 V), high-hot disable (6.00243 V) and the high-cold open-clamp control (6.05577 V). The five sentinels still hold 8.0–9.0 V at 250 µA, and both circuits have 1,744 forward body-junction exceedances in the 20 load cases and 2,832 in all 42 cases. [Per-case record](schematic/hv-variant.json)
 
 ## What this record does not show
 
-- **No routed capacitance was extracted for the candidate.** The nine-corner screen carries the schematic's five wiring and plate estimates. On the landed macro (GDS `38102cdc…`) the routed capacitance lowers the 24 µs hold minimum, against its own device cards, by 96.6 mV at `low_line` (8.06411 to 7.96753 V), 75.8 mV at `high_hot`, 6.4 mV at `release` and by less than 2 mV at `nominal` and `high_cold` (`control/` against `../../probes/routed-corners/`). The 30.6 mV in the layout README is a different comparison, between two routed macros. The schematic sweep is complete, and it is the one that fails.
+- **No routed capacitance was extracted for the candidate.** The nine-corner screen carries the schematic's five wiring and plate estimates. On the landed macro (GDS `38102cdc…`) the routed capacitance lowers the 24 µs hold minimum, against its own device cards, by 96.6 mV at `low_line` (8.06411 to 7.96753 V), 75.8 mV at `high_hot`, and 6.4 mV at `release`. It raises the minimum by 0.74 mV at `nominal` and 1.90 mV at `high_cold` (`control/` against `../../probes/routed-corners/`). The 30.6 mV in the layout README is a different comparison, between two routed macros. The schematic sweep is complete, and it is the one that fails.
 - **No other repair circuit is measured.** The diodes with a divider step finer than one square, and the diodes with the 35:10 divider and added drive, have no netlist, layout or measurement.
 - **The candidate is not landed.** The committed netlist, macro, 42-case record and every probe bound to them still describe the macro with the original shunt, and their figures are the ones the spec quotes.
 - **One load and one deck on the device cards.** The 0.1, 0.5 and 1.0 mA points of HV5 and the charged-shutdown case did not run there; the 42-case sweep carries them for the schematic netlist.
 
 ## Reuse
 
-The chain that produced this candidate is the chain any next circuit takes. Apply [repair.patch](repair.patch) in a scratch checkout, or the patch of the next circuit, then:
+Start at the repository root on the revision containing this experiment. Use the pinned generation, DRC, LVS and ERC tools for each step, the shuttle Docker image, and the batch fleet for the simulations. [Layout tool versions and setup](../../README.md#reproduce)
+
+Create two scratch checkouts at the same revision. Apply the patch only in the candidate checkout. The comparison checkout supplies the landed macro and its extraction.
 
 ```sh
+set -e
+run=$(mktemp -d)
+experiment=layout/hv/experiments/shunt-knee
+git worktree add --detach "$run/candidate" HEAD
+git worktree add --detach "$run/comparison" HEAD
+cd "$run/candidate"
+git apply "$experiment/repair.patch"
 python3 design/generate_netlist.py --hv
 python3 layout/hv/generate.py
-python3 layout/hv/verify.py --work /tmp/gf180-hv-verify --lvs-klt /tmp/gf180-hv-lvs/bin/klt
-python3 layout/hv/erc/run_erc.py
-python3 layout/hv/simulate_extracted.py /tmp/gf180-hv-verify
-uv run --no-project --script layout/hv/precheck/compose_die.py \
-  layout/hv/precheck/frame_only.oas /tmp/hv-precheck-compose/charge_pump_hv_quarter.oas
-python3 layout/hv/precheck/run_precheck.py --work /tmp/hv-precheck/runs --write
 ```
 
-The two sweeps, on the candidate netlist and on each circuit's device cards, and the replay:
+For this candidate, `verify.py` writes its receipt and exits 1 on the six disclosed foundry DRC markers. Compare the fresh receipt to the archived candidate receipt before using the extraction. Write the composed die directly to the file the precheck opens and verify its SHA-256 against the archived precheck input.
 
 ```sh
-python3 sim/hv-variant/compare.py render /tmp/pump-hv
-klt sim /tmp/pump-hv/request.json --backend batch --wait-for-capacity 600 --max-units-per-job 4 \
-    -o /tmp/pump-hv/run --report-out /tmp/pump-hv/run/report.json
-python3 sim/hv-variant/compare.py collect /tmp/pump-hv/run        # with the candidate netlist in place
-python3 layout/hv/experiments/shunt-knee/bench.py render /tmp/knee-corners
-python3 layout/hv/experiments/shunt-knee/bench.py render /tmp/knee-control --circuit landed
-klt sim /tmp/knee-corners/request.json --backend batch --wait-for-capacity 600 \
-    -o /tmp/knee-corners/run --report-out /tmp/knee-corners/run/report.json
-klt sim /tmp/knee-control/request.json --backend batch --wait-for-capacity 600 \
-    -o /tmp/knee-control/run --report-out /tmp/knee-control/run/report.json
-python3 layout/hv/experiments/shunt-knee/bench.py collect /tmp/knee-corners/run \
-    --output layout/hv/experiments/shunt-knee/corners
-python3 layout/hv/experiments/shunt-knee/bench.py collect /tmp/knee-control/run --circuit landed \
-    --output layout/hv/experiments/shunt-knee/control
-python3 layout/hv/experiments/shunt-knee/bench.py check
+verify_status=0
+python3 layout/hv/verify.py --work "$run/verify" --lvs-klt /tmp/gf180-hv-lvs/bin/klt || verify_status=$?
+test "$verify_status" -eq 1
+cmp layout/hv/verification.json "$experiment/verification.json"
+python3 layout/hv/erc/run_erc.py
+python3 layout/hv/simulate_extracted.py "$run/verify"
+die=layout/hv/precheck/charge_pump_hv_quarter.oas
+uv run --no-project --script layout/hv/precheck/compose_die.py layout/hv/precheck/frame_only.oas "$die"
+digest=$(jq -er '.runs["charge_pump_hv_quarter.oas"].input_sha256' "$experiment/precheck/results.json")
+printf '%s  %s\n' "$digest" "$die" | sha256sum -c -
+python3 layout/hv/precheck/run_precheck.py --work "$run/precheck" --write
 ```
 
+Render and collect the 42 schematic cases while the candidate netlist is in place. The collector writes to `sim/hv-variant/records/` in this scratch checkout.
+
+```sh
+python3 sim/hv-variant/compare.py render "$run/schematic"
+klt sim "$run/schematic/request.json" --backend batch --wait-for-capacity 600 --max-units-per-job 4 \
+    -o "$run/schematic/run" --report-out "$run/schematic/run/report.json"
+python3 sim/hv-variant/compare.py collect "$run/schematic/run"
+```
+
+Stage the regenerated candidate inputs where the nine-corner bench reads them, under the experiment directory of the comparison checkout. Switch to that checkout so `--circuit landed` uses the original 455-device extraction in `layout/hv/`. Each collection replays the new logs before publishing them to its own fresh output directory.
+
+```sh
+cp layout/hv/charge_pump_hv.gds layout/hv/extracted.spice layout/hv/record.json \
+    layout/hv/verification.json layout/hv/electrical.json "$run/comparison/$experiment/"
+cd "$run/comparison"
+for circuit in candidate landed; do
+    batch="$run/$circuit-batch"
+    python3 "$experiment/bench.py" render "$batch" --circuit "$circuit"
+    klt sim "$batch/request.json" --backend batch --wait-for-capacity 600 \
+        -o "$batch/run" --report-out "$batch/run/report.json"
+    python3 "$experiment/bench.py" collect "$batch/run" --circuit "$circuit" --output "$run/$circuit-results"
+done
+```
+
+To replay the two archived nine-corner records directly, run `python3 layout/hv/experiments/shunt-knee/bench.py check` from the unmodified checkout.

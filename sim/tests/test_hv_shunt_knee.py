@@ -77,6 +77,8 @@ def patched(temp):
     for name in PATCHED:
         (Path(temp) / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, Path(temp) / name)
+    # Keep git apply rooted at the scratch tree even when TMPDIR is inside the checkout.
+    subprocess.run(["git", "init", "--quiet"], cwd=temp, check=True)
     subprocess.run(["git", "apply", str(CANDIDATE / "repair.patch")], cwd=temp, check=True)
     return Path(temp)
 
@@ -363,6 +365,9 @@ class CandidateRecords(unittest.TestCase):
                     "stages_run"):
             self.assertEqual(results[key], landed[key], key)
         die, landed_die = (run["runs"]["charge_pump_hv_quarter.oas"] for run in (results, landed))
+        self.assertEqual((die["exit_code"], landed_die["exit_code"]), (1, 1))
+        composed = CANDIDATE / "precheck/charge_pump_hv_quarter.oas"
+        self.assertEqual(die["input_sha256"], sha256(composed.read_bytes()).hexdigest())
         for metric in ("klayout__drc_error__count", "klayout__antenna_error__count",
                        "klayout__zero_area_polygons__count", "magic__drc_error__count"):
             self.assertEqual(die["metrics"][metric], landed_die["metrics"][metric], metric)
