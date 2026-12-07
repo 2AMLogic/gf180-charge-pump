@@ -1,4 +1,4 @@
-"""Bind the HV quarter-slot precheck record, marker table, and README Layout section."""
+"""Bind the HV quarter-slot precheck record, marker table, README Layout section and shared shuttle pin."""
 
 from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
@@ -22,6 +22,8 @@ from sim.tests.support import load  # noqa: E402
 
 compare_markers = load("hv_precheck_compare_markers", PRECHECK / "compare_markers.py")
 run_precheck = load("hv_precheck_run_precheck", PRECHECK / "run_precheck.py")
+shuttle_pin = load("hv_shuttle_pin", HV / "shuttle_pin.py")
+verify = load("hv_verify", HV / "verify.py")
 
 
 def _file_sha256(path: Path) -> str:
@@ -194,6 +196,23 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
             self.assertEqual(dict(die_rules[stage]), die_run["rule_counts"][stage], stage)
             self.assertEqual(dict(frame_rules[stage]), frame_run["rule_counts"][stage], stage)
         self.assertEqual(density_attr, self.results["attribution"]["density"])
+
+
+class SharedShuttlePin(unittest.TestCase):
+    def test_both_runners_and_receipts_bind_the_published_pin_from_one_module(self):
+        pin = (shuttle_pin.IMAGE, shuttle_pin.SHUTTLE_PDK)
+        for runner in (verify, run_precheck):
+            self.assertEqual((runner.IMAGE, runner.SHUTTLE_PDK), pin, runner.__name__)
+        for receipt in (HV / "verification.json", PRECHECK / "results.json"):
+            record = json.loads(receipt.read_text())
+            self.assertEqual((record["shuttle_image"], record["shuttle_pdk"]), pin, receipt.name)
+
+    def test_no_other_hv_script_spells_the_published_pin(self):
+        for path in sorted(HV.rglob("*.py")):
+            if path != HV / "shuttle_pin.py":
+                text = path.read_text()
+                self.assertNotIn(shuttle_pin.IMAGE, text, str(path.relative_to(HV)))
+                self.assertNotIn(shuttle_pin.SHUTTLE_PDK, text, str(path.relative_to(HV)))
 
 
 class PrecheckReplay(unittest.TestCase):

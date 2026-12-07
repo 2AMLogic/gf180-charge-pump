@@ -6,11 +6,16 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from xml.etree import ElementTree
 
 HERE = Path(__file__).resolve().parent
-IMAGE = "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14"
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+from shuttle_pin import IMAGE, SHUTTLE_PDK
+
 TECH = "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech"
 
 
@@ -199,7 +204,7 @@ def verify(scratch, lvs_klt):
     return {
         "gds_sha256": digest,
         "shuttle_image": IMAGE,
-        "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+        "shuttle_pdk": SHUTTLE_PDK,
         "native_drc": {
             "markers": len(items),
             "rule_counts": dict(sorted(rules.items())),
