@@ -15,6 +15,7 @@ import argparse
 import gzip
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 from contextlib import contextmanager
@@ -137,10 +138,27 @@ def read_run(run, name):
 QUOTED = {"stage1_plate_peak_v": (("xdut.c1a", "0"), ("xdut.c1b", "0")), "tap_peak_v": (("xdut.v1", "0"),)}
 
 
+def verify_identity(uid, corner, raw, name):
+    """Refuse a log that ngspice ran for another corner or circuit than `uid`.
+
+    The title ngspice prints names the corner. The candidate and the landed macro share a title at a corner, so the
+    measured pair inventory, which differs between the two circuits, names the circuit.
+    """
+    expected = deck(corner, name).split("\n", 1)[0].removeprefix("* ")
+    titles = re.findall(rb"^Circuit: \* ([^\r\n]+)", raw, re.MULTILINE)
+    if titles != [expected.lower().encode()]:
+        raise ValueError(f"{uid}: log was run for {titles}, not corner title {expected!r}")
+    wanted = {f"pair{index}_max" for index in range(len(routed.physical_pairs().pairs))}
+    found = {n.decode() for n in re.findall(rb"^(pair\d+_max)\s*=", raw, re.MULTILINE)}
+    if found != wanted:
+        raise ValueError(f"{uid}: log measures a different circuit's terminal pairs")
+
+
 def score(uid, raw, name="candidate"):
     """The routed bench's reading of one load log, with the hashes of its deck and circuit."""
     corner = uid.removeprefix(f"{PREFIX[name]}-")
     with circuit(name):
+        verify_identity(uid, corner, raw, name)
         result = {**routed.read_case(corner, "load", raw.decode()),
                   "deck_sha256": sha256(deck(corner, name).encode()).hexdigest(),
                   "log_sha256": sha256(raw).hexdigest()}

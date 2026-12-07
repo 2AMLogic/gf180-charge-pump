@@ -377,6 +377,20 @@ class CandidateRecords(unittest.TestCase):
             self.assertEqual(run["runs"]["frame_only.oas"]["metrics"]["klayout__drc_error__count"], 0)
             self.assertEqual(run["runs"]["frame_only.oas"]["metrics"]["magic__drc_error__count"], 0)
 
+    def test_the_scorer_refuses_a_log_from_another_corner_or_circuit(self):
+        def log(folder, uid):
+            return gzip.decompress((CANDIDATE / folder / f"{uid}.log.gz").read_bytes())
+
+        scorer = self.bench.score
+        # Another corner's log of the same circuit, and the other circuit's log at the same corner.
+        for uid, name, swapped in (("load-fs_m40c", "candidate", log("corners", "load-ff_125c")),
+                                   ("control-fs_m40c", "landed", log("corners", "load-fs_m40c")),
+                                   ("load-fs_m40c", "candidate", log("control", "control-fs_m40c"))):
+            with self.subTest(unit=uid, circuit=name), self.assertRaises(ValueError):
+                scorer(uid, swapped, name)
+        genuine = log("corners", "load-fs_m40c")
+        self.assertEqual(scorer("load-fs_m40c", genuine, "candidate")["log_sha256"], sha256(genuine).hexdigest())
+
     def test_the_schematic_sweep_replays_bound_to_the_candidate_netlist(self):
         compare = self.bench.compare
         with patch.object(compare, "DESIGN_NETLIST", CANDIDATE / "charge_pump_hv.spice"):
