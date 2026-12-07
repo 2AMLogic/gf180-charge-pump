@@ -7,19 +7,27 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+from runpy import run_path
 import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
+if __package__:
+    from . import compare_markers
+else:
+    # File-based callers can load this runner without its directory on sys.path.
     sys.path.insert(0, str(HERE))
+    try:
+        import compare_markers
+    finally:
+        sys.path.pop(0)
 
-import compare_markers
+_pin = run_path(str(HERE.parent / "shuttle_pin.py"))
+IMAGE = _pin["IMAGE"]
+SHUTTLE_PDK = _pin["SHUTTLE_PDK"]
 
-IMAGE = "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14"
 PRECHECK_COMMIT = "2b68a0be44a27d319cd87eb17259a815968503af"
 PRECHECK_PY_SHA256 = "ffdc8da31a2ec69eee95d18190a044957d148d7ed217ab553726e0c2825cc4d8"
-SHUTTLE_PDK = "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74"
 TOP_CELL = "charge_pump_hv_quarter"
 DIE_INPUT = "charge_pump_hv_quarter.oas"
 FRAME_INPUT = "frame_only.oas"
