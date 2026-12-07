@@ -50,7 +50,7 @@ FLEET = {"timeout_s": 3600, "job_timeout_s": 3600, "max_concurrent_jobs": 3, "ma
 SWEEP_FLEET = {**FLEET, "timeout_s": 600, "max_units_per_job": 5}
 CASES = {f"load-{corner}-bypass{units}" for corner in CORNERS for units in RECORD_UNITS}
 PROBES = {bypass.probe_id(corner, units) for corner in SCREENED for units in SWEEP_UNITS}
-MODEL_SHA = {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
+MODEL_SHA = compare.ALL_MODEL_SHA
 
 
 @contextmanager

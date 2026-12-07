@@ -88,7 +88,7 @@ def render(destination, units=()):
                                 "outputs": [], "timeout_s": 3600})
     if units and {r["id"] for r in entries} != set(units):
         raise ValueError("unknown case name")
-    compare.render_deck_request(destination, entries, model_sha={**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+    compare.render_deck_request(destination, entries, model_sha=compare.ALL_MODEL_SHA,
                                 timeout_s=3600, job_timeout_s=3600, max_concurrent_jobs=3,
                                 max_units_per_job=1, interrupted_grace_s=180)
 
@@ -143,7 +143,7 @@ def check(directory, expected_inputs=None):
     document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in expected.items())
             or document["engine"] != "ngspice 47"
-            or document["pdk_model_hashes_on_submit_host"] != {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
+            or document["pdk_model_hashes_on_submit_host"] != compare.ALL_MODEL_SHA
             or set(document["results"]) != CASES):
         raise ValueError("recorded inputs or case list differ")
     for uid, recorded in document["results"].items():
@@ -158,14 +158,22 @@ def check(directory, expected_inputs=None):
 
 
 def publish(output, logs, document, verify=None):
-    """Expose the compressed logs and `document` as `output` by one rename, after `verify` accepts the staged directory."""
+    """Expose the compressed `logs` as `<uid>.log.gz` and `document` as `output` by one rename, after `verify` accepts
+    the staged directory."""
+    publish_files(output, {f"{uid}.log.gz": raw for uid, raw in logs.items()}, document, verify)
+
+
+def publish_files(output, files, document, verify=None):
+    """Expose the compressed `files` under their own names and `document` as `output` by one rename, after `verify`
+    accepts the staged directory: the one writer behind every collector's archive."""
+    output = Path(output)
     if output.exists():
         raise ValueError(f"output already exists: {output}")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         staged = Path(tmp) / "results"
         staged.mkdir()
-        for uid, raw in logs.items():
-            (staged / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
+        for name, blob in files.items():
+            (staged / name).write_bytes(gzip.compress(blob, mtime=0))
         (staged / "measurements.json").write_text(document)
         if verify is not None:
             verify(staged)
@@ -215,7 +223,7 @@ def collect(runs, output):
         raise ValueError(f"incomplete cases: {sorted(CASES - cases.keys())}")
     result = {
         **input_hashes(), "wire_resistance": "ideal", "wire_capacitance_corner": "nominal",
-        "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": {**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+        "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": compare.ALL_MODEL_SHA,
         "results": dict(sorted(cases.items())),
     }
     # Publish the complete directory only after all the deck bindings and measurements verify.

@@ -7,20 +7,45 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+from runpy import run_path
 import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
+if __package__:
+    from . import compare_markers
+else:
+    # File-based callers can load this runner without its directory on sys.path.
     sys.path.insert(0, str(HERE))
+    try:
+        import compare_markers
+    finally:
+        sys.path.pop(0)
 
-import compare_markers
+_pin = run_path(str(HERE.parent / "shuttle_pin.py"))
+IMAGE = _pin["IMAGE"]
+SHUTTLE_PDK = _pin["SHUTTLE_PDK"]
 
-IMAGE = "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14"
 PRECHECK_COMMIT = "2b68a0be44a27d319cd87eb17259a815968503af"
 PRECHECK_PY_SHA256 = "ffdc8da31a2ec69eee95d18190a044957d148d7ed217ab553726e0c2825cc4d8"
-SHUTTLE_PDK = "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74"
 TOP_CELL = "charge_pump_hv_quarter"
+DIE_INPUT = "charge_pump_hv_quarter.oas"
+FRAME_INPUT = "frame_only.oas"
+COMPOSE_RECORD = "charge_pump_hv_quarter.compose.json"
+PLACEMENT_FIELDS = (
+    "top_cell",
+    "macro_cell",
+    "pump_gds_sha256",
+    "dbu_um",
+    "die_extent_um",
+    "core_area_um",
+    "placement_transform",
+    "placed_macro_extent_um",
+    "core_clearances_um",
+    "xor_layers_checked",
+    "xor_diff_polygons",
+    "frame_overlap_layers",
+)
 SLOT = "0p5x0p5"
 TEST_ID = "DEADBEEF"
 RUN_TAG = "oas"
@@ -136,6 +161,22 @@ def verify_run(input_path: Path, out_dir: Path) -> dict:
     return record
 
 
+def read_placement(compose_record: Path, die_name: str, die_sha256: str) -> dict:
+    record = json.loads(compose_record.read_text())
+    if (
+        not isinstance(record, dict)
+        or record.get("output") != die_name
+        or record.get("output_sha256") != die_sha256
+    ):
+        raise SystemExit(
+            f"{compose_record.name} does not describe {die_name} at {die_sha256}"
+        )
+    missing = [field for field in PLACEMENT_FIELDS if field not in record]
+    if missing:
+        raise SystemExit(f"{compose_record.name} lacks placement fields {missing}")
+    return {field: record[field] for field in PLACEMENT_FIELDS}
+
+
 def summarize_run(input_path: Path, out_dir: Path, record: dict, rule_counts: dict) -> dict:
     run_dir = out_dir / RUN_PATH
     state = json.loads((run_dir / FINAL_STATE).read_text())
@@ -195,10 +236,13 @@ def build_attribution(rows: list[list]) -> dict:
 
 
 def collect_results(die_work: Path, frame_work: Path) -> tuple[dict, list[list]]:
-    die_input = HERE / "charge_pump_hv_quarter.oas"
-    frame_input = HERE / "frame_only.oas"
+    die_input = HERE / DIE_INPUT
+    frame_input = HERE / FRAME_INPUT
     die_record = verify_run(die_input, die_work)
     frame_record = verify_run(frame_input, frame_work)
+    placement = read_placement(
+        HERE / COMPOSE_RECORD, die_input.name, die_record["input_sha256"]
+    )
     rows = list(compare_markers.iter_marker_rows(die_work / RUN_PATH, frame_work / RUN_PATH))
     die_rules, frame_rules = rule_counts_by_stage(rows)
     return {
@@ -228,31 +272,7 @@ def collect_results(die_work: Path, frame_work: Path) -> tuple[dict, list[list]]
             "template_gds_sha256": "02e8be71bef73b4cd4beb5eeccb375a32bda9332e04c23e1f8fd0fb66c218c4a",
             "source_frame_oas_sha256": "cb5752e9528a2d300628ce06dcf242bca2f2bb30ff55359fefd31c59276ece60",
         },
-        "placement": {
-            "top_cell": TOP_CELL,
-            "macro_cell": "CHARGE_PUMP_HV",
-            "pump_gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
-            "dbu_um": 0.001,
-            "die_extent_um": [0.0, 0.0, 1936.0, 2531.0],
-            "core_area_um": [442.0, 442.0, 1494.0, 2089.0],
-            "placement_transform": {
-                "dx_um": 569.0,
-                "dy_um": 758.0,
-                "rotation_deg": 0,
-                "mirror": False,
-                "scale": 1.0,
-            },
-            "placed_macro_extent_um": [551.4, 758.0, 1382.71, 1772.03],
-            "core_clearances_um": {
-                "left": 109.4,
-                "right": 111.29,
-                "bottom": 316.0,
-                "top": 316.97,
-            },
-            "xor_layers_checked": 29,
-            "xor_diff_polygons": 0,
-            "frame_overlap_layers": [],
-        },
+        "placement": placement,
         "options": {
             "slot": SLOT,
             "cob": True,

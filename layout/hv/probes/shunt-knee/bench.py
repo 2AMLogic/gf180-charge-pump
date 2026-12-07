@@ -50,7 +50,7 @@ MISSING = "ff_125c"
 CASES = {f"load-{MISSING}-{name}" for name in VARIANTS}
 #: The fleet settings of the routed bench: one unit per job, each under the 3600 s whole-job ceiling.
 FLEET = dict(screen.FLEET)
-MODEL_SHA = {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
+MODEL_SHA = compare.ALL_MODEL_SHA
 CLAMP = re.compile(r"^XM\d+ v1 xsh1_gate vss vss nfet_06v0 (?P<geometry>L=\S+ W=\S+ AS=\S+ AD=\S+ PS=\S+ PD=\S+)$", re.MULTILINE)
 TAP = "XR{n} v1 xsh1_fb vss ppolyf_u_1k_6p0 r_length={squares}U r_width=1U"
 #: Zero-volt sources the trace probes insert: the two shunts, the stage-1 input and each upper stage's input.
@@ -322,22 +322,6 @@ def run_probes(destination, plan, workers=2):
             print(uid)
 
 
-def _publish(output, files, document, verify=None):
-    """Expose `files` and `document` as `output/measurements.json` by one rename, after `verify` accepts the staging."""
-    output = Path(output)
-    if output.exists():
-        raise ValueError(f"output already exists: {output}")
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
-        staged = Path(tmp) / output.name
-        staged.mkdir()
-        for name, blob in files.items():
-            (staged / name).write_bytes(gzip.compress(blob, mtime=0))
-        (staged / "measurements.json").write_text(document)
-        if verify is not None:
-            verify(staged)
-        staged.rename(output)
-
-
 def verified_probe(point, name, ammeters, circuit, deck, raw):
     """Check the run identity in ngspice's title before reading any measurements."""
     uid = probe_id(point, name, ammeters)
@@ -389,7 +373,8 @@ def collect_probes_folders(folders, output):
                 "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PROBE_TIMELINE.items()},
                 "load_a": 250e-6, "circuits": {name: list(values) for name, values in VARIANTS.items()},
                 "probes": [rows[key] for key in sorted(rows)]}
-    _publish(output, files, json.dumps(document, indent=2) + "\n", verify=lambda staged: check_probes(staged, document))
+    routed.publish_files(output, files, json.dumps(document, indent=2) + "\n",
+                         verify=lambda staged: check_probes(staged, document))
 
 
 def check_probes(directory=None, expected=None):

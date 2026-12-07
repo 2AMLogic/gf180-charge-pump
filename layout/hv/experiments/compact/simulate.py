@@ -80,7 +80,7 @@ def archive(batch_runs, local_runs):
     """Write results/ from completed fleet units and local runs of the same decks."""
     inputs = input_hashes()
     model = gzip.decompress(bench.NETLIST.read_bytes())
-    models = {**bench.compare.MODEL_SHA, **bench.compare.HV_MODEL_SHA}
+    models = bench.compare.ALL_MODEL_SHA
     bench.compare.verify_pdk(models)
     logs, backends, records = {}, {}, {}
     for uid in sorted(bench.CASES | {"external"}):

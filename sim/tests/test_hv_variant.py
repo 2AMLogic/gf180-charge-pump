@@ -334,7 +334,7 @@ class Collection(unittest.TestCase):
         self.assertEqual(refreshed["records"][1], initial["records"][1])
 
     def test_replay_and_partial_collection_reject_changed_pdk_inputs(self):
-        for change in (patch.dict(compare.HV_MODEL_SHA, {compare.HV_MODELS: "0" * 64}),
+        for change in (patch.dict(compare.ALL_MODEL_SHA, {compare.HV_MODELS: "0" * 64}),
                        patch.object(compare, "PDK_REV", "other-revision")):
             with change:
                 for source in (None, self.run_dir):
@@ -368,7 +368,7 @@ class Record(unittest.TestCase):
         self.assertEqual(data["inputs"]["design_netlist_sha256"], sha256_hex(NETLIST.read_bytes()))
         self.assertEqual(data["inputs"]["generator_sha256"], sha256_hex(GENERATOR.read_bytes()))
         self.assertEqual(data["inputs"]["compare_sha256"], sha256_hex(Path(compare.__file__).read_bytes()))
-        self.assertEqual(data["inputs"]["model_sha256"], {**compare.MODEL_SHA, **compare.HV_MODEL_SHA})
+        self.assertEqual(data["inputs"]["model_sha256"], compare.ALL_MODEL_SHA)
         self.assertEqual(data["inputs"]["hv_design"], compare.HV)
         self.assertEqual(data["spec"]["s6_bounds_v"], compare.S6_BOUNDS)
         self.assertEqual(data["spec"]["target_v"], compare.TARGET_V)

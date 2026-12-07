@@ -647,3 +647,189 @@ ten_v_gate_max_v = 5.55944
 forward_junction_max_v = 0.99521
 max_mim_plate_v = 5.55944
 ```
+
+## Stage-1 shunt repair: the EE choice (issue #271)
+
+Status: **measured, not adopted as staged.** The decision changes no spec row or bound. It
+serves D3 of [`spec/0004`](../spec/0004-hv-stress-screen-corners.md), which is still proposed,
+and it is recorded here because the repair would change this design.
+
+**`knee` was the circuit to start with, and it fails the stress check it was staged for.**
+The stage-1 shunt's clamp returns to ground through a diode-connected copy of itself, one
+`nfet_06v0` of the clamp finger's own geometry under each of its 40 fingers, and the tap's
+divider moves from 35:10 to 36:10 squares, so the shunt holds the intermediate tap at
+4.6 × `ref` instead of 4.5 ×.
+
+- **The cause it addresses.** At `ff`, 125 °C and 3.63 V the clamp's gate rests at 0.49 V,
+  where that corner's threshold turns 1.2 mm of NMOS on: the clamp draws 1.26 mA while the
+  tap sits 0.2 V under its regulation level, 2.9 times what the upper stages receive. The
+  shunt loads the node it is meant to hold, and the output settles 180 mV under the floor.
+- **The diodes alone miss by 5.8 mV.** With the 35:10 divider the same diodes hold
+  7.99416–8.20986 V at 250 µA on the landed device cards and routed capacitance: the settled
+  window clears the floor, and the load edge does not.
+- **With the divider moved, the hold clears.** On the landed device cards and routed
+  capacitance the circuit holds 8.09583–8.32294 V over the whole 10–20 µs hold there
+  ([trace and repair record](../layout/hv/probes/shunt-knee/README.md)). On the candidate
+  macro's own 495 device cards, beside the landed circuit on the same schematic wiring
+  estimates, it holds **8.15983–8.36486 V** against 7.88003–8.14679 V
+  ([candidate record](../layout/hv/experiments/shunt-knee/README.md)).
+- **And the tap's margin goes.** Every corner where the shunt regulates holds the tap 0.12 V
+  higher. The 42-case sweep of the candidate netlist, the sweep a landed repair has to pass,
+  puts `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body, the stage-1 flying plates,
+  at **6.00249 V** at `high_hot` in all four load transients: 8 reverse exceedances,
+  where the committed netlist has none and its load-case 6 V MOS peak is 5.87893 V.
+  High-hot EN-low (6.00249 V), high-hot disable (6.00243 V) and the high-cold open-clamp
+  control (6.05577 V) each add two reverse exceedances, bringing the 42-case total to 14.
+  On the device cards, with the 24 µs
+  load deck, the same plates reach 6.12360 V at `fs`, −40 °C,
+  4 reverse exceedances, where the landed circuit leaves
+  44 mV and counts none. A topology
+  that meets the output by exceeding a rating is a failing result.
+- **At `low_line` the repair moves nothing.** On the device cards the candidate holds
+  8.06547–8.49395 V there against 8.06411–8.49007 V on the landed circuit.
+  The tap is below its regulation level at that corner on every circuit screened. The landed
+  macro's measured 24 µs failure there, 7.96753 V with routed capacitance, is a separate
+  loss and stays disclosed.
+
+| Figure (20 schematic load cases unless specified) | Committed netlist | Candidate netlist |
+| --- | ---: | ---: |
+| 6 V MOS terminal peak (V) | 5.87893 | 6.00249 |
+| MIM plate peak (V) | 5.54624 | 5.72690 |
+| 10 V gate peak (V) | 5.54624 | 5.72690 |
+| Lowest whole-hold output at 250 µA (V) | 8.01188 | 8.01539 |
+| Largest output anywhere (V) | 8.69393 | 8.69458 |
+| Reverse exceedances, 20 load cases | 0 | 8 |
+| Forward exceedances, 20 load cases | 1744 | 1744 |
+| Reverse exceedances, all 42 cases | 0 | 14 |
+| Forward exceedances, all 42 cases | 2832 | 2832 |
+
+**What follows for the choice.** The repair has to buy its fast-hot margin somewhere other
+than the tap's level, or buy less of it: a divider step finer than one whole square, or the
+diodes with the 35:10 divider and added drive. Neither circuit has a netlist, a layout or a
+measurement. `knee` stays the reference both are measured against.
+
+**What is staged.**
+[`layout/hv/experiments/shunt-knee`](../layout/hv/experiments/shunt-knee/README.md) holds
+the candidate: a patch to `design/generate_netlist.py` and three record files, the netlist it
+generates (`d48587ab7d7f…`), the macro the unchanged layout
+generator draws from it, and the receipts of the committed tools on that stream. Foundry LVS
+matches 495 devices, 57 nets and five pins. Supply ERC passes. Both composed dies fail the
+quarter-slot precheck with exit 1 and the six disclosed 10 V PCell DRC errors. The unfilled
+candidate die has 120 density errors and the landed die has 122. The candidate sweep reports
+the following figures for its 20 load cases.
+
+```text
+sizing_load_ma = 0.25000
+loaded_min_v = 8.01771
+loaded_max_v = 8.53132
+hold_min_v = 8.01539
+hold_max_v = 8.54320
+zero_load_min_v = 8.04245
+zero_load_max_v = 8.54068
+release_peak_v = 8.69215
+ripple_max_v = 0.19995
+band_entry_max_us = 0.48734
+sizing_band_pass_sentinels = 5
+all_max_v = 8.69458
+reverse_exceedances = 8
+forward_exceedances = 1744
+thin_oxide_max_v = 3.19619
+six_v_max_v = 6.00249
+ten_v_drain_max_v = 8.69458
+ten_v_gate_max_v = 5.72690
+forward_junction_max_v = 0.99520
+max_mim_plate_v = 5.72690
+```
+
+**What remains before any repair lands.** The committed netlist, macro, this record's sweep
+and every probe bound to the landed GDS still describe the original shunt. A repair lands by
+applying its patch, replacing this record's sweep and the figures above, extracting the
+routed capacitance of the repaired macro, and rerunning the nine-corner output and stress
+screens, the HV5 loads and the charged-shutdown case on that extraction. Until then no HV2
+figure of the spec covers `ff`, 125 °C and 3.63 V on a routed macro.
+
+### Start-up probes of the two directions, and added drive without the diode (2026-12-07)
+
+**Circuit-selection evidence.** The 0.7 µs unloaded start-up probes and 4 µs load probes
+at 250 µA use the landed extraction’s nominal routed capacitance matrix and ideal conductors. [Probe record](../layout/hv/probes/shunt-drive/README.md)
+
+- **The 35:10 and 36:10 diode circuits exceed the cold start-up limit.** The 4 µs probes of #303 and #305 read their plate maxima over
+  the settled microsecond alone. A start-up probe shows the series diodes, with the landed 35:10
+  divider, lifting the stage-1 plates to **6.09455 V at `fs`, −40 °C** during start-up, where
+  the landed circuit leaves 65 mV. The 36:10 divider adds 12 mV. At 35:10 with 16 driver copies,
+  the diodes peak at 5.99155 V at `ff`, 125 °C and **6.12158 V at `fs`, −40 °C**,
+  121.58 mV above the 6.0 V limit. The fast-hot hold with the diodes and added drive
+  is 8.09926–8.32711 V at 250 µA. The one-stage amplifier's output
+  rises at about 10 mV/ns into its 6.44 pF compensation capacitor and the clamp's gate, and the
+  diode adds 0.5 V to the travel before the clamp draws. Without that capacitor the diode
+  circuit peaks at 5.97464 V at `fs`, −40 °C and holds 8.00774–8.23646 V at the missing corner
+  in its 4 µs probe, 7.7 mV over the floor: a quarter-square step lifts the hold and puts the
+  plate back at 5.97–5.99 V. Neither margin is one to land on.
+- **The tap's level is set by the amplifier's offset, and the loop resists a pull-down.** A
+  10.6 µA sink at the amplifier's output lowers the clamp's 1.2644 mA to 1.1922 mA and lifts the
+  tap 8 mV; full correction needs about 0.27 mA, the amplifier's own tail. Longer channels in the
+  amplifier (2 and 3 µm) raise its gain and slow the loop: the `fs`, −40 °C plate peak rises to
+  6.01191 and 6.03440 V and the `high_hot` peak to 5.99144 and 6.01616 V.
+- **Drive alone recovers the low-line hold and leaves a fast-hot shortfall.** Four additional
+  inverter copies on each clock add sixteen transistor cards in total. At `ff`, 125 °C and
+  3.63 V, the peak-to-peak CLKA swing under 250 µA rises from 2.742 to 2.835 V over 3–4 µs.
+  The 2–4 µs hold improves from 7.80092–8.05624 V to **7.93072–8.19094 V**, still 69.28 mV
+  below the floor at its minimum. At `low_line` the hold rises from 7.96805–8.39469 V to
+  **8.09322–8.51196 V**, a 125.17 mV improvement in the minimum and 93.22 mV of clearance.
+  At `high_cold` the minimum falls from 8.04192 to **8.03208 V**, leaving 32.08 mV. The maximum
+  driven stage-1 plate voltage over all nine corners is **5.95172 V** at `fs`, −40 °C,
+  with 48.28 mV of margin. At `high_hot` the margin is 97.48 mV.
+
+The compensation-capacitor, tail, sink and channel-length figures are local screens whose decks and
+logs the record does not bind; re-run them before quoting them elsewhere.
+
+**What follows for the choice.** The 16-copy driver with the original shunt still misses the
+fast-hot hold. Pairing it with the 35:10 diode shunt clears the fast-hot hold in the short
+probe and exceeds the cold start-up plate rating. The repair remains open on #271. A candidate
+needs both margins before proceeding to layout, re-extraction and the 24 µs signoff deck.
+
+### A circuit with both margins, measured on the 24 µs deck (2026-12-07)
+
+**Circuit-selection evidence; nothing is landed.** The `repair` circuit is the 35:10 diode shunt
+with the compensation capacitor removed from its amplifier, twenty-four inverter copies per
+clock, three times the stage-1 PMOS switch width, and the output shunt's divider at 62:10
+squares. Its 0.7 µs start-up probes and 4 µs load probes use the landed extraction's nominal
+routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the batch fleet.
+[Probe record](../layout/hv/probes/shunt-repair/README.md)
+
+- **The fast-hot hold clears on the signoff deck.** At `ff`, 125 °C and 3.63 V the repair holds
+  **8.14209–8.40386 V at 250 µA over the whole 10–20 µs hold**, 142 mV above the floor at
+  its minimum. The historical 7.81732–8.06749 V fast-hot range is the zero-bypass case on GDS
+  `b5079f7fb4b0`. On the landed extraction (`38102cdc8b93`), the 4 µs fast-hot probe holds
+  7.80092–8.05624 V and the 24 µs fast-hot baseline is unmeasured. At `low_line` the 24 µs
+  minimum rises from 7.96753 V on the landed extraction to 8.08213 V on the repair. The repair
+  holds 8.29790–8.50959 V at `fs`, −40 °C. All four repair decks report zero reverse exceedances.
+  [Historical fast-hot record](../layout/hv/probes/screen-corners/results/measurements.json) ·
+  [Landed 4 µs probes](../layout/hv/probes/shunt-drive/probes/measurements.json) ·
+  [Landed 24 µs record](../layout/hv/probes/routed-corners/results/measurements.json)
+- **The plates stay in the 6.0 V class.** The highest start-up plate over nine corners is
+  **5.93841 V at `sf`, −40 °C**, 62 mV under the class; the landed macro's worst is 5.93526 V
+  at `fs`, −40 °C. At that corner, doubling the switch width from `diode_drive16` to
+  `diode_drive16_p6x2` reduces the gap between the plate and tap peaks from 0.344 V to 0.196 V.
+  Removing only the 6.44 pF compensation capacitor from `diode_drive16_p6x2` lowers the
+  tap peak from 5.83829 V to 5.62862 V and the plate peak from 6.03457 V to 5.87164 V.
+  The 9-corner load probes read 8.08338 V at their lowest.
+- **Changing the candidate's output divider restores the `high_cold` margin.**
+  Without the divider change the same circuit reads 7.99807 V at `high_cold`'s load edge, 1.93 mV
+  under the floor, where the landed macro leaves 17 mV. At that corner the output shunt
+  regulates and its one-stage amplifier holds the output 0.3 V under its level. At 62:10 squares
+  the level is 7.2 × `ref` instead of 7.0 ×; the corner reads **8.21277–8.40328 V**, and the
+  nominal clamp target moves from 8.5 V to 8.7 V, inside the proposed 8.0–9.0 V band. The
+  output's largest excursion in the probes is 9.0486 V at `sf`, −40 °C start-up, under the
+  9.5 V HV3 bound.
+- **What was measured and not taken.** A 0.4 kΩ amplifier tail moved the cold plate by 23 mV;
+  a doubled tap reservoir moved the fast-hot hold by 5 mV; twice the amplifier channel length
+  and width worsened both corners; twice the PMOS 10 V switch width cost 290 mV of fast-hot
+  hold. These four screens are not bound by the record.
+
+**What follows for the choice.** The `repair` circuit is the one to land:
+`layout/hv/probes/shunt-repair/repair.patch` is its change to `design/generate_netlist.py`,
+unapplied. Landing it replaces this record's sweep and the figures above, and reruns the
+nine-corner screens, the HV5 loads and the charged-shutdown case on the repaired macro's
+extraction. The 62:10 divider is a design decision for the EE review: it moves the nominal
+clamp target.

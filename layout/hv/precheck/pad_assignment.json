@@ -1,0 +1,411 @@
+{
+  "slot": "0p5x0p5",
+  "io_library": "gf180mcu_fd_io",
+  "die_oas": "charge_pump_hv_quarter.oas",
+  "die_oas_sha256": "e6ed1108c11190003ea3ac922dce7abeb382cd3a7bc69d2448df9fc3972662cb",
+  "foundry_reference": "../foundry-reference.spice",
+  "foundry_reference_sha256": "ee0e978a7728b436e242a8cd55ed0a906adc802d8c88f113196dfdfde51709bd",
+  "placed_macro_extent_um": [
+    551.4,
+    758.0,
+    1382.71,
+    1772.03
+  ],
+  "macro_pin_boxes_source": "Read at compose time from the placed CHARGE_PUMP_HV cell: the M5 shape under each M5 label (die_assembly.macro_pin_boxes)",
+  "routed_pins": [
+    {
+      "macro_pin": "vdd",
+      "top_label": "VDD",
+      "slot_pad": "dvdd_pads[2].pad",
+      "side": "north",
+      "north_index": 3,
+      "pad_cell": "gf180mcu_fd_io__dvdd",
+      "pad_terminal": "DVDD",
+      "padring_tied_pads": [
+        "dvdd_pads[0].pad",
+        "dvdd_pads[1].pad",
+        "dvdd_pads[2].pad",
+        "vdd_pads[0].pad"
+      ],
+      "pad_opening_box_um": [
+        730.0,
+        2443.0,
+        790.0,
+        2503.0
+      ],
+      "macro_pin_box_um": [
+        569.0,
+        1752.03,
+        589.0,
+        1772.03
+      ],
+      "route_layers": [
+        "M5",
+        "Via4",
+        "M4",
+        "Via4",
+        "M5",
+        "Via4",
+        "M4",
+        "Via3",
+        "M3",
+        "Via2",
+        "M2"
+      ],
+      "trace_width_um": 20.0,
+      "m5_south_um": [
+        569.0,
+        1762.03,
+        589.0,
+        1910.03
+      ],
+      "m4_jog_um": [
+        569.0,
+        1890.03,
+        770.0,
+        1910.03
+      ],
+      "m4_jog_clearance_above_macro_um": 118.0,
+      "m5_north_um": [
+        750.0,
+        1890.03,
+        770.0,
+        2154.0
+      ],
+      "landing_stack_um": [
+        750.0,
+        2146.5,
+        770.0,
+        2154.0
+      ],
+      "m2_bar_um": [
+        723.86,
+        2146.0,
+        796.14,
+        2155.4
+      ],
+      "voltage_domain": "3.3 V supply (2.97-3.63 V); DVDD and VDD are shorted by the gf180mcu_fd_io__dvdd ring"
+    },
+    {
+      "macro_pin": "vss",
+      "top_label": "VSS",
+      "slot_pad": "dvss_pads[2].pad",
+      "side": "north",
+      "north_index": 2,
+      "pad_cell": "gf180mcu_fd_io__dvss",
+      "pad_terminal": "DVSS",
+      "padring_tied_pads": [
+        "dvss_pads[0].pad",
+        "dvss_pads[1].pad",
+        "dvss_pads[2].pad",
+        "vss_pads[0].pad"
+      ],
+      "pad_opening_box_um": [
+        626.0,
+        2443.0,
+        686.0,
+        2503.0
+      ],
+      "macro_pin_box_um": [
+        609.0,
+        1752.03,
+        629.0,
+        1772.03
+      ],
+      "route_layers": [
+        "M5",
+        "Via4",
+        "M4",
+        "Via4",
+        "M5",
+        "Via4",
+        "M4",
+        "Via3",
+        "M3",
+        "Via2",
+        "M2"
+      ],
+      "trace_width_um": 20.0,
+      "m5_south_um": [
+        609.0,
+        1762.03,
+        629.0,
+        1810.03
+      ],
+      "m4_jog_um": [
+        609.0,
+        1790.03,
+        656.0,
+        1810.03
+      ],
+      "m4_jog_clearance_above_macro_um": 18.0,
+      "m5_north_um": [
+        636.0,
+        1790.03,
+        656.0,
+        2154.0
+      ],
+      "landing_stack_um": [
+        636.0,
+        2146.5,
+        656.0,
+        2154.0
+      ],
+      "m2_bar_um": [
+        619.86,
+        2146.0,
+        692.14,
+        2155.4
+      ],
+      "voltage_domain": "0 V ground; DVSS and VSS are shorted by the gf180mcu_fd_io__dvss ring"
+    },
+    {
+      "macro_pin": "en",
+      "top_label": "EN",
+      "slot_pad": "analog[2].pad",
+      "side": "north",
+      "north_index": 1,
+      "pad_cell": "gf180mcu_fd_io__asig_5p0",
+      "pad_terminal": "ASIG5V",
+      "pad_opening_box_um": [
+        522.0,
+        2443.0,
+        582.0,
+        2503.0
+      ],
+      "macro_pin_box_um": [
+        649.0,
+        1752.03,
+        669.0,
+        1772.03
+      ],
+      "route_layers": [
+        "M5",
+        "Via4",
+        "M4",
+        "Via4",
+        "M5",
+        "Via4",
+        "M4",
+        "Via3",
+        "M3",
+        "Via2",
+        "M2"
+      ],
+      "trace_width_um": 6.0,
+      "m5_south_um": [
+        660.0,
+        1762.03,
+        666.0,
+        1856.03
+      ],
+      "m4_jog_um": [
+        548.0,
+        1850.03,
+        666.0,
+        1856.03
+      ],
+      "m4_jog_clearance_above_macro_um": 78.0,
+      "m5_north_um": [
+        549.0,
+        1850.03,
+        555.0,
+        2154.0
+      ],
+      "landing_stack_um": [
+        548.0,
+        2146.5,
+        556.0,
+        2154.0
+      ],
+      "m2_bar_um": [
+        529.84,
+        2146.0,
+        574.16,
+        2155.4
+      ],
+      "voltage_domain_check": {
+        "stays_within_3p3v_domain_at_pad": true,
+        "expected_pad_range_v": "0 to VDD (3.3 V nominal, 2.97-3.63 V)",
+        "pad_esd_diodes": [
+          {
+            "name": "D2",
+            "model": "diode_nd2ps_06v0",
+            "anode": "DVSS",
+            "cathode": "ASIG5V",
+            "bias": "reverse-biased while the pad sits at or above DVSS"
+          },
+          {
+            "name": "D3",
+            "model": "diode_pd2nw_06v0",
+            "anode": "ASIG5V",
+            "cathode": "DVDD (=VDD)",
+            "bias": "reverse-biased while the pad sits at or below DVDD"
+          }
+        ],
+        "connected_macro_devices": [
+          {
+            "instance": "MXOSC_XNAND2_XM_0",
+            "line": 101,
+            "model": "nfet_06v0",
+            "terminals": {
+              "d": "xosc_nstack",
+              "g": "en",
+              "s": "vss",
+              "b": "vss"
+            },
+            "rating_v": 6.0,
+            "within_rating": true
+          },
+          {
+            "instance": "MXOSC_XPAND2_XM_0",
+            "line": 103,
+            "model": "pfet_06v0",
+            "terminals": {
+              "d": "xosc_r0",
+              "g": "en",
+              "s": "vr",
+              "b": "vr"
+            },
+            "rating_v": 6.0,
+            "within_rating": true
+          }
+        ],
+        "notes": "EN drives only two 6 V oscillator NAND gates (source/bulk at VSS and regulated VR <= VDD). Driven in [VSS, VDD] (<= 3.63 V), both ESD diodes remain reverse-biased and every terminal-pair voltage on MXOSC_XNAND2_XM_0 and MXOSC_XPAND2_XM_0 stays within the 6.0 V device rating."
+      }
+    },
+    {
+      "macro_pin": "pgood",
+      "top_label": "PGOOD",
+      "slot_pad": "analog[1].pad",
+      "side": "north",
+      "north_index": 4,
+      "pad_cell": "gf180mcu_fd_io__asig_5p0",
+      "pad_terminal": "ASIG5V",
+      "pad_opening_box_um": [
+        834.0,
+        2443.0,
+        894.0,
+        2503.0
+      ],
+      "macro_pin_box_um": [
+        729.0,
+        1752.03,
+        749.0,
+        1772.03
+      ],
+      "route_layers": [
+        "M5",
+        "Via4",
+        "M4",
+        "Via4",
+        "M5",
+        "Via4",
+        "M4",
+        "Via3",
+        "M3",
+        "Via2",
+        "M2"
+      ],
+      "trace_width_um": 6.0,
+      "m5_south_um": [
+        736.0,
+        1762.03,
+        742.0,
+        1956.03
+      ],
+      "m4_jog_um": [
+        736.0,
+        1950.03,
+        868.0,
+        1956.03
+      ],
+      "m4_jog_clearance_above_macro_um": 178.0,
+      "m5_north_um": [
+        861.0,
+        1950.03,
+        867.0,
+        2154.0
+      ],
+      "landing_stack_um": [
+        860.0,
+        2146.5,
+        868.0,
+        2154.0
+      ],
+      "m2_bar_um": [
+        841.84,
+        2146.0,
+        886.16,
+        2155.4
+      ],
+      "voltage_domain_check": {
+        "stays_within_3p3v_domain_at_pad": true,
+        "expected_pad_range_v": "0 to VR (~2.88 V nominal, strictly <= VDD)",
+        "pad_esd_diodes": [
+          {
+            "name": "D2",
+            "model": "diode_nd2ps_06v0",
+            "anode": "DVSS",
+            "cathode": "ASIG5V",
+            "bias": "reverse-biased while the pad sits at or above DVSS"
+          },
+          {
+            "name": "D3",
+            "model": "diode_pd2nw_06v0",
+            "anode": "ASIG5V",
+            "cathode": "DVDD (=VDD)",
+            "bias": "reverse-biased while the pad sits at or below DVDD"
+          }
+        ],
+        "connected_macro_devices": [
+          {
+            "instance": "MXPG_XINV_XN_0",
+            "line": 258,
+            "model": "nfet_03v3",
+            "terminals": {
+              "d": "pgood",
+              "g": "xpg_pd",
+              "s": "vss",
+              "b": "vss"
+            },
+            "rating_v": 3.63,
+            "within_rating": true
+          },
+          {
+            "instance": "MXPG_XINV_XP_0",
+            "line": 259,
+            "model": "pfet_03v3",
+            "terminals": {
+              "d": "pgood",
+              "g": "xpg_pd",
+              "s": "vr",
+              "b": "vr"
+            },
+            "rating_v": 3.63,
+            "within_rating": true
+          }
+        ],
+        "vr_rail_source": {
+          "pass_device": "MXDRV_XPASS_XT_0..39 (40x pfet_03v3, lines 44-83, vdd -> vr)",
+          "feedback_divider": "RXDRV_XTOP_XR_0 (14 kOhm, line 36) / RXDRV_XBOT_XR_0 (10 kOhm, line 37), ratio 2.4x Vref (~2.88 V)",
+          "isolated_from_hv_nodes": true
+        },
+        "notes": "PGOOD is driven strictly between VSS and the on-chip regulated VR rail (<= VDD) by a 3.3 V CMOS inverter (MXPG_XINV_XN_0/XP_0). Routing to gf180mcu_fd_io__asig_5p0 keeps D2/D3 reverse-biased and avoids static PMOS crowbar current in a 3.3 V digital pad input stage when VR (~2.88 V) < high-line VDD (3.63 V)."
+      }
+    }
+  ],
+  "unrouted_pins": [
+    {
+      "macro_pin": "vout",
+      "macro_pin_box_um": [
+        689.0,
+        1752.03,
+        709.0,
+        1772.03
+      ],
+      "status": "deliberately_unrouted",
+      "reason": "VOUT operates at 8-9 V and would forward-bias D3 (ASIG5V to DVDD = VDD = 3.3 V) on gf180mcu_fd_io__asig_5p0 (spec/run3-demo-variant.md). No compatible HV pad path is decided yet; tracked under #210/#147. No VOUT pad connection is claimed here."
+    }
+  ]
+}

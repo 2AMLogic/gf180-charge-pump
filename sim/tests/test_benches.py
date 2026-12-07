@@ -143,9 +143,21 @@ class StressNegativeControl(unittest.TestCase):
         text = (SIM / "load-step" / "testbench" / "netlist.spice").read_text()
         self.assertIn(f".param tstep={generate.us(generate.T_SETTLE_S)}", text)
 
+    def test_stress_points_run_single_threaded(self):
+        """Both stress points pin one ngspice thread: its OpenMP default (one per
+        core) made this four-BSIM4 bench exceed the 300 s CI budget on a
+        contended runner (#312)."""
+        import re
+        calls = re.findall(
+            r'single_point\.run\("device-stress"[^)]*\)', Path(__file__).read_text()
+        )
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            self.assertIn("num_threads=1", call)
+
     @requires_sim()
     def test_lowered_limit_fails_and_real_limit_passes(self):
-        tb, res = single_point.run("device-stress")
+        tb, res = single_point.run("device-stress", num_threads=1)
         self.assertEqual(res.status, "ok", res.message)
         pt = [res.point]
         ok = report.analyze_results(tb, pt, [res], allow_unswept_axes=True)
@@ -160,7 +172,7 @@ class StressNegativeControl(unittest.TestCase):
     @requires_sim()
     def test_overstressed_dut_fails(self):
         """A DUT run at 2x supply must violate the real 6.0 V rating."""
-        tb, res = single_point.run("device-stress", vdd=7.0)
+        tb, res = single_point.run("device-stress", vdd=7.0, num_threads=1)
         self.assertEqual(res.status, "ok", res.message)
         r = pump_evidence.stress_margins(res.measurements, generate.RATING_V)
         self.assertTrue(r["violations"])
