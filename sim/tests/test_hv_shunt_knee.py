@@ -325,8 +325,7 @@ class Probes(unittest.TestCase):
                     bench.check_probes(root, {**self.document, "probes": [row]})
 
     def test_the_binder_publishes_through_the_routed_bench_s_writer_and_rebuilds_the_committed_archive(self):
-        """The binder has no writer of its own: the routed bench's writer takes its files under the names it gives them
-        and a `str` destination, and reproduces `probes/` byte for byte from the committed per-probe files."""
+        """The shared writer rebuilds the committed probes at a string destination."""
         bench = self.bench
         committed = KNEE / "probes"
         calls = []
@@ -347,9 +346,21 @@ class Probes(unittest.TestCase):
                 folders.append(folder)
             with patch.object(bench.routed, "publish_files", recorded):
                 bench.collect_probes_folders(folders, str(root / "rebuilt"))
-            rebuilt = {p.name: p.read_bytes() for p in (root / "rebuilt").iterdir()}
-        self.assertEqual(calls, [sorted(p.name for p in committed.glob("*.gz"))])
-        self.assertEqual(rebuilt, {p.name: p.read_bytes() for p in committed.iterdir()})
+            self.assertEqual(calls, [sorted(p.name for p in committed.glob("*.gz"))])
+            rebuilt = root / "rebuilt"
+            self.assertEqual({p.name for p in rebuilt.iterdir()}, {p.name for p in committed.iterdir()})
+            # CI uses Linux CPython 3.12. Other runtimes can write a different gzip OS header.
+            exact_gzip = (
+                sys.platform == "linux" and sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 12)
+            )
+            for path in committed.iterdir():
+                with self.subTest(file=path.name):
+                    expected = path.read_bytes()
+                    actual = (rebuilt / path.name).read_bytes()
+                    if path.suffix == ".gz" and not exact_gzip:
+                        expected = gzip.decompress(expected)
+                        actual = gzip.decompress(actual)
+                    self.assertEqual(actual, expected)
 
     def test_the_log_publisher_keys_its_logs_and_takes_a_str_destination_like_the_writer(self):
         """`publish` keeps its signature: each log is written as `<uid>.log.gz` beside the document, under a `str`
