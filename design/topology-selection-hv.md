@@ -747,3 +747,46 @@ applying its patch, replacing this record's sweep and the figures above, extract
 routed capacitance of the repaired macro, and rerunning the nine-corner output and stress
 screens, the HV5 loads and the charged-shutdown case on that extraction. Until then no HV2
 figure of the spec covers `ff`, 125 °C and 3.63 V on a routed macro.
+
+### Start-up probes of the two directions, and added drive without the diode (2026-12-07)
+
+Status: **measured on local probes, not adopted.** No spec row or bound changes. The record is
+[`layout/hv/probes/shunt-drive`](../layout/hv/probes/shunt-drive/README.md): 0.7 µs start-up
+probes and 4 µs load probes on the landed routed circuit with its capacitance matrix, each a
+netlist edit of the landed extraction.
+
+- **Neither direction lands.** The 4 µs probes of #303 and #305 read their plate maxima over
+  the settled microsecond alone. A start-up probe shows the series diodes, with the landed 35:10
+  divider, lifting the stage-1 plates to **6.09455 V at `fs`, −40 °C** during start-up, where
+  the landed circuit leaves 65 mV; the 36:10 divider adds 12 mV. The stress failure measured on
+  `knee` is the diode's, so a finer divider step cannot repair it, and added drive on top of the
+  diode lifts the `ff`, 125 °C start-up peak to 6.05204 V. The one-stage amplifier's output
+  rises at about 10 mV/ns into its 6.44 pF compensation capacitor and the clamp's gate, and the
+  diode adds 0.5 V to the travel before the clamp draws. Without that capacitor the diode
+  circuit peaks at 5.97464 V at `fs`, −40 °C and holds 8.00774–8.23646 V at the missing corner
+  in its 4 µs probe, 7.7 mV over the floor: a quarter-square step lifts the hold and puts the
+  plate back at 5.97–5.99 V. Neither margin is one to land on.
+- **The tap's level is set by the amplifier's offset, and the loop resists a pull-down.** A
+  10.6 µA sink at the amplifier's output lowers the clamp's 1.2644 mA to 1.1922 mA and lifts the
+  tap 8 mV; full correction needs about 0.27 mA, the amplifier's own tail. Longer channels in the
+  amplifier (2 and 3 µm) raise its gain and slow the loop: the `fs`, −40 °C plate peak rises to
+  6.01191 and 6.03440 V and the `high_hot` peak to 5.99144 and 6.01616 V.
+- **Four more copies on each output clock driver clear both output misses on the routed
+  circuit, and the shunt is untouched.** `driver_copies` 12 → 16 raises the clock swing from
+  2.72–2.84 V to 2.95–3.13 V of the 3.04 V rail in the settled microsecond. In 4 µs load probes
+  at 250 µA the `ff`, 125 °C hold reads **8.15437–8.40025 V** against 7.80092–8.05624 V as landed
+  and `low_line` **8.33913–8.66781 V** against 7.96805–8.39469 V. The stage-1 plates stay at or
+  under 5.91 V at every corner probed, against 6.0 V. The cost is at the `high_cold` load edge,
+  where the output shunt regulates: its settled ripple grows from 136 to 215 mV and the 1 ns step
+  takes the output to **7.98933 V** against 8.04192 V as landed, 10.7 mV under the floor; the
+  hold minimum at `nominal` and `release` falls about 45 mV while the maximum rises 25–44 mV.
+
+The compensation-capacitor, tail, sink and channel-length figures are local screens whose decks and
+logs the record does not bind; re-run them before quoting them elsewhere.
+
+**What follows for the choice.** The drive is the first circuit that clears the fast-hot hold
+without moving the tap's level or the clamp's turn-on, and it is the first to reach `low_line`.
+It is not a repair as it stands: `high_cold` misses at the load edge through the output shunt's
+recovery. The next circuit pairs the drive with a faster output-shunt loop at that edge, or with
+a smaller drive step and a shunt repair, and is measured on the 24 µs deck before anything is
+generated or laid out.
