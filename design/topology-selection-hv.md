@@ -833,3 +833,36 @@ unapplied. Landing it replaces this record's sweep and the figures above, and re
 nine-corner screens, the HV5 loads and the charged-shutdown case on the repaired macro's
 extraction. The 62:10 divider is a design decision for the EE review: it moves the nominal
 clamp target.
+
+### The repair generated, laid out, verified and extracted (2026-12-07)
+
+**Landing-ready, not landed.** The patch is applied in a scratch tree and regenerates a netlist
+byte for byte equal to the measured `repair.spice` (`9673ae94b829…`); the unchanged layout
+generator draws it. The macro and its receipts are staged under
+[`layout/hv/experiments/shunt-repair`](../layout/hv/experiments/shunt-repair/README.md), and the
+committed generator, netlist, macro, this record's sweep and every probe bound to the landed GDS
+still describe the original shunt.
+
+- **The macro passes every physical check the landed one does.** 549 foundry devices on 57 nets;
+  foundry LVS matches all of them and the VOUT pad control mismatches; foundry DRC reports the six
+  disclosed 10 V PCell markers and klt DRC none; the supply ERC is clean with 0 findings; the
+  quarter-slot precheck fails with exit 1 on the landed die's findings, count for count. The
+  outline is 831.31 × 1034.25 µm, 0.859782 mm², 20.22 µm taller.
+- **The 42-case sweep passes the 6.0 V class on the 39 units that returned.** On the repair
+  netlist the 6 V MOS peak is **5.84188 V at `high_hot`**, under the committed netlist's 5.87893 V,
+  with **0 reverse exceedances** where `knee` counted 8. The five sentinels hold 8.18389–8.78572 V
+  at 250 µA; the thinnest margin rises from 11.88 mV at `high_cold` to 183.89 mV at `low_line`.
+  The largest output anywhere is 8.91487 V and the largest settled ripple 0.24040 V. Forward
+  body-junction exceedances rise from 1744 to 2012 in the 20 load cases and stay reported, not
+  gated. All 20 load cases returned; `pgood_dc-nominal`, `clamp_dc-nominal` and
+  `hv-low_line-disable` were refused for capacity and the per-case record waits on them.
+- **On its own device cards the nominal hold rises by 0.21–0.24 V**, to 8.45107–8.67612 V at
+  250 µA, and the largest output including start-up is 8.90330 V. The routed-capacitance matrix of
+  the new stream is 378 capacitors, 15.681 pF to substrate and 2.807 pF between nets.
+
+**What remains before the repair lands.** The nine-corner output and stress screen on this
+extraction (routed capacitance, 24 µs deck, the four added corners beside the five sentinels),
+of which nine of fourteen cases returned and `ff`, 125 °C is among the five that did not; the
+three refused units of the schematic sweep; then the swap itself: apply the patch, replace this record's sweep and the figures above with the
+repair netlist's, and re-point the probes that read the landed macro's routed circuit at a frozen
+copy of it.

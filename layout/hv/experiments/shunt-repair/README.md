@@ -1,0 +1,131 @@
+# The stage-1 shunt repair: generated, laid out, verified and extracted
+
+**The `repair` circuit PR #320 measured on the 24 µs deck now exists as a macro.** Its patch to `design/generate_netlist.py` is applied in a scratch tree and regenerates a netlist byte for byte equal to the measured [`repair.spice`](../probes/shunt-repair/repair.spice) (`9673ae94…`); the unchanged layout generator draws it. The macro carries **549 foundry devices on 57 nets**, and foundry LVS matches every one of them. On its own device cards at 3.30 V, typical process and 25 °C, it holds **8.45107–8.67612 V at 250 µA**, against 8.23948–8.43407 V on the landed macro. The 42-case schematic sweep of the repair netlist holds all five sentinels inside 8.0–9.0 V at 250 µA with **zero reverse exceedances and a 6 V MOS peak of 5.84188 V**, where the `knee` candidate failed the 6.0 V class at 6.00249 V. Nothing is landed: the committed generator, netlist, macro and every record bound to them are unchanged, and this directory is what the swap applies. [Repair patch](repair.patch) · [GDS](charge_pump_hv.gds) · [Record](record.json) · [Verification](verification.json) · [Routed circuit](capacitance.spice.gz) · [Nine-corner bench](bench.py)
+
+Issue #271. The record extends the three before it: the diodes ([`../shunt-knee`](../shunt-knee/README.md)), the added drive ([`../../probes/shunt-drive`](../../probes/shunt-drive/README.md)) and the circuit selection ([`../../probes/shunt-repair`](../../probes/shunt-repair/README.md)).
+
+## The macro
+
+| Figure | Landed macro | Repair macro |
+| --- | ---: | ---: |
+| Netlist SHA-256 | `b1df6722412c…` | `9673ae94b829…` |
+| GDS SHA-256 | `38102cdc8b93…` | `9d74d6aeea82…` |
+| Foundry devices | 455 | 549 |
+| `nfet_06v0` fingers | 48 | 88 |
+| `nfet_03v3` / `pfet_03v3` (clock drivers) | 48 / 91 | 72 / 115 |
+| `pfet_06v0` fingers (stage-1 switches) | 8 | 16 |
+| MIM units | 151 | 149 |
+| Nets | 56 | 57 |
+| Outline (µm) | 831.31 × 1014.03 | 831.31 × 1034.25 |
+| Outline area (mm²) | 0.842973 | 0.859782 |
+| Open functional area | 53.38 % | 53.38 % |
+| Output divider (squares) | 60:10, 8.5 V target | 62:10, 8.7 V target |
+
+The layout generator needed no change. It reads the netlist and draws the diode-connected copy of the clamp as a second 40-finger `nfet_06v0`, each gate routed to its own drain; the clock drivers as 24 inverter copies per polarity; each stage-1 PMOS switch as six fingers of 80 µm; the output divider's high side as a 32-square and a 30-square resistor above the same midpoint; and no capacitor from the stage-1 amplifier's gate to the tap. The placer re-packs the macro: the outline grows 20.22 µs in height and none in width, and the sixteen `vout` deep wells move with their stage pairs. That move is the only change the supply ERC's spec takes; the composer's stream pin and the quarter-slot placement centred on the core window (`dy` 748 µm) are the other two files the [patch](repair.patch) touches beside the netlist generator.
+
+## Physical checks
+
+| Check | Landed macro | Repair macro |
+| --- | --- | --- |
+| Foundry LVS | 455 devices, 56 nets, 5 pins match | 549 devices, 57 nets, 5 pins match |
+| Foundry DRC, published deck | 6 markers: 3 `DF.13_MV`, 3 `MDN.17` | 6 markers: 3 `DF.13_MV`, 3 `MDN.17` |
+| klt DRC | 0 violations | 0 violations |
+| klt LVS | match | match |
+| 10 V junction geometry | match | match |
+| Control: VOUT pad via removed | foundry mismatch, klt mismatch | foundry mismatch, klt mismatch |
+| Supply ERC | clean, 0 findings | clean, 0 findings |
+| Quarter-slot precheck, composed die | Failed (exit 1), 6 KLayout DRC, 0 antenna, 0 zero-area, 1008 Magic DRC, 122 density markers | Failed (exit 1), 6 KLayout DRC, 0 antenna, 0 zero-area, 1008 Magic DRC, 122 density markers |
+| Quarter-slot precheck, frame-only control | Failed (exit 1), 62 density markers, 0 KLayout DRC | Failed (exit 1), 62 density markers, 0 KLayout DRC |
+
+The checks ran with the tools and pins of the landed record: the same shuttle image and PDK, the same klt commits for the project DRC (`a0916f72aede`) and LVS (`57e1fcf7be4a`), klt 0.9.2 for the ERC and precheck 1.8.2. The six DRC markers are the disclosed ones inside `PFET_10V0_ASYM_PAIR_W40_L0P6`. The composed die places the macro at `dy` = 748 µm with 0 XOR differences over 29 layers and no frame overlap; its density and Magic DRC findings are the unfilled frame's open items and match the landed record count for count. The supply ERC ties 9 `vdd` wells, 10 bandgap base tubs and 16 `vout` deep wells to their nets, finds one labelled island per supply, and discloses the same 35 wells at `vr`, `v1` and `v2` as undeclared; the VDD pad open raises 9 missing ties. [Verification](verification.json) · [ERC report](erc/report.json) · [Supply spec](erc/supply-spec.json) · [Well ties](erc/well-ties.json) · [Precheck record](precheck/results.json) · [Markers](precheck/markers.tsv)
+
+## The routed circuit
+
+`klt extract` on this stream gives 549 devices on 57 nets and the routed-capacitance matrix: **378 distinct capacitors, 15.680773 pF to substrate and 2.807467 pF between nets**, against 369, 14.744 pF and 2.673 pF on the landed macro. The circuit is the foundry device cards of this stream with that matrix and ideal conductors (`020c1b9aefe2…`). [Circuit](capacitance.spice.gz) · [Extracted SPEF](wires.spef.gz)
+
+## Nominal output on the foundry device cards
+
+Two 24 µs transients at 3.30 V, typical process and 25 °C on the macro's 549 device cards with the schematic's five wiring and plate estimates and ideal conductors (`f3b0be8a…`). [Netlist](extracted.spice) · [Measurements](electrical.json)
+
+| Load | Circuit | Whole hold, 10–20 µs | Settled, 18–20 µs | Release peak | Maximum including start-up | Worst forward junction |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 250 µA | landed | 8.23948–8.43407 V | 8.27855–8.42104 V | 8.46375 V | 8.63521 V | 0.91184 V on `xdut.xn2.xm` |
+| 250 µA | repair | 8.45107–8.67612 V | 8.49031–8.66784 V | 8.71442 V | 8.90330 V | 0.92959 V on `xdut.xp3.xm` |
+| 10 µA | landed | 8.27890–8.42349 V | 8.28039–8.42293 V | 8.42461 V | 8.63521 V | 0.91184 V on `xdut.xn2.xm` |
+| 10 µA | repair | 8.49157–8.67116 V | 8.49317–8.67061 V | 8.67224 V | 8.90330 V | 0.92959 V on `xdut.xp3.xm` |
+
+At the sizing load the repair lifts the nominal hold by 0.21–0.24 V, the 62:10 divider's 0.2 V and the wider clock swing together. The forward body-junction excursion is the disclosed one and moves by 18 mV.
+
+## The 42-case schematic sweep of the repair netlist
+
+The sentinel matrix of `sim/hv-variant/compare.py` on the repair netlist `9673ae94b829…`, 42 cases as a `klt sim` deck list on the batch fleet in ngspice 47, submitted as 42 decks in 11 jobs; **39 of the 42 units returned** and three did not (`pgood_dc-nominal`, `clamp_dc-nominal` and `hv-low_line-disable`, refused for capacity in three submissions), so `compare.py collect` has not published the per-case record beside the committed one. All 20 load cases, both open-clamp controls, three EN-low cases and four charged-disable cases returned, and the table below reads them. This is the sweep a landed repair has to pass, and on the cases that returned it does: its 6 V MOS peak is **5.84188 V at `high_hot`**, 37 mV under the class and 37 mV below the committed netlist's 5.87893 V, and it counts **no reverse exceedance** in any of the 39 cases that returned
+
+| Summary of the 20 schematic load cases | Landed netlist | Repair netlist, 39 of 42 units returned |
+| --- | ---: | ---: |
+| `hold_min_v` | 8.01188 | 8.18389 |
+| `hold_max_v` | 8.54317 | 8.78572 |
+| `loaded_min_v` | 8.01650 | 8.18389 |
+| `loaded_max_v` | 8.53125 | 8.78572 |
+| `zero_load_max_v` | 8.54092 | 8.79584 |
+| `release_peak_v` | 8.69110 | 8.91268 |
+| `all_max_v` | 8.69393 | 8.91487 |
+| `ripple_max_v` | 0.19998 | 0.24040 |
+| `six_v_max_v` | 5.87893 | 5.84188 |
+| `reverse_exceedances` | 0 | 0 |
+| `forward_exceedances` | 1744 | 2012 |
+| `forward_junction_max_v` | 0.99521 | 1.00951 |
+| `sizing_band_pass_sentinels` | 5 | 5 |
+
+| Sentinel | Landed hold at 250 µA (V) | Repair hold at 250 µA (V) |
+| --- | ---: | ---: |
+| `nominal` | 8.23497–8.44177 | 8.44296–8.68502 |
+| `low_line` | 8.01643–8.46632 | 8.18389–8.61761 |
+| `release` | 8.32894–8.54317 | 8.54002–8.78572 |
+| `high_cold` | 8.01188–8.20946 | 8.21387–8.44784 |
+| `high_hot` | 8.21496–8.44045 | 8.40625–8.64371 |
+
+The thinnest sentinel margin rises from 11.88 mV at `high_cold` to 183.89 mV at `low_line`. The 1.0 mA points of HV5 read 7.34736 V at `low_line`, 7.96662 V at `release`, 8.09925 V at `high_cold` and 8.11499 V at `high_hot`, against 6.903 V at `low_line` on the landed netlist; HV5 is reported, not gated. The two open-clamp controls hold 8.32329–8.57427 V at `high_cold` and 8.66021–9.02342 V at `release` and peak at 9.03185 V.
+
+## The nine-corner screen on this extraction
+
+The fourteen cases — the routed bench's own 24 µs load deck at the nine corners and its charged-shutdown deck at the five sentinels — went to the batch fleet as one `klt sim` deck list on this extraction. **Nine of the fourteen came back and five did not, so no `corners/` record is published.** The fleet interrupted two jobs when it reclaimed their Spot instances and refused three more for capacity (`batch_no_capacity`: 224–320 vCPU already running against a 224 vCPU budget). The rows below are read from the nine returned logs; `bench.py collect` publishes a record only when all fourteen bind, so treat them as observed, not bound.
+
+| Case | Hold, 10–20 µs (V) | Settled, 18–20 µs (V) | Release peak (V) | Maximum anywhere (V) |
+| --- | ---: | ---: | ---: | ---: |
+| `load-nominal` | 8.44114–8.65332 | 8.46462–8.62985 | 8.71924 | 8.91622 |
+| `load-low_line` | 8.09258–8.53706 | 8.09260–8.28494 | 8.53703 | 8.53778 |
+| `load-release` | 8.49209–8.75048 | 8.49298–8.65556 | 8.83056 | 8.85216 |
+| `load-high_hot` | 8.32862–8.54591 | 8.32949–8.48117 | 8.57493 | 8.79361 |
+| `load-ff_25c` | 8.24120–8.48171 | 8.24172–8.41396 | 8.48781 | 8.67716 |
+| `load-fs_m40c` | 8.29827–8.49460 | 8.30661–8.47952 | 8.58252 | 8.69517 |
+
+| Case | Charged VOUT (V) | Last falling 0.1 V crossing after EN reaches zero (µs) | Maximum 100–150 µs after disable (V) |
+| --- | ---: | ---: | ---: |
+| `shutdown-nominal` | 8.67053 | 21.40 | 0.03503 |
+| `shutdown-release` | 8.76429 | 30.36 | 0.03407 |
+
+The landed macro's `low_line` hold reads 7.96753–8.40744 V on its own extraction; this one reads 8.09258–8.53706 V, 92.58 mV over the floor at its minimum.
+
+## What this record does not show
+
+- **The 42-case sweep is three units short of its record.** The three missing units are `pgood_dc-nominal`, `clamp_dc-nominal` and `hv-low_line-disable`; the summary above covers the 20 load cases in full and the other rows the cases that returned. `compare.py collect run1 run2 run3` in a scratch tree with the patch applied publishes `sim/hv-variant/records/hv-variant.json` once they do.
+- **The nine-corner screen is incomplete.** `load-high_cold`, `load-ff_125c`, `load-sf_m40c`, `shutdown-low_line` and `shutdown-high_cold` have no returned log; the corner that missed the floor on the landed macro, `ff`, 125 °C, is among them. The bench renders the fourteen cases and `collect` binds a complete run.
+- **The repair is not landed.** The committed generator, netlist, macro, the 42-case record and every probe bound to the landed GDS still describe the macro with the original shunt. Landing replaces them: apply [repair.patch](repair.patch), regenerate, extract, move this directory's records into `layout/hv/` and `sim/hv-variant/records/`, and re-point the probes that read the landed macro's routed circuit (`../shunt-knee`, `../shunt-drive`, `../probes/shunt-repair`, `../../probes/low-line-attribution`, `../../probes/output-diode`) at a frozen copy of it.
+- **HV5 at the added corners.** The 0.1, 0.5 and 1.0 mA points did not run at the four added corners; D3 is still proposed.
+- **Ideal conductors.** Every run keeps the routed capacitance matrix with ideal conductors; the output with physical wire resistance remains unverified, as before.
+- **The output divider is a design decision.** 62:10 squares moves the nominal clamp target from 8.5 V to 8.7 V, inside the proposed 8.0–9.0 V band, and is recorded for the EE review in the [design record](../../../../design/topology-selection-hv.md#stage-1-shunt-repair-the-ee-choice-issue-271).
+
+## Reuse
+
+Set `PDK_ROOT` to the parent of the pinned GF180D installation and use the pinned generation, DRC, LVS and ERC tools of the [layout README](../../README.md#reproduce). Apply the patch in a scratch checkout at the revision containing this directory; the recipe is the [`knee` experiment's](../shunt-knee/README.md#reuse) with this directory's patch. The capacitors of the routed circuit come from the landed extraction line with `klt extract … --critical-net-pattern '\\$*' --deck-option metal_top=11K`; `routed_capacitance.read_matched_extraction` counts 57 nets on this stream where it requires 56 of the landed one.
+
+```sh
+python3 layout/hv/experiments/shunt-repair/bench.py render "$work/fleet"
+klt sim "$work/fleet/request.json" --backend batch --wait-for-capacity 600 \
+    --capacity-retries 3 -o "$work/fleet/run" --report-out "$work/fleet/run/report.json"
+python3 layout/hv/experiments/shunt-repair/bench.py collect "$work/fleet/run" \
+    --output "$work/corners"
+python3 layout/hv/experiments/shunt-repair/bench.py check
+```
+
+`collect` verifies the fourteen cases before publishing them. `check` replays `corners/` against the GDS, the circuit, the decks and the logs: it regenerates each deck and the circuit, binds each log to its deck and its include, and requires every recorded measurement.

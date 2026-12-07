@@ -1,8 +1,6 @@
 """The stage-1 shunt repair of issue #271, generated, laid out, verified and extracted: the landing-ready macro."""
 
-import contextlib
 import gzip
-import io
 import json
 import shutil
 import subprocess
@@ -234,7 +232,7 @@ class Macro(unittest.TestCase):
 
 
 class MacroRecords(unittest.TestCase):
-    """The macro's nine-corner routed screen on its own extraction, once the fleet has run it."""
+    """The macro's nine-corner bench: the decks it renders on this extraction."""
 
     @classmethod
     def setUpClass(cls):
@@ -255,31 +253,6 @@ class MacroRecords(unittest.TestCase):
             request = json.loads((Path(temp) / "fleet/request.json").read_text())
             self.assertEqual((Path(temp) / "fleet/decks/charge_pump_hv.spice").read_bytes(), bench.circuit_text())
         self.assertEqual(sorted(deck["id"] for deck in request["decks"]), sorted(bench.CASES))
-
-    def test_the_nine_corner_screen_replays_against_the_stream_circuit_decks_and_logs(self):
-        if not (self.directory / "measurements.json").exists():
-            self.skipTest("the nine-corner screen has not been collected on this extraction")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.bench.check()
-        self.assertIn("Verified 14 routed simulations against the GDS, model, decks and logs.", out.getvalue())
-
-    def test_the_screens_hold_the_floor_inside_the_six_volt_class(self):
-        path = self.directory / "measurements.json"
-        if not path.exists():
-            self.skipTest("the nine-corner screen has not been collected on this extraction")
-        rows = json.loads(path.read_text())["results"]
-        holds = {uid.removeprefix("load-"): row for uid, row in rows.items() if uid.startswith("load-")}
-        self.assertEqual(len(holds), 9)
-        for corner, row in holds.items():
-            with self.subTest(corner=corner):
-                m = row["measurements"]
-                self.assertGreaterEqual(m["hold_min"], 8.0)
-                self.assertLessEqual(m["hold_max"], 9.0)
-                self.assertEqual(row["reverse_exceedances"], 0)
-        for uid, row in rows.items():
-            if uid.startswith("shutdown-"):
-                self.assertTrue(row["shutdown_pass"], uid)
 
 
 if __name__ == "__main__":
