@@ -1,0 +1,229 @@
+"""The stage-1 shunt repair with both margins (issue #271): the record replays and carries its figures."""
+
+from collections import Counter
+import contextlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+REPAIR = ROOT / "layout/hv/probes/shunt-repair"
+DRIVE = ROOT / "layout/hv/probes/shunt-drive"
+sys.path.insert(0, str(ROOT))
+from sim.tests.support import load
+
+PLATE_CLASS_V = 6.0
+HV2_FLOOR_V = 8.0
+HV2_CEILING_V = 9.0
+HV3_CEILING_V = 9.5
+
+
+def bench():
+    """The bench with the benches it imports, apart from other screens' cached modules."""
+    with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
+        for stem in ("compare", "routed_corners_bench", "reference_bypass_bench", "bench", "screen_corners_bench",
+                     "shunt_knee_bench", "shunt_repair"):
+            sys.modules.pop(stem, None)
+        return load("shunt_repair", REPAIR / "bench.py")
+
+
+def figures(uid, record=REPAIR):
+    """One probe's figures from `record` (the landed loads stay in the `shunt-drive` record)."""
+    row = next(r for r in json.loads((record / "probes/measurements.json").read_text())["probes"] if r["id"] == uid)
+    return row["measurements"]
+
+
+def deck_rows(record):
+    """The 24 us deck's results of one fleet record, `{corner: row}`."""
+    return {uid.removeprefix("load-").rsplit("-", 1)[0]: row
+            for uid, row in json.loads((REPAIR / record / "measurements.json").read_text())["results"].items()}
+
+
+class ShuntRepair(unittest.TestCase):
+    def test_the_records_replay(self):
+        module = bench()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            module.check()
+            for name in module.FLEET_RECORDS:
+                module.check_fleet(name)
+        rows = json.loads((REPAIR / "probes/measurements.json").read_text())["probes"]
+        self.assertIn(f"Verified {len(rows)} local probes", out.getvalue())
+        self.assertEqual(out.getvalue().count("routed 24 us simulations against"), len(module.FLEET_RECORDS))
+        for row in rows:
+            m = row["measurements"]
+            self.assertAlmostEqual(m["stage1_plate_peak_v"], max(m["c1max_all"], m["c1bmax_all"]),
+                                   delta=1e-5, msg=row["id"])
+            self.assertAlmostEqual(m["tap_peak_v"], m["v1max_all"], delta=1e-5, msg=row["id"])
+
+    def test_the_landed_circuit_is_returned_unchanged_and_the_diode_drive_circuits_match_the_earlier_records(self):
+        module = bench()
+        self.assertEqual(module.sha(module.circuit_text("landed")), module.routed.input_hashes()[
+            "device_and_capacitance_netlist_sha256"])
+        drive = json.loads((REPAIR.parent / "shunt-drive/probes/measurements.json").read_text())["circuit_sha256"]
+        for name in ("diode_drive16",):
+            self.assertEqual(module.sha(module.circuit_text(name)), drive[name.replace("16", "")], name)
+        with self.assertRaisesRegex(ValueError, "unknown circuit"):
+            module.circuit_text("knee")
+
+    def test_the_repair_edits_are_in_its_circuit_and_in_no_earlier_one(self):
+        module = bench()
+        landed, repair = (module.circuit_text(name).decode() for name in ("landed", "repair"))
+        self.assertIn("xsh1_cs", repair)
+        self.assertNotIn("xsh1_cs", landed)
+        self.assertEqual(len(re.findall(r"^XD\d+ xsh1_cs xsh1_cs vss vss nfet_06v0 ", repair, re.M)), 40)
+        self.assertEqual(len(re.findall(r"^XM\d+ v1 xsh1_gate xsh1_cs vss nfet_06v0 ", repair, re.M)), 40)
+        self.assertEqual(len(re.findall(r"^XM\d+ v1 xsh1_gate vss vss nfet_06v0 ", repair, re.M)), 0)
+        self.assertNotIn("xsh1_gate v1 cap_mim", repair)
+        self.assertEqual(landed.count("xsh1_gate v1 cap_mim"), 2)
+        self.assertIn("XR294 vout xsh2_xhi_m vss ppolyf_u_1k_6p0 r_length=32U", repair)
+        self.assertIn("r_length=30U", [line.split()[-2] for line in landed.splitlines() if line.startswith("XR294 ")])
+        for name, copies in (("landed", 12), ("diode_drive16", 16), ("repair", 24)):
+            devices = module.deck("ff_125c", name)[1].devices.values()
+            actual = Counter((model, *pins) for model, pins in devices if pins[2] in ("xdut.clka", "xdut.clkb")
+                             and pins[1] in ("xdut.xosc_a1", "xdut.xosc_b1"))
+            expected = {(model, supply, f"xdut.xosc_{phase}1", f"xdut.clk{phase}", supply): copies
+                        for phase in "ab" for model, supply in (("pfet_03v3", "xdut.vr"), ("nfet_03v3", "0"))}
+            self.assertEqual(actual, expected, name)
+        for name, fingers in (("landed", 2), ("diode_drive16_p6x2", 4), ("repair", 6)):
+            devices = module.deck("ff_125c", name)[1].devices.values()
+            actual = Counter((model, *pins) for model, pins in devices
+                             if model == "pfet_06v0" and pins[3] == "xdut.v1" and pins[0].startswith("xdut.c1"))
+            self.assertEqual(set(actual.values()), {fingers}, name)
+            self.assertEqual(len(actual), 2, name)
+
+    def test_the_diode_with_sixteen_copies_exceeds_the_cold_start_limit_and_the_repair_does_not(self):
+        self.assertGreater(figures("diode_drive16-fs_m40c-start")["stage1_plate_peak_v"], PLATE_CLASS_V)
+        self.assertLess(figures("candidate-fs_m40c-start")["stage1_plate_peak_v"], PLATE_CLASS_V)
+        rows = json.loads((REPAIR / "probes/measurements.json").read_text())["probes"]
+        for row in rows:
+            if row["circuit"] == "repair":
+                self.assertLess(row["measurements"]["stage1_plate_peak_v"], PLATE_CLASS_V, row["id"])
+
+    def test_the_repair_clears_the_floor_at_every_probed_corner_and_the_ceiling_too(self):
+        rows = json.loads((REPAIR / "probes/measurements.json").read_text())["probes"]
+        holds = {row["corner"]: row["measurements"] for row in rows if row["circuit"] == "repair" and row["kind"] == "load"}
+        self.assertEqual(set(holds), set(bench().screen.SCREENED))
+        for corner, m in holds.items():
+            self.assertGreater(m["hold_min"], HV2_FLOOR_V, corner)
+            self.assertLess(m["hold_max"], HV2_CEILING_V, corner)
+            self.assertLess(m["outmax_all"], HV3_CEILING_V, corner)
+        landed = figures("landed-ff_125c", DRIVE)
+        self.assertLess(landed["hold_min"], HV2_FLOOR_V)
+        self.assertLess(figures("landed-low_line", DRIVE)["hold_min"], HV2_FLOOR_V)
+        self.assertGreater(holds["ff_125c"]["hold_min"] - landed["hold_min"], 0.3)
+
+    def test_twenty_four_copies_alone_spend_the_high_cold_margin_on_the_24_us_deck(self):
+        candidate, repair = deck_rows("results-candidate"), deck_rows("results")
+        self.assertEqual(set(candidate), set(repair))
+        self.assertLess(candidate["high_cold"]["measurements"]["hold_min"], HV2_FLOOR_V)
+        self.assertGreater(candidate["ff_125c"]["measurements"]["hold_min"], HV2_FLOOR_V)
+
+    def test_the_repair_clears_the_floor_on_the_24_us_deck_without_a_reverse_exceedance(self):
+        repair = deck_rows("results")
+        for corner, row in repair.items():
+            m = row["measurements"]
+            self.assertGreater(m["hold_min"], HV2_FLOOR_V, corner)
+            self.assertLess(m["hold_max"], HV2_CEILING_V, corner)
+            self.assertLess(m["all_max"], HV3_CEILING_V, corner)
+            self.assertEqual(row["reverse_exceedances"], 0, corner)
+        self.assertGreater(repair["ff_125c"]["measurements"]["hold_min"] - HV2_FLOOR_V, 0.1)
+        self.assertGreater(repair["low_line"]["measurements"]["hold_min"] - HV2_FLOOR_V, 0.05)
+
+    def test_the_output_divider_lifts_the_regulated_corner_and_leaves_the_resistance_bound_alone(self):
+        module = bench()
+        self.assertGreater(figures("repair-high_cold")["hold_min"], figures("candidate-high_cold")["hold_min"] + 0.15)
+        pairs = module.deck("high_cold", "repair")[1]
+        for row in json.loads((REPAIR / "results/measurements.json").read_text())["results"].values():
+            self.assertEqual(row["reverse_failures"], [])
+
+    def test_swapped_circuit_and_timeline_logs_are_refused(self):
+        module = bench()
+        text, circuit, _ = module.archived(module.RESULTS, "repair-ff_125c")
+        for uid in ("candidate-ff_125c", "repair-ff_125c-start"):
+            raw = module.archived(module.RESULTS, uid)[2]
+            with self.subTest(uid=uid), self.assertRaisesRegex(ValueError, "log does not name the deck"):
+                module.verified("ff_125c", "repair", "load", circuit, text, raw)
+
+    def test_a_tampered_log_is_refused(self):
+        module = bench()
+        archived = module.archived
+
+        def tampered(directory, uid):
+            text, circuit, raw = archived(directory, uid)
+            if uid == "repair-ff_125c":
+                raw += b"\n"
+            return text, circuit, raw
+
+        with patch.object(module, "archived", tampered), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, "archived deck, circuit or log differs"):
+                module.check()
+
+    def test_recorded_inputs_are_verified(self):
+        module = bench()
+        for field in ("landed_gds_sha256", "landed_device_and_capacitance_netlist_sha256"):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as temp:
+                record = json.loads((module.RESULTS / "measurements.json").read_text())
+                record[field] = "0" * 64
+                (Path(temp) / "measurements.json").write_text(json.dumps(record))
+                with self.assertRaisesRegex(ValueError, "recorded inputs differ"):
+                    module.check(temp)
+
+    def test_a_tampered_fleet_log_is_refused(self):
+        module = bench()
+        read = module.routed.read_case
+
+        def tampered(corner, mode, log):
+            return dict(read(corner, mode, log), hold_min=0.0)
+
+        with patch.object(module.routed, "read_case", tampered), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, "archived log, deck or measurements differ"):
+                module.check_fleet("repair")
+
+    def test_readme_tables_carry_the_measured_figures(self):
+        module = bench()
+        readme = (REPAIR / "README.md").read_text().replace("**", "")
+        for corner in module.screen.SCREENED:
+            label = f"`{corner}`"
+            if corner in module.screen.CORNERS:
+                pt = module.point(corner)
+                label = f"`{pt.mos}`, {pt.temp:g} °C".replace("-", "\u2212")
+            m = figures(f"repair-{corner}")
+            self.assertIn(f" | ".join([label, f"{m['hold_min']:.5f}–{m['hold_max']:.5f}"]), readme, corner)
+            start = figures(f"repair-{corner}-start")
+            self.assertIn(f" | ".join([label, f"{figures(f'landed-{corner}-start')['stage1_plate_peak_v']:.5f}",
+                                       f"{start['stage1_plate_peak_v']:.5f}"]), readme, corner)
+        for corner, row in deck_rows("results").items():
+            pt = module.point(corner)
+            label = f"`{pt.mos}`, {pt.temp:g} °C".replace("-", "\u2212") if corner in module.screen.CORNERS else f"`{corner}`"
+            candidate, m = deck_rows("results-candidate")[corner]["measurements"], row["measurements"]
+            needle = f"{candidate['hold_min']:.5f}–{candidate['hold_max']:.5f} | {m['hold_min']:.5f}–{m['hold_max']:.5f} |"
+            self.assertEqual(sum(line.startswith(f"| {label}") and needle in line for line in readme.splitlines()), 1, corner)
+
+    def test_the_patch_reproduces_the_archived_netlist_and_is_not_applied_to_the_design(self):
+        """The patch turns the committed generator into one that writes `repair.spice`; the design is unpatched."""
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / "design").mkdir()
+            shutil.copyfile(ROOT / "design/generate_netlist.py", Path(temp) / "design/generate_netlist.py")
+            subprocess.run(["git", "init", "--quiet"], cwd=temp, check=True)
+            subprocess.run(["git", "apply", str(REPAIR / "repair.patch")], cwd=temp, check=True)
+            netlist = Path(temp) / "charge_pump_hv.spice"
+            subprocess.run([sys.executable, str(Path(temp) / "design/generate_netlist.py"), "--hv", "--output",
+                            str(netlist)], check=True)
+            self.assertEqual(netlist.read_bytes(), (REPAIR / "repair.spice").read_bytes())
+        for flag in ((), ("--hv",)):
+            result = subprocess.run([sys.executable, str(ROOT / "design/generate_netlist.py"), *flag, "--check"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("xdiode", (ROOT / "design/charge_pump_hv.spice").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

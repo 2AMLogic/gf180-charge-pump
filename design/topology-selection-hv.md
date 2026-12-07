@@ -787,3 +787,42 @@ logs the record does not bind; re-run them before quoting them elsewhere.
 fast-hot hold. Pairing it with the 35:10 diode shunt clears the fast-hot hold in the short
 probe and exceeds the cold start-up plate rating. The repair remains open on #271. A candidate
 needs both margins before proceeding to layout, re-extraction and the 24 µs signoff deck.
+
+### A circuit with both margins, measured on the 24 µs deck (2026-12-07)
+
+**Circuit-selection evidence; nothing is landed.** The `repair` circuit is the 35:10 diode shunt
+with the compensation capacitor removed from its amplifier, twenty-four inverter copies per
+clock, three times the stage-1 PMOS switch width, and the output shunt's divider at 62:10
+squares. Its 0.7 µs start-up probes and 4 µs load probes use the landed extraction's nominal
+routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the batch fleet.
+[Probe record](../layout/hv/probes/shunt-repair/README.md)
+
+- **The fast-hot hold clears on the signoff deck.** At `ff`, 125 °C and 3.63 V the repair holds
+  **8.14209–8.40386 V at 250 µA over the whole 10–20 µs hold**, against 7.81732–8.06749 V on
+  the landed macro: 142 mV over the floor at its lowest point. `low_line`, the landed macro's
+  other 24 µs miss at 7.96753 V, holds 8.08213–8.52439 V, and `fs`, −40 °C holds
+  8.29790–8.50959 V. None of the four decks counts a reverse exceedance.
+- **The plates stay in the 6.0 V class.** The highest start-up plate over nine corners is
+  **5.93841 V at `sf`, −40 °C**, 62 mV under the class; the landed macro's worst is 5.93526 V
+  at `fs`, −40 °C. The diode's cold overshoot is paid for twice over: the 6.44 pF capacitor
+  doubled the amplifier's response time and is gone, and the wider PMOS switch halves the drop
+  the plate rides above the tap. The 9-corner load probes read 8.08338 V at their lowest.
+- **Twenty-four copies alone spend the `high_cold` margin, and the output divider returns it.**
+  Without the divider change the same circuit reads 7.99807 V at `high_cold`'s load edge, 1.93 mV
+  under the floor, where the landed macro leaves 17 mV. At that corner the output shunt
+  regulates and its one-stage amplifier holds the output 0.3 V under its level. At 62:10 squares
+  the level is 7.2 × `ref` instead of 7.0 ×; the corner reads **8.21277–8.40328 V**, and the
+  nominal clamp target moves from 8.5 V to 8.7 V, inside the proposed 8.0–9.0 V band. The
+  output's largest excursion in the probes is 9.0486 V at `sf`, −40 °C start-up, under the
+  9.5 V HV3 bound.
+- **What was measured and not taken.** A 0.4 kΩ amplifier tail moved the cold plate by 23 mV;
+  a doubled tap reservoir moved the fast-hot hold by 5 mV; twice the amplifier channel length
+  and width worsened both corners; twice the PMOS 10 V switch width cost 290 mV of fast-hot
+  hold. These four screens are not bound by the record.
+
+**What follows for the choice.** The `repair` circuit is the one to land:
+`layout/hv/probes/shunt-repair/repair.patch` is its change to `design/generate_netlist.py`,
+unapplied. Landing it replaces this record's sweep and the figures above, and reruns the
+nine-corner screens, the HV5 loads and the charged-shutdown case on the repaired macro's
+extraction. The 62:10 divider is a design decision for the EE review: it moves the nominal
+clamp target.
