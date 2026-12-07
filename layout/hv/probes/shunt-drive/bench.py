@@ -1,19 +1,8 @@
-"""Added clock drive as the stage-1 shunt repair (issue #271): local probes of the landed routed circuit.
+"""Local start-up and load probes of the stage-1 shunt and clock drive (issue #271).
 
-The fast-hot hold miss was traced to the stage-1 shunt: at `ff`, 125 C and 3.63 V the shunt loop holds the
-tap about 0.2 V under its level while the clamp draws 1.26 mA. The two repairs named for it both move the
-clamp's turn-on, and a start-up probe shows what that costs: the diode-connected `nfet_06v0` under the
-clamp, with the landed 35:10 divider, lifts the stage-1 plates to 6.0945 V at `fs`, -40 C during start-up,
-where the landed circuit leaves 65 mV. The plates are 6.0 V class nodes.
-
-This bench records the circuit that does not touch the shunt: four more copies on each output clock driver
-(`driver_copies` 12 -> 16 in design/generate_netlist.py's HV oscillator). Each probe is a 4 us load deck on
-the landed routed circuit with its capacitance matrix (interconnect/capacitance.spice.gz) plus the 32
-driver cards, covering six terminal pairs per MOSFET, every MIM plate, both PNP polarities and every
-raised well. The `start` probes are the first 0.7 us of the same deck with no load.
-
-`probe` runs the probes locally, two at a time; `collect` binds a run into probes/measurements.json;
-`check` replays the archived decks, circuits and logs.
+The bench edits the landed routed circuit, keeping its nominal capacitance matrix and ideal
+conductors. The drive variants add four inverter copies per clock (16 transistor cards in total).
+Each deck saves the nodes of every terminal pair and reports extrema over its entire transient.
 """
 
 import argparse
@@ -21,6 +10,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import sys
@@ -37,9 +27,6 @@ compare, routed, screen = knee.compare, knee.routed, knee.screen
 MODEL_SHA = knee.MODEL_SHA
 RESULTS = HERE / "probes"
 NGSPICE = "ngspice-47"
-def title(pt):
-    return f"wave {pt.key()}"
-
 
 NODES = ("out", "xdut.v1", "xdut.v2", "xdut.c1a", "xdut.c1b", "xdut.clka", "xdut.vr", "xdut.ref",
          "xdut.xsh1_gate", "xdut.xsh1_fb", "xdut.xsh1_cs", "xdut.xsh1_xerr_s", "xdut.xsh1_xerr_m", "en",
@@ -47,33 +34,28 @@ NODES = ("out", "xdut.v1", "xdut.v2", "xdut.c1a", "xdut.c1b", "xdut.clka", "xdut
 QUOTED = {"stage1_plate_peak_v": (("xdut.c1a", "0"), ("xdut.c1b", "0")), "tap_peak_v": (("xdut.v1", "0"),)}
 #: The output clock driver's cards in the landed circuit: both inverters, both polarities, twelve copies each.
 DRIVER = {("vr", "xosc_a1", "clka"), ("vss", "xosc_a1", "clka"), ("vr", "xosc_b1", "clkb"), ("vss", "xosc_b1", "clkb")}
-TIMELINES = {"load": (4e-6, 2e-6), "start": (0.7e-6, 2e-6)}
+TIMELINES = {"load": (4e-6, 2e-6), "start": (0.7e-6, None)}
+CIRCUITS = ("landed", "drive", "diode", "diode_drive", "knee")
 
 
-def drive(copies):
-    """Add `copies` more cards to each output clock driver."""
-    def edit(text):
-        lines = text.rstrip("\n").split("\n")
-        if lines[-1] != ".ends charge_pump_hv":
-            raise ValueError("landed circuit does not end in its top-level .ends")
-        extra, index = [], 900
-        for line in lines[:-1]:
-            f = line.split()
-            if len(f) > 4 and f[0].startswith("XM") and (f[1], f[2], f[3]) in DRIVER:
-                for _ in range(copies):
-                    extra.append(" ".join([f"XM{index}", *f[1:]]))
-                    index += 1
-        if len(extra) != copies * 48:
-            raise ValueError(f"clock driver cards: {len(extra)}")
-        return "\n".join([*lines[:-1], *extra, lines[-1]]) + "\n"
-    return edit
-
-
-#: name -> text edit of the landed routed circuit (None: the landed circuit itself). `diode` and `knee` are
-#: the two circuits of ../shunt-knee, re-probed here for their start-up.
-CIRCUITS = {"landed": None, "drive": drive(4), "diode": "diode", "knee": "knee"}
-MEASURES = ("hold_min", "hold_max", "c1max_all", "c1bmax_all", "v1max_all", "outmax_all", "c1max_late",
-            "c1bmax_late", "v1max_late", "v1min_late", "gate_max")
+def add_drive(text):
+    """Add four of the twelve extracted cards in each polarity of each clock driver."""
+    lines = text.splitlines()
+    if lines[-1] != ".ends charge_pump_hv":
+        raise ValueError("landed circuit does not end in its top-level .ends")
+    groups = {pins: [] for pins in DRIVER}
+    for line in lines:
+        fields = line.split()
+        pins = tuple(fields[1:4])
+        if fields and fields[0].startswith("XM") and pins in groups:
+            groups[pins].append(fields)
+    extra = []
+    for pins, cards in sorted(groups.items()):
+        if len(cards) != 12:
+            raise ValueError(f"expected 12 clock driver cards for {pins}, found {len(cards)}")
+        for fields in cards[:4]:
+            extra.append(" ".join([f"Xdrive{len(extra)}", *fields[1:]]))
+    return "\n".join([*lines[:-1], *extra, lines[-1], ""])
 
 
 def sha(blob):
@@ -81,63 +63,68 @@ def sha(blob):
 
 
 def circuit_text(name):
-    if isinstance(CIRCUITS[name], str):
-        return knee.circuit_text(CIRCUITS[name])
-    text = knee.circuit_text("landed").decode()
-    return (CIRCUITS[name](text) if CIRCUITS[name] else text).encode()
+    if name not in CIRCUITS:
+        raise ValueError(f"unknown circuit {name}")
+    base = {"drive": "landed", "diode_drive": "diode"}.get(name, name)
+    raw = knee.circuit_text(base)
+    return add_drive(raw.decode()).encode() if base != name else raw
 
 
 def point(corner):
     return screen.point(corner)
 
 
+def measures(kind):
+    tstop, load_on = TIMELINES[kind]
+    result = {
+        "c1max_all": f"MAX v(xdut.c1a) from=0 to={tstop:g}",
+        "c1bmax_all": f"MAX v(xdut.c1b) from=0 to={tstop:g}",
+        "v1max_all": f"MAX v(xdut.v1) from=0 to={tstop:g}",
+        "outmax_all": f"MAX v(out) from=0 to={tstop:g}",
+        "gate_max": f"MAX v(xdut.xsh1_gate) from=0 to={tstop:g}",
+    }
+    if load_on is not None:
+        hold = f"from={load_on:g} to={tstop:g}"
+        late = f"from=1u to={tstop:g}"
+        settled = f"from=3u to={tstop:g}"
+        result.update({
+            "hold_min": f"MIN v(out) {hold}", "hold_max": f"MAX v(out) {hold}",
+            "c1max_late": f"MAX v(xdut.c1a) {late}", "c1bmax_late": f"MAX v(xdut.c1b) {late}",
+            "v1max_late": f"MAX v(xdut.v1) {late}", "v1min_late": f"MIN v(xdut.v1) {late}",
+            "clka_min": f"MIN v(xdut.clka) {settled}", "clka_max": f"MAX v(xdut.clka) {settled}",
+            "settled_min": f"MIN v(out) {settled}", "settled_max": f"MAX v(out) {settled}",
+        })
+    return result
+
+
 def deck(corner, name, kind="load"):
     """The probe deck of `kind` at `corner` on circuit `name`."""
-    raw = circuit_text(name).decode()
+    raw = circuit_text(name)
     pt, (tstop, load_on) = point(corner), TIMELINES[kind]
-    pairs = compare.well_pairs(compare.TerminalPairs.of(raw, routed.DUT, reverse_pnp=True))
-    nodes = [n for n in NODES if n == "en" or n.removeprefix("xdut.") in raw]
+    pairs = compare.well_pairs(compare.TerminalPairs.of(raw.decode(), routed.DUT, reverse_pnp=True))
+    pair_nodes = set(pairs.nodes)
+    nodes = [n for n in NODES if n in pair_nodes or n == "en"]
+    saved = sorted(pair_nodes.union(nodes))
+    load = "0"
+    if load_on is not None:
+        load = f"pwl(0 0 {load_on:g} 0 {load_on + 1e-9:g} 250u {tstop:g} 250u {tstop + 1e-9:g} 0)"
+    title = f"{unit(corner, name, kind)} {kind} tstop={tstop:g} circuit={sha(raw)}"
     on = 100e-9
-    lines = [*compare.header(pt, title(pt)), '.include "charge_pump_hv.spice"', routed.DUT,
+    lines = [*compare.header(pt, title), '.include "charge_pump_hv.spice"', routed.DUT,
              f"vinput vdd 0 {pt.vin:g}",
-             f"ven en 0 pwl(0 0 {on:g} 0 {on + 2e-9:g} {pt.vin:g})",
-             f"iload out 0 pwl(0 0 {load_on:g} 0 {load_on + 1e-9:g} 250u {tstop:g} 250u {tstop + 1e-9:g} 0)",
+             f"ven en 0 pwl(0 0 {on:g} 0 {on + 2e-9:g} {pt.vin:g})", f"iload out 0 {load}",
              ".control", "set num_threads=1", "set numdgt=10",
-             "save " + " ".join([*[f"v({n})" for n in nodes if n != "en"], "v(en)", "i(vinput)"]),
-             "tran 0.5n {0:g} 0 0.5n".format(tstop),
-             "wrdata waves.txt " + " ".join([*[f"v({n})" for n in nodes], "i(vinput)"]),
-             *pairs.lines,
-             "meas tran hold_min MIN v(out) from=2u to=4u",
-             "meas tran hold_max MAX v(out) from=2u to=4u",
-             "meas tran c1max_all MAX v(xdut.c1a) from=0 to=4u",
-             "meas tran c1bmax_all MAX v(xdut.c1b) from=0 to=4u",
-             "meas tran v1max_all MAX v(xdut.v1) from=0 to=4u",
-             "meas tran outmax_all MAX v(out) from=0 to=4u",
-             "meas tran c1max_late MAX v(xdut.c1a) from=1u to=4u",
-             "meas tran c1bmax_late MAX v(xdut.c1b) from=1u to=4u",
-             "meas tran v1max_late MAX v(xdut.v1) from=1u to=4u",
-             "meas tran v1min_late MIN v(xdut.v1) from=1u to=4u",
-             "meas tran gate_max MAX v(xdut.xsh1_gate) from=0 to=4u",
+             "save " + " ".join([*(f"v({n})" for n in saved), "i(vinput)"]),
+             f"tran 0.5n {tstop:g} 0 0.5n",
+             "wrdata waves.txt " + " ".join([*(f"v({n})" for n in nodes), "i(vinput)"]),
+             *pairs.lines, "let end_time = vecmax(time)", "print end_time",
+             *(f"meas tran {key} {expr}" for key, expr in measures(kind).items()),
              "quit", ".endc", ".end", ""]
     return "\n".join(lines), pairs
 
 
 def unit(corner, name, kind="load"):
     return f"{name}-{corner}" + ("" if kind == "load" else "-start")
-
-
-def parse(corner, name, kind, log):
-    """The probe's figures: the named measurements and the stage-1 plate and tap pair maxima."""
-    values = {k: float(v) for k, v in re.findall(r"^(\w+)\s*=\s*([-\d.]+e[-+]\d+)", log, re.M) if k in MEASURES}
-    pairs = deck(corner, name, kind)[1].pairs
-    index = {frozenset(pair): f"pair{i}_max" for i, pair in enumerate(pairs)}
-    printed = {k: float(v) for k, v in re.findall(r"^(pair\d+_max)\s*=\s*([-\d.]+e[-+]\d+)", log, re.M)}
-    for key, nodes in QUOTED.items():
-        values[key] = max(printed[index[frozenset(node)]] for node in nodes)
-    if kind == "start":
-        for key in ("hold_min", "hold_max", "c1max_late", "c1bmax_late", "v1max_late", "v1min_late"):
-            values.pop(key, None)
-    return values
 
 
 def read(folder):
@@ -152,15 +139,27 @@ def archived(directory, uid):
 
 def verified(corner, name, kind, circuit, text, raw):
     """Require the archived circuit, deck and log to be the ones this bench renders, and replay the figures."""
-    if circuit != circuit_text(name) or text != deck(corner, name, kind)[0].encode():
-        raise ValueError(f"{unit(corner, name, kind)}: circuit or deck differs from the bench")
-    # ngspice echoes the deck's title line in lower case.
-    expected = compare.header(point(corner), title(point(corner)))[0].encode().removeprefix(b"* ").lower()
-    if re.findall(rb"^Circuit: \* ([^\r\n]+)", raw, re.M) != [expected]:
-        raise ValueError(f"{unit(corner, name, kind)}: log does not name the deck")
-    if b"ngspice-47 done" not in raw or b"timestep too small" in raw.lower():
-        raise ValueError(f"{unit(corner, name, kind)}: incomplete transient")
-    return parse(corner, name, kind, raw.decode())
+    rendered, pairs = deck(corner, name, kind)
+    uid = unit(corner, name, kind)
+    if circuit != circuit_text(name) or text != rendered.encode():
+        raise ValueError(f"{uid}: circuit or deck differs from the bench")
+    # ngspice echoes the title in lower case.
+    log = raw.decode()
+    if re.findall(r"^Circuit: ([^\r\n]+)", log, re.M) != [rendered.splitlines()[0].lower()]:
+        raise ValueError(f"{uid}: log does not name the deck")
+    if f"{NGSPICE} done" not in log or "timestep too small" in log.lower():
+        raise ValueError(f"{uid}: incomplete transient")
+    failure = re.search(r"^(?:error:|fatal error|warning from checkvalid:|.*measure.*failed).*", log, re.I | re.M)
+    if failure:
+        raise ValueError(f"{uid}: failed evaluation: {failure[0]}")
+
+    values = compare.read_measurements(log, pairs.keys | measures(kind).keys() | {"end_time"})
+    if not math.isclose(values["end_time"], TIMELINES[kind][0], rel_tol=0, abs_tol=1e-15):
+        raise ValueError(f"{uid}: incomplete transient, end_time {values['end_time']}")
+    extrema = pairs.extrema(values)
+    for key, nodes in QUOTED.items():
+        values[key] = max(extrema[pair][1] for pair in nodes)
+    return values
 
 
 def document(rows):
@@ -178,8 +177,8 @@ def collect(folders, output):
     """Bind the probe `folders` into `output`: its document and the deck, circuit and log of each."""
     rows, files = [], {}
     for folder in map(Path, folders):
-        m = re.fullmatch(r"(landed|drive|diode|knee)-(\w+?)(-start)?", folder.name)
-        if not m or not (folder / "log.txt").exists():
+        m = re.fullmatch(r"([a-z_]+)-(\w+?)(-start)?", folder.name)
+        if not m:
             continue
         name, corner, kind = m.group(1), m.group(2), "start" if m.group(3) else "load"
         if name not in CIRCUITS or corner not in screen.SCREENED:
@@ -210,11 +209,11 @@ def check(directory=None):
     """Replay the archived probes against the landed circuit, the decks and the logs."""
     directory = RESULTS if directory is None else Path(directory)
     doc = json.loads((directory / "measurements.json").read_text())
-    if (doc["engine"] != NGSPICE or doc["pdk_model_hashes_on_submit_host"] != MODEL_SHA
-            or doc["circuit_sha256"] != {name: sha(circuit_text(name)) for name in CIRCUITS}
-            or doc["landed_device_and_capacitance_netlist_sha256"] != routed.input_hashes()["device_and_capacitance_netlist_sha256"]):
+    if doc != document(doc["probes"]):
         raise ValueError("recorded inputs differ")
     for row in doc["probes"]:
+        if row["id"] != unit(row["corner"], row["circuit"], row["kind"]) or row["point"] != point(row["corner"]).key():
+            raise ValueError(f"{row['id']}: recorded probe identity differs")
         text, circuit, raw = archived(directory, row["id"])
         if (sha(text) != row["deck_sha256"] or sha(circuit) != row["circuit_sha256"] or sha(raw) != row["log_sha256"]):
             raise ValueError(f"{row['id']}: archived deck, circuit or log differs")
