@@ -129,6 +129,26 @@ Each randomized MaxRects search used 12 seeds and 1,024 trials per seed, transla
 
 Only 1.10% of the best abutting placement lies between PCell rectangles. Empty space inside those PCells sets a **12.00%** lower bound for placement alone. The routed GDS shown above measures **53.38%** open; the search itself ran on the macro before the reference bypass, whose outline was 966.29 × 882.73 µm.
 
+## LibreLane macro views
+
+`export_macro.py` exports two drop-in, pad-free (`0` `37/0` passivation shapes), origin-`(0.000, 0.000)` macro bundles sharing the identical 5-pin port interface (`vdd`, `vss`, `en`, `vout`, `pgood`) and `0/0` `PR_bndry` box, both fitting the `850 × 1034` µm Run 3 bay (`python layout/hv/export_macro.py --check` verifies byte-for-byte reproduction of all ten files):
+
+1. **`charge_pump_hv_macro`** (`831.310 × 1014.030` µm, 455 devices, 56 nets): translates `CHARGE_PUMP_HV` by `(+17.600, 0.000)` µm with zero polygon XOR across all 28 physical layers (`0` KLayout DRC + Antenna markers on `gf180mcu_fd_pv#55`; `6` hierarchical `PFET_10V0_ASYM` deck-bug markers on stock `open_pdks 90e033b`). [Exporter](export_macro.py) · [HV GDS](charge_pump_hv_macro.gds) · [HV LEF](charge_pump_hv_macro.lef) · [HV Verilog](charge_pump_hv_macro.v) · [HV Liberty](charge_pump_hv_macro.lib) · [HV LVS SPICE](charge_pump_hv_macro.spice)
+2. **`charge_pump_5v_compact_macro`** (`558.430 × 978.120` µm, 564 devices, 39 nets): rotates the physically routed 5 V pump (`layout/packing/routed/charge_pump.gds`) 90° CCW, shifts its origin to `(0.000, 0.000)` µm, clears internal `34/10` subcircuit labels, and applies on-grid `DV.8`, `SB.13`, and `Vn.2b` pad-via cleanups (`0` KLayout DRC + Antenna markers on stock `open_pdks 90e033b`). [5 V GDS](charge_pump_5v_compact_macro.gds) · [5 V LEF](charge_pump_5v_compact_macro.lef) · [5 V Verilog](charge_pump_5v_compact_macro.v) · [5 V Liberty](charge_pump_5v_compact_macro.lib) · [5 V LVS SPICE](charge_pump_5v_compact_macro.spice)
+
+| Macro | Pin | Direction | Use | `Metal5` port rectangle (µm) | Label center (µm) |
+| --- | --- | --- | --- | ---: | ---: |
+| `charge_pump_hv_macro` | `vdd` | `INOUT` | `POWER` | `(17.600, 994.030) – (37.600, 1014.030)` | `(27.600, 1004.030)` |
+| `charge_pump_hv_macro` | `vss` | `INOUT` | `GROUND` | `(57.600, 994.030) – (77.600, 1014.030)` | `(67.600, 1004.030)` |
+| `charge_pump_hv_macro` | `en` | `INPUT` | `SIGNAL` | `(97.600, 994.030) – (117.600, 1014.030)` | `(107.600, 1004.030)` |
+| `charge_pump_hv_macro` | `vout` | `INOUT` | `SIGNAL` | `(137.600, 994.030) – (157.600, 1014.030)` | `(147.600, 1004.030)` |
+| `charge_pump_hv_macro` | `pgood` | `OUTPUT` | `SIGNAL` | `(177.600, 994.030) – (197.600, 1014.030)` | `(187.600, 1004.030)` |
+| `charge_pump_5v_compact_macro` | `vdd` | `INOUT` | `POWER` | `(0.000, 2.000) – (20.000, 22.000)` | `(10.000, 12.000)` |
+| `charge_pump_5v_compact_macro` | `vss` | `INOUT` | `GROUND` | `(0.000, 42.000) – (20.000, 62.000)` | `(10.000, 52.000)` |
+| `charge_pump_5v_compact_macro` | `en` | `INPUT` | `SIGNAL` | `(0.000, 82.000) – (20.000, 102.000)` | `(10.000, 92.000)` |
+| `charge_pump_5v_compact_macro` | `vout` | `INOUT` | `SIGNAL` | `(0.000, 122.000) – (20.000, 142.000)` | `(10.000, 132.000)` |
+| `charge_pump_5v_compact_macro` | `pgood` | `OUTPUT` | `SIGNAL` | `(0.000, 162.000) – (20.000, 182.000)` | `(10.000, 172.000)` |
+
 ## Reproduce
 
 Set `PDK_ROOT` to the parent of the GF180D installation at open_pdks `f6eeac7`. The PCell build uses the merged drain correction. Its GDS and both LVS references reproduce byte for byte. [Upstream drain correction](https://github.com/2AMLogic/klayout-tools/pull/8858) Docker supplies the published shuttle runs. The simulator is ngspice 47.
