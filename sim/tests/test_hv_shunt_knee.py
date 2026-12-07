@@ -27,6 +27,7 @@ DESIGN = ROOT / "design"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 sys.path.insert(0, str(ROOT))
 from sim.tests.support import load
+from sim.tests.test_hv_screen_corners import fleet_run
 
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
 #: The corner whose hold misses the HV2 floor on the landed macro.
@@ -428,6 +429,32 @@ class CandidateRecords(unittest.TestCase):
         with self.assertRaises(ValueError):
             bench.score("load-ff_125c", legacy, "candidate")
         self.assertEqual(len(bench.LEGACY), 18)
+
+    def test_collect_requires_the_title_and_records_the_hash_of_the_reported_deck(self):
+        bench = self.bench
+        for name, archive in bench.RESULTS.items():
+            with self.subTest(circuit=name), tempfile.TemporaryDirectory() as tmp:
+                run = fleet_run(
+                    Path(tmp) / "run", sorted(bench.cases(name)), bench.circuit_text(name),
+                    lambda uid: bench.deck(uid.split("-", 1)[1], name),
+                    lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()),
+                )
+                output = Path(tmp) / "collected"
+                args = ["collect", str(run), "--circuit", name, "--output", str(output)]
+                with self.assertRaisesRegex(ValueError, "title"):
+                    bench.main(args)
+                self.assertFalse(output.exists())
+
+                # Keep the archived measurements and give each fixture the title its batch deck prints.
+                report = json.loads((run / "report.json").read_text())
+                for unit in report["units"]:
+                    title = (run / unit["id"] / unit["deck"]).read_bytes().splitlines()[0].lower()
+                    stdout = run / unit["stdout"]
+                    stdout.write_bytes(re.sub(rb"(?m)^Circuit: [^\r\n]+", b"Circuit: " + title, stdout.read_bytes()))
+                bench.main(args)
+                rows = json.loads((output / "measurements.json").read_text())["results"]
+                self.assertEqual({uid: row["deck_sha256"] for uid, row in rows.items()},
+                                 {unit["id"]: unit["deck_sha256"] for unit in report["units"]})
 
     def test_the_schematic_sweep_replays_bound_to_the_candidate_netlist(self):
         compare = self.bench.compare

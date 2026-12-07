@@ -97,13 +97,6 @@ def deck(corner, name="candidate"):
     return f"{head} | {tag}\n{body}"
 
 
-def deck_for(uid, corner, name, raw):
-    """The deck `raw` was run from: the legacy one for exactly the archived log of `uid`, else the current one."""
-    if sha256(raw).hexdigest() == LEGACY.get(uid):
-        return legacy_deck(corner, name)
-    return deck(corner, name)
-
-
 def input_hashes():
     """Each circuit's GDS and device-extracted circuit, bound to the receipts that verified them."""
     hashes = {}
@@ -137,7 +130,7 @@ def render(destination, name="candidate"):
 
 
 def read_run(run, name):
-    """Yield `(corner, raw log)` for every passed unit of the batch `run` on the device-extracted circuit `name`."""
+    """Yield the unit id, verified deck bytes and raw log for each passed unit of the batch."""
     report = compare.load_deck_report(run)
     if report["backend"] != "batch":
         raise ValueError("a batch fleet report is required")
@@ -149,7 +142,9 @@ def read_run(run, name):
             raise ValueError(f"unknown unit {unit['id']}")
         if unit["status"] != "pass":
             continue
-        yield corner, routed.read_unit(run, unit, deck(corner, name).encode(), model, sha)
+        spec = deck(corner, name).encode()
+        raw = routed.read_unit(run, unit, spec, model, sha)
+        yield unit["id"], spec, raw
 
 
 #: Node pairs whose maxima the record quotes beside the hold: the two stage-1 flying plates and the tap, each to
@@ -158,30 +153,29 @@ def read_run(run, name):
 QUOTED = {"stage1_plate_peak_v": (("xdut.c1a", "0"), ("xdut.c1b", "0")), "tap_peak_v": (("xdut.v1", "0"),)}
 
 
-def verify_identity(uid, corner, raw, name):
-    """Refuse a log that ngspice ran for another corner or circuit than `uid`.
-
-    The title ngspice prints names the experiment, unit and circuit input; a legacy log is accepted only by the
-    recorded hash of its own unit. The measured pair inventory must also match the circuit's.
-    """
-    expected = deck_for(uid, corner, name, raw).split("\n", 1)[0].removeprefix("* ")
+def verify_identity(uid, raw, expected_deck):
+    """Require the title of the expected deck and the measured pair inventory of the circuit."""
+    expected = expected_deck.split(b"\n", 1)[0].removeprefix(b"* ").lower()
     titles = re.findall(rb"^Circuit: \* ([^\r\n]+)", raw, re.MULTILINE)
-    if titles != [expected.lower().encode()]:
-        raise ValueError(f"{uid}: log was run for {titles}, not corner title {expected!r}")
+    if titles != [expected]:
+        raise ValueError(f"{uid}: expected deck title {expected!r}, found {titles}")
     wanted = {f"pair{index}_max" for index in range(len(routed.physical_pairs().pairs))}
     found = {n.decode() for n in re.findall(rb"^(pair\d+_max)\s*=", raw, re.MULTILINE)}
     if found != wanted:
         raise ValueError(f"{uid}: log measures a different circuit's terminal pairs")
 
 
-def score(uid, raw, name="candidate"):
-    """The routed bench's reading of one load log, with the hashes of its deck and circuit."""
+def score(uid, raw, name="candidate", *, expected_deck=None):
+    """Score against the verified batch deck, or reconstruct the deck for standalone log replay."""
     corner = uid.removeprefix(f"{PREFIX[name]}-")
+    log_sha = sha256(raw).hexdigest()
+    if expected_deck is None:
+        render_deck = legacy_deck if log_sha == LEGACY.get(uid) else deck
+        expected_deck = render_deck(corner, name).encode()
     with circuit(name):
-        verify_identity(uid, corner, raw, name)
+        verify_identity(uid, raw, expected_deck)
         result = {**routed.read_case(corner, "load", raw.decode()),
-                  "deck_sha256": sha256(deck_for(uid, corner, name, raw).encode()).hexdigest(),
-                  "log_sha256": sha256(raw).hexdigest()}
+                  "deck_sha256": sha256(expected_deck).hexdigest(), "log_sha256": log_sha}
         pairs = {frozenset(pair): f"pair{index}_max" for index, pair in enumerate(routed.physical_pairs().pairs)}
         for key, nodes in QUOTED.items():
             keys = {pairs[frozenset(node)] for node in nodes}
@@ -191,11 +185,14 @@ def score(uid, raw, name="candidate"):
 
 def collect(run, output, name="candidate"):
     """Bind the fleet `run` on circuit `name` into `output`, published only after `check` accepts it as staged."""
-    logs = {unit_id(corner, name): raw for corner, raw in read_run(run, name)}
+    logs, results = {}, {}
+    for uid, spec, raw in read_run(run, name):
+        results[uid] = score(uid, raw, name, expected_deck=spec)
+        logs[uid] = raw
     if logs.keys() != cases(name):
         raise ValueError(f"incomplete cases: {sorted(cases(name) - logs.keys())}")
     document = {**input_hashes(), **environment(name), "screen": "load", "circuit": name,
-                "results": {uid: score(uid, raw, name) for uid, raw in sorted(logs.items())}}
+                "results": dict(sorted(results.items()))}
     routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
                    verify=lambda staged: check(name, staged, document))
 
