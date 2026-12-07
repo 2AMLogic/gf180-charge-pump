@@ -28,7 +28,7 @@ CASES = {
 DIODE_MODELS = {
     corner: "ss" if corner == "high_cold" else "typical" for corner in compare.SENTINELS
 }
-MODELS = {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
+MODELS = compare.ALL_MODEL_SHA
 
 
 def sha(data):

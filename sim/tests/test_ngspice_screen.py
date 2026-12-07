@@ -921,7 +921,7 @@ class PerUnit(unittest.TestCase):
             (COMPARE, "cross_coupled-nominal", lambda compare, row: COMPARE_LOGS / f"{row['id']}.log.gz",
              lambda compare: compare["MODEL_SHA"], "charge_pump.spice"),
             (HV, "hv-nominal-i0p25", lambda compare, row: compare["archive_path"](row),
-             lambda compare: {**compare["MODEL_SHA"], **compare["HV_MODEL_SHA"]}, "charge_pump_hv.spice"),
+             lambda compare: compare["ALL_MODEL_SHA"], "charge_pump_hv.spice"),
         ):
             with self.subTest(driver=directory.name):
                 compare = load_script(directory / "compare.py")
