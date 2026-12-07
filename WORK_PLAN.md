@@ -7,18 +7,18 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-07T03:49:16Z (snapshot; compare against live labels)_
+_Generated: 2026-12-07T14:50:11Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold: spec rows await EE+market reviews and operator ratification at f13e74a)*
+- **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold: Run 3 spec rows await EE and market reviews and operator ratification)*
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#1**: Ratify the target spec
+_None._
 
 ## Important
 
@@ -26,15 +26,14 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
-- **#258**: Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
-- **#293**: Check a dw2ps diode on PUMP_OUT does not affect the 10 V pump (before 12-16) *(held)*
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
 - **#258**: Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die
+- **#315**: Define the merged PDK model-hash map once instead of rebuilding it at 13 sites
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -46,7 +45,6 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#1**: Ratify the target spec
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
 
@@ -54,27 +52,25 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#305**: feat(hv): stage the knee shunt repair as a verified macro candidate and measure its stress
+- **#317**: feat(hv): record the start-up probes of the shunt repairs and the added clock drive
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold: spec rows await EE+market reviews and operator ratification at f13e74a)*
+- **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold: Run 3 spec rows await EE and market reviews and operator ratification)*
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#1**: Ratify the target spec *(curated)*
-- **#57**: Verify the selected pump against each ratified spec row across PVT *(curated)* *(held)*
-- **#62**: Correct the MIM voltage comparison in the capacitor-model producer *(curated)* *(held)*
-- **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)* *(held)*
+- **#57**: Verify the selected pump against each ratified spec row across PVT *(curated)*
+- **#62**: Correct the MIM voltage comparison in the capacitor-model producer *(curated)*
+- **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)*
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(curated)* *(held)*
 - **#258**: Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die *(curated)*
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)*
-- **#293**: Check a dw2ps diode on PUMP_OUT does not affect the 10 V pump (before 12-16) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -89,14 +85,14 @@ _None._
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 1 |
-| Very important | 1 |
-| Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 7 |
+| Very important | 0 |
+| Important | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 6 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 9 |
+| Curated | 7 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
