@@ -322,22 +322,6 @@ def run_probes(destination, plan, workers=2):
             print(uid)
 
 
-def _publish(output, files, document, verify=None):
-    """Expose `files` and `document` as `output/measurements.json` by one rename, after `verify` accepts the staging."""
-    output = Path(output)
-    if output.exists():
-        raise ValueError(f"output already exists: {output}")
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
-        staged = Path(tmp) / output.name
-        staged.mkdir()
-        for name, blob in files.items():
-            (staged / name).write_bytes(gzip.compress(blob, mtime=0))
-        (staged / "measurements.json").write_text(document)
-        if verify is not None:
-            verify(staged)
-        staged.rename(output)
-
-
 def verified_probe(point, name, ammeters, circuit, deck, raw):
     """Check the run identity in ngspice's title before reading any measurements."""
     uid = probe_id(point, name, ammeters)
@@ -389,7 +373,8 @@ def collect_probes_folders(folders, output):
                 "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PROBE_TIMELINE.items()},
                 "load_a": 250e-6, "circuits": {name: list(values) for name, values in VARIANTS.items()},
                 "probes": [rows[key] for key in sorted(rows)]}
-    _publish(output, files, json.dumps(document, indent=2) + "\n", verify=lambda staged: check_probes(staged, document))
+    routed.publish_files(output, files, json.dumps(document, indent=2) + "\n",
+                         verify=lambda staged: check_probes(staged, document))
 
 
 def check_probes(directory=None, expected=None):

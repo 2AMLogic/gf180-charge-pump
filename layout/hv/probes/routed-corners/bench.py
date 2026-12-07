@@ -158,14 +158,22 @@ def check(directory, expected_inputs=None):
 
 
 def publish(output, logs, document, verify=None):
-    """Expose the compressed logs and `document` as `output` by one rename, after `verify` accepts the staged directory."""
+    """Expose the compressed `logs` as `<uid>.log.gz` and `document` as `output` by one rename, after `verify` accepts
+    the staged directory."""
+    publish_files(output, {f"{uid}.log.gz": raw for uid, raw in logs.items()}, document, verify)
+
+
+def publish_files(output, files, document, verify=None):
+    """Expose the compressed `files` under their own names and `document` as `output` by one rename, after `verify`
+    accepts the staged directory: the one writer behind every collector's archive."""
+    output = Path(output)
     if output.exists():
         raise ValueError(f"output already exists: {output}")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         staged = Path(tmp) / "results"
         staged.mkdir()
-        for uid, raw in logs.items():
-            (staged / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
+        for name, blob in files.items():
+            (staged / name).write_bytes(gzip.compress(blob, mtime=0))
         (staged / "measurements.json").write_text(document)
         if verify is not None:
             verify(staged)
