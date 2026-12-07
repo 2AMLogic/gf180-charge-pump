@@ -120,15 +120,7 @@ def read_run(run, units, prefix, spec_of, corners):
             raise ValueError(f"unknown unit {unit['id']}")
         if unit["status"] != "pass":
             continue
-        spec = spec_of(corner).encode()
-        record = json.loads((run / unit["id"] / "unit.json").read_text())
-        if (unit["deck_sha256"] != sha256(spec).hexdigest()
-                or record["key"]["includes"].get("charge_pump_hv.spice") != sha
-                or (run / unit["id"] / unit["deck"]).read_bytes() != spec
-                or (run / unit["id"] / "charge_pump_hv.spice").read_bytes() != model
-                or str(unit["engine_version"]) != "47"):
-            raise ValueError(f"{unit['id']}: deck, device model or engine differs")
-        yield corner, (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
+        yield corner, routed.read_unit(run, unit, spec_of(corner).encode(), model, sha)
 
 
 # ------------------------------------------------------------------ fleet records
@@ -163,7 +155,7 @@ def score(uid, raw):
 def collect(runs, output):
     """Collect one fleet run per recorded circuit, `{units: run directory}`, into `output`.
 
-    The directory is published only after its replays equal the document.
+    The directory is published only after `check` accepts it as staged.
     """
     logs = {}
     for units, run in sorted(runs.items()):
@@ -175,14 +167,13 @@ def collect(runs, output):
         raise ValueError(f"incomplete cases: {sorted(CASES - logs.keys())}")
     document = {**input_hashes(), **environment(), "screen": "load",
                 "results": {uid: score(uid, raw) for uid, raw in sorted(logs.items())}}
-    routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check(staged, input_hashes(), document))
+    routed.publish(output, logs, json.dumps(document, indent=2) + "\n", verify=check)
 
 
-def check(directory, expected_inputs=None, expected=None):
+def check(directory):
     """Replay the archived load logs of `directory` against the GDS, the circuits, the decks and the logs."""
-    expected_inputs = input_hashes() if expected_inputs is None else expected_inputs
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    expected_inputs = input_hashes()
+    document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in {**expected_inputs, **environment()}.items())
             or document["engine"] != "ngspice 47"
             or set(document["results"]) != CASES):
@@ -199,18 +190,15 @@ def check(directory, expected_inputs=None, expected=None):
 
 def score_probe(corner, units, raw):
     """`../reference-decap`'s reading of one probe log, with the hashes of its deck, circuit and log."""
-    text, keys = bypass.probe_deck(corner, units)
-    log = raw.decode()
-    if re.findall(r"(?m)^ngspice-(\d+) done\s*$", log) != ["47"]:
-        raise ValueError(f"probe {corner} bypass={units} is not a completed ngspice 47 run")
-    return {"id": bypass.probe_id(corner, units), "corner": corner, "units": units, "control": None,
-            "circuit_sha256": sha256(bypass.circuit_text(units).encode()).hexdigest(),
-            "deck_sha256": sha256(text.encode()).hexdigest(), "log_sha256": sha256(raw).hexdigest(),
-            "measurements": bypass.read_probe(log, keys)}
+    deck, keys = bypass.probe_deck(corner, units)
+    return bypass.score_probe(corner, units, None, bypass.circuit_text(units), deck, keys, raw)
 
 
 def collect_sweep(runs, output):
-    """Collect one fleet run per swept count, `{units: run directory}`, into `output`."""
+    """Collect one fleet run per swept count, `{units: run directory}`, into `output`.
+
+    The directory is published only after `check_sweep` accepts it as staged.
+    """
     logs = {}
     for units, run in sorted(runs.items()):
         if units not in SWEEP_UNITS:
@@ -224,13 +212,12 @@ def collect_sweep(runs, output):
                 "tstop_s": bypass.PROBE_STOP_S, "late_window_s": [bypass.PROBE_LATE_S, bypass.PROBE_STOP_S],
                 "probes": [score_probe(corner, units, logs[bypass.probe_id(corner, units)])
                            for units in SWEEP_UNITS for corner in SCREENED]}
-    routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check_sweep(staged, document))
+    routed.publish(output, logs, json.dumps(document, indent=2) + "\n", verify=check_sweep)
 
 
-def check_sweep(directory, expected=None):
+def check_sweep(directory):
     """Replay the archived probe logs of `directory` against the circuits and the decks."""
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if (document["engine"] != "ngspice 47" or document["pdk_model_hashes"] != MODEL_SHA
             or document["routed_device_and_capacitance_netlist_sha256"] != bypass.routed_hash()
             or document["tstop_s"] != bypass.PROBE_STOP_S

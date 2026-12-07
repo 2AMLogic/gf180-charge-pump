@@ -77,6 +77,12 @@ With no load, the pump enables at 0.100–0.102 µs and EN falls at 1.000–1.00
 
 Replay the ten archived logs with `python3 layout/hv/probes/routed-corners/bench.py check`. [Measurements and logs](probes/routed-corners/results) · [Fleet bench](probes/routed-corners/bench.py)
 
+### A deep n-well diode on the output pad
+
+The proposed `diode_dw2ps` junction on `PUMP_OUT` is **`not compatible` at both sizes** under criterion (b). Drop it from the output pad. At 50 × 50 µm the largest forward excursion rises by 0.817 µV at `nominal`, 3.319 µV at `low_line`, and 4.155 µV at `high_hot`. The 1.7 × 1.9 µm PCell junction raises the largest reverse excursion by 42.321 µV at `low_line` and the largest forward excursion at four corners.
+
+With the pad junction at 250 µA, `hold_min` rises by 0.52–1.24 mV and `hold_max` falls by 0.03–0.81 mV. The `low_line` floor miss shrinks from 32.47 to 31.23 mV. All three runs have 456 forward and zero reverse exceedances. The pad's worst discharge is 31.227 µs against a 100 µs limit, and its highest reverse voltage is 8.68698 V against a 30.48 V breakdown. At the 8.52874 V peak at `high_hot` (125 °C), the pad’s modeled junction leakage is 1.24320 nA, or 0.00049728 % of the load. The minimum PCell peaks at 8.52967 V at the same corner and leaks 3.13922 pA. The control reproduces the original routed record. The study makes no ESD claim. [Probe record](probes/output-diode/README.md)
+
 ### Reference bypass
 
 The reverse exceedance was a **start-up excursion of the bandgap reference**. On the macro before the change, `ref` rose 7–10 % through the routed coupling from `v1`, `pgood`, `vout` and `vr` and through the gates that sample it, and the clock rail followed at 2.4 ×, so the stage-1 plates reached 6.12108 V at `high_cold` and 6.02672 V at `high_hot` about 220 ns and 530 ns after EN. The bandgap’s 26 × 26 µm MIM on `ref` is now eight 40 × 40 µm units: the generator carries the change and the macro above is regenerated from it (issue #260; the study that sized it is PR #263). On the re-extracted circuit the table above has **zero reverse exceedances at all five corners**, and the stage-1 plates peak at 5.80820 V at `high_cold` and 5.88029 V at `high_hot`.
@@ -86,6 +92,10 @@ Against that earlier macro the hold at 250 µA moves by −5.6 to +1.5 mV at `no
 ### Corners outside the sentinel set
 
 The five sentinels miss the worst case of that excursion. Screened on the fleet with the same 24 µs deck, three of the four 3.63 V corners outside the sentinel set exceed the 6.0 V class as routed: **6.26319 V at `sf`, −40 °C**, where the intermediate tap `v1` also reaches 6.05411 V and 99 reverse exceedances fall on 55 instances; 6.19240 V at `fs`, −40 °C; and 6.04932 V at `ff`, 25 °C. With eight units none remains, but the thinnest margin is 50.4 mV at `fs`, −40 °C, and the 100 mV rule the bypass was sized by first holds at 64 units, with 104.0 mV. A proposed decision record adds the four corners to HV6. [Corner record](probes/screen-corners/README.md) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
+
+### The fast-hot hold miss
+
+The earlier eight-unit bypass study holds 7.81855–8.06907 V at `ff`, 125 °C, 3.63 V during the 10–20 µs load window. On the landed extraction a 4 µs ammeter probe measures **7.80092–8.05627 V** during the 2–4 µs hold. All four added corners still need a 24 µs run on the unmodified landed extraction. The stage-1 shunt is the cause: its clamp draws 1.26 mA while the tap sits 0.2 V below its regulation level, and the tap falls until stage 1 can supply the clamp and the upper stages together. A diode-connected `nfet_06v0` under each of the 40 clamp fingers holds **7.99416–8.20986 V** there on the same 24 µs deck, 5.8 mV under the floor at the load edge. With the tap divider at 36:10 squares it holds **8.09583–8.32294 V**, and holds the tap 0.12 V higher at every corner where the shunt regulates. Both repairs are netlist edits. The landed fast-hot probe shortfall and the measured 24 µs `low_line` failure remain disclosed. [Trace and repair record](probes/shunt-knee/README.md) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
 
 ## Physical verification
 

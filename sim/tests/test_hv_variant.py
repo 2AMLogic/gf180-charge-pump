@@ -760,8 +760,10 @@ class Record(unittest.TestCase):
         section = text.split("## 4. Proposed rows\n", 1)[1].split("\n## ", 1)[0]
         (table,) = self._tables_under(text, "## 4. Proposed rows")
         rows = {row[0]: row for row in table[1:]}
-        for name in ("HV2", "HV3", "HV4", "HV5", "HV7", "HV8"):
+        for name in ("HV2", "HV3", "HV5", "HV6", "HV7"):
             self.assertIn("nine corners", rows[name][3].lower(), name)
+        for name in ("HV4", "HV8"):
+            self.assertIn("five sentinels", rows[name][3].lower(), name)
         self.assertIn("8.0–9.0 V", rows["HV2"][2])
         self.assertIn("demonstrator", rows["HV2"][2])
         self.assertIn("0.25 mA", rows["HV2"][3])
@@ -798,6 +800,16 @@ class Record(unittest.TestCase):
         self.assertIn("**FAIL**", forward[2])
         self.assertEqual(sum(r["reverse_exceedances"] for r in loads), 0)
         self.assertIn("**PASS**, 0 reverse exceedances", reverse[2])
+
+        probe_record = json.loads((probes / "shunt-knee/probes/measurements.json").read_text(),
+                                  object_pairs_hook=no_duplicate_keys)
+        (landed_probe,) = (r["measurements"] for r in probe_record["probes"]
+                           if r["id"] == "probe-ff_ff_ff_ff_125C_3.63V_landed_ammeters")
+        probe_row = by_row["HV2 fast-hot probe"][2]
+        self.assertIn("**FAIL** at `ff_125c`", probe_row)
+        self.assertIn(f"{landed_probe['hold_min']:.5f}–{landed_probe['hold_max']:.5f} V", probe_row)
+        timeline = probe_record["timeline"]
+        self.assertIn(f"{timeline['load_on_s'] * 1e6:g}–{timeline['load_off_s'] * 1e6:g} µs", probe_row)
 
         screen = json.loads((probes / "screen-corners/results/measurements.json").read_text(),
                             object_pairs_hook=no_duplicate_keys)

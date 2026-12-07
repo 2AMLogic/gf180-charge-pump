@@ -172,6 +172,24 @@ def read_probe(log, keys):
                   "late_max": values[f"{key}_late"][0]} for key in (*keys, "out")}
 
 
+def score_probe(corner, units, control, circuit, deck, keys, raw):
+    """Score the completed probe and bind its measurements to the inputs and log that produced them."""
+    uid = probe_id(corner, units, control)
+    log = raw.decode()
+    if re.findall(r"(?m)^ngspice-(\d+) done\s*$", log) != ["47"]:
+        raise ValueError(f"probe {uid} is not a completed ngspice 47 run")
+    return {
+        "id": uid,
+        "corner": corner,
+        "units": units,
+        "control": control,
+        "circuit_sha256": sha256(circuit.encode()).hexdigest(),
+        "deck_sha256": sha256(deck.encode()).hexdigest(),
+        "log_sha256": sha256(raw).hexdigest(),
+        "measurements": read_probe(log, keys),
+    }
+
+
 def probe_plans():
     """The bypass sweep and both controls at the two failing sentinels, then routed versus UNITS elsewhere."""
     others = [c for c in compare.SENTINELS if c not in FAILING] + list(EXTRA_CORNERS)
@@ -193,12 +211,7 @@ def run_probes(destination, workers=2):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "charge_pump_hv.spice").write_text(circuit)
             log = compare.run_spice(deck, Path(tmp), "ngspice", label=f"probe {plan}", env=env)
-        if re.findall(r"(?m)^ngspice-(\d+) done\s*$", log) != ["47"]:
-            raise ValueError(f"probe {plan} is not a completed ngspice 47 run")
-        return {"id": probe_id(corner, units, control), "corner": corner, "units": units, "control": control,
-                "circuit_sha256": sha256(circuit.encode()).hexdigest(),
-                "deck_sha256": sha256(deck.encode()).hexdigest(), "log_sha256": sha256(log.encode()).hexdigest(),
-                "measurements": read_probe(log, keys)}
+        return score_probe(corner, units, control, circuit, deck, keys, log.encode())
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(run, probe_plans()))

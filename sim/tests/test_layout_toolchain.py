@@ -7,6 +7,7 @@ import sys
 import tempfile
 import types
 import unittest
+from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
@@ -189,6 +190,26 @@ class ToolchainPin(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("cannot be read", result.stderr)
             self.assertNotIn("Traceback", result.stderr)
+
+    def test_core_erc_uses_repo_paths_from_another_directory(self):
+        from erc import run_erc as core_erc
+
+        report = json.loads(core_erc.REPORT.read_text())
+        deck = report["provenance"]["deck"]["content_hash"]
+        stream = Path(report["file"]["path"])
+        clean = subprocess.CompletedProcess([], 4, stdout=json.dumps(report))
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            chdir(temp),
+            patch("subprocess.run", return_value=clean) as run,
+        ):
+            for path in (stream, ROOT / stream):
+                with self.subTest(path=path):
+                    core_erc.run_erc(path, deck)
+                    self.assertEqual(
+                        run.call_args.args[0][2:4], [str(stream), report["spec"]]
+                    )
+                    self.assertEqual(run.call_args.kwargs["cwd"], ROOT)
 
     def test_erc_cli_exits_3_on_pin_failures(self):
         with tempfile.TemporaryDirectory() as temp:

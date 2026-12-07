@@ -2,11 +2,9 @@
 
 import argparse
 import json
-import subprocess
 import sys
 import tempfile
 from collections import Counter, defaultdict
-from hashlib import sha256
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +12,8 @@ HV = HERE.parent
 ROOT = HV.parents[1]
 sys.path.insert(0, str(ROOT / "layout"))
 import toolchain_pin
+from erc_runner import digest
+from erc_runner import run_erc as run_klt_erc
 
 STREAM = HV / "charge_pump_hv.gds"
 REFERENCE = HV / "foundry-reference.spice"
@@ -31,10 +31,6 @@ UNLABELLED = ("vr_wells", "v1_wells", "v2_wells")
 WELL_TAP = {"tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1"}
 
 
-def digest(path):
-    return "sha256:" + sha256(Path(path).read_bytes()).hexdigest()
-
-
 def write_stream(layout, path):
     from klayout import db
 
@@ -45,30 +41,7 @@ def write_stream(layout, path):
 
 
 def run_erc(stream, deck_hash, spec=SPEC, klt=toolchain_pin.KLT):
-    stream, spec = Path(stream).resolve(), Path(spec).resolve()
-
-    def shown(path):
-        # klt echoes the paths it is given into the report, so a file inside the repository is named as
-        # the repository names it.
-        return path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-
-    proc = subprocess.run(
-        [*klt, "erc", str(shown(stream)), str(shown(spec)), "--top", TOP_CELL, "--deck", toolchain_pin.DRC_DECK,
-         "--findings-only", "--compact", "--format", "json"],
-        cwd=ROOT, capture_output=True, text=True, check=False,
-    )
-    # ERC findings exit 3. A clean --findings-only run leaves antenna unchecked (exit 4).
-    if proc.returncode not in (3, 4):
-        raise ValueError(f"klt erc exited {proc.returncode}: {proc.stderr or proc.stdout}")
-    report = json.loads(proc.stdout)
-    provenance = report["provenance"]
-    if (
-        provenance["deck"]["content_hash"],
-        provenance["input"]["content_hash"],
-        provenance["spec"]["content_hash"],
-    ) != (deck_hash, digest(stream), digest(spec)):
-        raise ValueError("ERC provenance differs from the pinned deck, input stream or supply spec")
-    return report
+    return run_klt_erc(stream, deck_hash, TOP_CELL, spec, klt)
 
 
 def well_id(box):

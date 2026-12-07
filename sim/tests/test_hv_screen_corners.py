@@ -27,8 +27,13 @@ MARGIN_V = 0.1
 SWITCHES = {"xdut.xm254", "xdut.xm255", "xdut.xm257", "xdut.xm258"}
 SENTINELS = ("nominal", "low_line", "release", "high_cold", "high_hot")
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
+#: The landed pump: the re-extracted circuit and its ten fleet cases.
+ROUTED = HV / "probes/routed-corners"
 ROUTED_BATCH = {"job_timeout_s": 3600, "capacity_wait_s": 600, "max_units_per_job": 1,
                 "max_concurrent_jobs": 3, "interrupted_grace_s": 180}
+#: The five inputs both HV corner collectors check before they read a fleet unit's log (issue #292).
+CHECKED_INPUTS = ("reported deck hash", "recorded include hash", "executed deck bytes",
+                  "included circuit bytes", "ngspice version")
 
 
 def load_screen():
@@ -77,6 +82,105 @@ def plate_peak(screen, uid):
     """The larger stage-1 plate peak over the whole 24 us transient."""
     pairs = extrema(screen, uid)
     return max(pairs[pair][1] for pair in (("xdut.c1a", "0"), ("xdut.c1b", "0")))
+
+
+def fleet_run(run, units, circuit, deck_of, log_of):
+    """Lay out a batch `run` of `units` on `circuit` as the fleet writes one, from the committed logs.
+
+    A unit's folder carries the deck it ran beside the include, its `unit.json` with the key it ran under, and
+    its stdout and stderr: each archived log is split at the engine's completion line. The run's `report.json`
+    lists the units.
+    """
+    run.mkdir(parents=True)
+    report = {"mode": "decks", "backend": "batch", "units": []}
+    for uid in units:
+        folder = run / uid
+        folder.mkdir()
+        spec, raw = deck_of(uid).encode(), log_of(uid)
+        end, digest = raw.index(b"ngspice-47 done\n") + len(b"ngspice-47 done\n"), sha256(spec).hexdigest()
+        (folder / f"{uid}.cir").write_bytes(spec)
+        (folder / "charge_pump_hv.spice").write_bytes(circuit)
+        (folder / "stdout").write_bytes(raw[:end])
+        (folder / "stderr").write_bytes(raw[end:])
+        (folder / "unit.json").write_text(json.dumps({"key": {
+            "engine": "ngspice", "engine_version": "47", "deck_sha256": digest,
+            "includes": {"charge_pump_hv.spice": sha256(circuit).hexdigest()}, "deck": f"{uid}.cir"}}))
+        report["units"].append({"id": uid, "status": "pass", "deck": f"{uid}.cir", "deck_sha256": digest,
+                                "engine_version": "47", "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"})
+    (run / "report.json").write_text(json.dumps(report))
+    return run
+
+
+def collection_paths(screen, root):
+    """The three collection paths as `(name, collector, runs, archive)`, their runs laid out under `root`.
+
+    Every unit carries its bench's circuit and the deck the bench renders, in the runs the benches' `collect`
+    commands read: one run per mode for the routed record, and one run per bypass count for the screen and the sweep.
+    """
+    routed = screen.routed
+
+    def archived(folder, name):
+        return gzip.decompress((folder / f"{name}.log.gz").read_bytes())
+
+    def routed_run(mode):
+        return fleet_run(root / "routed" / mode, [f"{mode}-{corner}" for corner in SENTINELS],
+                         gzip.decompress(routed.NETLIST.read_bytes()),
+                         lambda uid: routed.deck(uid.removeprefix(f"{mode}-"), mode),
+                         lambda uid: archived(ROUTED / "results", uid))
+
+    def screen_run(units):
+        return fleet_run(root / "screen" / f"bypass{units}", [f"load-{corner}" for corner in ADDED],
+                         screen.bypass.circuit_text(units).encode(),
+                         lambda uid: screen.deck(uid.removeprefix("load-"), units),
+                         lambda uid: archived(SCREEN / "results", f"{uid}-bypass{units}"))
+
+    def sweep_run(units):
+        return fleet_run(root / "sweep" / f"bypass{units}", [f"probe-{corner}" for corner in screen.SCREENED],
+                         screen.bypass.circuit_text(units).encode(),
+                         lambda uid: screen.probe(uid.removeprefix("probe-"), units),
+                         lambda uid: archived(SCREEN / "sweep", f"{uid.removeprefix('probe-')}-bypass{units}-plain"))
+
+    yield "routed", routed.collect, [(routed_run(mode), (mode,)) for mode in ("load", "shutdown")], ROUTED / "results"
+    yield "screen", screen.collect, {units: screen_run(units) for units in screen.RECORD_UNITS}, SCREEN / "results"
+    yield "sweep", screen.collect_sweep, {units: sweep_run(units) for units in screen.SWEEP_UNITS}, SCREEN / "sweep"
+
+
+def run_folders(runs):
+    """The run directories of a collector's `runs`; the routed bench pairs each with the modes it is read for."""
+    return [run for run, _ in runs] if isinstance(runs, list) else list(runs.values())
+
+
+def changed_input(run, uid, name):
+    """Change the checked input `name` of unit `uid` in batch `run`, and nothing else; return its undo."""
+    folder = run / uid
+    path, keys, value = {
+        "reported deck hash": (run / "report.json", ("units", uid, "deck_sha256"), "0" * 64),
+        "recorded include hash": (folder / "unit.json", ("key", "includes", "charge_pump_hv.spice"), "0" * 64),
+        "executed deck bytes": (folder / f"{uid}.cir", (), b"* changed\n"),
+        "included circuit bytes": (folder / "charge_pump_hv.spice", (), b"* changed\n"),
+        "ngspice version": (run / "report.json", ("units", uid, "engine_version"), "46"),
+    }[name]
+    original = path.read_bytes()
+    if keys:
+        whole = document = json.loads(original)
+        for key in keys[:-1]:
+            document = next(row for row in document if row["id"] == key) if isinstance(document, list) else document[key]
+        document[keys[-1]] = value
+        path.write_text(json.dumps(whole))
+    else:
+        path.write_bytes(original + value)
+    return lambda: path.write_bytes(original)
+
+
+def altered_engine(screen, engine):
+    """A context manager under which the shared publisher serializes `engine` for the document's own, and hands on
+    the logs and the verifier as the collector gave them."""
+    publish = screen.routed.publish
+
+    def publish_altered(output, logs, document, verify=None):
+        publish(output, logs, json.dumps({**json.loads(document), "engine": engine}, indent=2) + "\n", verify)
+
+    return patch.object(screen.routed, "publish", publish_altered)
 
 
 class SameBench(unittest.TestCase):
@@ -330,6 +434,13 @@ class BypassSweep(unittest.TestCase):
             self.screen.check_sweep(SCREEN / "sweep")
         self.assertIn(f"Verified {len(self.screen.PROBES)} start-up probes", out.getvalue())
 
+    def test_probe_requires_one_ngspice_47_completion_marker(self):
+        raw = gzip.decompress((SCREEN / "sweep/nominal-bypass0-plain.log.gz").read_bytes())
+        marker = b"ngspice-47 done"
+        for replacement in (b"", marker + b"\n" + marker, b"ngspice-46 done"):
+            with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, "completed ngspice 47"):
+                self.screen.score_probe("nominal", 0, raw.replace(marker, replacement))
+
     def test_every_probe_binds_its_circuit_and_deck(self):
         screen = self.screen
         self.assertEqual(set(self.rows), screen.PROBES)
@@ -420,13 +531,12 @@ class DecisionRecord(unittest.TestCase):
     def test_the_record_is_proposed_and_indexed(self):
         spec = self.spec
         self.assertIn("Status: proposed", spec)
-        self.assertIn("| [0004 — HV6 stress-screen corner set](0004-hv-stress-screen-corners.md) | proposed |",
+        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | proposed |",
                       (ROOT / "spec/README.md").read_text())
         self.assertIn("probes/screen-corners/README.md", (HV / "README.md").read_text())
         self.assertNotIn("{{", spec)
+        self.assertIn("**changes spec rows and no bound**", spec)
         (d3,) = (line for line in spec.splitlines() if line.startswith("| D3 |"))
-        self.assertIn("HV2–HV5, HV7 and HV8", d3)
-        self.assertIn("all nine corners", d3)
         self.assertIn("disclosed HV2 FAIL", d3)
         self.assertIn("2026-12-16", d3)
         self.assertTrue(d3.endswith("| proposed |"))
@@ -455,6 +565,69 @@ class DecisionRecord(unittest.TestCase):
             row = f"| {label(corner)} | " + " | ".join(margin_v(corner, n, rows) for n in (0, 8, 32, units)) + " |"
             with self.subTest(corner=corner, table="margins"):
                 self.assertTrue(row in spec, row)
+
+
+class FleetCollection(unittest.TestCase):
+    """The three collectors read a fleet run through one verifier (issue #292), from runs laid out as the fleet
+    writes them."""
+
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.root = Path(temp.name)
+        cls.screen = load_screen()
+        cls.paths = list(collection_paths(cls.screen, cls.root))
+
+    def assertRebuilds(self, collect, runs, archive, output):
+        """`collect` publishes `output` equal to `archive`: its document, and every log once decompressed."""
+        with contextlib.redirect_stdout(io.StringIO()):
+            collect(runs, output)
+        self.assertEqual((output / "measurements.json").read_bytes(), (archive / "measurements.json").read_bytes())
+        self.assertEqual({p.name: gzip.decompress(p.read_bytes()) for p in output.glob("*.log.gz")},
+                         {p.name: gzip.decompress(p.read_bytes()) for p in archive.glob("*.log.gz")})
+
+    def test_each_record_rebuilds_from_its_archived_logs(self):
+        """From the decks, the circuits and the committed logs, each collector publishes the committed record."""
+        for name, collect, runs, archive in self.paths:
+            with self.subTest(path=name):
+                self.assertRebuilds(collect, runs, archive, self.root / name / "rebuilt")
+
+    def test_each_checked_input_changed_alone_is_rejected_before_publication(self):
+        """Changed alone on the last unit of every run, each checked input makes the collector name that unit and
+        publish nothing."""
+        for name, collect, runs, archive in self.paths:
+            last = [(run, json.loads((run / "report.json").read_text())["units"][-1]["id"]) for run in run_folders(runs)]
+            rejected = self.root / name / "rejected"
+            rejected.mkdir()
+            for n, (run, uid, changed) in enumerate((run, uid, c) for run, uid in last for c in CHECKED_INPUTS):
+                with self.subTest(path=name, run=run.name, changed=changed):
+                    restore = changed_input(run, uid, changed)
+                    try:
+                        output = rejected / str(n)
+                        with self.assertRaisesRegex(ValueError, f"^{uid}: deck, device model or engine differs$"):
+                            collect(runs, output)
+                        self.assertFalse(output.exists(), "a rejected collection published its directory")
+                    finally:
+                        restore()
+            with self.subTest(path=name, restored=True):
+                self.assertRebuilds(collect, runs, archive, self.root / name / "restored")
+
+    def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
+        """With only the engine of the staged `measurements.json` changed, each screen collector refuses before the
+        rename and publishes nothing; the same runs collected unaltered reproduce the committed archive."""
+        for name, collect, runs, archive in self.paths:
+            if name not in ("screen", "sweep"):
+                continue
+            folder = self.root / name / "staged"
+            folder.mkdir()
+            with self.subTest(path=name, staged="another engine"), altered_engine(self.screen, "ngspice 46"):
+                output = folder / "rejected"
+                with self.assertRaisesRegex(ValueError, "recorded inputs or (case|probe) list differ"):
+                    collect(runs, output)
+                self.assertFalse(output.exists(), "a rejected collection published its directory")
+            with self.subTest(path=name, staged="the collector's document"):
+                self.assertRebuilds(collect, runs, archive, folder / "published")
 
 
 if __name__ == "__main__":
