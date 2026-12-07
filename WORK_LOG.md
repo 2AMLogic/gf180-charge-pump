@@ -8,6 +8,21 @@ _None yet._
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #316**: refactor(hv): share the wafer.space pin between both HV runners
+- **PR #305**: feat(hv): stage the knee shunt repair as a verified macro candidate and measure its stress
+- **PR #313**: fix(sim): run the device-stress negative controls on one ngspice thread
+- **PR #311**: refactor(precheck): take the quarter-slot placement from the composer record
+- **PR #309**: refactor(hv): publish shunt-knee probes via the shared staged writer
+- **Issue #314** (closed): Share the published wafer.space pin across the HV verification runners
+- **Issue #312** (closed): CI flake: two StressNegativeControl runs time out in ngspice after 300 seconds
+- **Issue #1** (closed): Ratify the target spec
+- **Issue #310** (closed): Reuse the composer’s verified placement in the quarter-slot precheck report
+- **Issue #308** (closed): Reuse the routed collector's staged writer for the shunt-knee probe archive and drop its _publish copy
+- **Issue #300** (closed): Replay the staged measurements file before publishing the HV corner screen and bypass sweep
+- **Issue #293** (closed): Check a dw2ps diode on PUMP_OUT does not affect the 10 V pump (before 12-16)
+
 ### 2026-12-06
 
 - **PR #303**: feat(hv): trace the fast-hot hold miss to the stage-1 shunt and screen two repair circuits
