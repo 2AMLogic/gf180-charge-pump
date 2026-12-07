@@ -798,16 +798,21 @@ routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the
 [Probe record](../layout/hv/probes/shunt-repair/README.md)
 
 - **The fast-hot hold clears on the signoff deck.** At `ff`, 125 °C and 3.63 V the repair holds
-  **8.14209–8.40386 V at 250 µA over the whole 10–20 µs hold**, against 7.81732–8.06749 V on
-  the landed macro: 142 mV over the floor at its lowest point. `low_line`, the landed macro's
-  other 24 µs miss at 7.96753 V, holds 8.08213–8.52439 V, and `fs`, −40 °C holds
-  8.29790–8.50959 V. None of the four decks counts a reverse exceedance.
+  **8.14209–8.40386 V at 250 µA over the whole 10–20 µs hold**, 142 mV above the floor at
+  its minimum. The historical 7.81732–8.06749 V fast-hot range is the zero-bypass case on GDS
+  `b5079f7fb4b0`. On the landed extraction (`38102cdc8b93`), the 4 µs fast-hot probe holds
+  7.80092–8.05624 V and the 24 µs fast-hot baseline is unmeasured. At `low_line` the 24 µs
+  minimum rises from 7.96753 V on the landed extraction to 8.08213 V on the repair. The repair
+  holds 8.29790–8.50959 V at `fs`, −40 °C. All four repair decks report zero reverse exceedances.
+  [Historical fast-hot record](../layout/hv/probes/screen-corners/results/measurements.json) ·
+  [Landed 4 µs probes](../layout/hv/probes/shunt-drive/probes/measurements.json) ·
+  [Landed 24 µs record](../layout/hv/probes/routed-corners/results/measurements.json)
 - **The plates stay in the 6.0 V class.** The highest start-up plate over nine corners is
   **5.93841 V at `sf`, −40 °C**, 62 mV under the class; the landed macro's worst is 5.93526 V
   at `fs`, −40 °C. The diode's cold overshoot is paid for twice over: the 6.44 pF capacitor
   doubled the amplifier's response time and is gone, and the wider PMOS switch halves the drop
   the plate rides above the tap. The 9-corner load probes read 8.08338 V at their lowest.
-- **Twenty-four copies alone spend the `high_cold` margin, and the output divider returns it.**
+- **Changing the candidate's output divider restores the `high_cold` margin.**
   Without the divider change the same circuit reads 7.99807 V at `high_cold`'s load edge, 1.93 mV
   under the floor, where the landed macro leaves 17 mV. At that corner the output shunt
   regulates and its one-stage amplifier holds the output 0.3 V under its level. At 62:10 squares

@@ -1,6 +1,6 @@
 # The stage-1 shunt repair: a circuit with both margins
 
-**One circuit clears the fast-hot hold and keeps the stage-1 plates inside the 6.0 V class.** The `repair` circuit — the series diodes under the stage-1 clamp, twenty-four inverter copies per clock, no compensation capacitor on the stage-1 amplifier, three times the width of each stage-1 PMOS switch, and the output shunt's divider at 62:10 squares — holds **8.146–8.397 V at `ff`, 125 °C and 3.63 V at 250 µA** in its 4 µs probe, against 7.80092–8.05624 V on the landed macro, and its highest start-up plate over the nine corners is **5.93841 V at `sf`, −40 °C**, 62 mV under the class. On the batch fleet's 24 µs deck it holds 8.08213–8.52439 V at `low_line` and 8.14209–8.40386 V at `ff`, 125 °C, the landed macro's two misses, with no reverse exceedance. Nothing is landed: the committed netlist, macro and every record bound to them are unchanged. [Local probes](probes/measurements.json) · [24 µs deck](results/measurements.json) · [Bench](bench.py) · [Generator patch](repair.patch)
+**One circuit clears the fast-hot hold and keeps the stage-1 plates inside the 6.0 V class.** The `repair` circuit — the series diodes under the stage-1 clamp, twenty-four inverter copies per clock, no compensation capacitor on the stage-1 amplifier, three times the width of each stage-1 PMOS switch, and the output shunt's divider at 62:10 squares — holds **8.146–8.397 V at `ff`, 125 °C and 3.63 V at 250 µA** in its 4 µs probe, against 7.80092–8.05624 V on the landed macro, and its highest start-up plate over the nine corners is **5.93841 V at `sf`, −40 °C**, 62 mV under the class. On the batch fleet's 24 µs deck it holds 8.08213–8.52439 V at `low_line` and 8.14209–8.40386 V at `ff`, 125 °C, with no reverse exceedance at either corner. Nothing is landed: the committed netlist, macro and every record bound to them are unchanged. [Local probes](probes/measurements.json) · [24 µs deck](results/measurements.json) · [Bench](bench.py) · [Generator patch](repair.patch)
 
 Issue #271. The record extends the two before it: the diodes ([`../shunt-knee`](../shunt-knee/README.md)) and the added drive ([`../shunt-drive`](../shunt-drive/README.md)).
 
@@ -9,9 +9,9 @@ Issue #271. The record extends the two before it: the diodes ([`../shunt-knee`](
 - **Fast-hot output.** At `ff`, 125 °C and 3.63 V the landed shunt loads the tap it is meant to hold and the clock swings 2.742 V; the 250 µA hold reads 7.80092–8.05624 V in the 4 µs probe.
 - **Cold start-up plates.** The stage-1 plates ride one PMOS-switch drop above the tap. At `fs`, −40 °C the landed tap peaks at 5.48367 V and the plates at 5.93526 V, 65 mV under the class. A diode under the clamp adds 0.5 V to the amplifier's travel before the clamp draws, and the tap rises to the pump's open-circuit ceiling before the loop catches it: 5.75046 V and 6.09455 V on the plates. No circuit that fails the second constraint can land, whatever it holds.
 
-## The edits, measured one at a time
+## The circuits at the two binding corners
 
-The two binding corners, each edit added to the one before it. The plate is the larger of C1A and C1B over a 0.7 µs unloaded start-up at `fs`, −40 °C; the hold is VOUT over 2–4 µs at 250 µA at `ff`, 125 °C.
+The rows show successive circuit configurations. The step to `candidate` changes both driver count and PMOS width. The plate is the larger of C1A and C1B over a 0.7 µs unloaded start-up at `fs`, −40 °C; the hold is VOUT over 2–4 µs at 250 µA at `ff`, 125 °C.
 
 | Circuit | Edits | Plate at `fs`, −40 °C (V) | Tap (V) | Hold at `ff`, 125 °C (V) |
 | --- | --- | ---: | ---: | ---: |
@@ -22,9 +22,9 @@ The two binding corners, each edit added to the one before it. The plate is the 
 | `candidate` | 24 copies, three times the switch width, no capacitor | 5.82694 | 5.68509 | 8.12199–8.34531 |
 | `repair` | and the output divider at 62:10 | 5.82704 | 5.68523 | 8.14569–8.39675 |
 
-- **The PMOS switch drop is half the cold plate.** The landed plates peak 0.45 V above the tap at `fs`, −40 °C: the switch carries the boost current at one drain-source drop. Twice the width halves the drop and three times cuts it to 0.14 V. The stiffer switch lifts the tap's own overshoot by 90 mV, so the plate gains 60 mV per step at `fs` and the fast-hot hold loses 25 mV.
+- **Doubling the PMOS switch width reduces the cold plate peak.** From `diode_drive16` to `diode_drive16_p6x2`, the plate peak falls by 87 mV even as the tap peak rises by 61 mV. The gap between their peaks falls from 0.344 V to 0.196 V. The fast-hot hold minimum falls by 42 mV.
 - **The compensation capacitor is the other half.** Without the 6.44 pF gate-to-tap capacitor the amplifier's output reaches the clamp's threshold in a third of the time, and the tap peaks at 5.62862 V instead of 5.83829 V. The fast-hot hold does not move.
-- **The drive buys the fast-hot floor.** Four more copies per polarity lift the hold by 55 mV at fast-hot (2.835 V to 2.97 V of clock swing) and add 12 mV to the cold plate.
+- **The 24-copy candidate has a wider clock swing at fast-hot.** From `diode_drive16_fast` to `candidate`, the driver count rises from 16 to 24 and the stage-1 PMOS switches go from four to six fingers. Together these edits raise the 2–4 µs hold minimum from 8.05647 V to 8.12199 V and the 3–4 µs peak-to-peak CLKA swing from 2.82877 V to 2.93634 V.
 
 ## The repair at nine corners
 
@@ -62,18 +62,18 @@ Local 4 µs probes: start-up, one microsecond at zero load, two at 250 µA with 
 
 The routed bench's own load deck, 10 µs at zero load, the 1 ns edge, the 10 µs hold at 250 µA, the release, as `klt sim` deck lists on the batch fleet in ngspice 47: six terminal pairs per MOSFET, every MIM plate, both PNP polarities and every raised well over the whole transient. [Record](results/measurements.json)
 
-| Corner | Landed hold, 10–20 µs (V) | `candidate` hold, 10–20 µs (V) | `repair` hold, 10–20 µs (V) | Repair settled, 18–20 µs (V) | Repair release peak (V) | Reverse exceedances |
+| Corner | Comparison hold, 10–20 µs (V) | `candidate` hold, 10–20 µs (V) | `repair` hold, 10–20 µs (V) | Repair settled, 18–20 µs (V) | Repair release peak (V) | Reverse exceedances |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `ff`, 125 °C, 3.63 V | 7.81732–8.06749 | 8.11845–8.34088 | 8.14209–8.40386 | 8.14266–8.31700 | 8.40414 | 0 |
+| `ff`, 125 °C, 3.63 V | 7.81732–8.06749 (bypass0¹) | 8.11845–8.34088 | 8.14209–8.40386 | 8.14266–8.31700 | 8.40414 | 0 |
 | `low_line` | 7.96753–8.40744 | 8.07907–8.52317 | 8.08213–8.52439 | 8.08215–8.27419 | 8.52598 | 0 |
 | `high_cold` | 8.01733–8.18721 | **7.99807**–8.20673 | 8.21277–8.40328 | 8.22525–8.39353 | 8.45475 | 0 |
-| `fs`, −40 °C | 8.09162–8.25883¹ | 8.08271–8.30979 | 8.29790–8.50959 | 8.30294–8.47511 | 8.58013 | 0 |
+| `fs`, −40 °C | 8.09162–8.25883 (bypass8¹) | 8.08271–8.30979 | 8.29790–8.50959 | 8.30294–8.47511 | 8.58013 | 0 |
 
-¹ The eight-unit reference-bypass study on the earlier GDS; the landed macro's own 24 µs run at this corner is not recorded.
+¹ The fast-hot and `fs`, −40 °C comparisons come from GDS `b5079f7fb4b0`, with zero and eight added reference-bypass units respectively. The landed GDS `38102cdc8b93` supplies the `low_line` and `high_cold` comparisons and the extraction used for both edited circuits. Its 24 µs baseline is unmeasured at fast-hot and `fs`, −40 °C. [Earlier bypass study](../screen-corners/results/measurements.json) · [Landed 24 µs record](../routed-corners/results/measurements.json)
 
-- **The missing corner clears on the signoff deck.** The repair holds 8.14209–8.40386 V over the whole 10–20 µs hold at `ff`, 125 °C and 3.63 V, 142 mV over the floor at its lowest point, against 182 mV under it on the landed macro. Its output-shunt bleed is gone at that corner, which adds 24 mV to the `candidate`'s hold.
-- **`low_line` clears with it.** The landed macro's other 24 µs miss, 7.96753 V, becomes 8.08213 V.
-- **Twenty-four copies alone spend the `high_cold` margin.** The `candidate` reads 7.99807 V at the load edge there, 1.93 mV under the floor, where the landed macro leaves 17 mV. At `high_cold` the output shunt regulates, and its one-stage amplifier holds the output 0.3 V under its level because the clamp takes the pump's whole excess. The 62:10 divider moves that level from 7.0 × `ref` to 7.2 × `ref`; the corner reads 8.21277 V, 213 mV over the floor, and the regulated corners rise with it.
+- **The missing corner clears on the signoff deck.** The repair holds 8.14209–8.40386 V over the whole 10–20 µs hold at `ff`, 125 °C and 3.63 V, 142 mV over the floor at its lowest point. Changing only the output divider raises the minimum by 24 mV from the `candidate`'s 8.11845 V.
+- **`low_line` clears with it.** The minimum rises from 7.96753 V on the landed extraction to 8.08213 V on the repair.
+- **The output-divider change restores the `high_cold` margin.** The `candidate` reads 7.99807 V at the load edge there, 1.93 mV under the floor, where the landed macro leaves 17 mV. At `high_cold` the output shunt regulates, and its one-stage amplifier holds the output 0.3 V under its level because the clamp takes the pump's whole excess. The 62:10 divider moves that level from 7.0 × `ref` to 7.2 × `ref`; the corner reads 8.21277 V, 213 mV over the floor, and the regulated corners rise with it.
 - **No reverse exceedance at the four corners on either circuit.** Forward body-junction exceedances are 113 per case, reported and not gated as HV6 says.
 
 The four `candidate` runs are `klt-sim-05bc4397053d`, `klt-sim-dece6feed308`, `klt-sim-72c63ec1b59c` and `klt-sim-2aaae53dbd5a`; the four `repair` runs are `klt-sim-916d8f62d53b`, `klt-sim-e8b7a4e9fffd`, `klt-sim-468bfd62b33c` and `klt-sim-f9b70e9e9abd`. [Candidate record](results-candidate/measurements.json)
@@ -84,7 +84,7 @@ The capacitor was the stage-1 shunt's only compensation, so the record looks for
 
 ## What this record does not show
 
-- **The repair is not generated or laid out.** [repair.patch](repair.patch) is the change to `design/generate_netlist.py` that emits it ([the netlist it generates](repair.spice), `adefcdcf…`); the layout generator needs no change beyond what the `knee` experiment showed. Landing it replaces the 42-case schematic record, the figures it moves in the design record and the spec, and every probe bound to the landed GDS by hash.
+- **The repair is not generated or laid out.** The generator patch reproduces the measured high-side divider, with 32 squares from VOUT to the routed midpoint and 30 from there to feedback. [repair.patch](repair.patch) is the change to `design/generate_netlist.py` that emits it ([the netlist it generates](repair.spice), `1dcd6d4b…`); the layout generator needs no change beyond what the `knee` experiment showed. Landing it replaces the 42-case schematic record, the figures it moves in the design record and the spec, and every probe bound to the landed GDS by hash.
 - **Five corners have no 24 µs deck.** `nominal`, `release`, `high_hot`, `ff` at 25 °C and `sf` at −40 °C have 4 µs probes only, and the landed macro has no 24 µs run at any of the four added corners.
 - **The output divider is a design decision.** 62:10 squares moves the nominal clamp target from 8.5 V (`target_v`) to 8.7 V, inside the proposed 8.0–9.0 V band. The 0.1, 0.5 and 1.0 mA loads, the charged-shutdown case and the open-clamp control did not run on it.
 - **Unbound screens.** A 0.4 kΩ amplifier tail, a doubled tap reservoir, twice the amplifier channel length and width, and twice the PMOS 10 V switch width were screened on the same two corners before this record; their decks and logs are not archived. The tail moved the cold plate by −23 mV and the reservoir the fast-hot hold by +5 mV; the amplifier devices worsened both; the wider 10 V switches cost 290 mV of fast-hot hold.
@@ -95,17 +95,19 @@ The capacitor was the stage-1 shunt's only compensation, so the record looks for
 Set `PDK_ROOT` to the parent of the pinned GF180D installation, or `GF180_PDK_PATH` to its `gf180mcuD` directory. The CLI runs two probes at a time.
 
 ```sh
-python3 layout/hv/probes/shunt-repair/bench.py probe /tmp/shunt-repair \
+work=$(mktemp -d)
+python3 layout/hv/probes/shunt-repair/bench.py probe "$work/probes" \
     --item repair@ff_125c --item repair@ff_125c:start --item landed@fs_m40c:start \
     --item diode_drive16@fs_m40c:start --item candidate@high_cold
-python3 layout/hv/probes/shunt-repair/bench.py collect /tmp/shunt-repair/* \
-    --output /tmp/shunt-repair-record
-python3 layout/hv/probes/shunt-repair/bench.py render /tmp/shunt-repair-fleet --circuit repair
+python3 layout/hv/probes/shunt-repair/bench.py collect "$work/probes"/* \
+    --output "$work/local-record"
+python3 layout/hv/probes/shunt-repair/bench.py render "$work/fleet" --circuit repair
 # Submit with a klt 0.10 client, the fleet runner's line:
-klt sim /tmp/shunt-repair-fleet/request.json --backend batch --wait-for-capacity 600 \
-    --max-concurrent-jobs 4 -o /tmp/shunt-repair-fleet/run
-python3 layout/hv/probes/shunt-repair/bench.py collect-fleet /tmp/shunt-repair-fleet/run --circuit repair
+klt sim "$work/fleet/request.json" --backend batch --wait-for-capacity 600 \
+    --max-concurrent-jobs 4 -o "$work/fleet/run"
+python3 layout/hv/probes/shunt-repair/bench.py collect-fleet "$work/fleet/run" \
+    --circuit repair --output "$work/repair-record"
 python3 layout/hv/probes/shunt-repair/bench.py check
 ```
 
-`check` replays `probes/`, `results-candidate/` and `results/`. It verifies the GDS and extraction hashes, regenerates each deck and circuit, matches the log's title to its circuit hash and timeline, and requires the final simulated time and every requested measurement; a fleet log is also bound to its deck, its include and its engine.
+`collect` verifies the selected local probes and `collect-fleet` verifies the new four-case record before publishing it. The final `check` requires all 57 committed probes and both four-case fleet archives in `results-candidate/` and `results/`. It verifies the GDS and extraction hashes, regenerates each deck and circuit, matches the log's title to its circuit hash and timeline, and requires the final simulated time and every requested measurement; a fleet log is also bound to its deck, its include and its engine.

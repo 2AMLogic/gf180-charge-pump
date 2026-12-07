@@ -103,11 +103,11 @@ xm2 d g s b nfet_10v0_asym w={w} l=0.6u
 xm3 d g s b nfet_10v0_asym w={w} l=0.6u
 xm4 d g s b nfet_10v0_asym w={w} l=0.6u
 .ends
-* Two 1 kOhm/square poly resistors in series; each sees at most half of
-* the divider so no resistor holds more than the 6 V class.
-.subckt hpoly2 a b vss params: units=10 wid=1u
-xr1 a m vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}
-xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}
+* Split the high side across two 1 kOhm/square poly resistors.
+* The output shunt uses 32 squares above the midpoint and 30 below.
+.subckt hpoly2 a b vss params: units=10 wid=1u first_fraction=0.5
+xr1 a m vss ppolyf_u_1k_6p0 r_width={wid} r_length={units*first_fraction*wid}
+xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units*(1-first_fraction)*wid}
 .ends
 * ---- HV shunts and PGOOD --------------------------------------------
 * Intermediate-node shunt: low-side 6 V NMOS, divider
@@ -132,7 +132,7 @@ xdiode cs cs vss vss n6reg width=30u len=.7u copies=40
 * gate-drain pair exceeds the 6 V oxide class. The compensation
 * capacitor returns to vss so no MIM sees vout.
 .subckt regshunt2 ref vr v1 vout vss
-xhi vout fb vss hpoly2 units=62
+xhi vout fb vss hpoly2 units=62 first_fraction={32/62}
 xlo fb vss vss hpoly units=10
 xerr fb ref gate vr vss otan tail=.8
 xclamp_lo cas gate vss vss n10 w=40u

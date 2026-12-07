@@ -185,6 +185,16 @@ def unit(corner, name, kind="load"):
     return f"{name}-{corner}" + ("" if kind == "load" else "-start")
 
 
+# The landed load probes live in shunt-drive. The three intermediate circuits
+# were probed at the binding corners, and both finalists at all nine corners.
+RECORDED_PROBES = (
+    {unit(corner, "landed", "start") for corner in screen.SCREENED}
+    | {unit(corner, name, kind) for name in ("diode_drive16", "diode_drive16_p6x2", "diode_drive16_fast")
+       for corner in ("ff_125c", "fs_m40c") for kind in TIMELINES}
+    | {unit(corner, name, kind) for name in ("candidate", "repair") for corner in screen.SCREENED for kind in TIMELINES}
+)
+
+
 def sha(blob):
     return hashlib.sha256(blob).hexdigest()
 
@@ -384,9 +394,15 @@ def collect(folders, output):
 
 
 def check(directory=None):
-    """Replay the archived probes against the landed circuit, the decks and the logs."""
+    """Replay the complete committed record by default, or an explicitly collected probe set."""
+    committed = directory is None
     directory = RESULTS if directory is None else Path(directory)
     doc = json.loads((directory / "measurements.json").read_text())
+    ids = {row["id"] for row in doc["probes"]}
+    if not ids or len(ids) != len(doc["probes"]):
+        raise ValueError("empty or duplicate probe IDs")
+    if committed and ids != RECORDED_PROBES:
+        raise ValueError(f"recorded probe IDs differ: missing {sorted(RECORDED_PROBES - ids)}, extra {sorted(ids - RECORDED_PROBES)}")
     if doc != document(doc["probes"]):
         raise ValueError("recorded inputs differ")
     for row in doc["probes"]:
@@ -447,10 +463,11 @@ def main(argv=None):
     renderer.add_argument("destination", type=Path)
     renderer.add_argument("--circuit", default="repair")
     renderer.add_argument("--corner", action="append", help="FLEET_CORNERS by default")
-    collector = commands.add_parser("collect-fleet", help="bind one fleet run into results/")
+    collector = commands.add_parser("collect-fleet", help="bind one fleet run into a new record directory")
     collector.add_argument("run", type=Path)
-    collector.add_argument("--circuit", default="repair")
-    commands.add_parser("check", help="replay probes/ and results/ against the landed circuit, the decks and the logs")
+    collector.add_argument("--circuit", choices=FLEET_RECORDS, default="repair")
+    collector.add_argument("--output", type=Path, help="new directory for the record (default: the circuit's archive)")
+    commands.add_parser("check", help="replay the committed local probes and both fleet records")
     args = parser.parse_args(argv)
     if args.command == "probe":
         run_probes(args.destination, plan(args.item), args.workers)
@@ -459,12 +476,11 @@ def main(argv=None):
     elif args.command == "render":
         render(args.destination, args.circuit, tuple(args.corner or FLEET_CORNERS))
     elif args.command == "collect-fleet":
-        collect_fleet(args.run, args.circuit)
+        collect_fleet(args.run, args.circuit, args.output)
     else:
         check()
         for name in FLEET_RECORDS:
-            if (HERE / FLEET_RECORDS[name] / "measurements.json").is_file():
-                check_fleet(name)
+            check_fleet(name)
 
 
 if __name__ == "__main__":

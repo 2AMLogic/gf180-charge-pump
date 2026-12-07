@@ -2,6 +2,7 @@
 
 from collections import Counter
 import contextlib
+import gzip
 import io
 import json
 import re
@@ -18,6 +19,7 @@ REPAIR = ROOT / "layout/hv/probes/shunt-repair"
 DRIVE = ROOT / "layout/hv/probes/shunt-drive"
 sys.path.insert(0, str(ROOT))
 from sim.tests.support import load
+from sim.tests.test_hv_screen_corners import fleet_run
 
 PLATE_CLASS_V = 6.0
 HV2_FLOOR_V = 8.0
@@ -51,9 +53,7 @@ class ShuntRepair(unittest.TestCase):
         module = bench()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            module.check()
-            for name in module.FLEET_RECORDS:
-                module.check_fleet(name)
+            module.main(["check"])
         rows = json.loads((REPAIR / "probes/measurements.json").read_text())["probes"]
         self.assertIn(f"Verified {len(rows)} local probes", out.getvalue())
         self.assertEqual(out.getvalue().count("routed 24 us simulations against"), len(module.FLEET_RECORDS))
@@ -120,7 +120,7 @@ class ShuntRepair(unittest.TestCase):
         self.assertLess(figures("landed-low_line", DRIVE)["hold_min"], HV2_FLOOR_V)
         self.assertGreater(holds["ff_125c"]["hold_min"] - landed["hold_min"], 0.3)
 
-    def test_twenty_four_copies_alone_spend_the_high_cold_margin_on_the_24_us_deck(self):
+    def test_candidate_misses_high_cold_on_the_24_us_deck(self):
         candidate, repair = deck_rows("results-candidate"), deck_rows("results")
         self.assertEqual(set(candidate), set(repair))
         self.assertLess(candidate["high_cold"]["measurements"]["hold_min"], HV2_FLOOR_V)
@@ -187,6 +187,49 @@ class ShuntRepair(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "archived log, deck or measurements differ"):
                 module.check_fleet("repair")
 
+    def test_default_replay_requires_the_committed_probe_ids(self):
+        module = bench()
+        record = json.loads((module.RESULTS / "measurements.json").read_text())
+        rows = record["probes"]
+        with tempfile.TemporaryDirectory() as temp, patch.object(module, "RESULTS", Path(temp)):
+            for invalid in ([], rows[:-1], rows[:-1] + rows[:1], rows + rows[:1]):
+                with self.subTest(count=len(invalid)):
+                    (Path(temp) / "measurements.json").write_text(json.dumps(dict(record, probes=invalid)))
+                    with self.assertRaisesRegex(ValueError, "probe"):
+                        module.main(["check"])
+            row = rows[0]
+            for artifact in (REPAIR / "probes").glob(row["id"] + ".*.gz"):
+                shutil.copy(artifact, temp)
+            (Path(temp) / "measurements.json").write_text(json.dumps(dict(record, probes=[row])))
+            with contextlib.redirect_stdout(io.StringIO()):
+                module.check(temp)
+
+    def test_default_replay_requires_both_fleet_records(self):
+        module = bench()
+        for missing in module.FLEET_RECORDS.values():
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as temp:
+                for name in module.FLEET_RECORDS.values():
+                    if name != missing:
+                        (Path(temp) / name).symlink_to(REPAIR / name, target_is_directory=True)
+                with patch.object(module, "HERE", Path(temp)), patch.object(module, "check"), \
+                        contextlib.redirect_stdout(io.StringIO()), self.assertRaises(FileNotFoundError) as failure:
+                    module.main(["check"])
+                self.assertEqual(Path(failure.exception.filename), Path(temp) / missing / "measurements.json")
+
+    def test_collect_fleet_writes_the_requested_directory(self):
+        module = bench()
+        for name, folder in module.FLEET_RECORDS.items():
+            with self.subTest(circuit=name), tempfile.TemporaryDirectory() as temp:
+                archive = REPAIR / folder
+                corners = {module.fleet_id(c, name): c for c in module.FLEET_CORNERS}
+                run = fleet_run(Path(temp) / "run", corners, module.circuit_text(name),
+                                lambda uid: module.fleet_deck(corners[uid], name),
+                                lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                output = Path(temp) / "collected"
+                with contextlib.redirect_stdout(io.StringIO()):
+                    module.main(["collect-fleet", str(run), "--circuit", name, "--output", str(output)])
+                self.assertEqual((output / "measurements.json").read_bytes(), (archive / "measurements.json").read_bytes())
+
     def test_readme_tables_carry_the_measured_figures(self):
         module = bench()
         readme = (REPAIR / "README.md").read_text().replace("**", "")
@@ -206,6 +249,14 @@ class ShuntRepair(unittest.TestCase):
             candidate, m = deck_rows("results-candidate")[corner]["measurements"], row["measurements"]
             needle = f"{candidate['hold_min']:.5f}–{candidate['hold_max']:.5f} | {m['hold_min']:.5f}–{m['hold_max']:.5f} |"
             self.assertEqual(sum(line.startswith(f"| {label}") and needle in line for line in readme.splitlines()), 1, corner)
+        historical = json.loads((REPAIR.parent / "screen-corners/results/measurements.json").read_text())
+        for corner, bypass in (("ff_125c", "bypass0"), ("fs_m40c", "bypass8")):
+            m = historical["results"][f"load-{corner}-{bypass}"]["measurements"]
+            self.assertIn(f"{m['hold_min']:.5f}–{m['hold_max']:.5f} ({bypass}¹)", readme)
+        self.assertIn(historical["gds_sha256"][:12], readme)
+        for name in ("diode_drive16_fast", "candidate"):
+            m = figures(f"{name}-ff_125c")
+            self.assertIn(f"{m['clka_max'] - m['clka_min']:.5f} V", readme)
 
     def test_the_patch_reproduces_the_archived_netlist_and_is_not_applied_to_the_design(self):
         """The patch turns the committed generator into one that writes `repair.spice`; the design is unpatched."""
@@ -218,6 +269,22 @@ class ShuntRepair(unittest.TestCase):
             subprocess.run([sys.executable, str(Path(temp) / "design/generate_netlist.py"), "--hv", "--output",
                             str(netlist)], check=True)
             self.assertEqual(netlist.read_bytes(), (REPAIR / "repair.spice").read_bytes())
+            # Compare each side of the routed midpoint, including its orientation.
+            from layout import generate_layout
+
+            def segments(text):
+                _, devices, _, _ = generate_layout.flatten(text.lower(), "charge_pump_hv", allow_ldmos=True)
+                result = []
+                for device in devices:
+                    pins = tuple(map(generate_layout.label_of, device.nets))
+                    if device.model == "ppolyf_u_1k_6p0" and "xsh2_xhi_m" in pins:
+                        result.append((pins, device.length, device.width))
+                return sorted(result)
+
+            include = gzip.decompress((REPAIR / "probes/repair-ff_125c.spice.gz").read_bytes())
+            measured = segments(include.decode())
+            self.assertEqual(len(measured), 2)
+            self.assertEqual(segments(netlist.read_text()), measured)
         for flag in ((), ("--hv",)):
             result = subprocess.run([sys.executable, str(ROOT / "design/generate_netlist.py"), *flag, "--check"],
                                     capture_output=True, text=True)
