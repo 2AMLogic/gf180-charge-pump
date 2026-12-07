@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from runpy import run_path
 import subprocess
 import sys
 import tempfile
@@ -21,9 +22,10 @@ HV_DIR = HERE.parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-import die_assembly
+import die_assembly  # noqa: E402
 
-IMAGE = "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14"
+_pin = run_path(str(HV_DIR / "shuttle_pin.py"))
+IMAGE = _pin["IMAGE"]
 LVS_DECK = "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs"
 TOP_CELL = "charge_pump_hv_quarter"
 PUMP_CELL = "CHARGE_PUMP_HV"
@@ -57,14 +59,18 @@ def _cut_en_route(src: Path, dst: Path) -> None:
     """Negative control: remove the EN M4 horizontal jog in PAD_ROUTING."""
     layout = db.Layout()
     layout.read(str(src))
-    route_cell = layout.cell("PAD_ROUTING")
+    route_cell = layout.cell(die_assembly.ROUTE_CELL)
     if route_cell is None:
-        raise RuntimeError("Missing PAD_ROUTING cell")
+        raise RuntimeError(f"Missing {die_assembly.ROUTE_CELL} cell")
     m4_li = layout.find_layer(die_assembly.LY_M4)
     if m4_li is None:
         raise RuntimeError("Missing M4 layer")
-    en_spec = next(s for s in die_assembly.PAD_ASSIGNMENTS if s["macro_pin"] == "en")
-    target_box = die_assembly._box_dbu(en_spec["m4_jog_um"], layout.dbu)
+    top = layout.cell(TOP_CELL)
+    target_box = next(
+        plan["m4_jog"]
+        for plan in die_assembly.plan_routes(layout, top, PUMP_CELL)
+        if plan["net"] == "en"
+    )
     removed = 0
     for shape in list(route_cell.shapes(m4_li).each()):
         if shape.bbox() == target_box:
@@ -75,6 +81,20 @@ def _cut_en_route(src: Path, dst: Path) -> None:
     options = db.SaveLayoutOptions()
     options.format = "OASIS"
     layout.write(str(dst), options)
+
+
+def _pair_summary(xref: db.LayoutToNetlist.CrossReference, cp) -> dict:
+    """Return the status and per-object pair statuses of one circuit pair."""
+    summary = {
+        "status": "match" if str(cp.status()) == "Match" else str(cp.status()).lower()
+    }
+    for key, pairs in (
+        ("devices", xref.each_device_pair(cp)),
+        ("nets", xref.each_net_pair(cp)),
+        ("pins", xref.each_pin_pair(cp)),
+    ):
+        summary[key] = dict(sorted(Counter(str(p.status()) for p in pairs).items()))
+    return summary
 
 
 def _run_foundry_lvs(
@@ -133,37 +153,20 @@ def _run_foundry_lvs(
     lvsdb.read(str(scratch / f"{name}.lvsdb"))
     xref = lvsdb.xref()
 
-    pump_summary = None
+    summaries = {}
+    pair_statuses = Counter()
     for cp in xref.each_circuit_pair():
         c1 = cp.first()
         c2 = cp.second()
         cname = c1.name if c1 is not None else c2.name
-        if cname == PUMP_CELL:
-            pump_summary = {
-                "status": "match"
-                if str(cp.status()) == "Match"
-                else str(cp.status()).lower(),
-                "devices": dict(
-                    sorted(
-                        Counter(
-                            str(p.status()) for p in xref.each_device_pair(cp)
-                        ).items()
-                    )
-                ),
-                "nets": dict(
-                    sorted(
-                        Counter(str(p.status()) for p in xref.each_net_pair(cp)).items()
-                    )
-                ),
-                "pins": dict(
-                    sorted(
-                        Counter(str(p.status()) for p in xref.each_pin_pair(cp)).items()
-                    )
-                ),
-            }
-            break
-    if pump_summary is None:
+        pair_statuses[str(cp.status())] += 1
+        if cname in (PUMP_CELL, TOP_CELL):
+            summaries[cname] = _pair_summary(xref, cp)
+    if PUMP_CELL not in summaries:
         raise RuntimeError(f"Missing {PUMP_CELL} circuit pair in {name}.lvsdb")
+    pump_summary = summaries[PUMP_CELL]
+    top_summary = summaries[TOP_CELL]
+    top_summary["circuit_pair_statuses"] = dict(sorted(pair_statuses.items()))
 
     # Parse extracted top-level instance of CHARGE_PUMP_HV and its formal pin list.
     extracted_text = (scratch / f"{name}.spice").read_text().replace("\n+ ", " ")
@@ -204,6 +207,7 @@ def _run_foundry_lvs(
 
     return {
         "pump_lvs": pump_summary,
+        "top_level": top_summary,
         "macro_pin_to_top_net": dict(sorted(pin_to_top_net.items())),
         "vout_promoted_to_top": "vout" in pin_to_top_net,
         "distinct_routed_nets": len(set(pin_to_top_net.values())),

@@ -29,6 +29,39 @@ def _file_sha256(path: Path) -> str:
     return sha256(path.read_bytes()).hexdigest()
 
 
+DEVICE_RATINGS_V = {"nfet_03v3": 3.63, "pfet_03v3": 3.63, "nfet_06v0": 6.0, "pfet_06v0": 6.0}
+
+
+def _reference_elements():
+    """Return (line, tokens) of every element inside the CHARGE_PUMP_HV subcircuit."""
+    elements = []
+    inside = False
+    for number, line in enumerate(
+        (HV / "foundry-reference.spice").read_text().splitlines(), start=1
+    ):
+        if line.startswith(".subckt CHARGE_PUMP_HV "):
+            inside = True
+        elif inside and line.startswith(".ends"):
+            break
+        elif inside and line[0] in "MRCQ":
+            elements.append((number, line.split()))
+    return elements
+
+
+def _reference_devices(net):
+    """Return the MOS devices of CHARGE_PUMP_HV with a terminal on `net`."""
+    return [
+        {
+            "instance": tokens[0],
+            "line": number,
+            "model": tokens[5],
+            "terminals": dict(zip("dgsb", tokens[1:5])),
+        }
+        for number, tokens in _reference_elements()
+        if tokens[0][0] == "M" and net in tokens[1:5]
+    ]
+
+
 class QuarterSlotPrecheckRecord(unittest.TestCase):
     def setUp(self):
         self.results = json.loads((PRECHECK / "results.json").read_text())
@@ -220,12 +253,88 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         for pin in ("en", "pgood"):
             check = routed[pin]["voltage_domain_check"]
             self.assertTrue(check["stays_within_3p3v_domain_at_pad"], pin)
-            self.assertGreater(len(check["connected_macro_devices"]), 0, pin)
-            for dev in check["connected_macro_devices"]:
+            devices = check["connected_macro_devices"]
+            self.assertGreater(len(devices), 0, pin)
+            self.assertEqual(
+                [
+                    {key: dev[key] for key in ("instance", "line", "model", "terminals")}
+                    for dev in devices
+                ],
+                _reference_devices(pin),
+            )
+            for dev in devices:
+                self.assertEqual(dev["rating_v"], DEVICE_RATINGS_V[dev["model"]])
                 self.assertTrue(dev["within_rating"], f"{pin}:{dev['instance']}")
         unrouted = {entry["macro_pin"]: entry for entry in record["unrouted_pins"]}
         self.assertEqual(set(unrouted.keys()), {"vout"})
         self.assertEqual(unrouted["vout"]["status"], "deliberately_unrouted")
+
+    def test_reference_keeps_signal_pins_and_vr_rail_clear_of_hv_nodes(self):
+        for number, tokens in _reference_elements():
+            nets = set(tokens[1 : 5 if tokens[0][0] == "M" else 4])
+            self.assertFalse(
+                nets & {"en", "pgood", "vr"} and nets & {"v1", "v2", "vout"},
+                f"line {number}: {tokens}",
+            )
+
+    def test_macro_pin_boxes_and_routes_derive_from_the_placed_cell(self):
+        from klayout import db  # noqa: PLC0415
+
+        die_assembly = load("hv_precheck_die_assembly", PRECHECK / "die_assembly.py")
+        layout = db.Layout()
+        layout.read(str(PRECHECK / "charge_pump_hv_quarter.oas"))
+        top = layout.cell("charge_pump_hv_quarter")
+        record = json.loads((PRECHECK / "pad_assignment.json").read_text())
+        compose = json.loads((PRECHECK / run_precheck.COMPOSE_RECORD).read_text())
+
+        def um(box):
+            return [round(v * layout.dbu, 4) for v in (box.left, box.bottom, box.right, box.top)]
+
+        extent = die_assembly._pump_instance(top).bbox()
+        macro_top = extent.top
+        self.assertEqual(record["placed_macro_extent_um"], um(extent))
+        self.assertEqual(
+            record["placed_macro_extent_um"],
+            self.results["placement"]["placed_macro_extent_um"],
+        )
+
+        pins = die_assembly.macro_pin_boxes(layout, top)
+        entries = record["routed_pins"] + record["unrouted_pins"]
+        self.assertEqual(set(pins), {entry["macro_pin"] for entry in entries})
+        for entry in entries:
+            self.assertEqual(um(pins[entry["macro_pin"]]), entry["macro_pin_box_um"])
+
+        plans = {plan["net"]: plan for plan in die_assembly.plan_routes(layout, top)}
+        composed = {pin["macro_pin"]: pin for pin in compose["pad_routing"]["routed_pins"]}
+        for entry in record["routed_pins"]:
+            pin = entry["macro_pin"]
+            plan = plans[pin]
+            self.assertGreater(plan["m4_jog"].bottom, macro_top, pin)
+            self.assertEqual(
+                entry["m4_jog_clearance_above_macro_um"],
+                round((plan["m4_jog"].bottom - macro_top) * layout.dbu, 4),
+                pin,
+            )
+            for name in ("m4_jog", "m5_south", "m5_north", "m2_bar", "landing_stack"):
+                self.assertEqual(um(plan[name]), entry[f"{name}_um"], f"{pin}:{name}")
+                self.assertEqual(entry[f"{name}_um"], composed[pin][f"{name}_um"], f"{pin}:{name}")
+            self.assertEqual(entry["macro_pin_box_um"], composed[pin]["macro_pin_box_um"])
+            self.assertEqual(entry["pad_opening_box_um"], composed[pin]["pad_opening_box_um"])
+
+        route_cell = layout.cell(die_assembly.ROUTE_CELL)
+        for layer, info in die_assembly.ROUTE_LAYERS.items():
+            drawn = sorted(
+                (s.bbox().left, s.bbox().bottom, s.bbox().right, s.bbox().top)
+                for s in route_cell.shapes(layout.find_layer(info)).each()
+            )
+            planned = sorted(
+                (box.left, box.bottom, box.right, box.top)
+                for plan in plans.values()
+                for box in die_assembly.route_shapes(plan, layout.dbu)[layer]
+            )
+            self.assertEqual(drawn, planned, layer)
+        checks = die_assembly.check_routes(list(plans.values()), pins, extent, layout.dbu)
+        self.assertEqual(checks["cross_net_violations"], 0)
 
     def test_full_die_lvs_matches_through_four_pads_with_negative_control(self):
         lvs = json.loads((PRECHECK / "lvs_results.json").read_text())
@@ -240,9 +349,12 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         die = lvs["composed_die"]
         self.assertEqual(die["pump_lvs"]["status"], "match")
-        self.assertEqual(die["pump_lvs"]["devices"], {"Match": 448})
+        self.assertEqual(die["pump_lvs"]["devices"], {"Match": 455})
+        self.assertEqual(len(_reference_elements()), 455)
         self.assertEqual(die["pump_lvs"]["nets"], {"Match": 56})
         self.assertEqual(die["pump_lvs"]["pins"], {"Match": 5})
+        self.assertEqual(die["top_level"]["status"], "nomatch")
+        self.assertEqual(die["top_level"]["circuit_pair_statuses"], {"Match": 1, "NoMatch": 1})
         self.assertEqual(
             die["macro_pin_to_top_net"],
             {"en": "EN", "pgood": "PGOOD", "vdd": "VDD", "vss": "VSS"},
@@ -252,6 +364,8 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         neg = lvs["negative_control_en_open"]
         self.assertFalse(neg["pad_connections_match"])
         self.assertFalse(neg["en_connected_to_pad"])
+
+
 
 
 

@@ -3,8 +3,8 @@
   "lvs_deck": "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
   "top_cell": "charge_pump_hv_quarter",
   "macro_cell": "CHARGE_PUMP_HV",
-  "die_oas_sha256": "9a656baac36011fddd937feba19a733fdbf0b489172e112dcc75c9f06aeab924",
-  "foundry_reference_sha256": "02ac2a1d5da69a5d892137837e570d381b836bfb3218ae1e8d9439e08032dca3",
+  "die_oas_sha256": "e6ed1108c11190003ea3ac922dce7abeb382cd3a7bc69d2448df9fc3972662cb",
+  "foundry_reference_sha256": "ee0e978a7728b436e242a8cd55ed0a906adc802d8c88f113196dfdfde51709bd",
   "expected_pad_map": {
     "vdd": "VDD",
     "vss": "VSS",
@@ -15,13 +15,29 @@
     "pump_lvs": {
       "status": "match",
       "devices": {
-        "Match": 448
+        "Match": 455
       },
       "nets": {
         "Match": 56
       },
       "pins": {
         "Match": 5
+      }
+    },
+    "top_level": {
+      "status": "nomatch",
+      "devices": {
+        "Mismatch": 24348
+      },
+      "nets": {
+        "Mismatch": 4224
+      },
+      "pins": {
+        "Match": 514
+      },
+      "circuit_pair_statuses": {
+        "Match": 1,
+        "NoMatch": 1
       }
     },
     "macro_pin_to_top_net": {
@@ -39,20 +55,20 @@
     },
     "signal_pad_non_esd_elements": {
       "EN": [
-        "X$2 VDD PGOOD EN VSS CHARGE_PUMP_HV"
+        "X$1 VDD PGOOD EN VSS CHARGE_PUMP_HV"
       ],
       "PGOOD": [
-        "X$2 VDD PGOOD EN VSS CHARGE_PUMP_HV"
+        "X$1 VDD PGOOD EN VSS CHARGE_PUMP_HV"
       ]
     },
-    "extracted_spice_sha256": "b041397b30ac8ffa59f123834b7000bc6e187caf755afb90f557c5ab83205b48"
+    "extracted_spice_sha256": "c18ffc8d43c3bda05d97e5519c677da3ae72545abe3f75bff0f303e8059536e4"
   },
   "negative_control_en_open": {
     "mutation": "Removed EN M4 horizontal jog in PAD_ROUTING",
     "pump_lvs": {
       "status": "match",
       "devices": {
-        "Match": 448
+        "Match": 455
       },
       "nets": {
         "Match": 56
@@ -62,7 +78,7 @@
       }
     },
     "macro_pin_to_top_net": {
-      "en": "\\$I6472",
+      "en": "\\$I6477",
       "pgood": "PGOOD",
       "vdd": "VDD",
       "vss": "VSS"

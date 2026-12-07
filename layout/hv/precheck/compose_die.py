@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-import die_assembly
+import die_assembly  # noqa: E402
 
 PUMP_GDS = HERE.parent / "charge_pump_hv.gds"
 
