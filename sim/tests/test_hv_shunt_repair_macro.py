@@ -160,6 +160,29 @@ class Macro(unittest.TestCase):
         self.assertIn("PLACEMENT_DY_UM = 758.0", landed)
         self.assertIn(f'PUMP_GDS_SHA256 = "{sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest()}"', landed)
 
+    def test_every_physical_device_has_one_pdk_call_and_the_nominal_runs_bind_it(self):
+        deck = (MACRO / "extracted.spice").read_bytes()
+        result = json.loads((MACRO / "electrical.json").read_text())
+        self.assertEqual(sha256(deck).hexdigest(), result["extracted_device_netlist_sha256"])
+        self.assertEqual(result["gds_sha256"], self.digest)
+        self.assertEqual(result["physical_model_calls"], 549)
+        calls = [line.split() for line in deck.decode().splitlines() if line.startswith("X")]
+        self.assertEqual(len(calls), 549)
+        self.assertEqual(dict(Counter(next(arg for arg in row if arg in REPAIR_MODELS) for row in calls)), REPAIR_MODELS)
+        diode = [row for row in calls if row[1:3] == ["xsh1_cs", "xsh1_cs"]]
+        clamp = [row for row in calls if row[1:4] == ["v1", "xsh1_gate", "xsh1_cs"]]
+        self.assertEqual((len(diode), len(clamp)), (40, 40))
+        self.assertEqual({tuple(row[4:]) for row in diode}, {tuple(row[4:]) for row in clamp})
+        light, sizing = sorted(result["cases"], key=lambda case: case["load_a"])
+        self.assertEqual([case["load_a"] for case in (light, sizing)], [1e-5, 2.5e-4])
+        for case in (light, sizing):
+            self.assertGreaterEqual(case["hold_v"][0], 8.0)
+            self.assertLessEqual(case["hold_v"][1], 9.0)
+            self.assertLessEqual(case["startup_peak_included_v"], 9.5)
+        # the disclosed forward body-junction excursion: reported, over the 0.30 V screen, on a 10 V stage pair
+        self.assertGreater(sizing["worst_forward_junction"]["value_v"], 0.30)
+        self.assertTrue(sizing["worst_forward_junction"]["instance"].startswith("xdut.xp"), sizing["worst_forward_junction"])
+
     def test_the_routed_circuit_is_this_stream_s_extraction_and_carries_the_repair(self):
         calls = [line.split() for line in self.circuit.decode().splitlines() if line.startswith("X")]
         models = Counter(next(arg for arg in row if arg in REPAIR_MODELS) for row in calls)
