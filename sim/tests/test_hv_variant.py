@@ -532,7 +532,7 @@ class Record(unittest.TestCase):
         text = SELECTION.read_text()
         for line in compare.key_figures(record()):
             self.assertIn(line, text)
-        self.assertIn("Status: proposed", RECORD_SPEC.read_text())
+        self.assertIn("Status: RATIFIED", RECORD_SPEC.read_text())
         self.assertIn("unconfirmed", SELECTION.read_text())
 
     @staticmethod
@@ -755,8 +755,8 @@ class Record(unittest.TestCase):
 
     def test_spec_records_run3_ruling_and_disclosures(self):
         text = RECORD_SPEC.read_text()
-        self.assertIn("Status: proposed", text)
-        self.assertNotIn("Status: RATIFIED", text)
+        self.assertIn("Status: RATIFIED", text)
+        self.assertNotIn("Status: proposed\n", text)
         section = text.split("## 4. Proposed rows\n", 1)[1].split("\n## ", 1)[0]
         (table,) = self._tables_under(text, "## 4. Proposed rows")
         rows = {row[0]: row for row in table[1:]}

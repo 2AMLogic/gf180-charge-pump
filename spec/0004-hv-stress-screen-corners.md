@@ -1,6 +1,6 @@
 # 0004 — HV stress-screen and output-row corner set
 
-Status: proposed
+Status: RATIFIED
 
 Issues: #266 (D1, D2) and #271 (D3). Classification: **changes spec rows and no bound**
 (Their corner columns in [`hv-variant.md`](hv-variant.md) grow from five
@@ -20,9 +20,9 @@ open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 
 | # | Decision | Status |
 | --- | --- | --- |
-| D1 | The four 3.63 V corners outside the sentinel set — `ff` at 25 °C, `ff` at 125 °C, `fs` at −40 °C and `sf` at −40 °C — join the corners HV6 screens. No HV6 claim covers fewer than these nine corners. | proposed |
-| D2 | The reference bypass carries the count that #263's sizing rule gives on all nine corners: **64 40 × 40 µm units**, the fewest swept count that keeps every screened corner at least 100 mV under the 6.0 V class. Its thinnest margin is **104.0 mV at `fs`, −40 °C**. | proposed |
-| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the landed 24 µs HV2 failure at `low_line`, the 4 µs fast-hot probe shortfall, and the four full-window measurements still due on the landed extraction. Carry each unresolved miss into the 2026-12-16 Run 3 record as a disclosed HV2 FAIL. | proposed |
+| D1 | The four 3.63 V corners outside the sentinel set — `ff` at 25 °C, `ff` at 125 °C, `fs` at −40 °C and `sf` at −40 °C — join the corners HV6 screens. No HV6 claim covers fewer than these nine corners. | RATIFIED |
+| D2 | The reference bypass carries the count that #263's sizing rule gives on all nine corners: **64 40 × 40 µm units**, the fewest swept count that keeps every screened corner at least 100 mV under the 6.0 V class. Its thinnest margin is **104.0 mV at `fs`, −40 °C**. | RATIFIED |
+| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the landed 24 µs HV2 failure at `low_line`, the 4 µs fast-hot probe shortfall, and the four full-window measurements still due on the landed extraction. Carry each unresolved miss into the 2026-12-16 Run 3 record as a disclosed HV2 FAIL. | RATIFIED |
 
 D3 records the 2026-12-06 selection on #271 and awaits ratification. The
 bypass study in §§2–5 used the earlier 448-device routing. The eight-unit

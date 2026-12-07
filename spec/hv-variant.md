@@ -1,6 +1,6 @@
 # hv-variant — A high-voltage charge-pump variant (Run 3 standalone demonstrator)
 
-Status: proposed
+Status: RATIFIED
 
 Issue: #147. Classification: **adds spec rows** (the variant's own HV1–HV9) and
 changes none of the 5 V rows of
@@ -148,7 +148,7 @@ re-extracted and verified. [Fast-hot probe and repair records](../layout/hv/prob
 `pgood_low_until_8v` before load application. This is an open startup finding
 in the design record, separate from HV2's loaded hold.
 
-This record is opened `Status: proposed`. Ratification requires distinct EE and
+This record was opened `Status: proposed` and carries `Status: RATIFIED` on the ratifying head. Ratification requires distinct EE and
 market reviews recorded against the final PR head, followed by operator
 ratification per CLAUDE.md. The December 10 precheck checkpoint on #210 is
 unchanged.

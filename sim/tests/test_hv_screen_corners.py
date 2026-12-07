@@ -528,10 +528,10 @@ class DecisionRecord(unittest.TestCase):
         cls.screen = load_screen()
         cls.spec = SPEC.read_text()
 
-    def test_the_record_is_proposed_and_indexed(self):
+    def test_the_record_is_ratified_and_indexed(self):
         spec = self.spec
-        self.assertIn("Status: proposed", spec)
-        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | proposed |",
+        self.assertIn("Status: RATIFIED", spec)
+        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | RATIFIED |",
                       (ROOT / "spec/README.md").read_text())
         self.assertIn("probes/screen-corners/README.md", (HV / "README.md").read_text())
         self.assertNotIn("{{", spec)
@@ -539,9 +539,9 @@ class DecisionRecord(unittest.TestCase):
         (d3,) = (line for line in spec.splitlines() if line.startswith("| D3 |"))
         self.assertIn("disclosed HV2 FAIL", d3)
         self.assertIn("2026-12-16", d3)
-        self.assertTrue(d3.endswith("| proposed |"))
-        self.assertIn("| proposed |", spec)
-        self.assertNotIn("| ratified |", spec.lower())
+        self.assertTrue(d3.endswith("| RATIFIED |"))
+        self.assertIn("| RATIFIED |", spec)
+        self.assertNotIn("| proposed |", spec)
 
     def test_the_record_s_figures_are_the_records_s(self):
         """The count, its thinnest margin, the screen table and the margin table are read from the fleet records."""
