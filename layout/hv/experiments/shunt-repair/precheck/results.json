@@ -1,0 +1,203 @@
+{
+  "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+  "precheck_commit": "2b68a0be44a27d319cd87eb17259a815968503af",
+  "precheck_py_sha256": "ffdc8da31a2ec69eee95d18190a044957d148d7ed217ab553726e0c2825cc4d8",
+  "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+  "pdk_variant": "gf180mcuD",
+  "rule_file_sha256": {
+    "comp.rb": "2f0235387e796a96158b681201d852c1c2bd093cec2f14fd15ef803cda4bd061",
+    "ldnmos.rb": "f026a12c91807f846a0ad0da2966c2f7a4da8c1188fd58f5136aaf884ad19ca4",
+    "gf180mcuD.tech": "5ef3b58f4a7eb02d3b2747c55ee3ebb11d9b8155852c4d96eb60acda53c72aca"
+  },
+  "tools": {
+    "python": "3.13.13",
+    "klayout": "0.30.13",
+    "magic": "8.3.706",
+    "librelane": "3.1.0.dev8"
+  },
+  "template": {
+    "repo": "wafer-space/gf180mcu-project-template",
+    "commit": "01a69b1d2581e11bb1fa3cdd433ccd70d85929be",
+    "slot": "0p5x0p5",
+    "io_library": "gf180mcu_fd_io",
+    "artifact_id": 15121984120,
+    "artifact_name": "0p5x0p5_5v_gds",
+    "template_gds_sha256": "02e8be71bef73b4cd4beb5eeccb375a32bda9332e04c23e1f8fd0fb66c218c4a",
+    "source_frame_oas_sha256": "cb5752e9528a2d300628ce06dcf242bca2f2bb30ff55359fefd31c59276ece60"
+  },
+  "placement": {
+    "top_cell": "charge_pump_hv_quarter",
+    "macro_cell": "CHARGE_PUMP_HV",
+    "pump_gds_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+    "dbu_um": 0.001,
+    "die_extent_um": [
+      0.0,
+      0.0,
+      1936.0,
+      2531.0
+    ],
+    "core_area_um": [
+      442.0,
+      442.0,
+      1494.0,
+      2089.0
+    ],
+    "placement_transform": {
+      "dx_um": 569.0,
+      "dy_um": 748.0,
+      "rotation_deg": 0,
+      "mirror": false,
+      "scale": 1.0
+    },
+    "placed_macro_extent_um": [
+      551.4,
+      748.0,
+      1382.71,
+      1782.25
+    ],
+    "core_clearances_um": {
+      "left": 109.4,
+      "right": 111.29,
+      "bottom": 306.0,
+      "top": 306.75
+    },
+    "xor_layers_checked": 29,
+    "xor_diff_polygons": 0,
+    "frame_overlap_layers": []
+  },
+  "options": {
+    "slot": "0p5x0p5",
+    "cob": true,
+    "id": "DEADBEEF",
+    "error_on_magic_drc": false,
+    "error_on_klayout_drc": true,
+    "error_on_klayout_density": true,
+    "error_on_klayout_antenna": true,
+    "error_on_klayout_zero_area_polygons": true
+  },
+  "stages_run": [
+    "KLayout.ReadLayout",
+    "KLayout.CheckTopLevel",
+    "KLayout.CheckSize",
+    "KLayout.CheckPadMask",
+    "KLayout.GenerateID",
+    "KLayout.Render",
+    "KLayout.Density",
+    "Checker.KLayoutDensity",
+    "KLayout.ZeroAreaPolygons",
+    "Checker.KLayoutZeroAreaPolygons",
+    "KLayout.Antenna",
+    "Checker.KLayoutAntenna",
+    "Magic.DRC",
+    "Checker.MagicDRC",
+    "KLayout.DRC",
+    "Checker.KLayoutDRC",
+    "KLayout.WriteLayout"
+  ],
+  "runs": {
+    "charge_pump_hv_quarter.oas": {
+      "input_sha256": "35c5260000abe7226529e3ef10f891fc711b36d67e276169fb50a42d4d8e7109",
+      "input_bytes": 175078,
+      "exit_code": 1,
+      "metrics": {
+        "klayout__density_error__count": 122,
+        "klayout__zero_area_polygons__count": 0,
+        "klayout__antenna_error__count": 0,
+        "magic__drc_error__count": 1008,
+        "klayout__drc_error__count": 6
+      },
+      "rule_counts": {
+        "density": {
+          "DCF.1a": 119,
+          "M1.4": 1,
+          "M2.4": 1,
+          "PL.8": 1
+        },
+        "zero_area": {},
+        "antenna": {},
+        "magic_drc": {
+          "HRES.3": 2,
+          "HRES.7": 58,
+          "PL.4": 364,
+          "PL.5a": 296,
+          "PL.6": 288
+        },
+        "klayout_drc": {
+          "DF.13_MV": 3,
+          "MDN.17": 3
+        }
+      },
+      "warnings": [
+        "1008 Magic DRC errors found."
+      ],
+      "errors": [
+        "122 KLayout density errors found. - deferred",
+        "6 KLayout DRC errors found. - deferred"
+      ]
+    },
+    "frame_only.oas": {
+      "input_sha256": "bc5ffc942b2a49320c36a3e9395181ba86a47da926d11008c1e3eedc28fe0307",
+      "input_bytes": 104629,
+      "exit_code": 1,
+      "metrics": {
+        "klayout__density_error__count": 62,
+        "klayout__zero_area_polygons__count": 0,
+        "klayout__antenna_error__count": 0,
+        "magic__drc_error__count": 0,
+        "klayout__drc_error__count": 0
+      },
+      "rule_counts": {
+        "density": {
+          "DCF.1a": 59,
+          "M1.4": 1,
+          "M2.4": 1,
+          "PL.8": 1
+        },
+        "zero_area": {},
+        "antenna": {},
+        "magic_drc": {},
+        "klayout_drc": {}
+      },
+      "warnings": [],
+      "errors": [
+        "62 KLayout density errors found. - deferred"
+      ]
+    }
+  },
+  "attribution": {
+    "density": {
+      "DCF.1a": {
+        "shared": 58,
+        "with_pump_only": 61,
+        "frame_only_only": 1
+      },
+      "M1.4": {
+        "shared": 1,
+        "with_pump_only": 0,
+        "frame_only_only": 0
+      },
+      "M2.4": {
+        "shared": 1,
+        "with_pump_only": 0,
+        "frame_only_only": 0
+      },
+      "PL.8": {
+        "shared": 1,
+        "with_pump_only": 0,
+        "frame_only_only": 0
+      }
+    },
+    "klayout_drc": [
+      {
+        "rule": "DF.13_MV",
+        "cell": "PFET_10V0_ASYM_PAIR_W40_L0P6",
+        "count": 3
+      },
+      {
+        "rule": "MDN.17",
+        "cell": "PFET_10V0_ASYM_PAIR_W40_L0P6",
+        "count": 3
+      }
+    ]
+  }
+}

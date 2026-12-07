@@ -183,6 +183,31 @@ class Macro(unittest.TestCase):
         self.assertGreater(sizing["worst_forward_junction"]["value_v"], 0.30)
         self.assertTrue(sizing["worst_forward_junction"]["instance"].startswith("xdut.xp"), sizing["worst_forward_junction"])
 
+    def test_the_quarter_slot_precheck_binds_the_stream_and_reads_as_the_landed_macro(self):
+        results = json.loads((MACRO / "precheck/results.json").read_text())
+        landed = json.loads((HV / "precheck/results.json").read_text())
+        placement = results["placement"]
+        compose = json.loads((MACRO / "precheck/compose.json").read_text())
+        self.assertEqual(placement["pump_gds_sha256"], self.digest)
+        self.assertEqual(placement, {key: compose[key] for key in placement})
+        self.assertEqual(compose["placement_transform"]["dy_um"], 748.0)
+        self.assertEqual(sha256((MACRO / "precheck/charge_pump_hv_quarter.oas").read_bytes()).hexdigest(),
+                         compose["output_sha256"])
+        self.assertEqual(results["runs"]["charge_pump_hv_quarter.oas"]["input_sha256"], compose["output_sha256"])
+        for key in ("shuttle_image", "shuttle_pdk", "precheck_commit", "rule_file_sha256", "tools", "options",
+                    "stages_run"):
+            self.assertEqual(results[key], landed[key], key)
+        die, frame = "charge_pump_hv_quarter.oas", "frame_only.oas"
+        for name in (die, frame):
+            self.assertEqual(results["runs"][name]["input_sha256"],
+                             sha256((MACRO / "precheck" / name if name == die else HV / "precheck" / name).read_bytes()).hexdigest())
+            self.assertEqual(results["runs"][name]["metrics"], landed["runs"][name]["metrics"], name)
+            self.assertEqual(results["runs"][name]["rule_counts"], landed["runs"][name]["rule_counts"], name)
+        self.assertEqual(results["runs"][die]["metrics"], {
+            "klayout__density_error__count": 122, "klayout__zero_area_polygons__count": 0,
+            "klayout__antenna_error__count": 0, "magic__drc_error__count": 1008, "klayout__drc_error__count": 6})
+        self.assertEqual(results["runs"][frame]["metrics"]["klayout__drc_error__count"], 0)
+
     def test_the_routed_circuit_is_this_stream_s_extraction_and_carries_the_repair(self):
         calls = [line.split() for line in self.circuit.decode().splitlines() if line.startswith("X")]
         models = Counter(next(arg for arg in row if arg in REPAIR_MODELS) for row in calls)
