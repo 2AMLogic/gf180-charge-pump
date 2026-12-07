@@ -78,10 +78,30 @@ def point(corner):
     return screen.point(corner)
 
 
-def deck(corner, name="candidate"):
-    """The routed bench's load deck at `corner` on the device-extracted circuit `name`."""
+#: SHA-256 of each of the 18 logs archived before decks carried their own identity, by unit id. Their decks
+#: printed only the corner's title, so these exact logs are accepted under their recorded ids and no others.
+LEGACY = json.loads((HERE / "legacy-log-hashes.json").read_text())
+
+
+def legacy_deck(corner, name="candidate"):
+    """The deck the 18 archived logs ran: the routed bench's load deck, titled by corner alone."""
     with circuit(name):
         return routed.deck(corner, "load", point=point(corner))
+
+
+def deck(corner, name="candidate"):
+    """The load deck at `corner` on the device-extracted circuit `name`, its title naming the experiment,
+    the unit and the circuit input, so ngspice's printed title identifies the run."""
+    head, body = legacy_deck(corner, name).split("\n", 1)
+    tag = f"shunt-knee {unit_id(corner, name)} circuit {sha256(circuit_text(name)).hexdigest()[:16]}"
+    return f"{head} | {tag}\n{body}"
+
+
+def deck_for(uid, corner, name, raw):
+    """The deck `raw` was run from: the legacy one for exactly the archived log of `uid`, else the current one."""
+    if sha256(raw).hexdigest() == LEGACY.get(uid):
+        return legacy_deck(corner, name)
+    return deck(corner, name)
 
 
 def input_hashes():
@@ -141,10 +161,10 @@ QUOTED = {"stage1_plate_peak_v": (("xdut.c1a", "0"), ("xdut.c1b", "0")), "tap_pe
 def verify_identity(uid, corner, raw, name):
     """Refuse a log that ngspice ran for another corner or circuit than `uid`.
 
-    The title ngspice prints names the corner. The candidate and the landed macro share a title at a corner, so the
-    measured pair inventory, which differs between the two circuits, names the circuit.
+    The title ngspice prints names the experiment, unit and circuit input; a legacy log is accepted only by the
+    recorded hash of its own unit. The measured pair inventory must also match the circuit's.
     """
-    expected = deck(corner, name).split("\n", 1)[0].removeprefix("* ")
+    expected = deck_for(uid, corner, name, raw).split("\n", 1)[0].removeprefix("* ")
     titles = re.findall(rb"^Circuit: \* ([^\r\n]+)", raw, re.MULTILINE)
     if titles != [expected.lower().encode()]:
         raise ValueError(f"{uid}: log was run for {titles}, not corner title {expected!r}")
@@ -160,7 +180,7 @@ def score(uid, raw, name="candidate"):
     with circuit(name):
         verify_identity(uid, corner, raw, name)
         result = {**routed.read_case(corner, "load", raw.decode()),
-                  "deck_sha256": sha256(deck(corner, name).encode()).hexdigest(),
+                  "deck_sha256": sha256(deck_for(uid, corner, name, raw).encode()).hexdigest(),
                   "log_sha256": sha256(raw).hexdigest()}
         pairs = {frozenset(pair): f"pair{index}_max" for index, pair in enumerate(routed.physical_pairs().pairs)}
         for key, nodes in QUOTED.items():

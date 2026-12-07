@@ -391,6 +391,43 @@ class CandidateRecords(unittest.TestCase):
         genuine = log("corners", "load-fs_m40c")
         self.assertEqual(scorer("load-fs_m40c", genuine, "candidate")["log_sha256"], sha256(genuine).hexdigest())
 
+    def test_the_scorer_binds_a_log_to_its_unit_experiment_and_circuit_input(self):
+        """Another study's log with the same corner title and pair names is refused through score and replay."""
+        bench = self.bench
+        probes = {"load-ff_125c": ("candidate", "corners", KNEE / "results/load-ff_125c-diode.log.gz"),
+                  "control-fs_m40c": ("landed", "control", SCREEN / "results/load-fs_m40c-bypass0.log.gz")}
+        for uid, (name, folder, other) in probes.items():
+            substitute = gzip.decompress(other.read_bytes())
+            with self.subTest(unit=uid):
+                with self.assertRaises(ValueError):
+                    bench.score(uid, substitute, name)
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    for path in (CANDIDATE / folder).glob("*"):
+                        shutil.copyfile(path, root / path.name)
+                    (root / f"{uid}.log.gz").write_bytes(other.read_bytes())
+                    with self.assertRaises(ValueError):
+                        bench.check(name, root)
+
+    def test_a_new_format_log_scores_under_its_own_title_and_a_legacy_log_only_under_its_own_unit(self):
+        bench = self.bench
+        legacy = gzip.decompress((CANDIDATE / "corners/load-fs_m40c.log.gz").read_bytes())
+        old = bench.legacy_deck("fs_m40c", "candidate").split("\n", 1)[0].removeprefix("* ").lower().encode()
+        new = bench.deck("fs_m40c", "candidate").split("\n", 1)[0].removeprefix("* ").lower().encode()
+        self.assertNotEqual(old, new)
+        self.assertIn(b"load-fs_m40c", new)
+        renamed = legacy.replace(b"Circuit: * " + old, b"Circuit: * " + new)
+        self.assertNotEqual(renamed, legacy)
+        row = bench.score("load-fs_m40c", renamed, "candidate")
+        self.assertEqual(row["deck_sha256"], sha256(bench.deck("fs_m40c", "candidate").encode()).hexdigest())
+        # the landed circuit's title at the same corner differs, so a renamed log cannot cross circuits
+        with self.assertRaises(ValueError):
+            bench.score("control-fs_m40c", renamed, "landed")
+        # a legacy log under another unit's id is refused
+        with self.assertRaises(ValueError):
+            bench.score("load-ff_125c", legacy, "candidate")
+        self.assertEqual(len(bench.LEGACY), 18)
+
     def test_the_schematic_sweep_replays_bound_to_the_candidate_netlist(self):
         compare = self.bench.compare
         with patch.object(compare, "DESIGN_NETLIST", CANDIDATE / "charge_pump_hv.spice"):
