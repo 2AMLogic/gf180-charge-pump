@@ -73,14 +73,18 @@ The public precheck configures `ERROR_ON_MAGIC_DRC=False`, so Magic DRC logs war
 
 ## Replay
 
-Recompose `charge_pump_hv_quarter.oas` from the committed `frame_only.oas` and verify byte-for-byte identity:
+Recompose `charge_pump_hv_quarter.oas` from the committed `frame_only.oas`, capture the composer's JSON, and verify both are byte-identical to the committed files:
 
 ```sh
 work=$(mktemp -d)
 uv run --no-project --script layout/hv/precheck/compose_die.py \
-  layout/hv/precheck/frame_only.oas "$work/charge_pump_hv_quarter.oas"
+  layout/hv/precheck/frame_only.oas "$work/charge_pump_hv_quarter.oas" \
+  > "$work/charge_pump_hv_quarter.compose.json"
 cmp layout/hv/precheck/charge_pump_hv_quarter.oas "$work/charge_pump_hv_quarter.oas"
+cmp layout/hv/precheck/charge_pump_hv_quarter.compose.json "$work/charge_pump_hv_quarter.compose.json"
 ```
+
+The composer's JSON is the record the report runner reads for the `placement` block: it carries the checked placement fields next to the `output_sha256` of the OASIS the composer wrote. Keep [`charge_pump_hv_quarter.compose.json`](charge_pump_hv_quarter.compose.json) next to the die whenever the die is recomposed.
 
 Run the pinned official precheck 1.8.2 container on both streams and compare against committed `results.json` and `markers.tsv`:
 
@@ -88,7 +92,7 @@ Run the pinned official precheck 1.8.2 container on both streams and compare aga
 python3 layout/hv/precheck/run_precheck.py --work "$work/runs" --threads 2 --workers 1 --check
 ```
 
-Use a fresh work directory for each live run. Under each stream's directory, the runner saves the input snapshot and writes `provenance.json` once Docker exits with 0 or 1 and the final state, logs, and marker reports exist. The record contains the input SHA-256, pinned image, observed exit code, and report hashes.
+Use a fresh work directory for each live run. Under each stream's directory, the runner saves the input snapshot and writes `provenance.json` once Docker exits with 0 or 1 and the final state, logs, and marker reports exist. The record contains the input SHA-256, pinned image, observed exit code, and report hashes. Before building the report, the runner requires the composer record's `output_sha256` to equal the verified die input digest, so a recomposed die paired with a stale record is rejected before `results.json` or `markers.tsv` is written.
 
 Keep both stream directories together when archiving a run. To verify the archived pair, use the same work directory.
 
