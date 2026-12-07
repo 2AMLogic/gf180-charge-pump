@@ -809,9 +809,11 @@ routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the
   [Landed 24 µs record](../layout/hv/probes/routed-corners/results/measurements.json)
 - **The plates stay in the 6.0 V class.** The highest start-up plate over nine corners is
   **5.93841 V at `sf`, −40 °C**, 62 mV under the class; the landed macro's worst is 5.93526 V
-  at `fs`, −40 °C. The diode's cold overshoot is paid for twice over: the 6.44 pF capacitor
-  doubled the amplifier's response time and is gone, and the wider PMOS switch halves the drop
-  the plate rides above the tap. The 9-corner load probes read 8.08338 V at their lowest.
+  at `fs`, −40 °C. At that corner, doubling the switch width from `diode_drive16` to
+  `diode_drive16_p6x2` reduces the gap between the plate and tap peaks from 0.344 V to 0.196 V.
+  Removing only the 6.44 pF compensation capacitor from `diode_drive16_p6x2` lowers the
+  tap peak from 5.83829 V to 5.62862 V and the plate peak from 6.03457 V to 5.87164 V.
+  The 9-corner load probes read 8.08338 V at their lowest.
 - **Changing the candidate's output divider restores the `high_cold` margin.**
   Without the divider change the same circuit reads 7.99807 V at `high_cold`'s load edge, 1.93 mV
   under the floor, where the landed macro leaves 17 mV. At that corner the output shunt

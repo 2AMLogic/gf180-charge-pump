@@ -114,10 +114,10 @@ xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units*(1-first_fraction)*wid
 * 35:10 squares regulate v1, the intermediate tap.
 * The clamp returns through a diode-connected copy of itself (issue
 * #271): at ff, 125 C the one-stage amplifier's output rests at 0.49 V,
-* which turned 1.2 mm of NMOS on while the tap sat under its level. The
-* gate-to-output compensation capacitor is gone: it doubled the
-* amplifier's response time, and with the diode's added travel the
-* stage-1 plates rode the cold start-up overshoot to 6.09 V.
+* which turned 1.2 mm of NMOS on while the tap sat under its level.
+* At fs, -40 C, removing the 6.44 pF gate-to-tap capacitor from
+* diode_drive16_p6x2 lowered the start-up tap peak from 5.83829 V to
+* 5.62862 V and the stage-1 plate peak from 6.03457 V to 5.87164 V.
 .subckt regshunt1 ref vr vout vss
 xhi vout fb vss hpoly units=35
 xlo fb vss vss hpoly units=10
