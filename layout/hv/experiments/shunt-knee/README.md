@@ -35,7 +35,7 @@ The repair therefore has to buy its fast-hot margin somewhere other than the tap
 | Open functional area | 53.38 % | 52.90 % |
 | Tap divider (squares) | 35:10 | 36:10 |
 
-The layout generator needed no change: it reads the netlist, draws the diode-connected copy of the clamp as a second 40-finger device and routes each gate to its drain. The 40 fingers add 0.001646 mm² to the outline, 1.98 µm in height, and the sixteen `vout` deep wells move up by the same amount. That shift is the only change the supply ERC's spec takes; the precheck's stream pin and placement are the other two files the [patch](repair.patch) touches beside the netlist generator.
+The layout generator needed no change: it reads the netlist, draws the diode-connected copy of the clamp as a second 40-finger device and routes each gate to its drain. The 40 fingers add 0.001646 mm² to the outline, 1.98 µm in height, and the sixteen `vout` deep wells move up by the same amount. That shift is the only change the supply ERC's spec takes; the composer's stream pin and the quarter-slot compose record's placement are the other two files the [patch](repair.patch) touches beside the netlist generator.
 
 ## Physical checks
 

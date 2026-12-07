@@ -66,10 +66,10 @@ def candidate():
         return load("candidate_bench", CANDIDATE / "bench.py")
 
 
-#: The committed files the candidate's patch changes: the netlist generator, the ERC's well boxes, and the
-#: precheck's stream pin and placement.
+#: The committed files the candidate's patch changes: the netlist generator, the ERC's well boxes, the composer's
+#: stream pin, and the quarter-slot compose record's placement.
 PATCHED = ("design/generate_netlist.py", "layout/hv/erc/supply-spec.json",
-           "layout/hv/precheck/compose_die.py", "layout/hv/precheck/run_precheck.py")
+           "layout/hv/precheck/compose_die.py", "layout/hv/precheck/charge_pump_hv_quarter.compose.json")
 
 
 def patched(temp):
@@ -216,11 +216,12 @@ class Candidate(unittest.TestCase):
             compose = (tree / PATCHED[2]).read_text()
             self.assertIn(f'PUMP_GDS_SHA256 = "{digest}"', compose)
             self.assertIn("PLACEMENT_DY_UM = 757.0", compose)
-            run = (tree / PATCHED[3]).read_text()
-            self.assertIn(f'"pump_gds_sha256": "{digest}"', run)
-            self.assertIn('"dy_um": 757.0', run)
-            self.assertIn('"placed_macro_extent_um": [551.4, 757.0, 1382.71, 1773.01]', run)
-            self.assertIn('"bottom": 315.0,\n                "top": 315.99,', run)
+            record = json.loads((tree / PATCHED[3]).read_text())
+            self.assertEqual(record["pump_gds_sha256"], digest)
+            self.assertEqual(record["placement_transform"]["dy_um"], 757.0)
+            self.assertEqual(record["placed_macro_extent_um"], [551.4, 757.0, 1382.71, 1773.01])
+            self.assertEqual(record["core_clearances_um"], {"left": 109.4, "right": 111.29, "bottom": 315.0, "top": 315.99})
+            self.assertEqual(record, json.loads((CANDIDATE / "precheck/compose.json").read_text()))
         landed = (HV / "precheck/compose_die.py").read_text()
         self.assertIn("PLACEMENT_DY_UM = 758.0", landed)
         self.assertIn(f'PUMP_GDS_SHA256 = "{sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest()}"', landed)
