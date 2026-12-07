@@ -146,7 +146,7 @@ Across all 42 cases the candidate has 14 reverse exceedances and the landed netl
 
 Start at the repository root on the revision containing this experiment. Use the pinned generation, DRC, LVS and ERC tools for each step, the shuttle Docker image, and the batch fleet for the simulations. [Layout tool versions and setup](../../README.md#reproduce)
 
-Create two scratch checkouts at the same revision. Apply the patch only in the candidate checkout. The comparison checkout supplies the landed macro and its extraction.
+Create two scratch checkouts at the same revision. Apply the patch only in the candidate checkout. The comparison checkout supplies the landed macro and its extraction. The patch also returns `compose_die.py` and the compose record to the composer without the whole-chip fill and pad hookup of #258, because the candidate's precheck record predates them.
 
 ```sh
 set -e

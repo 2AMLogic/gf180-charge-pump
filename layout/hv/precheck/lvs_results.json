@@ -1,0 +1,88 @@
+{
+  "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+  "lvs_deck": "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
+  "top_cell": "charge_pump_hv_quarter",
+  "macro_cell": "CHARGE_PUMP_HV",
+  "die_oas_sha256": "e6ed1108c11190003ea3ac922dce7abeb382cd3a7bc69d2448df9fc3972662cb",
+  "foundry_reference_sha256": "ee0e978a7728b436e242a8cd55ed0a906adc802d8c88f113196dfdfde51709bd",
+  "expected_pad_map": {
+    "vdd": "VDD",
+    "vss": "VSS",
+    "en": "EN",
+    "pgood": "PGOOD"
+  },
+  "composed_die": {
+    "pump_lvs": {
+      "status": "match",
+      "devices": {
+        "Match": 455
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      }
+    },
+    "top_level": {
+      "status": "nomatch",
+      "devices": {
+        "Mismatch": 24348
+      },
+      "nets": {
+        "Mismatch": 4224
+      },
+      "pins": {
+        "Match": 514
+      },
+      "circuit_pair_statuses": {
+        "Match": 1,
+        "NoMatch": 1
+      }
+    },
+    "macro_pin_to_top_net": {
+      "en": "EN",
+      "pgood": "PGOOD",
+      "vdd": "VDD",
+      "vss": "VSS"
+    },
+    "vout_promoted_to_top": false,
+    "distinct_routed_nets": 4,
+    "pad_connections_match": true,
+    "signal_pad_esd_diodes": {
+      "EN": 4,
+      "PGOOD": 4
+    },
+    "signal_pad_non_esd_elements": {
+      "EN": [
+        "X$1 VDD PGOOD EN VSS CHARGE_PUMP_HV"
+      ],
+      "PGOOD": [
+        "X$1 VDD PGOOD EN VSS CHARGE_PUMP_HV"
+      ]
+    }
+  },
+  "negative_control_en_open": {
+    "mutation": "Removed EN M4 horizontal jog in PAD_ROUTING",
+    "pump_lvs": {
+      "status": "match",
+      "devices": {
+        "Match": 455
+      },
+      "nets": {
+        "Match": 56
+      },
+      "pins": {
+        "Match": 5
+      }
+    },
+    "macro_pin_to_top_net": {
+      "en": "\\$I6477",
+      "pgood": "PGOOD",
+      "vdd": "VDD",
+      "vss": "VSS"
+    },
+    "pad_connections_match": false,
+    "en_connected_to_pad": false
+  }
+}

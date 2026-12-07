@@ -29,6 +29,39 @@ def _file_sha256(path: Path) -> str:
     return sha256(path.read_bytes()).hexdigest()
 
 
+DEVICE_RATINGS_V = {"nfet_03v3": 3.63, "pfet_03v3": 3.63, "nfet_06v0": 6.0, "pfet_06v0": 6.0}
+
+
+def _reference_elements():
+    """Return (line, tokens) of every element inside the CHARGE_PUMP_HV subcircuit."""
+    elements = []
+    inside = False
+    for number, line in enumerate(
+        (HV / "foundry-reference.spice").read_text().splitlines(), start=1
+    ):
+        if line.startswith(".subckt CHARGE_PUMP_HV "):
+            inside = True
+        elif inside and line.startswith(".ends"):
+            break
+        elif inside and line[0] in "MRCQ":
+            elements.append((number, line.split()))
+    return elements
+
+
+def _reference_devices(net):
+    """Return the MOS devices of CHARGE_PUMP_HV with a terminal on `net`."""
+    return [
+        {
+            "instance": tokens[0],
+            "line": number,
+            "model": tokens[5],
+            "terminals": dict(zip("dgsb", tokens[1:5])),
+        }
+        for number, tokens in _reference_elements()
+        if tokens[0][0] == "M" and net in tokens[1:5]
+    ]
+
+
 class QuarterSlotPrecheckRecord(unittest.TestCase):
     def setUp(self):
         self.results = json.loads((PRECHECK / "results.json").read_text())
@@ -195,6 +228,251 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
             self.assertEqual(dict(die_rules[stage]), die_run["rule_counts"][stage], stage)
             self.assertEqual(dict(frame_rules[stage]), frame_run["rule_counts"][stage], stage)
         self.assertEqual(density_attr, self.results["attribution"]["density"])
+
+    def test_filled_die_clears_klayout_density(self):
+        die_run = self.results["runs"]["charge_pump_hv_quarter.oas"]
+        self.assertEqual(die_run["metrics"]["klayout__density_error__count"], 0)
+        self.assertEqual(die_run["rule_counts"]["density"], {})
+        for rule, counts in self.results["attribution"]["density"].items():
+            self.assertEqual(counts["shared"], 0, rule)
+            self.assertEqual(counts["with_pump_only"], 0, rule)
+
+    def test_pad_assignment_binds_four_pins_and_leaves_vout_unrouted(self):
+        record = json.loads((PRECHECK / "pad_assignment.json").read_text())
+        self.assertEqual(
+            record["die_oas_sha256"],
+            _file_sha256(PRECHECK / "charge_pump_hv_quarter.oas"),
+        )
+        self.assertEqual(
+            record["foundry_reference_sha256"],
+            _file_sha256(HV / "foundry-reference.spice"),
+        )
+        routed = {entry["macro_pin"]: entry for entry in record["routed_pins"]}
+        self.assertEqual(set(routed.keys()), {"vdd", "vss", "en", "pgood"})
+        self.assertEqual(len({e["slot_pad"] for e in routed.values()}), 4)
+        for pin in ("en", "pgood"):
+            check = routed[pin]["voltage_domain_check"]
+            self.assertTrue(check["stays_within_3p3v_domain_at_pad"], pin)
+            devices = check["connected_macro_devices"]
+            self.assertGreater(len(devices), 0, pin)
+            self.assertEqual(
+                [
+                    {key: dev[key] for key in ("instance", "line", "model", "terminals")}
+                    for dev in devices
+                ],
+                _reference_devices(pin),
+            )
+            for dev in devices:
+                self.assertEqual(dev["rating_v"], DEVICE_RATINGS_V[dev["model"]])
+                self.assertTrue(dev["within_rating"], f"{pin}:{dev['instance']}")
+        unrouted = {entry["macro_pin"]: entry for entry in record["unrouted_pins"]}
+        self.assertEqual(set(unrouted.keys()), {"vout"})
+        self.assertEqual(unrouted["vout"]["status"], "deliberately_unrouted")
+
+    def test_reference_keeps_signal_pins_and_vr_rail_clear_of_hv_nodes(self):
+        for number, tokens in _reference_elements():
+            nets = set(tokens[1 : 5 if tokens[0][0] == "M" else 4])
+            self.assertFalse(
+                nets & {"en", "pgood", "vr"} and nets & {"v1", "v2", "vout"},
+                f"line {number}: {tokens}",
+            )
+
+    def test_macro_pin_boxes_and_routes_derive_from_the_placed_cell(self):
+        from klayout import db  # noqa: PLC0415
+
+        die_assembly = load("hv_precheck_die_assembly", PRECHECK / "die_assembly.py")
+        layout = db.Layout()
+        layout.read(str(PRECHECK / "charge_pump_hv_quarter.oas"))
+        top = layout.cell("charge_pump_hv_quarter")
+        record = json.loads((PRECHECK / "pad_assignment.json").read_text())
+        compose = json.loads((PRECHECK / run_precheck.COMPOSE_RECORD).read_text())
+
+        def um(box):
+            return [round(v * layout.dbu, 4) for v in (box.left, box.bottom, box.right, box.top)]
+
+        extent = die_assembly._pump_instance(top).bbox()
+        macro_top = extent.top
+        self.assertEqual(record["placed_macro_extent_um"], um(extent))
+        self.assertEqual(
+            record["placed_macro_extent_um"],
+            self.results["placement"]["placed_macro_extent_um"],
+        )
+
+        pins = die_assembly.macro_pin_boxes(layout, top)
+        entries = record["routed_pins"] + record["unrouted_pins"]
+        self.assertEqual(set(pins), {entry["macro_pin"] for entry in entries})
+        for entry in entries:
+            self.assertEqual(um(pins[entry["macro_pin"]]), entry["macro_pin_box_um"])
+
+        plans = {plan["net"]: plan for plan in die_assembly.plan_routes(layout, top)}
+        composed = {pin["macro_pin"]: pin for pin in compose["pad_routing"]["routed_pins"]}
+        for entry in record["routed_pins"]:
+            pin = entry["macro_pin"]
+            plan = plans[pin]
+            self.assertGreater(plan["m4_jog"].bottom, macro_top, pin)
+            self.assertEqual(
+                entry["m4_jog_clearance_above_macro_um"],
+                round((plan["m4_jog"].bottom - macro_top) * layout.dbu, 4),
+                pin,
+            )
+            for name in ("m4_jog", "m5_south", "m5_north", "m2_bar", "landing_stack"):
+                self.assertEqual(um(plan[name]), entry[f"{name}_um"], f"{pin}:{name}")
+                self.assertEqual(entry[f"{name}_um"], composed[pin][f"{name}_um"], f"{pin}:{name}")
+            self.assertEqual(entry["macro_pin_box_um"], composed[pin]["macro_pin_box_um"])
+            self.assertEqual(entry["pad_opening_box_um"], composed[pin]["pad_opening_box_um"])
+
+        route_cell = layout.cell(die_assembly.ROUTE_CELL)
+        for layer, info in die_assembly.ROUTE_LAYERS.items():
+            drawn = sorted(
+                (s.bbox().left, s.bbox().bottom, s.bbox().right, s.bbox().top)
+                for s in route_cell.shapes(layout.find_layer(info)).each()
+            )
+            planned = sorted(
+                (box.left, box.bottom, box.right, box.top)
+                for plan in plans.values()
+                for box in die_assembly.route_shapes(plan, layout.dbu)[layer]
+            )
+            self.assertEqual(drawn, planned, layer)
+        checks = die_assembly.check_routes(list(plans.values()), pins, extent, layout.dbu)
+        self.assertEqual(checks["cross_net_violations"], 0)
+
+    def test_full_die_lvs_matches_through_four_pads_with_negative_control(self):
+        lvs = json.loads((PRECHECK / "lvs_results.json").read_text())
+        self.assertEqual(lvs["shuttle_image"], self.results["shuttle_image"])
+        self.assertEqual(
+            lvs["die_oas_sha256"],
+            _file_sha256(PRECHECK / "charge_pump_hv_quarter.oas"),
+        )
+        self.assertEqual(
+            lvs["foundry_reference_sha256"],
+            _file_sha256(HV / "foundry-reference.spice"),
+        )
+        die = lvs["composed_die"]
+        self.assertEqual(die["pump_lvs"]["status"], "match")
+        self.assertEqual(die["pump_lvs"]["devices"], {"Match": 455})
+        self.assertEqual(len(_reference_elements()), 455)
+        self.assertEqual(die["pump_lvs"]["nets"], {"Match": 56})
+        self.assertEqual(die["pump_lvs"]["pins"], {"Match": 5})
+        self.assertEqual(die["top_level"]["status"], "nomatch")
+        self.assertEqual(die["top_level"]["circuit_pair_statuses"], {"Match": 1, "NoMatch": 1})
+        self.assertEqual(
+            die["macro_pin_to_top_net"],
+            {"en": "EN", "pgood": "PGOOD", "vdd": "VDD", "vss": "VSS"},
+        )
+        self.assertFalse(die["vout_promoted_to_top"])
+        self.assertTrue(die["pad_connections_match"])
+        neg = lvs["negative_control_en_open"]
+        self.assertFalse(neg["pad_connections_match"])
+        self.assertFalse(neg["en_connected_to_pad"])
+
+    def test_composed_stream_dummy_fill_obeys_agreed_keepouts(self):
+        """Bind the #258 Option A fill keepouts directly to the composed OASIS."""
+        from klayout import db  # noqa: PLC0415
+
+        die_assembly = load("hv_precheck_die_assembly", PRECHECK / "die_assembly.py")
+        layout = db.Layout()
+        layout.read(str(PRECHECK / "charge_pump_hv_quarter.oas"))
+        top = layout.cell("charge_pump_hv_quarter")
+        compose = json.loads((PRECHECK / run_precheck.COMPOSE_RECORD).read_text())
+
+        def layer_region(layer_info):
+            idx = layout.find_layer(layer_info)
+            if idx is None:
+                return db.Region()
+            return db.Region(top.begin_shapes_rec(idx))
+
+        def cell_layer_region(cell_name, layer_info):
+            idx = layout.find_layer(layer_info)
+            region = db.Region()
+            if idx is None:
+                return region
+            for inst in top.each_inst():
+                if inst.cell.name == cell_name:
+                    region.insert(
+                        db.Region(inst.cell.begin_shapes_rec(idx)).transformed(
+                            inst.trans
+                        )
+                    )
+            return region
+
+        def um(val):
+            return int(round(val / layout.dbu))
+
+        pump_inst = die_assembly._pump_instance(top)
+        macro_bbox = db.Region(pump_inst.bbox())
+        pad = layer_region(die_assembly.LY_PAD)
+        guard_ring_mk = layer_region(die_assembly.LY_GUARD_RING_MK)
+        mim_plates = cell_layer_region(die_assembly.PUMP_CELL, db.LayerInfo(75, 0))
+        self.assertFalse(mim_plates.is_empty(), "CHARGE_PUMP_HV must carry FuseTop MIM plates")
+
+        fill_specs = [
+            ("COMP_FILL", die_assembly.LY_COMP_DUMMY),
+            ("POLY2_FILL", die_assembly.LY_POLY2_DUMMY),
+            ("METAL1_FILL", die_assembly.LY_M1_DUMMY),
+            ("METAL2_FILL", die_assembly.LY_M2_DUMMY),
+        ]
+        fill_regions = {}
+        for cell_name, layer_info in fill_specs:
+            tiles = cell_layer_region(cell_name, layer_info)
+            self.assertEqual(
+                tiles.count(),
+                compose["dummy_fill"]["cells"][cell_name]["tile_count"],
+                cell_name,
+            )
+            self.assertTrue((tiles & pad).is_empty(), f"{cell_name} overlaps PAD openings")
+            self.assertTrue(
+                (tiles & guard_ring_mk).is_empty(), f"{cell_name} overlaps GUARD_RING_MK"
+            )
+            fill_regions[cell_name] = tiles
+
+        # COMP_FILL (22/4): FEOL-device keepout (operator Option A on #258).
+        # Must stay strictly clear of every FEOL device layer and its documented
+        # spacing halo; bare substrate under BEOL MIM plates (75/0) is permitted
+        # so the die meets GF180 DCF.1a density.
+        comp_tiles = fill_regions["COMP_FILL"]
+        feol_keepouts = [
+            ("COMP", die_assembly.LY_COMP, 4.0),
+            ("Poly2", die_assembly.LY_POLY2, 2.0),
+            ("NWELL", die_assembly.LY_NWELL, 1.8),
+            ("DNWELL", die_assembly.LY_DNWELL, 4.5),
+            ("LVPWELL", die_assembly.LY_LVPWELL, 1.8),
+            ("DUALGATE", die_assembly.LY_DUALGATE, 1.8),
+            ("RES_MK", die_assembly.LY_RES_MK, 4.0),
+            ("NDMY", die_assembly.LY_NDMY, 4.0),
+            ("IND_MK", die_assembly.LY_IND_MK, 3.5),
+            ("DRC_BJT", die_assembly.LY_DRC_BJT, 4.0),
+            ("LVS_BJT", die_assembly.LY_LVS_BJT, 4.0),
+            ("LDMOS_XTOR", die_assembly.LY_LDMOS_XTOR, 4.5),
+        ]
+        for name, layer_info, halo_um in feol_keepouts:
+            reg = layer_region(layer_info)
+            if not reg.is_empty():
+                self.assertTrue(
+                    (comp_tiles & reg).is_empty(),
+                    f"COMP_FILL overlaps FEOL layer {name}",
+                )
+                self.assertTrue(
+                    (comp_tiles & reg.sized(um(halo_um))).is_empty(),
+                    f"COMP_FILL violates {halo_um} um keepout around {name}",
+                )
+        self.assertGreater(
+            comp_tiles.overlapping(mim_plates).count(),
+            0,
+            "COMP_FILL should cover bare substrate under BEOL MIM plates for DCF.1a",
+        )
+
+        # POLY2_FILL, METAL1_FILL, METAL2_FILL: strictly outside the full
+        # CHARGE_PUMP_HV macro bounding box (and therefore clear of MIM plates).
+        for cell_name in ("POLY2_FILL", "METAL1_FILL", "METAL2_FILL"):
+            tiles = fill_regions[cell_name]
+            self.assertTrue(
+                (tiles & macro_bbox).is_empty(),
+                f"{cell_name} overlaps CHARGE_PUMP_HV macro bounding box",
+            )
+            self.assertTrue(
+                (tiles & mim_plates).is_empty(),
+                f"{cell_name} overlaps CHARGE_PUMP_HV MIM plates",
+            )
 
 
 class SharedShuttlePin(unittest.TestCase):
