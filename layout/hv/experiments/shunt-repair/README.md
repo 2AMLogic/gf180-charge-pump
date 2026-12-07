@@ -21,7 +21,7 @@ Issue #271. The record extends the three before it: the diodes ([`../shunt-knee`
 | Open functional area | 53.38 % | 53.38 % |
 | Output divider (squares) | 60:10, 8.5 V target | 62:10, 8.7 V target |
 
-The layout generator needed no change. It reads the netlist and draws the diode-connected copy of the clamp as a second 40-finger `nfet_06v0`, each gate routed to its own drain; the clock drivers as 24 inverter copies per polarity; each stage-1 PMOS switch as six fingers of 80 µm; the output divider's high side as a 32-square and a 30-square resistor above the same midpoint; and no capacitor from the stage-1 amplifier's gate to the tap. The placer re-packs the macro: the outline grows 20.22 µs in height and none in width, and the sixteen `vout` deep wells move with their stage pairs. That move is the only change the supply ERC's spec takes; the composer's stream pin and the quarter-slot placement centred on the core window (`dy` 748 µm) are the other two files the [patch](repair.patch) touches beside the netlist generator.
+The layout generator needed no change. It reads the netlist and draws the diode-connected copy of the clamp as a second 40-finger `nfet_06v0`, each gate routed to its own drain; the clock drivers as 24 inverter copies per polarity; each stage-1 PMOS switch as six fingers of 80 µm; the output divider's high side as a 32-square and a 30-square resistor above the same midpoint; and no capacitor from the stage-1 amplifier's gate to the tap. The placer re-packs the macro: the outline grows 20.22 µm in height and none in width, and the sixteen `vout` deep wells move with their stage pairs. That move is the only change the supply ERC's spec takes; the composer's stream pin and the quarter-slot placement centred on the core window (`dy` 748 µm) are the other two files the [patch](repair.patch) touches beside the netlist generator.
 
 ## Physical checks
 
@@ -88,7 +88,7 @@ The thinnest sentinel margin rises from 11.88 mV at `high_cold` to 183.89 mV at 
 
 ## The nine-corner screen on this extraction
 
-The fourteen cases — the routed bench's own 24 µs load deck at the nine corners and its charged-shutdown deck at the five sentinels — went to the batch fleet as one `klt sim` deck list on this extraction. **Nine of the fourteen came back and five did not, so no `corners/` record is published.** The fleet interrupted two jobs when it reclaimed their Spot instances and refused three more for capacity (`batch_no_capacity`: 224–320 vCPU already running against a 224 vCPU budget). The rows below are read from the nine returned logs; `bench.py collect` publishes a record only when all fourteen bind, so treat them as observed, not bound.
+The fourteen cases — the routed bench's own 24 µs load deck at the nine corners and its charged-shutdown deck at the five sentinels — went to the batch fleet as one `klt sim` deck list on this extraction. **Nine of the fourteen came back and five did not, so no `corners/` record is published.** The fleet interrupted two jobs when it reclaimed their Spot instances and refused three more for capacity (`batch_no_capacity`: 224–320 vCPU already running against a 224 vCPU budget). The rows below transcribe eight of the nine returned logs: the `shutdown-high_hot` log came back too, but its reading was not transcribed and no row below reports it. `bench.py collect` publishes a record only when all fourteen bind, so treat them as observed, not bound.
 
 | Case | Hold, 10–20 µs (V) | Settled, 18–20 µs (V) | Release peak (V) | Maximum anywhere (V) |
 | --- | ---: | ---: | ---: | ---: |

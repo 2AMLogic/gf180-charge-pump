@@ -110,6 +110,24 @@ class Macro(unittest.TestCase):
         for key in ("klt_drc", "klt_lvs"):
             self.assertEqual(verification[key]["klt_commit"], landed[key]["klt_commit"], key)
 
+    def test_every_physical_device_has_one_pdk_call_and_the_nominal_runs_bind_it(self):
+        result = json.loads((MACRO / "electrical.json").read_text())
+        deck = (MACRO / "extracted.spice").read_bytes()
+        self.assertEqual(sha256(deck).hexdigest(), result["extracted_device_netlist_sha256"])
+        self.assertEqual(result["gds_sha256"], self.digest)
+        calls = [line.lower().split() for line in deck.decode().splitlines() if line.startswith("X")]
+        models = Counter()
+        for row in calls:
+            model, = (arg for arg in row if arg in self.record["instances_by_model"])
+            models[model] += 1
+        self.assertEqual(models, self.record["instances_by_model"])
+        self.assertEqual(len(calls), self.record["instances"])
+        light, sizing = sorted(result["cases"], key=lambda case: case["load_a"])
+        self.assertEqual([case["load_a"] for case in (light, sizing)], [1e-5, 2.5e-4])
+        for case in (light, sizing):
+            self.assertGreaterEqual(case["hold_v"][0], 8.0)
+            self.assertLessEqual(case["hold_v"][1], 9.0)
+
     def test_the_supply_erc_binds_the_stream(self):
         report = json.loads((MACRO / "erc/report.json").read_text())
         landed = json.loads((HV / "erc/report.json").read_text())

@@ -142,6 +142,8 @@ def collect(run, output):
 def check(directory=None, expected=None):
     """Replay the archived logs of `directory` against the GDS, the circuit, the decks and the logs."""
     directory = RESULTS if directory is None else directory
+    if expected is None and not (directory / "measurements.json").is_file():
+        raise ValueError(f"no recorded run in {directory}: `collect` publishes one only when all {len(CASES)} cases bind")
     document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
     if (any(document.get(k) != v for k, v in {**input_hashes(), **environment()}.items())
             or document["engine"] != "ngspice 47" or set(document["results"]) != CASES):
