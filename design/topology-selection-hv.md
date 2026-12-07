@@ -747,3 +747,43 @@ applying its patch, replacing this record's sweep and the figures above, extract
 routed capacitance of the repaired macro, and rerunning the nine-corner output and stress
 screens, the HV5 loads and the charged-shutdown case on that extraction. Until then no HV2
 figure of the spec covers `ff`, 125 °C and 3.63 V on a routed macro.
+
+### Start-up probes of the two directions, and added drive without the diode (2026-12-07)
+
+**Circuit-selection evidence.** The 0.7 µs unloaded start-up probes and 4 µs load probes
+at 250 µA use the landed extraction’s nominal routed capacitance matrix and ideal conductors. [Probe record](../layout/hv/probes/shunt-drive/README.md)
+
+- **The 35:10 and 36:10 diode circuits exceed the cold start-up limit.** The 4 µs probes of #303 and #305 read their plate maxima over
+  the settled microsecond alone. A start-up probe shows the series diodes, with the landed 35:10
+  divider, lifting the stage-1 plates to **6.09455 V at `fs`, −40 °C** during start-up, where
+  the landed circuit leaves 65 mV. The 36:10 divider adds 12 mV. At 35:10 with 16 driver copies,
+  the diodes peak at 5.99155 V at `ff`, 125 °C and **6.12158 V at `fs`, −40 °C**,
+  121.58 mV above the 6.0 V limit. The fast-hot hold with the diodes and added drive
+  is 8.09926–8.32711 V at 250 µA. The one-stage amplifier's output
+  rises at about 10 mV/ns into its 6.44 pF compensation capacitor and the clamp's gate, and the
+  diode adds 0.5 V to the travel before the clamp draws. Without that capacitor the diode
+  circuit peaks at 5.97464 V at `fs`, −40 °C and holds 8.00774–8.23646 V at the missing corner
+  in its 4 µs probe, 7.7 mV over the floor: a quarter-square step lifts the hold and puts the
+  plate back at 5.97–5.99 V. Neither margin is one to land on.
+- **The tap's level is set by the amplifier's offset, and the loop resists a pull-down.** A
+  10.6 µA sink at the amplifier's output lowers the clamp's 1.2644 mA to 1.1922 mA and lifts the
+  tap 8 mV; full correction needs about 0.27 mA, the amplifier's own tail. Longer channels in the
+  amplifier (2 and 3 µm) raise its gain and slow the loop: the `fs`, −40 °C plate peak rises to
+  6.01191 and 6.03440 V and the `high_hot` peak to 5.99144 and 6.01616 V.
+- **Drive alone recovers the low-line hold and leaves a fast-hot shortfall.** Four additional
+  inverter copies on each clock add sixteen transistor cards in total. At `ff`, 125 °C and
+  3.63 V, the peak-to-peak CLKA swing under 250 µA rises from 2.742 to 2.835 V over 3–4 µs.
+  The 2–4 µs hold improves from 7.80092–8.05624 V to **7.93072–8.19094 V**, still 69.28 mV
+  below the floor at its minimum. At `low_line` the hold rises from 7.96805–8.39469 V to
+  **8.09322–8.51196 V**, a 125.17 mV improvement in the minimum and 93.22 mV of clearance.
+  At `high_cold` the minimum falls from 8.04192 to **8.03208 V**, leaving 32.08 mV. The maximum
+  driven stage-1 plate voltage over all nine corners is **5.95172 V** at `fs`, −40 °C,
+  with 48.28 mV of margin. At `high_hot` the margin is 97.48 mV.
+
+The compensation-capacitor, tail, sink and channel-length figures are local screens whose decks and
+logs the record does not bind; re-run them before quoting them elsewhere.
+
+**What follows for the choice.** The 16-copy driver with the original shunt still misses the
+fast-hot hold. Pairing it with the 35:10 diode shunt clears the fast-hot hold in the short
+probe and exceeds the cold start-up plate rating. The repair remains open on #271. A candidate
+needs both margins before proceeding to layout, re-extraction and the 24 µs signoff deck.
