@@ -1,0 +1,1111 @@
+{
+  "gds_sha256": "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "routed_device_and_capacitance_netlist_sha256": "589280fb171f2b24d85bba59e8a6d8e73bc3194decfc8f499b992314b93329d0",
+  "device_and_capacitance_netlist_sha256": {
+    "bypass0": "589280fb171f2b24d85bba59e8a6d8e73bc3194decfc8f499b992314b93329d0",
+    "bypass8": "e734718adbe1652686380c6b30dd92eaaa0590d72ec91d6d27d5349f5f35e6d7",
+    "bypass64": "20c3ea6d0ccfd036044129f54a3952f06df64bec5616fbefe7cbc5b6b1262c85"
+  },
+  "wire_resistance": "ideal",
+  "wire_capacitance_corner": "nominal",
+  "engine": "ngspice 47",
+  "pdk_model_hashes_on_submit_host": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "corners": {
+    "ff_25c": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      25,
+      3.63
+    ],
+    "ff_125c": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      125,
+      3.63
+    ],
+    "fs_m40c": [
+      "fs",
+      "typical",
+      "typical",
+      "typical",
+      -40,
+      3.63
+    ],
+    "sf_m40c": [
+      "sf",
+      "ss",
+      "ss",
+      "ss",
+      -40,
+      3.63
+    ]
+  },
+  "screened_corners": [
+    "nominal",
+    "low_line",
+    "release",
+    "high_cold",
+    "high_hot",
+    "ff_25c",
+    "ff_125c",
+    "fs_m40c",
+    "sf_m40c"
+  ],
+  "screen": "load",
+  "results": {
+    "load-ff_125c-bypass0": {
+      "measurements": {
+        "all_max": 8.29218,
+        "hold_max": 8.06749,
+        "hold_min": 7.81732,
+        "release_peak": 8.08539,
+        "settled_max": 7.95904,
+        "settled_min": 7.81981
+      },
+      "forward_exceedances": 104,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.7754900777,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "ad18b2906a5ef0e8a32e19287cabc87f239ec26cd510795b86cf4890a58c3b52",
+      "log_sha256": "54066723a7842135c79a81b46aeeb12d899f55730b592c990f3a97fa7cea2e29"
+    },
+    "load-ff_125c-bypass64": {
+      "measurements": {
+        "all_max": 8.09714,
+        "hold_max": 8.07513,
+        "hold_min": 7.82036,
+        "release_peak": 8.08265,
+        "settled_max": 7.95985,
+        "settled_min": 7.82036
+      },
+      "forward_exceedances": 104,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.7754542316,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "ad18b2906a5ef0e8a32e19287cabc87f239ec26cd510795b86cf4890a58c3b52",
+      "log_sha256": "cbc1d5c3a2285f6bd3e675ce8eb513388ffeee25e5d3b371150fc6c8535f2402"
+    },
+    "load-ff_125c-bypass8": {
+      "measurements": {
+        "all_max": 8.17336,
+        "hold_max": 8.06907,
+        "hold_min": 7.81855,
+        "release_peak": 8.08241,
+        "settled_max": 7.9585,
+        "settled_min": 7.81936
+      },
+      "forward_exceedances": 104,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.775454799,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "ad18b2906a5ef0e8a32e19287cabc87f239ec26cd510795b86cf4890a58c3b52",
+      "log_sha256": "f4d939fb61f9dca7254de3c3d25251ab0d200cec1b49efd914905d7990552b7b"
+    },
+    "load-ff_25c-bypass0": {
+      "measurements": {
+        "all_max": 8.81025,
+        "hold_max": 8.27725,
+        "hold_min": 8.10564,
+        "release_peak": 8.33041,
+        "settled_max": 8.24685,
+        "settled_min": 8.11371
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 4,
+      "reverse_failures": [
+        {
+          "instance": "xdut.xm254",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.0493157443,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm255",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.0493157443,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm257",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0493157443,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm258",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0493157443,
+          "bound_v": 6.0
+        }
+      ],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9051123176,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "982631909bb00ce3554a05bfe8e06806d59b8ca008f73157183bbfea4d67d0a5",
+      "log_sha256": "4f9d5a92c6fdc6732673c4217ba718b2591718471301ae102e7611597522f715"
+    },
+    "load-ff_25c-bypass64": {
+      "measurements": {
+        "all_max": 8.3548,
+        "hold_max": 8.28271,
+        "hold_min": 8.11542,
+        "release_peak": 8.32596,
+        "settled_max": 8.24863,
+        "settled_min": 8.11542
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9049777998,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "982631909bb00ce3554a05bfe8e06806d59b8ca008f73157183bbfea4d67d0a5",
+      "log_sha256": "e234ed712515fe0a4ba45c5116194ed5c336c3d8be70b4e94f2823080abd8f7a"
+    },
+    "load-ff_25c-bypass8": {
+      "measurements": {
+        "all_max": 8.47834,
+        "hold_max": 8.28509,
+        "hold_min": 8.11008,
+        "release_peak": 8.32466,
+        "settled_max": 8.24653,
+        "settled_min": 8.11368
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9056467563,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "982631909bb00ce3554a05bfe8e06806d59b8ca008f73157183bbfea4d67d0a5",
+      "log_sha256": "111f0293d82edbe0a31059f0dd8b1c9fe18a7cf0c35cbe533d6b56f61bcd5cf5"
+    },
+    "load-fs_m40c-bypass0": {
+      "measurements": {
+        "all_max": 9.05866,
+        "hold_max": 8.27246,
+        "hold_min": 8.08955,
+        "release_peak": 8.36469,
+        "settled_max": 8.2589,
+        "settled_min": 8.12443
+      },
+      "forward_exceedances": 104,
+      "reverse_exceedances": 8,
+      "reverse_failures": [
+        {
+          "instance": "xdut.xm254",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.1924047964,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm254",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0623693774,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm255",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.1924047964,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm255",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0623693774,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm257",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.0623693774,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm257",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.1924047964,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm258",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.0623693774,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm258",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.1924047964,
+          "bound_v": 6.0
+        }
+      ],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9870503214,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "63d2d65d96e9db30051f0f48f20c4bb7d23db1e47fc9fdeb0dbc546d71e08c6a",
+      "log_sha256": "6f7509001d9eb8b939d20c9d673541d1e8d60b3aa6514af71f2407e5c84faa9d"
+    },
+    "load-fs_m40c-bypass64": {
+      "measurements": {
+        "all_max": 8.38615,
+        "hold_max": 8.28079,
+        "hold_min": 8.10121,
+        "release_peak": 8.36008,
+        "settled_max": 8.26558,
+        "settled_min": 8.13003
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9870427894,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "63d2d65d96e9db30051f0f48f20c4bb7d23db1e47fc9fdeb0dbc546d71e08c6a",
+      "log_sha256": "743aa3d38c9780fa259de883943761f5cc63eec264d005267bda9a41442ca0f9"
+    },
+    "load-fs_m40c-bypass8": {
+      "measurements": {
+        "all_max": 8.52599,
+        "hold_max": 8.25883,
+        "hold_min": 8.09162,
+        "release_peak": 8.35854,
+        "settled_max": 8.25883,
+        "settled_min": 8.12441
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9870420852,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "63d2d65d96e9db30051f0f48f20c4bb7d23db1e47fc9fdeb0dbc546d71e08c6a",
+      "log_sha256": "8a9256b0bdf911bdfcc705b86034f00719193fd2253a4fe73a05b95b646484a0"
+    },
+    "load-sf_m40c-bypass0": {
+      "measurements": {
+        "all_max": 9.36358,
+        "hold_max": 8.32354,
+        "hold_min": 8.16416,
+        "release_peak": 8.34882,
+        "settled_max": 8.31179,
+        "settled_min": 8.20058
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 99,
+      "reverse_failures": [
+        {
+          "instance": "xdut.xm212",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm212",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm213",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm213",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm214",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm214",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm215",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm215",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm216",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm216",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm217",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm217",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm218",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm218",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm219",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm219",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm220",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm220",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm221",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm221",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm222",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm222",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm223",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm223",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm224",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm224",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm225",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm225",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm226",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm226",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm227",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm227",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm228",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm228",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm229",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm229",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm230",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm230",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm231",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm231",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm232",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm232",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm233",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm233",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm234",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm234",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm235",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm235",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm236",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm236",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm237",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm237",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm238",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm238",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm239",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm239",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm240",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm240",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm241",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm241",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm242",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm242",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm243",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm243",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm244",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm244",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm245",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm245",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm246",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm246",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm247",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm247",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm248",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm248",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm249",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm249",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm250",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm250",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm251",
+          "model": "nfet_06v0",
+          "metric": "ds",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm251",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm254",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.2631863907,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm254",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.1679728329,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm255",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.2631863907,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm255",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.1679728329,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm257",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.1679728329,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm257",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.2631863907,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm258",
+          "model": "nfet_06v0",
+          "metric": "gb",
+          "value_v": 6.1679728329,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm258",
+          "model": "nfet_06v0",
+          "metric": "db",
+          "value_v": 6.2631863907,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm260",
+          "model": "nfet_10v0_asym",
+          "metric": "gb",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm261",
+          "model": "nfet_10v0_asym",
+          "metric": "gb",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm262",
+          "model": "nfet_10v0_asym",
+          "metric": "gb",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm263",
+          "model": "nfet_10v0_asym",
+          "metric": "gb",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xm96",
+          "model": "06v0",
+          "metric": "well_reverse",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xc429",
+          "model": "cap_mim_2f0_m4m5_noshield",
+          "metric": "plate",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xc430",
+          "model": "cap_mim_2f0_m4m5_noshield",
+          "metric": "plate",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xc431",
+          "model": "cap_mim_2f0_m4m5_noshield",
+          "metric": "plate",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xc438",
+          "model": "cap_mim_2f0_m4m5_noshield",
+          "metric": "plate",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xc439",
+          "model": "cap_mim_2f0_m4m5_noshield",
+          "metric": "plate",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        },
+        {
+          "instance": "xdut.xc440",
+          "model": "cap_mim_2f0_m4m5_noshield",
+          "metric": "plate",
+          "value_v": 6.0541144833,
+          "bound_v": 6.0
+        }
+      ],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9795975609,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "d20088b0398c856cda3522388c4891ef037328e7d198b091fb608ec2a4af0608",
+      "log_sha256": "d05869aafddb8da3c4c396016dbad29028417575f85b19cc8dc37fd669f6683d"
+    },
+    "load-sf_m40c-bypass64": {
+      "measurements": {
+        "all_max": 8.68536,
+        "hold_max": 8.3349,
+        "hold_min": 8.17532,
+        "release_peak": 8.3527,
+        "settled_max": 8.31762,
+        "settled_min": 8.20572
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9796003006,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "d20088b0398c856cda3522388c4891ef037328e7d198b091fb608ec2a4af0608",
+      "log_sha256": "69d88685f5ca4ab08367619da0d6fdcc1261317f0b6bac32e02e2374cecace51"
+    },
+    "load-sf_m40c-bypass8": {
+      "measurements": {
+        "all_max": 8.7945,
+        "hold_max": 8.32578,
+        "hold_min": 8.16635,
+        "release_peak": 8.34777,
+        "settled_max": 8.31177,
+        "settled_min": 8.20063
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm257",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9796001073,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "d20088b0398c856cda3522388c4891ef037328e7d198b091fb608ec2a4af0608",
+      "log_sha256": "3aad9b971954977b29c6b4388181d69adac3386e9955bab168f3c87551ff06e4"
+    }
+  }
+}

@@ -1,7 +1,6 @@
 """Bind the nominal HV voltage measurements to the exact device deck and stream."""
 
 import gzip
-import importlib.util
 import json
 import subprocess
 import sys
@@ -13,8 +12,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 HV = Path(__file__).resolve().parents[2] / "layout" / "hv"
+sys.path.insert(0, str(HV.parents[1]))
 sys.path.insert(0, str(HV.parents[1] / "sim"))
 from harness.simgate import requires_pdk
+from sim.tests.support import load  # noqa: E402
 
 COMPACT = HV / "experiments" / "compact"
 
@@ -22,16 +23,9 @@ COMPACT = HV / "experiments" / "compact"
 def compact_archiver():
     """Load the compact archiver with the HV `compare` its bench imports, leaving `sys` as it was."""
 
-    def load(name, path):
-        spec = importlib.util.spec_from_file_location(name, path)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-        return module
-
     with patch.object(sys, "path", list(sys.path)), patch.dict(sys.modules):
-        load("compare", HV.parents[1] / "sim/hv-variant/compare.py")
-        return load("compact_simulate", COMPACT / "simulate.py")
+        load("compare", HV.parents[1] / "sim/hv-variant/compare.py", register=True)
+        return load("compact_simulate", COMPACT / "simulate.py", register=True)
 
 
 class PhysicalDeviceReplay(unittest.TestCase):

@@ -8,8 +8,75 @@ _None yet._
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #316**: refactor(hv): share the wafer.space pin between both HV runners
+- **PR #305**: feat(hv): stage the knee shunt repair as a verified macro candidate and measure its stress
+- **PR #313**: fix(sim): run the device-stress negative controls on one ngspice thread
+- **PR #311**: refactor(precheck): take the quarter-slot placement from the composer record
+- **PR #309**: refactor(hv): publish shunt-knee probes via the shared staged writer
+- **Issue #314** (closed): Share the published wafer.space pin across the HV verification runners
+- **Issue #312** (closed): CI flake: two StressNegativeControl runs time out in ngspice after 300 seconds
+- **Issue #1** (closed): Ratify the target spec
+- **Issue #310** (closed): Reuse the composer’s verified placement in the quarter-slot precheck report
+- **Issue #308** (closed): Reuse the routed collector's staged writer for the shunt-knee probe archive and drop its _publish copy
+- **Issue #300** (closed): Replay the staged measurements file before publishing the HV corner screen and bypass sweep
+- **Issue #293** (closed): Check a dw2ps diode on PUMP_OUT does not affect the 10 V pump (before 12-16)
+
+### 2026-12-06
+
+- **PR #303**: feat(hv): trace the fast-hot hold miss to the stage-1 shunt and screen two repair circuits
+- **PR #299**: feat(hv): verdict and record for a dw2ps diode on the pump output pad
+- **PR #301**: fix(hv): verify staged HV screen and sweep records before publishing
+- **PR #298**: refactor(signoff): run the LVS freshness check once per signoff
+- **PR #296**: refactor: share klt ERC execution and provenance checks
+- **PR #295**: refactor: share fleet unit verification between HV corner collectors
+- **PR #291**: refactor: share start-up probe scoring across local and fleet runs
+- **Issue #297** (closed): Run the whole-stream LVS freshness check once per signoff
+- **Issue #294** (closed): Share the klt erc runner and provenance check between the core and HV ERC scripts
+- **Issue #292** (closed): Share fleet result validation between the two HV corner collectors
+- **Issue #290** (closed): Share start-up probe scoring between the local bypass bench and the fleet sweep
+
+### 2026-12-05
+
+- **PR #288**: feat(hv): add supply and well-tie ERC evidence for the routed HV macro
+- **Issue #286** (closed): Run klt erc supply and well-tie checks on the routed CHARGE_PUMP_HV macro and commit the report
+- **PR #285**: refactor(hv): share the extraction cross-check across two HV writers
+- **PR #284**: refactor(tests): share script loader and sha256 helpers in sim/tests
+- **PR #281**: refactor(hv): share terminal check across HV capacitance writers
+- **PR #279**: refactor(hv): share read_caps across three HV capacitance writers
+- **PR #277**: fix(hv): bind screen-corners to the frozen as-routed pump circuit
+- **Issue #283** (closed): Share the extraction cross-check across the two HV capacitance-circuit writers
+- **Issue #282** (closed): Consolidate duplicated module-loader and sha256 helpers in sim/tests
+- **Issue #280** (closed): Share one verify_terminals across the three HV capacitance-circuit writers
+- **Issue #278** (closed): Share one read_caps across the three HV capacitance-circuit writers
+- **Issue #276** (closed): CI red on main: test_hv_screen_corners fails after PR #273 changed routed inventory and froze reference-decap as-routed netlist
+- **PR #273**: feat(hv): land the eight-unit reference bypass and rerun the records that bind it
+- **PR #272**: feat(hv): screen four 3.63 V corners and propose the HV6 corner set
+- **PR #270**: refactor(sim): share per-unit helpers between compare drivers
+- **PR #268**: fix(sim): keep fleet requests under one shared 3600 s job ceiling
+- **PR #267**: refactor(sim): fold hv-variant stress() into harness score_stress
+- **PR #263**: feat(hv): bench a reference bypass for the stage-1 reverse peak
+- **PR #261**: fix: write the well-bias fleet request once with its batch settings
+- **PR #246**: refactor(layout): reuse stripped padframe for overlap checks
+- **PR #257**: fix(hv): publish the compact HV archive only after its replay passes
+- **PR #242**: fix: write the routed fleet request once with its batch settings
+- **Issue #260** (closed): HV pump: bring the 6 V input NFET reverse peak (6.12 V) back under 6.0 V before the Run 3 GDS
+- **Issue #266** (closed): HV stress screen: four unscreened 3.63 V corners peak above the sentinels, and sf/-40 C exceeds the 6.0 V class on two nodes
+- **Issue #269** (closed): Share the per-unit record, probe-run and max-metric helpers between the two compare drivers
+- **Issue #265** (closed): Two fleet benches still render job_timeout_s above the fleet's 3600 s whole-job ceiling
+- **Issue #264** (closed): Fold hv-variant/compare.py stress() into harness score_stress
+- **Issue #259** (closed): Pass the well-bias fleet settings directly to the shared request writer
+- **Issue #245** (closed): Reuse the stripped padframe for the quarter-slot overlap check
+- **Issue #256** (closed): Reuse the routed collector’s staged write for compact HV results
+- **Issue #239** (closed): Write the routed HV fleet request once with its final batch settings
+
 ### 2026-12-04
 
+- **PR #255**: fix(sim): refuse bare @requires_* gates that never run the test body
+- **PR #253**: refactor: hash the validated deck bytes when archiving compact HV runs
+- **Issue #252** (closed): Bare @requires_pdk reports OK without running the test body
+- **Issue #251** (closed): Hash the validated deck bytes when archiving compact HV runs
 - **PR #250**: State when the compact low-line minimum occurs
 - **PR #248**: Record the compact 10 V pump's five-corner load, stress and shutdown results
 - **Issue #244** (closed): Read validated foundry device cards directly in the compact HV replay

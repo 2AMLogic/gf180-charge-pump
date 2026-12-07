@@ -1,0 +1,20 @@
+{
+  "load-ff_125c": "166ba544d5dd900d976746673dd1e87db6f210b0f3edcdedf55c3be5dedd0d46",
+  "load-ff_25c": "7b80f02c01459d1b228cdf85cd8be2fbfd0d5ebc12d8042662924140f9183177",
+  "load-fs_m40c": "b5b1ffc9b6f048cfb7471b94ebc9c4abf2e72ad9e952ee28544ad417ec749473",
+  "load-high_cold": "caafeb515c306901e1042eb8e76de0623d32c1e6dc675d65fe391a7c4f608db8",
+  "load-high_hot": "33bc6e5c4ad2680e11881cbb007a6cd66497d2bf4ffb543867ab17fcd8fc4133",
+  "load-low_line": "a402bebe7aaf28e4c63cbf288cf636b8dd42e4b60d66bd1e692dbfa8c00dbe5d",
+  "load-nominal": "cc1543d4a089ba429b9caccbc89e5802d310cf3b3b82eba7a8d18a102c5ff91d",
+  "load-release": "6ef4d3803ea412e6c2e852893c52f47109301e3ed3d860efc169b5e922df10ed",
+  "load-sf_m40c": "1f80bb8c6abe52327b32ddb773c72c969b02f494eec38ad6524f884c9ca0c0e7",
+  "control-ff_125c": "934b0749b1d54cf8313cd5f9abe2461af3d945b7cb08b4ece0c8c252bf98fbbc",
+  "control-ff_25c": "714c9e559c06691ac5f0e48f8b5af861d3cc656584903755fefc47b7afbd4795",
+  "control-fs_m40c": "b49c1738b6762cf6111594751b0e3ada46588ad17b3ed661e4f7ca3a69012e42",
+  "control-high_cold": "0d633c39999aa75c4212efb10d23510b3f0a82c0c4f187be342890e6ade64dc3",
+  "control-high_hot": "2b22201e7d646052b2ed644a97f2e4dd90bad4e9d4cbbbe3e8dd36dd21ef49cf",
+  "control-low_line": "de87cd10990d05002a45701b8b94c4742944e7e678e150faa5d94690c8c73481",
+  "control-nominal": "28692c2d4b4cf194f463d0487aa321c0fbf2662acfd33c37324adcef72d626cc",
+  "control-release": "42658ae8032e939decb0389796c399a331d095d62e4bc0a6c7e4644fc7263425",
+  "control-sf_m40c": "fd7fe712c8709bbe0aa80a6bc208e04a4958e3ecf8890ffe3a369041a47b6373"
+}

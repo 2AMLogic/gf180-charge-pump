@@ -1,0 +1,46 @@
+{
+  "frame_input_sha256": "bc5ffc942b2a49320c36a3e9395181ba86a47da926d11008c1e3eedc28fe0307",
+  "frame_instances": 430,
+  "frame_only": false,
+  "pump_gds_sha256": "1e62cecd8f3c9e32dfd1c0e812dbd38cc6b7c95425f4ba7fd7f24564df5a29e7",
+  "top_cell": "charge_pump_hv_quarter",
+  "macro_cell": "CHARGE_PUMP_HV",
+  "dbu_um": 0.001,
+  "die_extent_um": [
+    0.0,
+    0.0,
+    1936.0,
+    2531.0
+  ],
+  "core_area_um": [
+    442.0,
+    442.0,
+    1494.0,
+    2089.0
+  ],
+  "placement_transform": {
+    "dx_um": 569.0,
+    "dy_um": 757.0,
+    "rotation_deg": 0,
+    "mirror": false,
+    "scale": 1.0
+  },
+  "placed_macro_extent_um": [
+    551.4,
+    757.0,
+    1382.71,
+    1773.01
+  ],
+  "core_clearances_um": {
+    "left": 109.4,
+    "right": 111.29,
+    "bottom": 315.0,
+    "top": 315.99
+  },
+  "xor_layers_checked": 29,
+  "xor_diff_polygons": 0,
+  "frame_overlap_layers": [],
+  "output": "charge_pump_hv_quarter.oas",
+  "output_sha256": "061ee7aee92c8fd880ac18140a97f06d35fa74746f481f314a96254ddc29f72c",
+  "output_bytes": 174673
+}

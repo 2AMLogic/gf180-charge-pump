@@ -68,7 +68,7 @@ xout vss vss vf pnp_05p00x05p00
 xr1 ptat big vss poly units=5
 xr2 ref vf vss poly units=48
 xcomp err gate cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
-xdec ref vss cap_mim_2f0_m4m5_noshield c_length=26u c_width=26u
+xdec ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 .ends
 .subckt otan plus minus out vin vss params: tail=1.5
 xtail s vss vss poly units={tail}

@@ -1,10 +1,9 @@
-"""Bind the HV quarter-slot precheck record, marker table, and README Layout section."""
+"""Bind the HV quarter-slot precheck record, marker table, README Layout section and shared shuttle pin."""
 
 from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 import csv
 from hashlib import sha256
-import importlib.util
 from io import StringIO
 import json
 from pathlib import Path
@@ -18,17 +17,12 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
 PRECHECK = HV / "precheck"
+sys.path.insert(0, str(ROOT))
+from layout.hv import shuttle_pin, verify  # noqa: E402
+from sim.tests.support import load  # noqa: E402
 
-
-def _load_module(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-compare_markers = _load_module("hv_precheck_compare_markers", PRECHECK / "compare_markers.py")
-run_precheck = _load_module("hv_precheck_run_precheck", PRECHECK / "run_precheck.py")
+compare_markers = load("hv_precheck_compare_markers", PRECHECK / "compare_markers.py")
+run_precheck = load("hv_precheck_run_precheck", PRECHECK / "run_precheck.py")
 
 
 def _file_sha256(path: Path) -> str:
@@ -64,6 +58,15 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         self.assertEqual(
             self.results["placement"]["pump_gds_sha256"],
             self.hv_record["gds_sha256"],
+        )
+        compose_record = json.loads((PRECHECK / run_precheck.COMPOSE_RECORD).read_text())
+        die = PRECHECK / "charge_pump_hv_quarter.oas"
+        self.assertEqual(compose_record["output"], die.name)
+        self.assertEqual(compose_record["output_sha256"], _file_sha256(die))
+        self.assertEqual(compose_record["output_bytes"], die.stat().st_size)
+        self.assertEqual(
+            compose_record["pump_gds_sha256"],
+            self.results["placement"]["pump_gds_sha256"],
         )
         for stream_name in ("charge_pump_hv_quarter.oas", "frame_only.oas"):
             stream = PRECHECK / stream_name
@@ -107,6 +110,17 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         self.assertEqual(p["xor_layers_checked"], 29)
         self.assertEqual(p["xor_diff_polygons"], 0)
         self.assertEqual(p["frame_overlap_layers"], [])
+
+    def test_committed_report_reproduces_its_placement_from_the_composer_record(self):
+        die = PRECHECK / "charge_pump_hv_quarter.oas"
+        placement = run_precheck.read_placement(
+            PRECHECK / run_precheck.COMPOSE_RECORD, die.name, _file_sha256(die)
+        )
+        self.assertEqual(
+            json.dumps({**self.results, "placement": placement}, indent=2) + "\n",
+            (PRECHECK / "results.json").read_text(),
+        )
+        self.assertEqual(placement, self.results["placement"])
 
     def test_full_die_klayout_drc_matches_block_counts_with_zero_frame_interactions(self):
         die_run = self.results["runs"]["charge_pump_hv_quarter.oas"]
@@ -241,6 +255,42 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
 
 
 
+class SharedShuttlePin(unittest.TestCase):
+    def test_runner_import_preserves_bench_import_path(self):
+        probe = """\
+import sys
+from importlib import import_module
+
+sys.path.insert(1, sys.argv[1])
+before = sys.path.copy()
+import_module(sys.argv[2])
+from generate import BENCHES
+assert sys.path == before, sys.path
+"""
+        for runner in ("layout.hv.verify", "layout.hv.precheck.run_precheck"):
+            with self.subTest(runner=runner):
+                subprocess.run(
+                    [sys.executable, "-E", "-c", probe, str(ROOT), runner],
+                    cwd=ROOT / "sim" / "benches",
+                    check=True,
+                )
+
+    def test_both_runners_and_receipts_bind_the_published_pin_from_one_module(self):
+        pin = (shuttle_pin.IMAGE, shuttle_pin.SHUTTLE_PDK)
+        for runner in (verify, run_precheck):
+            self.assertEqual((runner.IMAGE, runner.SHUTTLE_PDK), pin, runner.__name__)
+        for receipt in (HV / "verification.json", PRECHECK / "results.json"):
+            record = json.loads(receipt.read_text())
+            self.assertEqual((record["shuttle_image"], record["shuttle_pdk"]), pin, receipt.name)
+
+    def test_no_other_hv_script_spells_the_published_pin(self):
+        for path in sorted(HV.rglob("*.py")):
+            if path != HV / "shuttle_pin.py":
+                text = path.read_text()
+                self.assertNotIn(shuttle_pin.IMAGE, text, str(path.relative_to(HV)))
+                self.assertNotIn(shuttle_pin.SHUTTLE_PDK, text, str(path.relative_to(HV)))
+
+
 class PrecheckReplay(unittest.TestCase):
     def setUp(self):
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -261,12 +311,27 @@ class PrecheckReplay(unittest.TestCase):
         self.docker = self.enterContext(patch.object(subprocess, "run", side_effect=self.fake_docker))
         for name in ("charge_pump_hv_quarter.oas", "frame_only.oas"):
             (self.inputs / name).write_bytes(name.encode())
+        self.compose_record = json.loads((PRECHECK / run_precheck.COMPOSE_RECORD).read_text())
+        self.compose_record["output_sha256"] = _file_sha256(self.inputs / run_precheck.DIE_INPUT)
+        self.write_compose_record()
 
     def invoke(self, *args):
         argv = ["run_precheck.py", "--work", str(self.work), *args]
         with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as output:
             run_precheck.main()
         return output.getvalue()
+
+    def write_compose_record(self, **overrides) -> None:
+        record = {**self.compose_record, **overrides}
+        (self.inputs / run_precheck.COMPOSE_RECORD).write_text(json.dumps(record))
+
+    def shift_die(self) -> None:
+        (self.inputs / run_precheck.DIE_INPUT).write_bytes(b"charge_pump_hv_quarter.oas shifted")
+
+    def archive_runs(self) -> None:
+        for out_dir in (self.work / "charge_pump_hv_quarter", self.work / "frame_only"):
+            out_dir.mkdir(parents=True)
+            run_precheck.run_container(out_dir.name + ".oas", out_dir, threads=2, workers=1)
 
     def fake_docker(self, command, **kwargs):
         self.assertEqual(command[:2], ["docker", "run"])
@@ -276,7 +341,7 @@ class PrecheckReplay(unittest.TestCase):
         mounts = [command[i + 1].split(":") for i, arg in enumerate(command) if arg == "-v"]
         host_input, out_dir = (Path(mount[0]) for mount in mounts)
         self.assertEqual(mounts[0][1:], [container_input, "ro"])
-        self.assertEqual(host_input.read_bytes(), input_name.encode())
+        self.assertEqual(host_input.read_bytes(), (self.inputs / input_name).read_bytes())
         self.assertEqual(mounts[1][1:], ["/out"])
         if input_name == self.fail_before_reports:
             return subprocess.CompletedProcess(command, 1)
@@ -347,6 +412,10 @@ class PrecheckReplay(unittest.TestCase):
         self.assertIn("match committed records", self.invoke("--from-runs", "--check"))
         self.assertEqual(self.docker.call_count, 2)
         summary = json.loads((self.inputs / "results.json").read_text())
+        self.assertEqual(
+            summary["placement"],
+            json.loads((PRECHECK / "results.json").read_text())["placement"],
+        )
         self.assertEqual(summary["runs"]["charge_pump_hv_quarter.oas"]["exit_code"], 1)
         self.assertEqual(summary["runs"]["frame_only.oas"]["exit_code"], 0)
         self.assertEqual(
@@ -367,6 +436,53 @@ class PrecheckReplay(unittest.TestCase):
                 ("klayout_drc", "DF.13_MV", "1", "0"),
             ],
         )
+
+    def test_placement_is_projected_from_the_composer_record(self):
+        shifted = {
+            "dx_um": 570.0,
+            "dy_um": 758.0,
+            "rotation_deg": 0,
+            "mirror": False,
+            "scale": 1.0,
+        }
+        self.write_compose_record(placement_transform=shifted, frame_instances=1)
+        self.invoke("--write")
+        placement = json.loads((self.inputs / "results.json").read_text())["placement"]
+        self.assertEqual(placement["placement_transform"], shifted)
+        self.assertEqual(
+            list(placement),
+            list(json.loads((PRECHECK / "results.json").read_text())["placement"]),
+        )
+
+    def test_shifted_die_with_stale_composer_record_fails_before_writing(self):
+        self.shift_die()
+        with self.assertRaisesRegex(SystemExit, "does not describe"):
+            self.invoke("--write")
+        self.assertEqual(self.docker.call_count, 2)
+        self.assertFalse((self.inputs / "results.json").exists())
+        self.assertFalse((self.inputs / "markers.tsv").exists())
+
+    def test_archive_replay_binds_placement_to_the_die_that_ran(self):
+        self.shift_die()
+        self.archive_runs()
+        for args in (("--from-runs", "--write"), ("--from-runs", "--check")):
+            with self.subTest(args=args), self.assertRaisesRegex(SystemExit, "does not describe"):
+                self.invoke(*args)
+        self.assertFalse((self.inputs / "results.json").exists())
+
+    def test_incomplete_composer_record_is_rejected(self):
+        del self.compose_record["placed_macro_extent_um"]
+        self.write_compose_record()
+        with self.subTest(record="lacks a placement field"), self.assertRaisesRegex(
+            SystemExit, "lacks placement fields"
+        ):
+            self.invoke("--write")
+        (self.inputs / run_precheck.COMPOSE_RECORD).unlink()
+        with self.subTest(record="missing"), self.assertRaisesRegex(
+            SystemExit, run_precheck.COMPOSE_RECORD
+        ):
+            self.invoke("--from-runs", "--write")
+        self.assertFalse((self.inputs / "results.json").exists())
 
     def test_each_report_is_parsed_once_in_live_and_archive_modes(self):
         parse = self.enterContext(
@@ -516,7 +632,7 @@ class ReadmeLayoutSection(unittest.TestCase):
         self.assertIn("layout/hv/charge_pump_hv.gds", section)
         self.assertIn("layout/hv/README.md", section)
         self.assertIn("layout/hv/precheck/README.md", section)
-        self.assertIn("966.29 × 882.73 µm", section)
+        self.assertIn("831.31 × 1014.03 µm", section)
         self.assertIn("slot_0p5x0p5", section)
 
     def test_hv_readme_links_full_die_precheck(self):

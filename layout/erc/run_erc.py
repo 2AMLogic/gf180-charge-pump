@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import subprocess
 import sys
 import tempfile
 from collections import defaultdict
@@ -13,6 +12,8 @@ ROOT = LAYOUT.parent
 sys.path.insert(0, str(LAYOUT))
 import generate_layout as design
 import toolchain_pin
+from erc_runner import digest
+from erc_runner import run_erc as run_klt_erc
 from lvs import run_lvs
 
 SPEC = Path("layout/erc/supply-spec.json")
@@ -21,38 +22,8 @@ CONTROL = LAYOUT / "erc/vdd-open.json"
 SUPPLIES = {"vdd", "vss", "vout", "xcore_vr"}
 
 
-def digest(path):
-    return "sha256:" + design.file_sha256(path)
-
-
 def run_erc(stream, deck_hash):
-    args = [
-        "klt",
-        "erc",
-        str(stream),
-        str(SPEC),
-        "--top",
-        design.TOP_CELL,
-        "--deck",
-        toolchain_pin.DRC_DECK,
-        "--findings-only",
-        "--compact",
-        "--format",
-        "json",
-    ]
-    proc = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, check=False)
-    # ERC findings exit 3. A clean --findings-only run leaves antenna unchecked (exit 4).
-    if proc.returncode not in (3, 4):
-        raise ValueError(f"klt erc exited {proc.returncode}: {proc.stderr or proc.stdout}")
-    report = json.loads(proc.stdout)
-    provenance = report["provenance"]
-    if (
-        provenance["deck"]["content_hash"],
-        provenance["input"]["content_hash"],
-        provenance["spec"]["content_hash"],
-    ) != (deck_hash, digest(ROOT / stream), digest(ROOT / SPEC)):
-        raise ValueError("ERC provenance differs from the pinned deck, input stream or supply spec")
-    return report
+    return run_klt_erc(ROOT / stream, deck_hash, design.TOP_CELL, ROOT / SPEC)
 
 
 def verify_wells(db, layout, spec, report):
@@ -203,7 +174,7 @@ def main():
 
     layout = db.Layout()
     layout.read(str(design.STREAM))
-    intact = run_erc(design.STREAM.relative_to(ROOT), deck)
+    intact = run_erc(design.STREAM, deck)
     verify_intact(db, layout, json.loads((ROOT / SPEC).read_text()), intact)
     control = open_control(db, layout, intact, deck)
     if args.check:

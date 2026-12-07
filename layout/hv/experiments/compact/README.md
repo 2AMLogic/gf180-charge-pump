@@ -2,6 +2,8 @@
 
 This layout routes the same three-stage pump as the 448-device reference. Reordering the top-level cells and reserving one horizontal track per net used in each row reduces the outline from **0.852973 to 0.701543 mm²**, including pads. All 412 placed PCells retain their original polygons, orientation and schematic owner. The cells contain 448 devices because each asymmetric transistor PCell holds two fingers. [Reference layout](../../README.md) · [Compact GDS](charge_pump_hv.gds) · [Geometry record](record.json)
 
+The reference layout has since gained the eight-unit reference bypass of issue #260 and measures 831.31 × 1014.03 µm with 455 devices. Every figure below compares against the 448-device macro as it was (`b5079f7f…`); the compact layout was not regenerated or re-measured.
+
 ![Routed compact 10 V-device pump](charge_pump_hv.png)
 
 | Measurement | Reference | Compact |

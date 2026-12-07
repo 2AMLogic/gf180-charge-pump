@@ -1,15 +1,18 @@
-"""Start-up probes and five-corner stress bench of the routed pump with a larger reference bypass.
+"""Start-up probes and the five-corner stress bench that sized the reference bypass.
 
 Issue #260: at the two 3.63 V sentinels the stage-1 flying plates `c1a` and `c1b`
 peak above the 6.0 V class of their `nfet_06v0` switches during start-up,
 because the bandgap reference node `ref` is kicked up during that start-up,
 through the routed coupling from `v1`, `pgood`, `vout` and `vr` and through the
 gates that sample it, and the regulated clock rail follows it at 2.4 x. This
-bench keeps the routed circuit, its 448 foundry device cards and its
-capacitance matrix, and replaces one device: the 26 x 26 um MIM from `ref` to
-`vss` becomes UNITS 40 x 40 um units. `probe` runs the local start-up
-diagnostics; `render` and `collect` run the same ten cases as
-`../routed-corners` on the batch fleet.
+bench kept the routed circuit as it was before the bypass landed, its 448
+foundry device cards and its capacitance matrix, and replaced one device: the
+26 x 26 um MIM from `ref` to `vss` became UNITS 40 x 40 um units. Both are
+frozen here: `as-routed.capacitance.spice.gz` is that earlier circuit and
+`as-routed/` its ten fleet cases. The bypass has since landed; the pump the
+committed GDS carries is `../routed-corners`. `probe` runs the local start-up
+diagnostics; `render` and `collect` run the same ten cases as `../routed-corners`
+on the batch fleet; `check` replays both arms.
 """
 
 import argparse
@@ -34,11 +37,18 @@ _SPEC.loader.exec_module(routed)
 
 compare = routed.compare
 
-ROUTED_CIRCUIT = HERE.parent / "interconnect/capacitance.spice.gz"
+#: The routed circuit as it was before the bypass landed, and the ten fleet cases run on it.
+ROUTED_CIRCUIT = HERE / "as-routed.capacitance.spice.gz"
+AS_ROUTED = HERE / "as-routed"
 CIRCUIT = HERE / "capacitance.spice.gz"
 RESULTS = HERE / "results"
 PROBES = HERE / "probes.json"
-#: The bandgap's reference bypass in `design/charge_pump_hv.spice`, as the routed circuit carries it.
+#: The macro the study started from: its stream and the routed circuit the record binds.
+AS_ROUTED_GDS_SHA256 = "b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525"
+AS_ROUTED_CIRCUIT_SHA256 = "589280fb171f2b24d85bba59e8a6d8e73bc3194decfc8f499b992314b93329d0"
+#: Foundry MOS, MIM and PNP cards of both circuits the study ran: one card each carries the bypass.
+AS_ROUTED_INVENTORY = (267, 144, 10)
+#: The bandgap's reference bypass in the as-routed circuit.
 ROUTED_BYPASS = "XC436 ref vss cap_mim_2f0_m4m5_noshield c_length=26u c_width=26u"
 #: 40 x 40 um units that replace it; 8 keeps both failing sentinels 100 mV under 6.0 V (probes.json).
 UNITS = 8
@@ -84,23 +94,16 @@ def circuit_text(units=UNITS, control=None):
     return "\n".join(lines) + "\n"
 
 
-def extraction_record():
-    return json.loads(ROUTED_CIRCUIT.with_name("measurements.json").read_text())
-
-
 def routed_hash():
     digest = sha256(gzip.decompress(ROUTED_CIRCUIT.read_bytes())).hexdigest()
-    if extraction_record()["results"]["capacitance"]["dut_sha256"] != digest:
-        raise ValueError("routed capacitance circuit differs from the extraction record")
+    if digest != AS_ROUTED_CIRCUIT_SHA256:
+        raise ValueError("as-routed capacitance circuit differs from the one the study ran on")
     return digest
 
 
 def input_hashes():
-    """The GDS and the routed circuit the variant differs from, and the variant circuit itself."""
-    gds_sha = sha256((HERE.parents[1] / "charge_pump_hv.gds").read_bytes()).hexdigest()
-    if extraction_record()["gds_sha256"] != gds_sha:
-        raise ValueError("GDS differs from the extraction record")
-    return {"gds_sha256": gds_sha, "routed_device_and_capacitance_netlist_sha256": routed_hash(),
+    """The macro and the as-routed circuit the variant differs from, and the variant circuit itself."""
+    return {"gds_sha256": AS_ROUTED_GDS_SHA256, "routed_device_and_capacitance_netlist_sha256": routed_hash(),
             "device_and_capacitance_netlist_sha256": sha256(circuit_text().encode()).hexdigest(),
             "reference_bypass_units": UNITS}
 
@@ -110,6 +113,14 @@ def adopt():
     if CIRCUIT.read_bytes() != gzip.compress(circuit_text().encode(), mtime=0):
         raise ValueError(f"{CIRCUIT.name} is stale; run the `circuit` command")
     routed.NETLIST = CIRCUIT
+    routed.INVENTORY = AS_ROUTED_INVENTORY
+
+
+def adopt_as_routed():
+    """Point the routed bench at the frozen as-routed circuit."""
+    routed_hash()
+    routed.NETLIST = ROUTED_CIRCUIT
+    routed.INVENTORY = AS_ROUTED_INVENTORY
 
 
 def write_circuit():
@@ -125,8 +136,8 @@ def render(destination, units=()):
 
 
 def operating_reference(corner):
-    """The `ref` voltage of the routed circuit's operating point, from its archived load log."""
-    log = gzip.decompress((routed.HERE / f"results/load-{corner}.log.gz").read_bytes()).decode()
+    """The `ref` voltage of the as-routed circuit's operating point, from its archived load log."""
+    log = gzip.decompress((AS_ROUTED / f"load-{corner}.log.gz").read_bytes()).decode()
     return re.search(r"(?m)^xdut\.ref\s+(\S+)", log).group(1)
 
 
@@ -161,6 +172,24 @@ def read_probe(log, keys):
                   "late_max": values[f"{key}_late"][0]} for key in (*keys, "out")}
 
 
+def score_probe(corner, units, control, circuit, deck, keys, raw):
+    """Score the completed probe and bind its measurements to the inputs and log that produced them."""
+    uid = probe_id(corner, units, control)
+    log = raw.decode()
+    if re.findall(r"(?m)^ngspice-(\d+) done\s*$", log) != ["47"]:
+        raise ValueError(f"probe {uid} is not a completed ngspice 47 run")
+    return {
+        "id": uid,
+        "corner": corner,
+        "units": units,
+        "control": control,
+        "circuit_sha256": sha256(circuit.encode()).hexdigest(),
+        "deck_sha256": sha256(deck.encode()).hexdigest(),
+        "log_sha256": sha256(raw).hexdigest(),
+        "measurements": read_probe(log, keys),
+    }
+
+
 def probe_plans():
     """The bypass sweep and both controls at the two failing sentinels, then routed versus UNITS elsewhere."""
     others = [c for c in compare.SENTINELS if c not in FAILING] + list(EXTRA_CORNERS)
@@ -172,7 +201,7 @@ def probe_plans():
 
 def run_probes(destination, workers=2):
     """Run every probe with the pinned models on local ngspice 47 and write their extrema."""
-    install = compare.verify_pdk({**compare.MODEL_SHA, **compare.HV_MODEL_SHA})
+    install = compare.verify_pdk(compare.ALL_MODEL_SHA)
     env = dict(os.environ, PDK_ROOT=str(install.path.parent))
 
     def run(plan):
@@ -182,16 +211,11 @@ def run_probes(destination, workers=2):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "charge_pump_hv.spice").write_text(circuit)
             log = compare.run_spice(deck, Path(tmp), "ngspice", label=f"probe {plan}", env=env)
-        if re.findall(r"(?m)^ngspice-(\d+) done\s*$", log) != ["47"]:
-            raise ValueError(f"probe {plan} is not a completed ngspice 47 run")
-        return {"id": probe_id(corner, units, control), "corner": corner, "units": units, "control": control,
-                "circuit_sha256": sha256(circuit.encode()).hexdigest(),
-                "deck_sha256": sha256(deck.encode()).hexdigest(), "log_sha256": sha256(log.encode()).hexdigest(),
-                "measurements": read_probe(log, keys)}
+        return score_probe(corner, units, control, circuit, deck, keys, log.encode())
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(run, probe_plans()))
-    document = {"engine": "ngspice 47", "pdk_model_hashes": {**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+    document = {"engine": "ngspice 47", "pdk_model_hashes": compare.ALL_MODEL_SHA,
                 "routed_device_and_capacitance_netlist_sha256": routed_hash(),
                 "tstop_s": PROBE_STOP_S, "late_window_s": [PROBE_LATE_S, PROBE_STOP_S],
                 "probes": rows}
@@ -221,7 +245,7 @@ def main(argv=None):
     reader.add_argument("--load-run", type=Path, action="append", default=[])
     reader.add_argument("--shutdown-run", type=Path, action="append", default=[])
     reader.add_argument("--output", type=Path, required=True)
-    replay = commands.add_parser("check", help="replay results/ against the circuit, decks and logs")
+    replay = commands.add_parser("check", help="replay results/ and as-routed/ against their circuits, decks and logs")
     replay.add_argument("directory", type=Path, nargs="?", default=RESULTS)
     args = parser.parse_args(argv)
     if args.command == "circuit":
@@ -231,8 +255,14 @@ def main(argv=None):
     elif args.command == "render":
         render(args.directory, args.unit)
     elif args.command == "check":
+        hashes = input_hashes()
         adopt()
-        routed.check(args.directory, input_hashes())
+        if args.directory == RESULTS:
+            adopt_as_routed()
+            routed.check(AS_ROUTED, {"gds_sha256": AS_ROUTED_GDS_SHA256,
+                                     "device_and_capacitance_netlist_sha256": routed_hash()})
+            adopt()
+        routed.check(args.directory, hashes)
     else:
         adopt()
         routed.input_hashes = input_hashes

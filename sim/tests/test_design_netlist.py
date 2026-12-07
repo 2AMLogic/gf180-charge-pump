@@ -1,8 +1,8 @@
 """Selected design netlist: regeneration, sentinel simulation and the comparison record (issue #53)."""
 
 import gzip
-import hashlib
 import json
+import math
 import re
 import runpy
 import shutil
@@ -14,12 +14,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "topology-compare"))
 import compare
 from harness.simgate import requires_sim
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import inventory
+from sim.tests.support import sha256_hex  # noqa: E402
 
 DESIGN = ROOT / "design"
 GENERATOR = DESIGN / "generate_netlist.py"
@@ -27,10 +29,6 @@ NETLIST = DESIGN / "charge_pump.spice"
 RECORD = SIM / "topology-compare/records/comparison.json"
 SELECTION = DESIGN / "topology-selection.md"
 SHUNT_LINE = "xsh ref vr vout vss regshunt"
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def record():
@@ -130,7 +128,7 @@ class SentinelSimulation(unittest.TestCase):
         row, _ = compare.run_unit("cross_coupled-nominal", compare.SHORT_TIMELINE)
         m = row["measurements"]
         self.assertAlmostEqual(m["end_time"], compare.SHORT_TIMELINE["tstop_s"])
-        self.assertTrue(all(compare.math.isfinite(v) for v in m.values() if v is not None))
+        self.assertTrue(all(math.isfinite(v) for v in m.values() if v is not None))
         self.assertGreaterEqual(m["hold_min"], compare.BAND[0])
         self.assertLessEqual(m["hold_max"], compare.BAND[1])
         self.assertGreaterEqual(m["idle_min"], compare.BAND[0])
@@ -159,8 +157,8 @@ class SentinelSimulation(unittest.TestCase):
 class ComparisonRecord(unittest.TestCase):
     def test_record_binds_the_committed_inputs(self):
         data = record()
-        self.assertEqual(data["inputs"]["design_netlist_sha256"], digest(NETLIST.read_bytes()))
-        self.assertEqual(data["inputs"]["compare_sha256"], digest(Path(compare.__file__).read_bytes()))
+        self.assertEqual(data["inputs"]["design_netlist_sha256"], sha256_hex(NETLIST.read_bytes()))
+        self.assertEqual(data["inputs"]["compare_sha256"], sha256_hex(Path(compare.__file__).read_bytes()))
         self.assertEqual(data["inputs"]["model_sha256"], compare.MODEL_SHA)
         self.assertEqual(data["spec"]["s6_bounds_v"], compare.S6)
         self.assertEqual(data["sentinels"], {k: compare.Point(*v).key() for k, v in compare.SENTINELS.items()})
@@ -176,7 +174,7 @@ class ComparisonRecord(unittest.TestCase):
             self.assertEqual((row["candidate"], row["sentinel"], row["variant"]),
                              (candidate, sentinel, variant))
             deck, *_ = compare.build_deck(candidate, compare.Point(*compare.SENTINELS[sentinel]), variant)
-            self.assertEqual(row["deck_sha256"], digest(deck.encode()), row["id"])
+            self.assertEqual(row["deck_sha256"], sha256_hex(deck.encode()), row["id"])
             self.assertEqual(row["point"], data["sentinels"][sentinel])
             self.assertEqual(set(row), {"id", "candidate", "sentinel", "variant", "point", "deck_sha256",
                                         "measurements", "mos_v", "max_mim_v", "max_pnp_eb_v", "max_pnp_be_v",
@@ -202,7 +200,7 @@ class ComparisonRecord(unittest.TestCase):
             with self.subTest(unit=row["id"]):
                 with gzip.open(SIM / f"topology-compare/records/logs/{row['id']}.log.gz", "rb") as log:
                     raw = log.read()
-                self.assertEqual(row["log_sha256"], digest(raw))
+                self.assertEqual(row["log_sha256"], sha256_hex(raw))
                 replayed = compare.record_from_log(row["id"], raw.decode())
                 committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256")}
                 self.assertEqual(replayed, committed)

@@ -17,18 +17,25 @@ import compare
 DUT = "xdut vdd 0 en out pgood charge_pump_hv"
 NETLIST = HERE.parent / "interconnect/capacitance.spice.gz"
 CASES = {f"{mode}-{corner}" for mode in ("load", "shutdown") for corner in compare.SENTINELS}
+#: Foundry MOS, MIM and PNP cards the circuit must carry.
+INVENTORY = (267, 151, 10)
 
 
 def physical_pairs():
-    netlist = gzip.decompress(NETLIST.read_bytes()).decode()
+    return circuit_pairs(gzip.decompress(NETLIST.read_bytes()).decode(), INVENTORY)
+
+
+def circuit_pairs(netlist, inventory):
+    """Screen the terminal pairs of this specific circuit and check its device counts."""
     pairs = compare.well_pairs(compare.TerminalPairs.of(netlist, DUT, reverse_pnp=True))
-    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != (267, 144, 10):
+    if (len(pairs.devices), len(pairs.caps), len(pairs.bipolar)) != inventory:
         raise ValueError("unexpected foundry MOS, MIM or PNP inventory")
     return pairs
 
 
-def deck(corner, mode):
-    point = compare.Point(*compare.SENTINELS[corner])
+def deck(corner, mode, point=None):
+    """The load or charged-shutdown deck at sentinel `corner`, or at `point` when a bench screens another corner."""
+    point = point or compare.Point(*compare.SENTINELS[corner])
     lines = [*compare.header(point, mode), '.include "charge_pump_hv.spice"',
              DUT, f"vinput vdd 0 {point.vin:g}"]
     if mode == "load":
@@ -81,7 +88,7 @@ def render(destination, units=()):
                                 "outputs": [], "timeout_s": 3600})
     if units and {r["id"] for r in entries} != set(units):
         raise ValueError("unknown case name")
-    compare.render_deck_request(destination, entries, model_sha={**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+    compare.render_deck_request(destination, entries, model_sha=compare.ALL_MODEL_SHA,
                                 timeout_s=3600, job_timeout_s=3600, max_concurrent_jobs=3,
                                 max_units_per_job=1, interrupted_grace_s=180)
 
@@ -136,7 +143,7 @@ def check(directory, expected_inputs=None):
     document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in expected.items())
             or document["engine"] != "ngspice 47"
-            or document["pdk_model_hashes_on_submit_host"] != {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
+            or document["pdk_model_hashes_on_submit_host"] != compare.ALL_MODEL_SHA
             or set(document["results"]) != CASES):
         raise ValueError("recorded inputs or case list differ")
     for uid, recorded in document["results"].items():
@@ -151,18 +158,43 @@ def check(directory, expected_inputs=None):
 
 
 def publish(output, logs, document, verify=None):
-    """Expose the compressed logs and `document` as `output` by one rename, after `verify` accepts the staged directory."""
+    """Expose the compressed `logs` as `<uid>.log.gz` and `document` as `output` by one rename, after `verify` accepts
+    the staged directory."""
+    publish_files(output, {f"{uid}.log.gz": raw for uid, raw in logs.items()}, document, verify)
+
+
+def publish_files(output, files, document, verify=None):
+    """Expose the compressed `files` under their own names and `document` as `output` by one rename, after `verify`
+    accepts the staged directory: the one writer behind every collector's archive."""
+    output = Path(output)
     if output.exists():
         raise ValueError(f"output already exists: {output}")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         staged = Path(tmp) / "results"
         staged.mkdir()
-        for uid, raw in logs.items():
-            (staged / f"{uid}.log.gz").write_bytes(gzip.compress(raw, mtime=0))
+        for name, blob in files.items():
+            (staged / name).write_bytes(gzip.compress(blob, mtime=0))
         (staged / "measurements.json").write_text(document)
         if verify is not None:
             verify(staged)
         staged.rename(output)
+
+
+def read_unit(run, unit, spec, model, sha):
+    """The stdout-then-stderr log of the passed fleet `unit` of `run`, bound to the deck `spec` and the circuit `model`.
+
+    `sha` is `model`'s digest. The deck the fleet reports, the include the unit recorded, the two files in its folder
+    and its engine must all be those, or the unit is refused by name before its log is read.
+    """
+    uid = unit["id"]
+    record = json.loads((run / uid / "unit.json").read_text())
+    if (unit["deck_sha256"] != sha256(spec).hexdigest()
+            or record["key"]["includes"].get("charge_pump_hv.spice") != sha
+            or (run / uid / unit["deck"]).read_bytes() != spec
+            or (run / uid / "charge_pump_hv.spice").read_bytes() != model
+            or str(unit["engine_version"]) != "47"):
+        raise ValueError(f"{uid}: deck, device model or engine differs")
+    return (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
 
 
 def collect(runs, output):
@@ -183,15 +215,7 @@ def collect(runs, output):
             mode, corner = uid.split("-", 1)
             if mode not in modes:
                 continue
-            spec = deck(corner, mode).encode()
-            record = json.loads((run / uid / "unit.json").read_text())
-            if (unit["deck_sha256"] != sha256(spec).hexdigest()
-                    or record["key"]["includes"].get("charge_pump_hv.spice") != sha
-                    or (run / uid / unit["deck"]).read_bytes() != spec
-                    or (run / uid / "charge_pump_hv.spice").read_bytes() != model
-                    or str(unit["engine_version"]) != "47"):
-                raise ValueError(f"{uid}: deck, device model or engine differs")
-            raw = (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
+            raw = read_unit(run, unit, deck(corner, mode).encode(), model, sha)
             cases[uid] = {**read_case(corner, mode, raw.decode()),
                           "deck_sha256": unit["deck_sha256"], "log_sha256": sha256(raw).hexdigest()}
             logs[uid] = raw
@@ -199,7 +223,7 @@ def collect(runs, output):
         raise ValueError(f"incomplete cases: {sorted(CASES - cases.keys())}")
     result = {
         **input_hashes(), "wire_resistance": "ideal", "wire_capacitance_corner": "nominal",
-        "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": {**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+        "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": compare.ALL_MODEL_SHA,
         "results": dict(sorted(cases.items())),
     }
     # Publish the complete directory only after all the deck bindings and measurements verify.

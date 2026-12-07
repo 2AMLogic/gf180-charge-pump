@@ -24,7 +24,7 @@ Qxref.xout vss vss xref.vf bjt AE=25p PE=20u
 xxref.xr1.xr xref.ptat xref.big vss ppolyf_u_1k r_width=1u r_length=5u
 xxref.xr2.xr ref xref.vf vss ppolyf_u_1k r_width=1u r_length=48u
 xxref.xcomp xref.err xref.gate cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
-xxref.xdec ref vss cap_mim_2f0_m4m5_noshield c_length=26u c_width=26u m=1
+xxref.xdec ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxdrv.xtop.xr vr xdrv.fb vss ppolyf_u_1k_6p0 r_width=1u r_length=14u
 xxdrv.xbot.xr xdrv.fb vss vss ppolyf_u_1k_6p0 r_width=1u r_length=10u
 xxdrv.xerr.xtail.xr xdrv.xerr.s vss vss ppolyf_u_1k r_width=1u r_length=1.25u

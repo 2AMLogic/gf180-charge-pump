@@ -13,6 +13,7 @@ sys.path.insert(0, str(PROBES / "routed-corners"))
 import bench
 
 bench.NETLIST = HERE / "capacitance.spice.gz"
+bench.INVENTORY = (267, 144, 10)
 RESULTS = HERE / "results"
 BACKFEED_KEYS = {
     "i_backfeed_10v_ss", "i_backfeed_10v_pk", "i_backfeed_6v_ss",
@@ -79,7 +80,7 @@ def archive(batch_runs, local_runs):
     """Write results/ from completed fleet units and local runs of the same decks."""
     inputs = input_hashes()
     model = gzip.decompress(bench.NETLIST.read_bytes())
-    models = {**bench.compare.MODEL_SHA, **bench.compare.HV_MODEL_SHA}
+    models = bench.compare.ALL_MODEL_SHA
     bench.compare.verify_pdk(models)
     logs, backends, records = {}, {}, {}
     for uid in sorted(bench.CASES | {"external"}):
