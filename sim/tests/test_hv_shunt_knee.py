@@ -324,6 +324,55 @@ class Probes(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "legacy probe log"):
                     bench.check_probes(root, {**self.document, "probes": [row]})
 
+    def test_the_binder_publishes_through_the_routed_bench_s_writer_and_rebuilds_the_committed_archive(self):
+        """The shared writer rebuilds the committed probes at a string destination."""
+        bench = self.bench
+        committed = KNEE / "probes"
+        calls = []
+        writer = bench.routed.publish_files
+
+        def recorded(output, files, document, verify=None):
+            calls.append(sorted(files))
+            return writer(output, files, document, verify)
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            folders = []
+            for row in self.document["probes"]:
+                folder = root / row["id"]
+                folder.mkdir()
+                for dest, suffix in (("deck.cir", "cir"), ("charge_pump_hv.spice", "spice"), ("log.txt", "log")):
+                    (folder / dest).write_bytes(gzip.decompress((committed / f"{row['id']}.{suffix}.gz").read_bytes()))
+                folders.append(folder)
+            with patch.object(bench.routed, "publish_files", recorded):
+                bench.collect_probes_folders(folders, str(root / "rebuilt"))
+            self.assertEqual(calls, [sorted(p.name for p in committed.glob("*.gz"))])
+            rebuilt = root / "rebuilt"
+            self.assertEqual({p.name for p in rebuilt.iterdir()}, {p.name for p in committed.iterdir()})
+            # CI uses Linux CPython 3.12. Other runtimes can write a different gzip OS header.
+            exact_gzip = (
+                sys.platform == "linux" and sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 12)
+            )
+            for path in committed.iterdir():
+                with self.subTest(file=path.name):
+                    expected = path.read_bytes()
+                    actual = (rebuilt / path.name).read_bytes()
+                    if path.suffix == ".gz" and not exact_gzip:
+                        expected = gzip.decompress(expected)
+                        actual = gzip.decompress(actual)
+                    self.assertEqual(actual, expected)
+
+    def test_the_log_publisher_keys_its_logs_and_takes_a_str_destination_like_the_writer(self):
+        """`publish` keeps its signature: each log is written as `<uid>.log.gz` beside the document, under a `str`
+        destination as under a `Path`."""
+        bench = self.bench
+        with tempfile.TemporaryDirectory() as tmp:
+            bench.routed.publish(tmp + "/logs", {"a": b"first", "b": b"second"}, "{}\n")
+            published = {p.name: p.read_bytes() for p in Path(tmp, "logs").iterdir()}
+        self.assertEqual(sorted(published), ["a.log.gz", "b.log.gz", "measurements.json"])
+        self.assertEqual({name: gzip.decompress(blob) for name, blob in published.items() if name != "measurements.json"},
+                         {"a.log.gz": b"first", "b.log.gz": b"second"})
+
     def test_new_simulator_titles_bind_point_variant_and_instrumentation(self):
         bench = self.bench
         point = bench.point(MISSING)
