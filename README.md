@@ -82,11 +82,15 @@ and matches all 455 devices, 56 nets, and five pins in both foundry and project 
 Placed in the standalone wafer.space `slot_0p5x0p5` quarter-slot frame
 (`charge_pump_hv_quarter.oas`, `0` XOR differences across 29 layers), it passes
 `CheckTopLevel`, `CheckSize`, CoB `CheckPadMask`, `ZeroAreaPolygons` (0), and
-`Antenna` (0) on published precheck 1.8.2 (PDK `90e033b`). Gating `KLayout.DRC`
+`Antenna` (0) on published precheck 1.8.2 (PDK `90e033b`). With whole-chip fill and
+its `VDD`, `VSS`, `EN` and `PGOOD` pads hooked up (`VOUT` deliberately unrouted
+pending the HV pad decision), the composed die reports **0 `KLayout.Density`
+markers** (62 on the empty frame control), and foundry LVS matches the macro's
+455 devices, 56 nets and five pins through those four pads. Gating `KLayout.DRC`
 reproduces the same **6 PFET markers** (`3 × DF.13_MV`, `3 × MDN.17`, zero
-macro-to-frame findings); unfilled `KLayout.Density` reports 122 markers (vs 62 on
-the empty frame control), and non-gating `Magic.DRC` logs 1,008 warnings. Whole-chip
-fill, electrical stress disposition, and the December 10 precheck decision remain open.
+macro-to-frame findings), and non-gating `Magic.DRC` logs 1,008 warnings. The
+VOUT pad path, electrical stress disposition, and the December 10 precheck
+decision remain open.
 [HV macro GDS](layout/hv/charge_pump_hv.gds) · [Block verification](layout/hv/README.md) · [Quarter-slot precheck](layout/hv/precheck/README.md)
 
 ## CI
