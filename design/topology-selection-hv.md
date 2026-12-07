@@ -843,11 +843,12 @@ generator draws it. The macro and its receipts are staged under
 committed generator, netlist, macro, this record's sweep and every probe bound to the landed GDS
 still describe the original shunt.
 
-- **The macro passes every physical check the landed one does.** 549 foundry devices on 57 nets;
+- **The macro passes the block checks the landed one does.** 549 foundry devices on 57 nets;
   foundry LVS matches all of them and the VOUT pad control mismatches; foundry DRC reports the six
-  disclosed 10 V PCell markers and klt DRC none; the supply ERC is clean with 0 findings; the
-  quarter-slot precheck fails with exit 1 on the landed die's findings, count for count. The
-  outline is 831.31 × 1034.25 µm, 0.859782 mm², 20.22 µm taller.
+  disclosed 10 V PCell markers and klt DRC none; the supply ERC is clean with 0 findings. The
+  quarter-slot die composes at `dy` 748 µm with 0 XOR differences and its pad routing and fill;
+  the shuttle precheck on that die has not run. The outline is 831.31 × 1034.25 µm, 0.859782 mm²,
+  20.22 µm taller.
 - **The 42-case sweep passes the 6.0 V class on the 39 units that returned.** On the repair
   netlist the 6 V MOS peak is **5.84188 V at `high_hot`**, under the committed netlist's 5.87893 V,
   with **0 reverse exceedances** where `knee` counted 8. The five sentinels hold 8.18389–8.78572 V
@@ -860,8 +861,8 @@ still describe the original shunt.
   250 µA, and the largest output including start-up is 8.90330 V. The routed-capacitance matrix of
   the new stream is 378 capacitors, 15.681 pF to substrate and 2.807 pF between nets.
 
-**What remains before the repair lands.** The nine-corner output and stress screen on this
-extraction (routed capacitance, 24 µs deck, the four added corners beside the five sentinels),
+**What remains before the repair lands.** The quarter-slot precheck on the composed, filled die;
+the nine-corner output and stress screen on this extraction (routed capacitance, 24 µs deck, the four added corners beside the five sentinels),
 of which nine of fourteen cases returned and `ff`, 125 °C is among the five that did not; the
 three refused units of the schematic sweep; then the swap itself: apply the patch, replace this record's sweep and the figures above with the
 repair netlist's, and re-point the probes that read the landed macro's routed circuit at a frozen

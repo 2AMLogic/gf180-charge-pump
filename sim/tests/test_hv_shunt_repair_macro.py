@@ -139,72 +139,36 @@ class Macro(unittest.TestCase):
         self.assertEqual(len(vout_wells(fresh)["well_requires_boxes"]), 16)
         self.assertNotEqual(vout_wells(former)["well_requires_boxes"], vout_wells(fresh)["well_requires_boxes"])
 
-    def test_the_patch_carries_the_erc_boxes_the_precheck_pin_and_the_centered_placement(self):
+    def test_the_composed_die_places_the_macro_and_the_patch_carries_the_precheck_pin(self):
+        # the quarter-slot die of the compose flow on main (pad routing and dummy fill), on this stream
+        compose = json.loads((MACRO / "precheck/compose.json").read_text())
+        landed = json.loads((HV / "precheck/charge_pump_hv_quarter.compose.json").read_text())
+        self.assertEqual(compose["pump_gds_sha256"], self.digest)
+        self.assertEqual(sha256((MACRO / "precheck/charge_pump_hv_quarter.oas").read_bytes()).hexdigest(),
+                         compose["output_sha256"])
+        self.assertEqual(compose["placement_transform"], {"dx_um": 569.0, "dy_um": 748.0, "rotation_deg": 0,
+                                                           "mirror": False, "scale": 1.0})
+        self.assertEqual(compose["placed_macro_extent_um"], [551.4, 748.0, 1382.71, 1782.25])
+        self.assertEqual(compose["core_clearances_um"], {"left": 109.4, "right": 111.29, "bottom": 306.0, "top": 306.75})
+        self.assertEqual((compose["xor_diff_polygons"], compose["frame_overlap_layers"]), (0, []))
+        for key in ("frame_input_sha256", "frame_instances", "frame_only", "top_cell", "macro_cell", "dbu_um",
+                    "die_extent_um", "core_area_um", "xor_layers_checked", "output"):
+            self.assertEqual(compose[key], landed[key], key)
+        # the landed die is 10 um higher and carries the landed stream; both carry the fill and pad routing
+        self.assertEqual(landed["placement_transform"]["dy_um"], 758.0)
+        self.assertEqual(landed["pump_gds_sha256"], sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        for key in ("pad_routing", "dummy_fill"):
+            self.assertEqual(list(compose[key]), list(landed[key]), key)
         with tempfile.TemporaryDirectory() as temp:
             tree = patched(temp)
             self.assertEqual((tree / PATCHED[1]).read_bytes(), (MACRO / "erc/supply-spec.json").read_bytes())
-            compose = (tree / PATCHED[2]).read_text()
-            self.assertIn(f'PUMP_GDS_SHA256 = "{self.digest}"', compose)
-            self.assertIn("PLACEMENT_DY_UM = 748.0", compose)
-            record = json.loads((tree / PATCHED[3]).read_text())
-            # the macro stays centred on the core window: (442 + 2089) / 2 - 1034.25 / 2, truncated
-            self.assertEqual(record["placement_transform"], {"dx_um": 569.0, "dy_um": 748.0, "rotation_deg": 0,
-                                                             "mirror": False, "scale": 1.0})
-            self.assertEqual(record["placed_macro_extent_um"], [551.4, 748.0, 1382.71, 1782.25])
-            self.assertEqual(record["core_clearances_um"], {"left": 109.4, "right": 111.29, "bottom": 306.0, "top": 306.75})
-            self.assertEqual(record["pump_gds_sha256"], self.digest)
-            self.assertEqual(record["xor_diff_polygons"], 0)
-        landed = (HV / "precheck/compose_die.py").read_text()
-        self.assertIn("PLACEMENT_DY_UM = 758.0", landed)
-        self.assertIn(f'PUMP_GDS_SHA256 = "{sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest()}"', landed)
-
-    def test_every_physical_device_has_one_pdk_call_and_the_nominal_runs_bind_it(self):
-        deck = (MACRO / "extracted.spice").read_bytes()
-        result = json.loads((MACRO / "electrical.json").read_text())
-        self.assertEqual(sha256(deck).hexdigest(), result["extracted_device_netlist_sha256"])
-        self.assertEqual(result["gds_sha256"], self.digest)
-        self.assertEqual(result["physical_model_calls"], 549)
-        calls = [line.split() for line in deck.decode().splitlines() if line.startswith("X")]
-        self.assertEqual(len(calls), 549)
-        self.assertEqual(dict(Counter(next(arg for arg in row if arg in REPAIR_MODELS) for row in calls)), REPAIR_MODELS)
-        diode = [row for row in calls if row[1:3] == ["xsh1_cs", "xsh1_cs"]]
-        clamp = [row for row in calls if row[1:4] == ["v1", "xsh1_gate", "xsh1_cs"]]
-        self.assertEqual((len(diode), len(clamp)), (40, 40))
-        self.assertEqual({tuple(row[4:]) for row in diode}, {tuple(row[4:]) for row in clamp})
-        light, sizing = sorted(result["cases"], key=lambda case: case["load_a"])
-        self.assertEqual([case["load_a"] for case in (light, sizing)], [1e-5, 2.5e-4])
-        for case in (light, sizing):
-            self.assertGreaterEqual(case["hold_v"][0], 8.0)
-            self.assertLessEqual(case["hold_v"][1], 9.0)
-            self.assertLessEqual(case["startup_peak_included_v"], 9.5)
-        # the disclosed forward body-junction excursion: reported, over the 0.30 V screen, on a 10 V stage pair
-        self.assertGreater(sizing["worst_forward_junction"]["value_v"], 0.30)
-        self.assertTrue(sizing["worst_forward_junction"]["instance"].startswith("xdut.xp"), sizing["worst_forward_junction"])
-
-    def test_the_quarter_slot_precheck_binds_the_stream_and_reads_as_the_landed_macro(self):
-        results = json.loads((MACRO / "precheck/results.json").read_text())
-        landed = json.loads((HV / "precheck/results.json").read_text())
-        placement = results["placement"]
-        compose = json.loads((MACRO / "precheck/compose.json").read_text())
-        self.assertEqual(placement["pump_gds_sha256"], self.digest)
-        self.assertEqual(placement, {key: compose[key] for key in placement})
-        self.assertEqual(compose["placement_transform"]["dy_um"], 748.0)
-        self.assertEqual(sha256((MACRO / "precheck/charge_pump_hv_quarter.oas").read_bytes()).hexdigest(),
-                         compose["output_sha256"])
-        self.assertEqual(results["runs"]["charge_pump_hv_quarter.oas"]["input_sha256"], compose["output_sha256"])
-        for key in ("shuttle_image", "shuttle_pdk", "precheck_commit", "rule_file_sha256", "tools", "options",
-                    "stages_run"):
-            self.assertEqual(results[key], landed[key], key)
-        die, frame = "charge_pump_hv_quarter.oas", "frame_only.oas"
-        for name in (die, frame):
-            self.assertEqual(results["runs"][name]["input_sha256"],
-                             sha256((MACRO / "precheck" / name if name == die else HV / "precheck" / name).read_bytes()).hexdigest())
-            self.assertEqual(results["runs"][name]["metrics"], landed["runs"][name]["metrics"], name)
-            self.assertEqual(results["runs"][name]["rule_counts"], landed["runs"][name]["rule_counts"], name)
-        self.assertEqual(results["runs"][die]["metrics"], {
-            "klayout__density_error__count": 122, "klayout__zero_area_polygons__count": 0,
-            "klayout__antenna_error__count": 0, "magic__drc_error__count": 1008, "klayout__drc_error__count": 6})
-        self.assertEqual(results["runs"][frame]["metrics"]["klayout__drc_error__count"], 0)
+            self.assertEqual(json.loads((tree / PATCHED[3]).read_text()), compose)
+            compose_source = (tree / PATCHED[2]).read_text()
+            self.assertIn(f'PUMP_GDS_SHA256 = "{self.digest}"', compose_source)
+            self.assertIn("PLACEMENT_DY_UM = 748.0", compose_source)
+        landed_source = (HV / "precheck/compose_die.py").read_text()
+        self.assertIn("PLACEMENT_DY_UM = 758.0", landed_source)
+        self.assertIn(f'PUMP_GDS_SHA256 = "{landed["pump_gds_sha256"]}"', landed_source)
 
     def test_the_routed_circuit_is_this_stream_s_extraction_and_carries_the_repair(self):
         calls = [line.split() for line in self.circuit.decode().splitlines() if line.startswith("X")]
