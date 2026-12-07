@@ -88,7 +88,7 @@ def render(destination, units=()):
                                 "outputs": [], "timeout_s": 3600})
     if units and {r["id"] for r in entries} != set(units):
         raise ValueError("unknown case name")
-    compare.render_deck_request(destination, entries, model_sha={**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+    compare.render_deck_request(destination, entries, model_sha=compare.ALL_MODEL_SHA,
                                 timeout_s=3600, job_timeout_s=3600, max_concurrent_jobs=3,
                                 max_units_per_job=1, interrupted_grace_s=180)
 
@@ -143,7 +143,7 @@ def check(directory, expected_inputs=None):
     document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in expected.items())
             or document["engine"] != "ngspice 47"
-            or document["pdk_model_hashes_on_submit_host"] != {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
+            or document["pdk_model_hashes_on_submit_host"] != compare.ALL_MODEL_SHA
             or set(document["results"]) != CASES):
         raise ValueError("recorded inputs or case list differ")
     for uid, recorded in document["results"].items():
@@ -223,7 +223,7 @@ def collect(runs, output):
         raise ValueError(f"incomplete cases: {sorted(CASES - cases.keys())}")
     result = {
         **input_hashes(), "wire_resistance": "ideal", "wire_capacitance_corner": "nominal",
-        "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": {**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+        "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": compare.ALL_MODEL_SHA,
         "results": dict(sorted(cases.items())),
     }
     # Publish the complete directory only after all the deck bindings and measurements verify.

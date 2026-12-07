@@ -50,7 +50,7 @@ MISSING = "ff_125c"
 CASES = {f"load-{MISSING}-{name}" for name in VARIANTS}
 #: The fleet settings of the routed bench: one unit per job, each under the 3600 s whole-job ceiling.
 FLEET = dict(screen.FLEET)
-MODEL_SHA = {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
+MODEL_SHA = compare.ALL_MODEL_SHA
 CLAMP = re.compile(r"^XM\d+ v1 xsh1_gate vss vss nfet_06v0 (?P<geometry>L=\S+ W=\S+ AS=\S+ AD=\S+ PS=\S+ PD=\S+)$", re.MULTILINE)
 TAP = "XR{n} v1 xsh1_fb vss ppolyf_u_1k_6p0 r_length={squares}U r_width=1U"
 #: Zero-volt sources the trace probes insert: the two shunts, the stage-1 input and each upper stage's input.

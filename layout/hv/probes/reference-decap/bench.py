@@ -201,7 +201,7 @@ def probe_plans():
 
 def run_probes(destination, workers=2):
     """Run every probe with the pinned models on local ngspice 47 and write their extrema."""
-    install = compare.verify_pdk({**compare.MODEL_SHA, **compare.HV_MODEL_SHA})
+    install = compare.verify_pdk(compare.ALL_MODEL_SHA)
     env = dict(os.environ, PDK_ROOT=str(install.path.parent))
 
     def run(plan):
@@ -215,7 +215,7 @@ def run_probes(destination, workers=2):
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(run, probe_plans()))
-    document = {"engine": "ngspice 47", "pdk_model_hashes": {**compare.MODEL_SHA, **compare.HV_MODEL_SHA},
+    document = {"engine": "ngspice 47", "pdk_model_hashes": compare.ALL_MODEL_SHA,
                 "routed_device_and_capacitance_netlist_sha256": routed_hash(),
                 "tstop_s": PROBE_STOP_S, "late_window_s": [PROBE_LATE_S, PROBE_STOP_S],
                 "probes": rows}
