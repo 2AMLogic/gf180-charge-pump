@@ -569,15 +569,15 @@ class DecisionRecord(unittest.TestCase):
     def setUpClass(cls):
         cls.spec = SPEC.read_text()
 
-    def test_the_record_stays_proposed_with_d3_beside_d1_and_d2(self):
+    def test_the_record_is_ratified_with_d3_beside_d1_and_d2(self):
         spec = " ".join(self.spec.split())
-        self.assertIn("Status: proposed", spec)
-        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | proposed |",
+        self.assertIn("Status: RATIFIED", spec)
+        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | RATIFIED |",
                       (ROOT / "spec/README.md").read_text())
         self.assertNotIn("{{", spec)
         self.assertIn("**changes spec rows and no bound**", spec)
-        self.assertIn("| proposed |", spec)
-        self.assertNotIn("| ratified |", spec.lower())
+        self.assertIn("| RATIFIED |", spec)
+        self.assertNotIn("| proposed |", spec)
         self.assertRegex(spec, r"\| D3 \| The output rows — HV2, HV3, HV5 and HV7 in \[`hv-variant\.md`\]\(hv-variant\.md\) — "
                                r"screen the same nine corners\. No output-row claim covers fewer\.")
         self.assertIn("D1, D2 and D3 are ratified separately or together by marking their rows.", spec)
