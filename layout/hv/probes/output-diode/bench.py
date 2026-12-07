@@ -63,7 +63,7 @@ LOAD_KEYS = ("hold_min", "hold_max", "settled_min", "settled_max", "release_peak
 #: The fleet settings of the routed bench: one unit per job, each under the 3600 s whole-job ceiling.
 FLEET = {"timeout_s": 3600, "job_timeout_s": 3600, "max_concurrent_jobs": 3, "max_units_per_job": 1,
          "interrupted_grace_s": 180}
-MODEL_SHA = {**compare.MODEL_SHA, **compare.HV_MODEL_SHA}
+MODEL_SHA = compare.ALL_MODEL_SHA
 BAND = compare.BAND
 LOAD_A = 250e-6
 

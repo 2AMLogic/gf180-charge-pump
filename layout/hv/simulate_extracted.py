@@ -159,7 +159,7 @@ def main():
     if receipt["gds_sha256"] != stream_hash:
         raise SystemExit("GDS differs from verified stream")
     netlist = simulation_netlist(args.work)
-    install = compare.verify_pdk({**compare.MODEL_SHA, **compare.HV_MODEL_SHA})
+    install = compare.verify_pdk(compare.ALL_MODEL_SHA)
     with ThreadPoolExecutor(max_workers=2) as workers:
         pending = [
             workers.submit(simulate_case, args.work / label, amps, netlist, install)

@@ -87,6 +87,8 @@ PDK_REV = pdk_pin().removeprefix("open_pdks ")
 HV_MODELS = "smbb000149.ngspice"
 #: The 10 V device models live in their own PDK file; this is its pinned hash.
 HV_MODEL_SHA = {HV_MODELS: "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"}
+#: Every pinned model file the HV design loads; the one map each HV bench verifies and records.
+ALL_MODEL_SHA = {**MODEL_SHA, **HV_MODEL_SHA}
 
 import generate_netlist  # after sys.path
 
@@ -647,7 +649,7 @@ def render(destination, only=None, timeline=None):
         # klt stages the local .include closure beside the deck on each worker.
         decks.append({"id": unit, "text": deck, "inputs": [],
                       "outputs": [], "timeout_s": 3000})
-    return render_deck_request(destination, decks, model_sha={**MODEL_SHA, **HV_MODEL_SHA},
+    return render_deck_request(destination, decks, model_sha=ALL_MODEL_SHA,
                                timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
 
 
@@ -668,8 +670,7 @@ def run_unit(unit_id, timeline=None):
         raise ValueError(f"unknown unit {unit_id}")
     sentinel, variant, amps = parse_unit(unit_id)
     deck, *_ = build_deck(sentinel, variant, amps, timeline)
-    log = probe_unit(deck, DESIGN_NETLIST, DESIGN_NETLIST.name, {**MODEL_SHA, **HV_MODEL_SHA},
-                     label=f"probe {unit_id}")
+    log = probe_unit(deck, DESIGN_NETLIST, DESIGN_NETLIST.name, ALL_MODEL_SHA, label=f"probe {unit_id}")
     return record_from_log(unit_id, log, timeline), log
 
 
@@ -702,7 +703,7 @@ def _collect(stage, run_dirs):
     expected = [uid for uid, *_ in unit_ids()]
     reports = []
     by_id = {}
-    model_sha = {**MODEL_SHA, **HV_MODEL_SHA}
+    model_sha = ALL_MODEL_SHA
     for directory in run_dirs:
         if directory is None:
             continue
