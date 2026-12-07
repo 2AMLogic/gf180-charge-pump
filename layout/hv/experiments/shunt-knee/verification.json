@@ -1,0 +1,108 @@
+{
+  "gds_sha256": "1e62cecd8f3c9e32dfd1c0e812dbd38cc6b7c95425f4ba7fd7f24564df5a29e7",
+  "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+  "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+  "native_drc": {
+    "markers": 6,
+    "rule_counts": {
+      "DF.13_MV": 3,
+      "MDN.17": 3
+    }
+  },
+  "native_lvs": {
+    "devices": {
+      "Match": 495
+    },
+    "nets": {
+      "Match": 57
+    },
+    "pins": {
+      "Match": 5
+    },
+    "status": "match"
+  },
+  "native_ldmos_junctions": {
+    "status": "match",
+    "parameters": [
+      "L_um",
+      "W_um",
+      "AD_um2",
+      "PD_um",
+      "AS_um2",
+      "PS_um"
+    ],
+    "groups": [
+      {
+        "model": "nfet_10v0_asym",
+        "fingers": 8,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      },
+      {
+        "model": "pfet_10v0_asym",
+        "fingers": 64,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      }
+    ]
+  },
+  "native_vout_open": {
+    "devices": {
+      "Match": 495
+    },
+    "nets": {
+      "Match": 57
+    },
+    "pins": {
+      "Match": 5
+    },
+    "status": "mismatch"
+  },
+  "klt_drc": {
+    "klt_commit": "a0916f72aede7e6116ba9b36562d11237ef339af",
+    "violations": 0,
+    "rule_counts": {}
+  },
+  "klt_lvs": {
+    "klt_commit": "57e1fcf7be4a4252944f7ce7554072b501dbd42b",
+    "status": "match",
+    "counts": {
+      "nets": {
+        "layout": 57,
+        "reference": 57,
+        "matched": 57
+      },
+      "devices": {
+        "layout": 495,
+        "reference": 495,
+        "matched": 495
+      },
+      "pins": {
+        "layout": 5,
+        "reference": 5,
+        "matched": 5
+      }
+    },
+    "errors": {}
+  },
+  "klt_vout_open": {
+    "status": "mismatch",
+    "errors": {
+      "device.unmatched": 57,
+      "hints.rejected": 1,
+      "net.split": 1
+    }
+  }
+}

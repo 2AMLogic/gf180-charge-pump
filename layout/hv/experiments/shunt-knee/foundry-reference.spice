@@ -1,0 +1,498 @@
+* GF180D native LVS reference from design/charge_pump_hv.spice
+.subckt CHARGE_PUMP_HV vdd vss en vout pgood
+RXREF_XCTL_XTAIL_XR_0 vdd xref_xctl_s vss ppolyf_u_1k L=10u W=1u R=10000
+MXREF_XCTL_XP1_XT_0 xref_xctl_m xref_small xref_xctl_s vdd pfet_03v3 L=2u W=60u
+MXREF_XCTL_XP2_XT_0 xref_err xref_ptat xref_xctl_s vdd pfet_03v3 L=2u W=60u
+MXREF_XCTL_XN1_XT_0 xref_xctl_m xref_xctl_m vss vss nfet_03v3 L=2u W=30u
+MXREF_XCTL_XN2_XT_0 xref_err xref_xctl_m vss vss nfet_03v3 L=2u W=30u
+MXREF_XPD_XT_0 xref_gate xref_err vdd vdd pfet_03v3 L=1u W=8u
+MXREF_XND_XT_0 xref_gate xref_err vss vss nfet_03v3 L=1u W=8u
+RXREF_XSTART_XR_0 xref_gate vss vss ppolyf_u_1k L=700u W=1u R=700000
+MXREF_XP1_XT_0 xref_small xref_gate vdd vdd pfet_03v3 L=2u W=8u
+MXREF_XP2_XT_0 xref_ptat xref_gate vdd vdd pfet_03v3 L=2u W=8u
+MXREF_XP3_XT_0 ref xref_gate vdd vdd pfet_03v3 L=2u W=8u
+QXREF_XSMALL_0 vss vss xref_small pnp_05p00x05p00
+QXREF_XLARGE0_0 vss vss xref_big pnp_05p00x05p00
+QXREF_XLARGE1_0 vss vss xref_big pnp_05p00x05p00
+QXREF_XLARGE2_0 vss vss xref_big pnp_05p00x05p00
+QXREF_XLARGE3_0 vss vss xref_big pnp_05p00x05p00
+QXREF_XLARGE4_0 vss vss xref_big pnp_05p00x05p00
+QXREF_XLARGE5_0 vss vss xref_big pnp_05p00x05p00
+QXREF_XLARGE6_0 vss vss xref_big pnp_05p00x05p00
+QXREF_XLARGE7_0 vss vss xref_big pnp_05p00x05p00
+QXREF_XOUT_0 vss vss xref_vf pnp_05p00x05p00
+RXREF_XR1_XR_0 xref_ptat xref_big vss ppolyf_u_1k L=5u W=1u R=5000
+RXREF_XR2_XR_0 ref xref_vf vss ppolyf_u_1k L=48u W=1u R=48000
+CXREF_XCOMP_0 xref_err xref_gate cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XCOMP_1 xref_err xref_gate cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_0 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_1 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_2 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_3 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_4 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_5 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_6 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXREF_XDEC_7 ref vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+RXDRV_XTOP_XR_0 vr xdrv_fb vss ppolyf_u_1k_6p0 L=14u W=1u R=14000
+RXDRV_XBOT_XR_0 xdrv_fb vss vss ppolyf_u_1k_6p0 L=10u W=1u R=10000
+RXDRV_XERR_XTAIL_XR_0 xdrv_xerr_s vss vss ppolyf_u_1k L=1.25u W=1u R=1250
+MXDRV_XERR_XN1_XT_0 xdrv_xerr_m xdrv_fb xdrv_xerr_s vss nfet_03v3 L=1u W=36u
+MXDRV_XERR_XN2_XT_0 xdrv_pg ref xdrv_xerr_s vss nfet_03v3 L=1u W=36u
+MXDRV_XERR_XP1_XT_0 xdrv_xerr_m xdrv_xerr_m vdd vdd pfet_03v3 L=1u W=60u
+MXDRV_XERR_XP2_XT_0 xdrv_pg xdrv_xerr_m vdd vdd pfet_03v3 L=1u W=60u
+CXDRV_XCROSS_0 xdrv_pg vr cap_mim_2f0fF L=20u W=20u C=8e-13
+MXDRV_XPASS_XT_0 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_1 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_2 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_3 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_4 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_5 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_6 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_7 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_8 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_9 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_10 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_11 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_12 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_13 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_14 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_15 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_16 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_17 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_18 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_19 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_20 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_21 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_22 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_23 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_24 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_25 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_26 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_27 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_28 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_29 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_30 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_31 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_32 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_33 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_34 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_35 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_36 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_37 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_38 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+MXDRV_XPASS_XT_39 vr xdrv_pg vdd vdd pfet_03v3 L=0.28u W=40u
+CXDRV_XDEC_0 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_1 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_2 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_3 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_4 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_5 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_6 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_7 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_8 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_9 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_10 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_11 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_12 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_13 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_14 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXDRV_XDEC_15 vr vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+MXOSC_XNAND1_XM_0 xosc_r0 xosc_r2 xosc_nstack vss nfet_06v0 L=0.7u W=8u
+MXOSC_XNAND2_XM_0 xosc_nstack en vss vss nfet_06v0 L=0.7u W=8u
+MXOSC_XPAND1_XM_0 xosc_r0 xosc_r2 vr vr pfet_06v0 L=0.7u W=8u
+MXOSC_XPAND2_XM_0 xosc_r0 en vr vr pfet_06v0 L=0.7u W=8u
+MXOSC_XRING1_XN_XM_0 xosc_r1 xosc_r0 vss vss nfet_06v0 L=0.7u W=4u
+MXOSC_XRING1_XP_XM_0 xosc_r1 xosc_r0 vr vr pfet_06v0 L=0.7u W=8u
+MXOSC_XRING2_XN_XM_0 xosc_r2 xosc_r1 vss vss nfet_06v0 L=0.7u W=4u
+MXOSC_XRING2_XP_XM_0 xosc_r2 xosc_r1 vr vr pfet_06v0 L=0.7u W=8u
+CXOSC_XTIME0_0 xosc_r0 vss cap_mim_2f0fF L=8u W=8u C=1.28e-13
+CXOSC_XTIME1_0 xosc_r1 vss cap_mim_2f0fF L=8u W=8u C=1.28e-13
+CXOSC_XTIME2_0 xosc_r2 vss cap_mim_2f0fF L=8u W=8u C=1.28e-13
+MXOSC_XSENSE_XN_0 xosc_buf xosc_r0 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XSENSE_XP_0 xosc_buf xosc_r0 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUE_XN_0 xosc_a1 xosc_buf vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUE_XN_1 xosc_a1 xosc_buf vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUE_XN_2 xosc_a1 xosc_buf vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUE_XN_3 xosc_a1 xosc_buf vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUE_XN_4 xosc_a1 xosc_buf vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUE_XP_0 xosc_a1 xosc_buf vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUE_XP_1 xosc_a1 xosc_buf vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUE_XP_2 xosc_a1 xosc_buf vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUE_XP_3 xosc_a1 xosc_buf vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUE_XP_4 xosc_a1 xosc_buf vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XN_0 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_1 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_2 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_3 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_4 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_5 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_6 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_7 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_8 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_9 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_10 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XN_11 clka xosc_a1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XTRUEOUT_XP_0 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_1 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_2 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_3 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_4 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_5 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_6 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_7 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_8 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_9 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_10 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XTRUEOUT_XP_11 clka xosc_a1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMP_XN_0 xosc_ib xosc_buf vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMP_XP_0 xosc_ib xosc_buf vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMP2_XN_0 xosc_b1 xosc_ib vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMP2_XN_1 xosc_b1 xosc_ib vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMP2_XN_2 xosc_b1 xosc_ib vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMP2_XN_3 xosc_b1 xosc_ib vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMP2_XN_4 xosc_b1 xosc_ib vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMP2_XP_0 xosc_b1 xosc_ib vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMP2_XP_1 xosc_b1 xosc_ib vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMP2_XP_2 xosc_b1 xosc_ib vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMP2_XP_3 xosc_b1 xosc_ib vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMP2_XP_4 xosc_b1 xosc_ib vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XN_0 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_1 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_2 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_3 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_4 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_5 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_6 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_7 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_8 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_9 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_10 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XN_11 clkb xosc_b1 vss vss nfet_03v3 L=0.28u W=10u
+MXOSC_XCOMPOUT_XP_0 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_1 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_2 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_3 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_4 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_5 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_6 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_7 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_8 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_9 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_10 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+MXOSC_XCOMPOUT_XP_11 clkb xosc_b1 vr vr pfet_03v3 L=0.28u W=20u
+RXSH1_XHI_XR_0 v1 xsh1_fb vss ppolyf_u_1k_6p0 L=36u W=1u R=36000
+RXSH1_XLO_XR_0 xsh1_fb vss vss ppolyf_u_1k_6p0 L=10u W=1u R=10000
+RXSH1_XERR_XTAIL_XR_0 xsh1_xerr_s vss vss ppolyf_u_1k L=0.8u W=1u R=800
+MXSH1_XERR_XN1_XT_0 xsh1_xerr_m xsh1_fb xsh1_xerr_s vss nfet_03v3 L=1u W=36u
+MXSH1_XERR_XN2_XT_0 xsh1_gate ref xsh1_xerr_s vss nfet_03v3 L=1u W=36u
+MXSH1_XERR_XP1_XT_0 xsh1_xerr_m xsh1_xerr_m vr vr pfet_03v3 L=1u W=60u
+MXSH1_XERR_XP2_XT_0 xsh1_gate xsh1_xerr_m vr vr pfet_03v3 L=1u W=60u
+MXSH1_XCLAMP_XT_0 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_1 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_2 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_3 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_4 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_5 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_6 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_7 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_8 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_9 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_10 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_11 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_12 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_13 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_14 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_15 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_16 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_17 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_18 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_19 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_20 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_21 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_22 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_23 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_24 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_25 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_26 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_27 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_28 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_29 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_30 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_31 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_32 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_33 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_34 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_35 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_36 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_37 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_38 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XCLAMP_XT_39 v1 xsh1_gate xsh1_cs vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_0 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_1 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_2 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_3 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_4 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_5 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_6 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_7 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_8 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_9 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_10 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_11 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_12 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_13 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_14 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_15 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_16 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_17 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_18 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_19 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_20 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_21 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_22 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_23 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_24 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_25 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_26 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_27 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_28 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_29 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_30 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_31 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_32 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_33 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_34 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_35 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_36 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_37 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_38 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+MXSH1_XDIODE_XT_39 xsh1_cs xsh1_cs vss vss nfet_06v0 L=0.7u W=30u
+CXSH1_XCOMP_0 xsh1_gate v1 cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXSH1_XCOMP_1 xsh1_gate v1 cap_mim_2f0fF L=40u W=40u C=3.2e-12
+RXSH2_XHI_XR1_0 vout xsh2_xhi_m vss ppolyf_u_1k_6p0 L=30u W=1u R=30000
+RXSH2_XHI_XR2_0 xsh2_xhi_m xsh2_fb vss ppolyf_u_1k_6p0 L=30u W=1u R=30000
+RXSH2_XLO_XR_0 xsh2_fb vss vss ppolyf_u_1k_6p0 L=10u W=1u R=10000
+RXSH2_XERR_XTAIL_XR_0 xsh2_xerr_s vss vss ppolyf_u_1k L=0.8u W=1u R=800
+MXSH2_XERR_XN1_XT_0 xsh2_xerr_m xsh2_fb xsh2_xerr_s vss nfet_03v3 L=1u W=36u
+MXSH2_XERR_XN2_XT_0 xsh2_gate ref xsh2_xerr_s vss nfet_03v3 L=1u W=36u
+MXSH2_XERR_XP1_XT_0 xsh2_xerr_m xsh2_xerr_m vr vr pfet_03v3 L=1u W=60u
+MXSH2_XERR_XP2_XT_0 xsh2_gate xsh2_xerr_m vr vr pfet_03v3 L=1u W=60u
+MXSH2_XCLAMP_LO_XM_0 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6u W=40u
+MXSH2_XCLAMP_LO_XM2_0 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6u W=40u
+MXSH2_XCLAMP_LO_XM3_0 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6u W=40u
+MXSH2_XCLAMP_LO_XM4_0 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6u W=40u
+MXSH2_XCLAMP_HI_XM_0 vout v1 xsh2_cas vss nfet_10v0_asym L=0.6u W=40u
+MXSH2_XCLAMP_HI_XM2_0 vout v1 xsh2_cas vss nfet_10v0_asym L=0.6u W=40u
+MXSH2_XCLAMP_HI_XM3_0 vout v1 xsh2_cas vss nfet_10v0_asym L=0.6u W=40u
+MXSH2_XCLAMP_HI_XM4_0 vout v1 xsh2_cas vss nfet_10v0_asym L=0.6u W=40u
+RXSH2_XRBLEED_XR_0 xsh2_cas vss vss ppolyf_u_1k_6p0 L=1000u W=1u R=1e+06
+CXSH2_XCOMP_0 xsh2_gate vss cap_mim_2f0fF L=20u W=20u C=8e-13
+RXPG_XHI_XR1_0 vout xpg_xhi_m vss ppolyf_u_1k_6p0 L=260u W=1u R=260000
+RXPG_XHI_XR2_0 xpg_xhi_m xpg_fb vss ppolyf_u_1k_6p0 L=260u W=1u R=260000
+RXPG_XLO_XR_0 xpg_fb vss vss ppolyf_u_1k_6p0 L=100u W=1u R=100000
+MXPG_XN1_XT_0 xpg_pd xpg_fb xpg_s vss nfet_03v3 L=1u W=10u
+MXPG_XN2_XT_0 xpg_m ref xpg_s vss nfet_03v3 L=1u W=10u
+MXPG_XP1_XT_0 xpg_m xpg_m vr vr pfet_03v3 L=1u W=20u
+MXPG_XP2_XT_0 xpg_pd xpg_m vr vr pfet_03v3 L=1u W=20u
+RXPG_XTAIL_XR_0 xpg_s vss vss ppolyf_u_1k L=60u W=1u R=60000
+MXPG_XINV_XN_0 pgood xpg_pd vss vss nfet_03v3 L=0.28u W=10u
+MXPG_XINV_XP_0 pgood xpg_pd vr vr pfet_03v3 L=0.28u W=20u
+MXN1_XM_0 c1a c1b vdd vss nfet_06v0 L=0.7u W=40u
+MXN1_XM_1 c1a c1b vdd vss nfet_06v0 L=0.7u W=40u
+MXN2_XM_0 c1b c1a vdd vss nfet_06v0 L=0.7u W=40u
+MXN2_XM_1 c1b c1a vdd vss nfet_06v0 L=0.7u W=40u
+MXP1_XM_0 c1a c1b v1 v1 pfet_06v0 L=0.7u W=80u
+MXP1_XM_1 c1a c1b v1 v1 pfet_06v0 L=0.7u W=80u
+MXP2_XM_0 c1b c1a v1 v1 pfet_06v0 L=0.7u W=80u
+MXP2_XM_1 c1b c1a v1 v1 pfet_06v0 L=0.7u W=80u
+CXC1A_0 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_1 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_2 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_3 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_4 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_5 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_6 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1A_7 c1a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_0 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_1 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_2 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_3 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_4 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_5 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_6 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC1B_7 c1b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV1_0 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV1_1 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV1_2 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV1_3 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV1_4 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV1_5 v1 vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+MXP3_XM_0 c2a c1a v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP3_XM2_0 c2a c1a v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP3_XM3_0 c2a c1a v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP3_XM4_0 c2a c1a v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP3_XM5_0 c2a c1a v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP3_XM6_0 c2a c1a v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP3_XM7_0 c2a c1a v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP3_XM8_0 c2a c1a v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP4_XM_0 c2b c1b v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP4_XM2_0 c2b c1b v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP4_XM3_0 c2b c1b v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP4_XM4_0 c2b c1b v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP4_XM5_0 c2b c1b v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP4_XM6_0 c2b c1b v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP4_XM7_0 c2b c1b v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP4_XM8_0 c2b c1b v1 v2 pfet_10v0_asym L=0.6u W=40u
+MXP5_XM_0 c2a c2b v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP5_XM2_0 c2a c2b v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP5_XM3_0 c2a c2b v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP5_XM4_0 c2a c2b v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP5_XM5_0 c2a c2b v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP5_XM6_0 c2a c2b v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP5_XM7_0 c2a c2b v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP5_XM8_0 c2a c2b v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP6_XM_0 c2b c2a v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP6_XM2_0 c2b c2a v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP6_XM3_0 c2b c2a v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP6_XM4_0 c2b c2a v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP6_XM5_0 c2b c2a v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP6_XM6_0 c2b c2a v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP6_XM7_0 c2b c2a v2 v2 pfet_10v0_asym L=0.6u W=40u
+MXP6_XM8_0 c2b c2a v2 v2 pfet_10v0_asym L=0.6u W=40u
+CXC2A_0 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_1 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_2 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_3 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_4 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_5 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_6 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_7 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_8 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2A_9 c2a clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_0 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_1 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_2 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_3 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_4 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_5 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_6 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_7 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_8 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC2B_9 c2b clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV2A_0 v2 v2m cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV2A_1 v2 v2m cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV2A_2 v2 v2m cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV2A_3 v2 v2m cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV2B_0 v2m vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV2B_1 v2m vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV2B_2 v2m vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXV2B_3 v2m vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+RXRV2A_XR_0 v2 v2m vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
+RXRV2B_XR_0 v2m vss vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
+MXP7_XM_0 c3a c2a v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP7_XM2_0 c3a c2a v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP7_XM3_0 c3a c2a v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP7_XM4_0 c3a c2a v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP7_XM5_0 c3a c2a v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP7_XM6_0 c3a c2a v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP7_XM7_0 c3a c2a v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP7_XM8_0 c3a c2a v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP8_XM_0 c3b c2b v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP8_XM2_0 c3b c2b v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP8_XM3_0 c3b c2b v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP8_XM4_0 c3b c2b v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP8_XM5_0 c3b c2b v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP8_XM6_0 c3b c2b v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP8_XM7_0 c3b c2b v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP8_XM8_0 c3b c2b v2 vout pfet_10v0_asym L=0.6u W=40u
+MXP9_XM_0 c3a c3b vout vout pfet_10v0_asym L=0.6u W=40u
+MXP9_XM2_0 c3a c3b vout vout pfet_10v0_asym L=0.6u W=40u
+MXP9_XM3_0 c3a c3b vout vout pfet_10v0_asym L=0.6u W=40u
+MXP9_XM4_0 c3a c3b vout vout pfet_10v0_asym L=0.6u W=40u
+MXP9_XM5_0 c3a c3b vout vout pfet_10v0_asym L=0.6u W=40u
+MXP9_XM6_0 c3a c3b vout vout pfet_10v0_asym L=0.6u W=40u
+MXP9_XM7_0 c3a c3b vout vout pfet_10v0_asym L=0.6u W=40u
+MXP9_XM8_0 c3a c3b vout vout pfet_10v0_asym L=0.6u W=40u
+MXP10_XM_0 c3b c3a vout vout pfet_10v0_asym L=0.6u W=40u
+MXP10_XM2_0 c3b c3a vout vout pfet_10v0_asym L=0.6u W=40u
+MXP10_XM3_0 c3b c3a vout vout pfet_10v0_asym L=0.6u W=40u
+MXP10_XM4_0 c3b c3a vout vout pfet_10v0_asym L=0.6u W=40u
+MXP10_XM5_0 c3b c3a vout vout pfet_10v0_asym L=0.6u W=40u
+MXP10_XM6_0 c3b c3a vout vout pfet_10v0_asym L=0.6u W=40u
+MXP10_XM7_0 c3b c3a vout vout pfet_10v0_asym L=0.6u W=40u
+MXP10_XM8_0 c3b c3a vout vout pfet_10v0_asym L=0.6u W=40u
+CXC3AA_0 c3a c3am cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AA_1 c3a c3am cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AA_2 c3a c3am cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AA_3 c3a c3am cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AA_4 c3a c3am cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AA_5 c3a c3am cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AA_6 c3a c3am cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AA_7 c3a c3am cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AB_0 c3am clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AB_1 c3am clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AB_2 c3am clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AB_3 c3am clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AB_4 c3am clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AB_5 c3am clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AB_6 c3am clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3AB_7 c3am clka cap_mim_2f0fF L=40u W=40u C=3.2e-12
+RXRC3AA_XR_0 c3a c3am vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
+RXRC3AB_XR_0 c3am clka vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
+CXC3BA_0 c3b c3bm cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BA_1 c3b c3bm cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BA_2 c3b c3bm cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BA_3 c3b c3bm cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BA_4 c3b c3bm cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BA_5 c3b c3bm cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BA_6 c3b c3bm cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BA_7 c3b c3bm cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BB_0 c3bm clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BB_1 c3bm clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BB_2 c3bm clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BB_3 c3bm clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BB_4 c3bm clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BB_5 c3bm clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BB_6 c3bm clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXC3BB_7 c3bm clkb cap_mim_2f0fF L=40u W=40u C=3.2e-12
+RXRC3BA_XR_0 c3b c3bm vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
+RXRC3BB_XR_0 c3bm clkb vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
+CXCOA_0 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_1 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_2 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_3 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_4 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_5 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_6 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_7 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_8 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_9 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_10 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_11 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_12 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_13 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_14 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_15 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_16 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOA_17 vout com cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_0 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_1 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_2 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_3 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_4 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_5 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_6 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_7 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_8 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_9 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_10 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_11 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_12 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_13 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_14 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_15 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_16 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+CXCOB_17 com vss cap_mim_2f0fF L=40u W=40u C=3.2e-12
+RXRCOA_XR_0 vout com vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
+RXRCOB_XR_0 com vss vss ppolyf_u_1k_6p0 L=2200u W=1u R=2.2e+06
+.ends CHARGE_PUMP_HV

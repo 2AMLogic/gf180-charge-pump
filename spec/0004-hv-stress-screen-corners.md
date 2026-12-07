@@ -212,3 +212,18 @@ extraction (GDS `38102cdc…`, netlist `43699eb6…`).
   record both. Neither is in the routed macro, so this record claims no
   repaired figure, and qualification still requires
   measuring a re-extracted macro.
+- **The `knee` circuit is staged outside the committed macro, and it fails the 6.0 V class.**
+  It is generated from a patch to the netlist generator and laid out by the unchanged layout
+  generator: 495 devices and 57 nets match in the foundry and project LVS, the foundry deck
+  reports the six disclosed 10 V PCell markers and no new one, and the supply ERC is clean. On
+  its own foundry device cards, beside the landed circuit on the same schematic wiring
+  estimates and with no routed capacitance in either, it holds 8.15983–8.36486 V at 250 µA
+  over the whole 10–20 µs hold at `ff`, 125 °C and 3.63 V, where the landed circuit holds
+  7.88003–8.14679 V. Across the 20 schematic load cases the stage-1 switches peak at
+  6.00249 V at `high_hot`, with 8 reverse exceedances. The full 42-case sweep counts 14,
+  including two in the `high_cold` open-clamp control at 6.05577 V. The committed netlist
+  has none in either scope. On the candidate's device cards the 24 µs load deck puts the
+  switches at 6.12360 V at `fs`, −40 °C, because the 36:10 divider holds the tap 0.12 V higher.
+  [The candidate, its receipts and its screens](../layout/hv/experiments/shunt-knee/README.md)
+  are bound to that stream by hash. The EE choice stays open, the committed netlist and macro
+  are unchanged, and the figures above stand.

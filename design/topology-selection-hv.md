@@ -647,3 +647,103 @@ ten_v_gate_max_v = 5.55944
 forward_junction_max_v = 0.99521
 max_mim_plate_v = 5.55944
 ```
+
+## Stage-1 shunt repair: the EE choice (issue #271)
+
+Status: **measured, not adopted as staged.** The decision changes no spec row or bound. It
+serves D3 of [`spec/0004`](../spec/0004-hv-stress-screen-corners.md), which is still proposed,
+and it is recorded here because the repair would change this design.
+
+**`knee` was the circuit to start with, and it fails the stress check it was staged for.**
+The stage-1 shunt's clamp returns to ground through a diode-connected copy of itself, one
+`nfet_06v0` of the clamp finger's own geometry under each of its 40 fingers, and the tap's
+divider moves from 35:10 to 36:10 squares, so the shunt holds the intermediate tap at
+4.6 × `ref` instead of 4.5 ×.
+
+- **The cause it addresses.** At `ff`, 125 °C and 3.63 V the clamp's gate rests at 0.49 V,
+  where that corner's threshold turns 1.2 mm of NMOS on: the clamp draws 1.26 mA while the
+  tap sits 0.2 V under its regulation level, 2.9 times what the upper stages receive. The
+  shunt loads the node it is meant to hold, and the output settles 180 mV under the floor.
+- **The diodes alone miss by 5.8 mV.** With the 35:10 divider the same diodes hold
+  7.99416–8.20986 V at 250 µA on the landed device cards and routed capacitance: the settled
+  window clears the floor, and the load edge does not.
+- **With the divider moved, the hold clears.** On the landed device cards and routed
+  capacitance the circuit holds 8.09583–8.32294 V over the whole 10–20 µs hold there
+  ([trace and repair record](../layout/hv/probes/shunt-knee/README.md)). On the candidate
+  macro's own 495 device cards, beside the landed circuit on the same schematic wiring
+  estimates, it holds **8.15983–8.36486 V** against 7.88003–8.14679 V
+  ([candidate record](../layout/hv/experiments/shunt-knee/README.md)).
+- **And the tap's margin goes.** Every corner where the shunt regulates holds the tap 0.12 V
+  higher. The 42-case sweep of the candidate netlist, the sweep a landed repair has to pass,
+  puts `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body, the stage-1 flying plates,
+  at **6.00249 V** at `high_hot` in all four load transients: 8 reverse exceedances,
+  where the committed netlist has none and its load-case 6 V MOS peak is 5.87893 V.
+  High-hot EN-low (6.00249 V), high-hot disable (6.00243 V) and the high-cold open-clamp
+  control (6.05577 V) each add two reverse exceedances, bringing the 42-case total to 14.
+  On the device cards, with the 24 µs
+  load deck, the same plates reach 6.12360 V at `fs`, −40 °C,
+  4 reverse exceedances, where the landed circuit leaves
+  44 mV and counts none. A topology
+  that meets the output by exceeding a rating is a failing result.
+- **At `low_line` the repair moves nothing.** On the device cards the candidate holds
+  8.06547–8.49395 V there against 8.06411–8.49007 V on the landed circuit.
+  The tap is below its regulation level at that corner on every circuit screened. The landed
+  macro's measured 24 µs failure there, 7.96753 V with routed capacitance, is a separate
+  loss and stays disclosed.
+
+| Figure (20 schematic load cases unless specified) | Committed netlist | Candidate netlist |
+| --- | ---: | ---: |
+| 6 V MOS terminal peak (V) | 5.87893 | 6.00249 |
+| MIM plate peak (V) | 5.54624 | 5.72690 |
+| 10 V gate peak (V) | 5.54624 | 5.72690 |
+| Lowest whole-hold output at 250 µA (V) | 8.01188 | 8.01539 |
+| Largest output anywhere (V) | 8.69393 | 8.69458 |
+| Reverse exceedances, 20 load cases | 0 | 8 |
+| Forward exceedances, 20 load cases | 1744 | 1744 |
+| Reverse exceedances, all 42 cases | 0 | 14 |
+| Forward exceedances, all 42 cases | 2832 | 2832 |
+
+**What follows for the choice.** The repair has to buy its fast-hot margin somewhere other
+than the tap's level, or buy less of it: a divider step finer than one whole square, or the
+diodes with the 35:10 divider and added drive. Neither circuit has a netlist, a layout or a
+measurement. `knee` stays the reference both are measured against.
+
+**What is staged.**
+[`layout/hv/experiments/shunt-knee`](../layout/hv/experiments/shunt-knee/README.md) holds
+the candidate: a patch to `design/generate_netlist.py` and three record files, the netlist it
+generates (`d48587ab7d7f…`), the macro the unchanged layout
+generator draws from it, and the receipts of the committed tools on that stream. Foundry LVS
+matches 495 devices, 57 nets and five pins. Supply ERC passes. Both composed dies fail the
+quarter-slot precheck with exit 1 and the six disclosed 10 V PCell DRC errors. The unfilled
+candidate die has 120 density errors and the landed die has 122. The candidate sweep reports
+the following figures for its 20 load cases.
+
+```text
+sizing_load_ma = 0.25000
+loaded_min_v = 8.01771
+loaded_max_v = 8.53132
+hold_min_v = 8.01539
+hold_max_v = 8.54320
+zero_load_min_v = 8.04245
+zero_load_max_v = 8.54068
+release_peak_v = 8.69215
+ripple_max_v = 0.19995
+band_entry_max_us = 0.48734
+sizing_band_pass_sentinels = 5
+all_max_v = 8.69458
+reverse_exceedances = 8
+forward_exceedances = 1744
+thin_oxide_max_v = 3.19619
+six_v_max_v = 6.00249
+ten_v_drain_max_v = 8.69458
+ten_v_gate_max_v = 5.72690
+forward_junction_max_v = 0.99520
+max_mim_plate_v = 5.72690
+```
+
+**What remains before any repair lands.** The committed netlist, macro, this record's sweep
+and every probe bound to the landed GDS still describe the original shunt. A repair lands by
+applying its patch, replacing this record's sweep and the figures above, extracting the
+routed capacitance of the repaired macro, and rerunning the nine-corner output and stress
+screens, the HV5 loads and the charged-shutdown case on that extraction. Until then no HV2
+figure of the spec covers `ff`, 125 °C and 3.63 V on a routed macro.
