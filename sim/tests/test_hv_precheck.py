@@ -18,12 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
 PRECHECK = HV / "precheck"
 sys.path.insert(0, str(ROOT))
+from layout.hv import shuttle_pin, verify  # noqa: E402
 from sim.tests.support import load  # noqa: E402
 
 compare_markers = load("hv_precheck_compare_markers", PRECHECK / "compare_markers.py")
 run_precheck = load("hv_precheck_run_precheck", PRECHECK / "run_precheck.py")
-shuttle_pin = load("hv_shuttle_pin", HV / "shuttle_pin.py")
-verify = load("hv_verify", HV / "verify.py")
 
 
 def _file_sha256(path: Path) -> str:
@@ -199,6 +198,25 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
 
 
 class SharedShuttlePin(unittest.TestCase):
+    def test_runner_import_preserves_bench_import_path(self):
+        probe = """\
+import sys
+from importlib import import_module
+
+sys.path.insert(1, sys.argv[1])
+before = sys.path.copy()
+import_module(sys.argv[2])
+from generate import BENCHES
+assert sys.path == before, sys.path
+"""
+        for runner in ("layout.hv.verify", "layout.hv.precheck.run_precheck"):
+            with self.subTest(runner=runner):
+                subprocess.run(
+                    [sys.executable, "-E", "-c", probe, str(ROOT), runner],
+                    cwd=ROOT / "sim" / "benches",
+                    check=True,
+                )
+
     def test_both_runners_and_receipts_bind_the_published_pin_from_one_module(self):
         pin = (shuttle_pin.IMAGE, shuttle_pin.SHUTTLE_PDK)
         for runner in (verify, run_precheck):

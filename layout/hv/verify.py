@@ -6,16 +6,15 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 from xml.etree import ElementTree
 
+if __package__:
+    from .shuttle_pin import IMAGE, SHUTTLE_PDK
+else:  # Invoked by script path.
+    from shuttle_pin import IMAGE, SHUTTLE_PDK
+
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
-
-from shuttle_pin import IMAGE, SHUTTLE_PDK
-
 TECH = "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech"
 
 

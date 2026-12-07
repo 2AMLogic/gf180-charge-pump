@@ -7,16 +7,24 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+from runpy import run_path
 import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-for directory in (HERE, HERE.parent):
-    if str(directory) not in sys.path:
-        sys.path.insert(0, str(directory))
+if __package__:
+    from . import compare_markers
+else:
+    # File-based callers can load this runner without its directory on sys.path.
+    sys.path.insert(0, str(HERE))
+    try:
+        import compare_markers
+    finally:
+        sys.path.pop(0)
 
-import compare_markers
-from shuttle_pin import IMAGE, SHUTTLE_PDK
+_pin = run_path(str(HERE.parent / "shuttle_pin.py"))
+IMAGE = _pin["IMAGE"]
+SHUTTLE_PDK = _pin["SHUTTLE_PDK"]
 
 PRECHECK_COMMIT = "2b68a0be44a27d319cd87eb17259a815968503af"
 PRECHECK_PY_SHA256 = "ffdc8da31a2ec69eee95d18190a044957d148d7ed217ab553726e0c2825cc4d8"
