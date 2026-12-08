@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "High-voltage charge-pump variant with the EN-low bias cut (issue #144) at the five sentinel corners on the pinned GF180D models: standby, recovery, charged-output disable and terminal stress",
+  "description": "High-voltage charge-pump variant with the EN-low bias cut (issue #144) at the five sentinel corners on the pinned GF180D models: standby, recovery and terminal stress from the cold and fine decks (the charged-output disable is the next increment's)",
   "spec": {
     "source": "spec/hv-variant.md (proposed rows HV3, HV4, HV6, HV8) and spec/0005-hv-standby.md",
     "band_v": [
@@ -142,7 +142,7 @@
     "patch_sha256": "c1248f9d93cdea48409c03c659412ec88b133b7dd920cf98231f168e9efb3cf1",
     "landed_netlist_sha256": "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312",
     "generator_sha256": "622a60e0bfa9cd2048ee16bc900a01c2fc933a8b13af302c8fe55d79b3646602",
-    "bench_sha256": "0bafaee7801ceba18b41eb1291ffd04adaa8f4c3a88735106e7406ab4068a709",
+    "bench_sha256": "3d2e400884390e2829352f1548941222a09d8b602a508d1f4cd70cd37f3bed84",
     "compare_sha256": "c2f05bce1f80ac43837d969d7432b5e0281017444f85573c0d62903c2875b66a",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",

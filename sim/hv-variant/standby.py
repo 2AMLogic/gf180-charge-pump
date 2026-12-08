@@ -652,7 +652,8 @@ def build_document(records, reports, prior):
     document = {
         "schema_version": 1,
         "description": "High-voltage charge-pump variant with the EN-low bias cut (issue #144) at the five sentinel corners "
-                       "on the pinned GF180D models: standby, recovery, charged-output disable and terminal stress",
+                       "on the pinned GF180D models: standby, recovery and terminal stress from the cold and fine decks "
+                       "(the charged-output disable is the next increment's)",
         "spec": {"source": "spec/hv-variant.md (proposed rows HV3, HV4, HV6, HV8) and spec/0005-hv-standby.md",
                  "band_v": list(BAND), "ceiling_v": CEILING_V, "startup_max_s": STARTUP_MAX_S, "off_max_v": OFF_MAX_V,
                  "s6_bounds_v": S6_BOUNDS, "well_bounds_v": WELL_BOUND},
