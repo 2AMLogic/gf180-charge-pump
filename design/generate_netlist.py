@@ -146,8 +146,8 @@ def _device_wrappers() -> list[str]:
     ]
 
 
-def _regulators(d: dict) -> list[str]:
-    return [
+def _regulators(d: dict, cut: bool = False) -> list[str]:
+    lines = [
         "* ---- bias and regulators --------------------------------------------",
         "* Single-stage PMOS-input OTA with self-biased tail and NMOS mirror.",
         ".subckt ota plus minus out vin vss params: tail=6",
@@ -219,6 +219,46 @@ def _regulators(d: dict) -> list[str]:
         "xinv pd out vr vss inv3",
         ".ends",
     ]
+    return _cut(lines) if cut else lines
+
+
+#: The EN-low bias cut (#144, ported by #152 from sim/active-regulation/standby.py's
+#: ``REGULATOR_EDITS``/``CIRCUIT_EDITS``/``ADDED``): exact-line edits of the regulator
+#: block text, applied only to the 5 V netlist (the HV variant shares the ungated blocks).
+#: The bandgap, its OTA tail and both ``otan`` error amplifiers take their source from a
+#: gated rail ``vbg`` behind a 3.3 V PMOS header with bodies left on VIN. The shunt error
+#: amplifier is powered from ``vr`` already, so ``vbg`` is not routed to it: it follows
+#: the driver rail, which collapses with the pass gate pulled up.
+CUT_REGULATOR_EDITS = (
+    (".subckt ota plus minus out vin vss params: tail=6", ".subckt ota plus minus out vin vbg vss params: tail=6"),
+    ("xtail vin s vss poly units={tail}", "xtail vbg s vss poly units={tail}"),
+    (".subckt bandgap vin ref vss", ".subckt bandgap vin vbg ref vss"),
+    ("xctl small ptat err vin vss ota tail=10", "xctl small ptat err vin vbg vss ota tail=10"),
+    ("xpd gate err vin vin mp3 width=8u len=1u", "xpd gate err vbg vin mp3 width=8u len=1u"),
+    ("xp1 small gate vin vin mp3 width=8u len=2u", "xp1 small gate vbg vin mp3 width=8u len=2u"),
+    ("xp2 ptat gate vin vin mp3 width=8u len=2u", "xp2 ptat gate vbg vin mp3 width=8u len=2u"),
+    ("xp3 ref gate vin vin mp3 width=8u len=2u", "xp3 ref gate vbg vin mp3 width=8u len=2u"),
+    (".subckt otan plus minus out vin vss params: tail=1.5", ".subckt otan plus minus out vin vbg vss params: tail=1.5"),
+    ("xp1 m m vin vin mp3 width=60u len=1u", "xp1 m m vbg vin mp3 width=60u len=1u"),
+    ("xp2 out m vin vin mp3 width=60u len=1u", "xp2 out m vbg vin mp3 width=60u len=1u"),
+    (".subckt regdriver vin ref vr vss", ".subckt regdriver vin vbg en en_n ref vr vss"),
+    ("xerr fb ref pg vin vss otan tail=1.25", "xerr fb ref apg vin vbg vss otan tail=1.25"),
+    ("xpass vr pg vin vin mp3 width=40u len=.28u copies=40",
+     ("xsw pg en_n apg vin mp3 width=20u len=.6u\n"
+      "xpass vr pg vin vin mp3 width=40u len=.28u copies=40\n"
+      "xpup pg en vin vin mp3 width=40u len=.6u")),
+    ("xerr fb ref gate vr vss otan tail=.8", "xerr fb ref gate vr vr vss otan tail=.8"),
+)
+
+
+def _cut(lines: list[str]) -> list[str]:
+    """Apply CUT_REGULATOR_EDITS to the regulator block lines; each edit must match exactly once."""
+    text = "\n".join(lines)
+    for old, new in CUT_REGULATOR_EDITS:
+        if text.count(old) != 1:
+            raise ValueError(f"EN-low cut edit does not match exactly once: {old!r}")
+        text = text.replace(old, new)
+    return text.split("\n")
 
 
 def _oscillator(d: dict) -> list[str]:
@@ -257,11 +297,21 @@ def _top_level(d: dict) -> list[str]:
         "* Core without the pump capacitors. Pins cfa/cfb are the boosted flying",
         "* plates; cfa_clk/cfb_clk are their clock-driven plates.",
         ".subckt charge_pump_core vdd vss en vout pgood cfa cfa_clk cfb cfb_clk",
-        "xref vdd ref vss bandgap",
-        "xdrv vdd ref vr vss regdriver",
+        "* EN-low bias cut (#144): the bias leads the ring on both EN edges through an RC on the",
+        "* inverted EN; a PMOS header switches the bias rail vbg (bodies kept on VIN) and a",
+        "* 1 MOhm bleed defines that rail with EN low. The ring sees the delayed enable en_d.",
+        "xinvn en en_n0 vdd vss inv3",
+        "xrn en_n0 en_n vss poly units=470",
+        "xbyp en_n en_n en_n0 vdd mp3 width=10u len=.6u",
+        f"xcn en_n vss {_mim('40u', 2)}",
+        "xendel en_n en_d vdd vss inv3 copies=5",
+        "xhdr vbg en_n vdd vdd mp3 width=40u len=.28u copies=24",
+        "xpdn vbg vss vss poly units=1000",
+        "xref vdd vbg ref vss bandgap",
+        "xdrv vdd vbg en en_n ref vr vss regdriver",
         "xsh ref vr vout vss regshunt",
         "xpg ref vr vout pgood vss pgood",
-        "xosc en vr cfa_clk cfb_clk vss oscillator",
+        "xosc en_d vr cfa_clk cfb_clk vss oscillator",
         f"xn1 cfa cfb vdd vss n6 w={d['switch_n_w']} fingers={fingers}",
         f"xn2 cfb cfa vdd vss n6 w={d['switch_n_w']} fingers={fingers}",
         f"xp1 cfa cfb vout vout p6 w={d['switch_p_w']} fingers={fingers}",
@@ -563,7 +613,7 @@ def netlist() -> str:
     d = DESIGN
     lines = [HEADER]
     lines += _device_wrappers()
-    lines += _regulators(d)
+    lines += _regulators(d, cut=True)
     lines += _oscillator(d)
     lines += _top_level(d)
     return "\n".join(lines) + "\n"
