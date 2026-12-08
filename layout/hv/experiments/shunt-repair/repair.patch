@@ -1,0 +1,507 @@
+diff --git a/design/generate_netlist.py b/design/generate_netlist.py
+index 9b698cb..8001642 100644
+--- a/design/generate_netlist.py
++++ b/design/generate_netlist.py
+@@ -285,16 +285,23 @@ def _top_level(d: dict) -> list[str]:
+ 
+ #: The high-voltage variant (issue #147). The target is a parameter because the
+ #: requirement it serves (gf180-antifuse#637) had not landed when this was
+-#: sized: 8.5 V is the nominal clamp target and covers the
+-#: 8 V figure gf180-antifuse#599 assumes at its 1.0-1.1 x program ratio.
++#: sized: the nominal clamp target covers the 8 V figure gf180-antifuse#599
++#: assumes at its 1.0-1.1 x program ratio. It was 8.5 V; the output shunt's
++#: one-stage amplifier holds the output 0.1-0.35 V under its level where the
++#: pump has excess, so at high_cold the 250 uA hold cleared the 8.0 V floor by
++#: 17 mV (issue #271). 8.7 V (62:10 squares) keeps that corner 0.2 V over it.
+ #: Every other number here is the stage count, the capacitor budget and the
+ #: divider squares; a changed target is a re-run, not a redesign.
+ HV = {
+-    "target_v": "8.5",
++    "target_v": "8.7",
+     # Stage 1: the 5 V core's cross-coupled doubler, 6 V devices, smaller banks.
+     "switch_n_w": "40u",
+     "switch_p_w": "80u",
+     "switch_fingers": 2,
++    # At fs, -40 C, doubling the PMOS switch width from diode_drive16 to
++    # diode_drive16_p6x2 reduced the gap between the stage-1 plate and tap
++    # peaks from 0.344 V to 0.196 V in the unloaded start-up probe.
++    "switch_p_fingers": 6,
+     "flying_units": 8,
+     "stage1_reservoir_units": 6,
+     # The intermediate 35:10 divider regulates the stage-1 tap at 4.5 x ref.
+@@ -334,14 +341,17 @@ HV = {
+     "pgood_hi_squares": 520,
+     "pgood_lo_squares": 100,
+     # Oscillator and clock drivers: the same ring as the 5 V design, with the
+-    # driver taper ending at 12 copies: each clock drives about 71 pF of
++    # landed driver taper ending at 12 copies: each clock drives about 71 pF of
+     # plates (stage 1 + stage 2 + half the stage-3 stack) against the 5 V
+     # design's 180 pF on 30 copies. At 8 copies the 344 MHz high_cold clock
+     # did not swing the plates fully and the 0.25 mA output sat at 7.92 V.
++    # At ff, 125 C the 24-copy candidate with the diode shunt, wider switches
++    # and no compensation capacitor swings CLKA 2.93634 V peak-to-peak and
++    # holds at least 8.12199 V at 250 uA on the 4 us deck (issue #271).
+     "delay_side": "8u",
+     "wire_c": "5f",
+     "driver_taper": 5,
+-    "driver_copies": 12,
++    "driver_copies": 24,
+     # Stage-1 plate parasitic, 1% of eight nominal 3.22 pF units.
+     "plate_parasitic": "0.2576p",
+     # Bandgap reference bypass. The routed `ref` node couples to v1, pgood,
+@@ -381,11 +391,11 @@ def _hv_device_wrappers() -> list[str]:
+         "* The smbb000149 m parameter scales the channel alone.",
+         *_ldmos_bank("p10", "pfet_10v0_asym", HV["hv_fingers"]),
+         *_ldmos_bank("n10", "nfet_10v0_asym", HV["clamp_fingers"]),
+-        "* Two 1 kOhm/square poly resistors in series; each sees at most half of",
+-        "* the divider so no resistor holds more than the 6 V class.",
+-        ".subckt hpoly2 a b vss params: units=10 wid=1u",
+-        "xr1 a m vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}",
+-        "xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}",
++        "* Split the high side across two 1 kOhm/square poly resistors.",
++        "* The output shunt uses 32 squares above the midpoint and 30 below.",
++        ".subckt hpoly2 a b vss params: units=10 wid=1u first_fraction=0.5",
++        "xr1 a m vss ppolyf_u_1k_6p0 r_width={wid} r_length={units*first_fraction*wid}",
++        "xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units*(1-first_fraction)*wid}",
+         ".ends",
+     ]
+ 
+@@ -410,12 +420,18 @@ def _hv_regulators(d: dict) -> list[str]:
+         "* ---- HV shunts and PGOOD --------------------------------------------",
+         "* Intermediate-node shunt: low-side 6 V NMOS, divider",
+         f"* {d['shunt1_hi_squares']}:{d['shunt_lo_squares']} squares regulate v1, the intermediate tap.",
++        "* The clamp returns through a diode-connected copy of itself (issue",
++        "* #271): at ff, 125 C the one-stage amplifier's output rests at 0.49 V,",
++        "* which turned 1.2 mm of NMOS on while the tap sat under its level.",
++        "* At fs, -40 C, removing the 6.44 pF gate-to-tap capacitor from",
++        "* diode_drive16_p6x2 lowered the start-up tap peak from 5.83829 V to",
++        "* 5.62862 V and the stage-1 plate peak from 6.03457 V to 5.87164 V.",
+         ".subckt regshunt1 ref vr vout vss",
+         f"xhi vout fb vss hpoly units={d['shunt1_hi_squares']}",
+         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
+         "xerr fb ref gate vr vss otan tail=.8",
+-        "xclamp vout gate vss vss n6reg width=30u len=.7u copies=40",
+-        f"xcomp gate vout {_mim(d['cap_unit_side'], 2)}",
++        "xclamp vout gate cs vss n6reg width=30u len=.7u copies=40",
++        "xdiode cs cs vss vss n6reg width=30u len=.7u copies=40",
+         ".ends",
+         "* Output shunt: two nfet_10v0_asym in cascode, divider",
+         f"* {hi}:{lo} squares ({ratio:g} x ref, {d['target_v']} V target).",
+@@ -424,7 +440,7 @@ def _hv_regulators(d: dict) -> list[str]:
+         "* gate-drain pair exceeds the 6 V oxide class. The compensation",
+         "* capacitor returns to vss so no MIM sees vout.",
+         ".subckt regshunt2 ref vr v1 vout vss",
+-        f"xhi vout fb vss hpoly2 units={hi}",
++        f"xhi vout fb vss hpoly2 units={hi} first_fraction={{32/62}}",
+         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
+         "xerr fb ref gate vr vss otan tail=.8",
+         f"xclamp_lo cas gate vss vss n10 w={d['clamp_w']}",
+@@ -469,6 +485,7 @@ def _hv_bandgap(d: dict) -> list[str]:
+ 
+ def _hv_top_level(d: dict) -> list[str]:
+     fingers, units = d["switch_fingers"], d["flying_units"]
++    p_fingers = d.get("switch_p_fingers", fingers)
+     hw = d["hv_switch_w"]
+     hu, su, bleed = d["hv_flying_units"], d["stage3_flying_units"], d["stack_bleed_squares"]
+     return [
+@@ -491,8 +508,8 @@ def _hv_top_level(d: dict) -> list[str]:
+         "xpg ref vr vout pgood vss pgood_hv",
+         f"xn1 c1a c1b vdd vss n6 w={d['switch_n_w']} fingers={fingers}",
+         f"xn2 c1b c1a vdd vss n6 w={d['switch_n_w']} fingers={fingers}",
+-        f"xp1 c1a c1b v1 v1 p6 w={d['switch_p_w']} fingers={fingers}",
+-        f"xp2 c1b c1a v1 v1 p6 w={d['switch_p_w']} fingers={fingers}",
++        f"xp1 c1a c1b v1 v1 p6 w={d['switch_p_w']} fingers={p_fingers}",
++        f"xp2 c1b c1a v1 v1 p6 w={d['switch_p_w']} fingers={p_fingers}",
+         f"xc1a c1a clka {_mim(d['cap_unit_side'], units)}",
+         f"xc1b c1b clkb {_mim(d['cap_unit_side'], units)}",
+         f"xv1 v1 vss {_mim(d['cap_unit_side'], d['stage1_reservoir_units'])}",
+diff --git a/layout/hv/erc/supply-spec.json b/layout/hv/erc/supply-spec.json
+index 28de874..d672d78 100644
+--- a/layout/hv/erc/supply-spec.json
++++ b/layout/hv/erc/supply-spec.json
+@@ -35,14 +35,14 @@
+     {"name": "bandgap_base", "well_layer": "21/0", "well_requires": ["118/5"],
+      "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vss"},
+     {"name": "vout_wells", "well_layer": "12/0",
+-     "well_requires_boxes": [[143.42, 937.63, 150.22, 983.27], [157.94, 937.63, 164.74, 983.27],
+-                             [172.46, 937.63, 179.26, 983.27], [186.98, 937.63, 193.78, 983.27],
+-                             [608.68, 851.86, 615.48, 897.5], [623.2, 851.86, 630.0, 897.5],
+-                             [637.72, 851.86, 644.52, 897.5], [652.24, 851.86, 659.04, 897.5],
+-                             [675.86, 851.86, 682.66, 897.5], [690.38, 851.86, 697.18, 897.5],
+-                             [704.9, 851.86, 711.7, 897.5], [719.42, 851.86, 726.22, 897.5],
+-                             [742.24, 851.86, 749.04, 897.5], [756.76, 851.86, 763.56, 897.5],
+-                             [771.28, 851.86, 778.08, 897.5], [785.8, 851.86, 792.6, 897.5]],
++     "well_requires_boxes": [[436.02, 869.41, 442.82, 915.05], [450.54, 869.41, 457.34, 915.05],
++                             [465.06, 869.41, 471.86, 915.05], [479.58, 869.41, 486.38, 915.05],
++                             [503.2, 869.41, 510.0, 915.05], [517.72, 869.41, 524.52, 915.05],
++                             [532.24, 869.41, 539.04, 915.05], [546.76, 869.41, 553.56, 915.05],
++                             [569.58, 869.41, 576.38, 915.05], [584.1, 869.41, 590.9, 915.05],
++                             [598.62, 869.41, 605.42, 915.05], [613.14, 869.41, 619.94, 915.05],
++                             [10.66, 957.85, 17.46, 1003.49], [25.18, 957.85, 31.98, 1003.49],
++                             [39.7, 957.85, 46.5, 1003.49], [54.22, 957.85, 61.02, 1003.49]],
+      "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vout"}
+   ],
+   "ties_disclosure": {
+diff --git a/layout/hv/precheck/charge_pump_hv_quarter.compose.json b/layout/hv/precheck/charge_pump_hv_quarter.compose.json
+index 8a94fea..51e0057 100644
+--- a/layout/hv/precheck/charge_pump_hv_quarter.compose.json
++++ b/layout/hv/precheck/charge_pump_hv_quarter.compose.json
+@@ -2,7 +2,7 @@
+   "frame_input_sha256": "bc5ffc942b2a49320c36a3e9395181ba86a47da926d11008c1e3eedc28fe0307",
+   "frame_instances": 430,
+   "frame_only": false,
+-  "pump_gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
++  "pump_gds_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+   "top_cell": "charge_pump_hv_quarter",
+   "macro_cell": "CHARGE_PUMP_HV",
+   "dbu_um": 0.001,
+@@ -20,22 +20,22 @@
+   ],
+   "placement_transform": {
+     "dx_um": 569.0,
+-    "dy_um": 758.0,
++    "dy_um": 748.0,
+     "rotation_deg": 0,
+     "mirror": false,
+     "scale": 1.0
+   },
+   "placed_macro_extent_um": [
+     551.4,
+-    758.0,
++    748.0,
+     1382.71,
+-    1772.03
++    1782.25
+   ],
+   "core_clearances_um": {
+     "left": 109.4,
+     "right": 111.29,
+-    "bottom": 316.0,
+-    "top": 316.97
++    "bottom": 306.0,
++    "top": 306.75
+   },
+   "xor_layers_checked": 29,
+   "xor_diff_polygons": 0,
+@@ -44,9 +44,9 @@
+     "cell": "PAD_ROUTING",
+     "placed_macro_extent_um": [
+       551.4,
+-      758.0,
++      748.0,
+       1382.71,
+-      1772.03
++      1782.25
+     ],
+     "checks": {
+       "min_jog_clearance_above_macro_um": 18.0,
+@@ -67,9 +67,9 @@
+         ],
+         "macro_pin_box_um": [
+           649.0,
+-          1752.03,
++          1762.25,
+           669.0,
+-          1772.03
++          1782.25
+         ],
+         "trace_width_um": 6.0,
+         "m2_bar_um": [
+@@ -86,34 +86,34 @@
+         ],
+         "m5_south_um": [
+           660.0,
+-          1762.03,
++          1772.25,
+           666.0,
+-          1856.03
++          1866.25
+         ],
+         "m4_jog_um": [
+           548.0,
+-          1850.03,
++          1860.25,
+           666.0,
+-          1856.03
++          1866.25
+         ],
+         "m5_north_um": [
+           549.0,
+-          1850.03,
++          1860.25,
+           555.0,
+           2154.0
+         ],
+         "via4_turns_um": [
+           [
+             660.0,
+-            1850.03,
++            1860.25,
+             666.0,
+-            1856.03
++            1866.25
+           ],
+           [
+             549.0,
+-            1850.03,
++            1860.25,
+             555.0,
+-            1856.03
++            1866.25
+           ]
+         ],
+         "jog_clearance_above_macro_um": 78.0,
+@@ -138,9 +138,9 @@
+         ],
+         "macro_pin_box_um": [
+           609.0,
+-          1752.03,
++          1762.25,
+           629.0,
+-          1772.03
++          1782.25
+         ],
+         "trace_width_um": 20.0,
+         "m2_bar_um": [
+@@ -157,34 +157,34 @@
+         ],
+         "m5_south_um": [
+           609.0,
+-          1762.03,
++          1772.25,
+           629.0,
+-          1810.03
++          1820.25
+         ],
+         "m4_jog_um": [
+           609.0,
+-          1790.03,
++          1800.25,
+           656.0,
+-          1810.03
++          1820.25
+         ],
+         "m5_north_um": [
+           636.0,
+-          1790.03,
++          1800.25,
+           656.0,
+           2154.0
+         ],
+         "via4_turns_um": [
+           [
+             609.0,
+-            1790.03,
++            1800.25,
+             629.0,
+-            1810.03
++            1820.25
+           ],
+           [
+             636.0,
+-            1790.03,
++            1800.25,
+             656.0,
+-            1810.03
++            1820.25
+           ]
+         ],
+         "jog_clearance_above_macro_um": 18.0,
+@@ -209,9 +209,9 @@
+         ],
+         "macro_pin_box_um": [
+           569.0,
+-          1752.03,
++          1762.25,
+           589.0,
+-          1772.03
++          1782.25
+         ],
+         "trace_width_um": 20.0,
+         "m2_bar_um": [
+@@ -228,34 +228,34 @@
+         ],
+         "m5_south_um": [
+           569.0,
+-          1762.03,
++          1772.25,
+           589.0,
+-          1910.03
++          1920.25
+         ],
+         "m4_jog_um": [
+           569.0,
+-          1890.03,
++          1900.25,
+           770.0,
+-          1910.03
++          1920.25
+         ],
+         "m5_north_um": [
+           750.0,
+-          1890.03,
++          1900.25,
+           770.0,
+           2154.0
+         ],
+         "via4_turns_um": [
+           [
+             569.0,
+-            1890.03,
++            1900.25,
+             589.0,
+-            1910.03
++            1920.25
+           ],
+           [
+             750.0,
+-            1890.03,
++            1900.25,
+             770.0,
+-            1910.03
++            1920.25
+           ]
+         ],
+         "jog_clearance_above_macro_um": 118.0,
+@@ -280,9 +280,9 @@
+         ],
+         "macro_pin_box_um": [
+           729.0,
+-          1752.03,
++          1762.25,
+           749.0,
+-          1772.03
++          1782.25
+         ],
+         "trace_width_um": 6.0,
+         "m2_bar_um": [
+@@ -299,34 +299,34 @@
+         ],
+         "m5_south_um": [
+           736.0,
+-          1762.03,
++          1772.25,
+           742.0,
+-          1956.03
++          1966.25
+         ],
+         "m4_jog_um": [
+           736.0,
+-          1950.03,
++          1960.25,
+           868.0,
+-          1956.03
++          1966.25
+         ],
+         "m5_north_um": [
+           861.0,
+-          1950.03,
++          1960.25,
+           867.0,
+           2154.0
+         ],
+         "via4_turns_um": [
+           [
+             736.0,
+-            1950.03,
++            1960.25,
+             742.0,
+-            1956.03
++            1966.25
+           ],
+           [
+             861.0,
+-            1950.03,
++            1960.25,
+             867.0,
+-            1956.03
++            1966.25
+           ]
+         ],
+         "jog_clearance_above_macro_um": 178.0,
+@@ -343,9 +343,9 @@
+         "macro_pin": "vout",
+         "macro_pin_box_um": [
+           689.0,
+-          1752.03,
++          1762.25,
+           709.0,
+-          1772.03
++          1782.25
+         ],
+         "reason": "Deliberately unrouted: VOUT (8-9 V) would forward-bias the pad-to-DVDD diode (D3) of gf180mcu_fd_io__asig_5p0 at 3.3 V DVDD; HV pad path stays open under #210/#147."
+       }
+@@ -355,30 +355,30 @@
+     "cells": {
+       "COMP_FILL": {
+         "layer": "22/4",
+-        "tile_count": 10837,
+-        "fill_area_um2": 173392.0
++        "tile_count": 10713,
++        "fill_area_um2": 171268.0
+       },
+       "POLY2_FILL": {
+         "layer": "30/4",
+-        "tile_count": 5600,
+-        "fill_area_um2": 336000.0
++        "tile_count": 5538,
++        "fill_area_um2": 332280.0
+       },
+       "METAL1_FILL": {
+         "layer": "34/4",
+-        "tile_count": 10251,
+-        "fill_area_um2": 369036.0
++        "tile_count": 10119,
++        "fill_area_um2": 364284.0
+       },
+       "METAL2_FILL": {
+         "layer": "36/4",
+-        "tile_count": 10540,
+-        "fill_area_um2": 379440.0
++        "tile_count": 10408,
++        "fill_area_um2": 374688.0
+       }
+     },
+     "estimated_global_density_pct": {
+-      "comp_pct": 31.44,
+-      "poly2_pct": 17.84,
+-      "metal1_pct": 36.29,
+-      "metal2_pct": 37.57
++      "comp_pct": 31.5,
++      "poly2_pct": 17.8,
++      "metal1_pct": 36.26,
++      "metal2_pct": 37.48
+     },
+     "keepouts_verified": {
+       "comp_fill_overlaps_feol_devices": 0,
+@@ -388,6 +388,6 @@
+     }
+   },
+   "output": "charge_pump_hv_quarter.oas",
+-  "output_sha256": "e6ed1108c11190003ea3ac922dce7abeb382cd3a7bc69d2448df9fc3972662cb",
+-  "output_bytes": 175539
++  "output_sha256": "0bd64b648d15318697e094a447844719ce007bd348bf0551adad2996d1e7e576",
++  "output_bytes": 177127
+ }
+diff --git a/layout/hv/precheck/compose_die.py b/layout/hv/precheck/compose_die.py
+index 37d854b..baa12bc 100644
+--- a/layout/hv/precheck/compose_die.py
++++ b/layout/hv/precheck/compose_die.py
+@@ -27,7 +27,7 @@ DIE_EXTENT_UM = (0.0, 0.0, 1936.0, 2531.0)
+ CORE_AREA_UM = (442.0, 442.0, 1494.0, 2089.0)
+ # The macro is centered on the core window and the translation truncated to whole microns.
+ PLACEMENT_DX_UM = 569.0
+-PLACEMENT_DY_UM = 758.0
++PLACEMENT_DY_UM = 748.0
+ 
+ # Accepted frame inputs:
+ # - S18 0p5x0p5_5v template chip_top.gds from wafer-space/gf180mcu-project-template@01a69b1d
+@@ -36,7 +36,7 @@ PLACEMENT_DY_UM = 758.0
+ TEMPLATE_GDS_SHA256 = "02e8be71bef73b4cd4beb5eeccb375a32bda9332e04c23e1f8fd0fb66c218c4a"
+ SOURCE_FRAME_OAS_SHA256 = "cb5752e9528a2d300628ce06dcf242bca2f2bb30ff55359fefd31c59276ece60"
+ COMMITTED_FRAME_OAS_SHA256 = "bc5ffc942b2a49320c36a3e9395181ba86a47da926d11008c1e3eedc28fe0307"
+-PUMP_GDS_SHA256 = "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8"
++PUMP_GDS_SHA256 = "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae"
+ 
+ 
+ def file_sha256(path: Path) -> str:
