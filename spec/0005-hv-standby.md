@@ -69,7 +69,7 @@ Zero load throughout; every node screened over the whole transient against its c
 
 ### Standby current
 
-| Sentinel | Ungated, EN low at power-up (mA) | Gated, `1–10 µs` after power-up | Largest over the `10 µs` EN-low hold
+| Sentinel | Ungated, EN low at power-up (mA) | Gated, mean over `1–10 µs` after power-up | Largest over `0.5–10 µs` after power-up
 | --- | ---: | ---: | ---: |
 | `nominal` | 0.6086 | 0.488 nA | 0.488 nA |
 | `low_line` | 0.4652 | 2.5 nA | 2.5 nA |
@@ -77,25 +77,27 @@ Zero load throughout; every node screened over the whole transient against its c
 | `high_cold` | 0.8600 | 1.15 nA | 1.15 nA |
 | `high_hot` | 0.7170 | 150 nA | 150 nA |
 
-- **Gated standby:** 150 nA at the worst sentinel (`high_hot`) and never more than 150 nA anywhere in the `10 µs` EN-low hold. That is 2.09e-04 of the ungated figure at `high_hot`, and every sentinel is under `1 µA`.
+- **Gated standby:** 150 nA at the worst sentinel (`high_hot`) and never more than 150 nA anywhere in `0.5–10 µs` after power-up, the EN-low hold. That is 2.09e-04 of the ungated figure at `high_hot`, and every sentinel is under `1 µA`.
 - **What remains is leakage:** the current rises with temperature (`0.488 nA` at `nominal`, `150 nA` at `high_hot`).
-- **Enabled idle is the ungated circuit's:** 18.9 mA at `nominal` over `18–20 µs` after EN.
+- **Enabled idle is the ungated circuit's:** 18.9 mA at `nominal`, mean over `18–20 µs` from power-up (`8–10 µs` after EN starts at `10 µs`).
 
 ### Recovery (HV4)
 
 Band entry is the EN half-supply crossing to VOUT entering `[8.0, 9.0] V`; the limit is `≤ 10 µs`.
 
-| Sentinel | Recovery A, reservoirs discharged (µs) | Recovery A at `0.1 ns` (µs) | Peak VOUT (V) | VOUT at `18–20 µs` (V) | In band `5–10 µs` after EN |
-| --- | ---: | ---: | ---: | ---: | --- |
-| `nominal` | 4.356 | 4.356 | 8.427 | 8.386–8.386 | yes |
-| `low_line` | 5.830 | 5.828 | 8.408 | 8.235–8.235 | yes |
-| `release` | 8.597 | 8.596 | 8.522 | 8.439–8.439 | yes |
-| `high_cold` | 3.079 | 3.079 | 8.202 | 8.129–8.129 | yes |
-| `high_hot` | 4.247 | 4.244 | 8.436 | 8.348–8.348 | yes |
+| Sentinel | Recovery A, reservoirs discharged (µs) | Recovery A at `0.1 ns` (µs) | Peak VOUT after EN (V) | Lowest VOUT, `5–10 µs` after EN (V) | VOUT at `10 µs` after EN (V) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `nominal` | 4.356 | 4.356 | 8.427 | 8.070 | 8.386 |
+| `low_line` | 5.830 | 5.828 | 8.408 | 4.635 | 8.235 |
+| `release` | 8.597 | 8.596 | 8.522 | 0.000642 | 8.439 |
+| `high_cold` | 3.079 | 3.079 | 8.202 | 8.010 | 8.129 |
+| `high_hot` | 4.247 | 4.244 | 8.436 | 8.047 | 8.348 |
+
+EN starts rising at `10 µs` in a `20 µs` deck, so `5–10 µs` after EN is `15–20 µs` from the start of the simulation, and the last column is the single end-of-deck sample at `20 µs`, not a window. Every figure is the `0.2 ns` deck's; the `0.1 ns` deck's lowest values over the same window are 8.070, 4.636, 0.000642, 8.009 and 8.048 V.
 
 - **Entry:** the slowest recovery is 8.6 µs (`release`); all five are inside HV4, and the halved step reads the same within 0.0031 µs. The ungated circuit enters in `0.487 µs`; the difference is the cut's sequencing.
 - **Ceiling:** the largest VOUT anywhere is 8.52 V (`release`) against the `9.5 V` HV3 bound; the halved step reads 8.52 V (`release`).
-- **Stay in band:** VOUT stays in the band from `5 µs` after EN to the end of every deck.
+- **Stay in band:** the first entry is not yet a settled output at `low_line` and `release`: their lowest VOUT in `5–10 µs` after EN is below the band because they enter at 5.83 and 8.60 µs. The stay check only reads windows that start at or after each sentinel's entry: from `5 µs` after EN at `nominal`, `high_cold` and `high_hot`, and the `10 µs` end sample alone at `low_line` and `release`. It is not a statement that VOUT stays in band over the whole of `5–10 µs`.
 
 
 ### Charged-output disable (HV8): not in this record
@@ -217,10 +219,9 @@ Every exceedance the cut adds (92 over the 10 decks) is a reverse terminal stres
 | `xdut.xref.xp3.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
 | `xdut.xref.xpd.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
 
-The gated rail dips to −0.0488 V at the header's turn-on
-(`release`) and the pass gate rises to 3.68 V
-(`high_hot`), so the header's drain-body reaches the bound plus that dip and the pass
-device's gate-drain the bound plus that rise, as the 5 V cut's do (#155). The EN inverter's output
+The gated rail dips below ground at the header's turn-on: the deepest dip is −0.0488 V (`release`, 2.97 V supply),
+and the header's drain-body peak of 3.67358 V is at `high_cold` (3.63 V supply and a −0.04358 V rail). The pass gate rises to
+3.68 V (`high_hot`, 3.68075 V), so the pass device's gate-drain reaches the bound plus that rise, as the 5 V cut's do (#155). The EN inverter's output
 overshoots VDD by a few millivolts, which the delayed-enable inverter then carries on every pair. No 6 V or
 10 V device, no MIM plate and no well gains an exceedance.
 
@@ -233,7 +234,7 @@ overshoots VDD by a few millivolts, which the delayed-enable inverter then carri
   device over its bound is proposed as such; containing the overshoots is open work, as it is for the 5 V
   cut (#155).
 - **Stay in band after the entry.** The sequencing RC leaves the driver rail settling for about `10 µs`
-  after EN. VOUT stays in band from `5 µs` after EN in every deck. HV4 is met on its entry
+  after EN. VOUT is in band over each window that starts at or after its entry (§4; the end sample alone at `low_line` and `release`). HV4 is met on its entry
   definition; HV2's hold is a loaded hold after start-up and is not re-measured here.
 - **An EN glitch is a probe, not a record.** With EN low for `0.5 µs` at `11 µs`, from the operating state,
   and high again at `nominal` and `high_hot` (local probes, `0.2 ns`), VOUT falls to 3.217 V and

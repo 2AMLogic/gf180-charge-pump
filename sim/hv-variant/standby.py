@@ -47,6 +47,11 @@ as a local loop; one unit may run locally as a probe:
     python3 sim/hv-variant/standby.py check        # patch, inputs and logs replay
     python3 sim/hv-variant/standby.py area         # the cut's first-order area delta
     python3 sim/hv-variant/standby.py probe [KEEP_DIR] --unit cold-nominal [--short]
+
+The deferred ``hold`` decks render (``render DIR --variant hold``) and probe (``probe --unit hold-nominal``)
+today. To land them: run the hold deck list on the fleet, add ``"hold"`` to ``PLANNED``, and ``collect`` the
+hold run. The ten committed cold and fine rows are replayed from ``records/standby-logs`` once each row's deck
+hash, archived log hash and the model and netlist hashes match, so no cold or fine deck is run again.
 """
 
 from __future__ import annotations
@@ -68,18 +73,18 @@ HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
-from harness.ngspice_screen import (  # noqa: E402
+from harness.ngspice_screen import (
     Point,
     archive_unit_log,
-    fleet_environment,
     finish_record,
+    fleet_environment,
     load_deck_report,
     read_measurements,
     render_deck_request,
     verify_pdk,
 )
-from harness.strict_json import no_duplicate_keys  # noqa: E402
-from harness.terminal_stress import FORWARD_METRICS, TerminalPairs  # noqa: E402
+from harness.strict_json import no_duplicate_keys
+from harness.terminal_stress import FORWARD_METRICS, TerminalPairs
 
 _SPEC = importlib.util.spec_from_file_location("hv_compare", HERE / "compare.py")
 compare = importlib.util.module_from_spec(_SPEC)
@@ -177,16 +182,20 @@ def check_patch():
 # --------------------------------------------------------------------- units
 
 
-def unit_ids():
-    """Every planned unit in record order: id, sentinel, variant, step in ns."""
+def unit_ids(planned_only=True):
+    """Every unit in record order: id, sentinel, variant, step in ns.
+
+    The record's units by default; ``planned_only=False`` adds the deferred ones (``hold``) so they
+    can be rendered and probed before a record carries them.
+    """
     for variant, step_ns, suffix in (("cold", STEP_NS, ""), ("hold", HOLD_NS, ""), ("fine", FINE_NS, "-fine")):
-        if variant in PLANNED:
+        if not planned_only or variant in PLANNED:
             for sentinel in compare.SENTINELS:
                 yield f"cold-{sentinel}{suffix}" if variant != "hold" else f"hold-{sentinel}", sentinel, "cold" if variant == "fine" else variant, step_ns
 
 
 def parse_unit(unit_id):
-    for uid, sentinel, variant, step_ns in unit_ids():
+    for uid, sentinel, variant, step_ns in unit_ids(planned_only=False):
         if uid == unit_id:
             return sentinel, variant, step_ns
     raise ValueError(f"unknown unit {unit_id}")
@@ -320,7 +329,7 @@ def derive(record):
         out["discharge_us"] = None if crossing is None else (crossing - off) * 1e6
         out["hv8"] = bool(m["pre_disable_v"] >= BAND[0] and crossing is not None
                           and off <= crossing <= timeline["off_window_s"][0] and m["hold_max"] <= OFF_MAX_V)
-    reverse = lambda group: [e for e in group if e["metric"] not in FORWARD_METRICS]  # noqa: E731
+    reverse = lambda group: [e for e in group if e["metric"] not in FORWARD_METRICS]
     out["reverse_added"] = [*reverse(record["cut_device_exceedances"]), *reverse(record["added_exceedances"])]
     out["reverse_pass"] = not out["reverse_added"]
     return out
@@ -362,6 +371,31 @@ def _by(rows):
     return {row["sentinel"]: row for row in rows}
 
 
+def _extreme(rows, pick, high=True):
+    """``{by_sentinel, deck_by_sentinel, nominal, worst}`` of ``pick`` taken across every deck of a sentinel.
+
+    A sentinel has a coarse and a fine deck; its extremum is the largest (or smallest) reading over both, and
+    ``deck_by_sentinel`` names the deck that set it. ``worst`` is the extremum over the sentinels, with its deck.
+    """
+    best = {}
+    for row in rows:
+        value = pick(row)
+        if value is None:
+            best.setdefault(row["sentinel"], (None, row["id"]))
+            continue
+        held = best.get(row["sentinel"])
+        if held is None or held[0] is None or (value > held[0] if high else value < held[0]):
+            best[row["sentinel"]] = (value, row["id"])
+    values = {s: v for s, (v, _) in best.items()}
+    decks = {s: d for s, (_, d) in best.items()}
+    known = {s: v for s, v in values.items() if v is not None}
+    worst = None
+    if known:
+        top = (max if high else min)(known, key=known.get)
+        worst = {"sentinel": top, "deck": decks[top], "value": known[top]}
+    return {"by_sentinel": values, "deck_by_sentinel": decks, "nominal": values.get("nominal"), "worst": worst}
+
+
 def summarize(records):
     """The figures the spec record quotes, each with its sentinel and the worst one."""
     cold = _by([r for r in records if r["variant"] == "cold" and r["step_ns"] == STEP_NS])
@@ -378,8 +412,8 @@ def summarize(records):
             values, key=lambda s: (values[s] is not None, values[s] if values[s] is not None else (math.inf if high else -math.inf)))
         return {"by_sentinel": values, "nominal": values.get("nominal"), "worst": {"sentinel": worst, "value": values[worst]}}
 
-    m = lambda key: (lambda r: r["measurements"][key])  # noqa: E731
-    d = lambda key: (lambda r: r["derived"][key])  # noqa: E731
+    m = lambda key: (lambda r: r["measurements"][key])
+    d = lambda key: (lambda r: r["derived"][key])
     summary = {
         "sentinels": list(compare.SENTINELS),
         "ungated_standby_a": {s: prior[s]["standby_input_a"] for s in compare.SENTINELS},
@@ -398,7 +432,7 @@ def summarize(records):
         "hv4_stay_pass": {"cold": sum(r["derived"]["hv4_stay"] for r in cold.values()),
                           "hold": sum(r["derived"]["hv4_stay"] for r in hold.values())},
         "recovery_peak_v": {"cold": call(cold, m("peak_v")), "hold": call(hold, m("peak_v")), "fine": call(fine, m("peak_v"))},
-        "all_out_max_v": call(cold, m("all_out_max")),
+        "all_out_max_v": _extreme([*cold.values(), *fine.values()], lambda r: r["measurements"]["all_out_max"]),
         "ceiling_pass": sum(r["derived"]["ceiling"] for r in records),
         "cold_out_max_v": call(cold, m("cold_out_max")),
         "hv8_cold_pass": sum(r["derived"]["hv8"] for r in cold.values()),
@@ -410,7 +444,7 @@ def summarize(records):
                           for r in records for e in r["derived"]["reverse_added"]],
         "reverse_pass_units": sum(r["derived"]["reverse_pass"] for r in records),
         "gated_rail_excursions": {
-            name: {"net": net, **{f"all_{op}_v": call(_by(records), m(f"all_{name}_{op}_v"), high=op == "max")
+            name: {"net": net, **{f"all_{op}_v": _extreme(records, m(f"all_{name}_{op}_v"), high=op == "max")
                                   for op in ("min", "max")}}
             for name, net in EXCURSION_NETS},
         "convergence": convergence(cold, fine),
@@ -433,8 +467,8 @@ def max_ratio(row):
 
 def convergence(cold, fine):
     """Sentinel corners at the committed and the halved step: the peaks that moved."""
-    m = lambda key: (lambda r: r["measurements"][key])  # noqa: E731
-    d = lambda key: (lambda r: r["derived"][key])  # noqa: E731
+    m = lambda key: (lambda r: r["measurements"][key])
+    d = lambda key: (lambda r: r["derived"][key])
     out = []
     for sentinel, refined in fine.items():
         coarse = cold.get(sentinel)
@@ -473,14 +507,15 @@ def area_delta():
 # -------------------------------------------------------------------- commands
 
 
-def render(destination, skip=(), variants=("cold", "hold", "fine")):
+def render(destination, skip=(), variants=PLANNED):
     """Write the deck list into ``destination``; ``skip`` names unit ids an earlier run already passed and
-    ``variants`` keeps ``cold`` (the committed step), ``hold`` or ``fine`` (the halved step) alone."""
+    ``variants`` keeps ``cold`` (the committed step), ``hold`` or ``fine`` (the halved step) alone; the
+    default is the record's own variants, and ``hold`` is rendered only when asked for."""
     destination = Path(destination)
     (destination / "decks").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(GATED, destination / "decks" / GATED.name)
     decks = []
-    for unit, sentinel, variant, step_ns in unit_ids():
+    for unit, sentinel, variant, step_ns in unit_ids(planned_only=False):
         if unit in skip or ("fine" if step_ns == FINE_NS else variant) not in variants:
             continue
         deck, *_ = build_deck(sentinel, variant, step_ns)
@@ -525,36 +560,89 @@ def digest_of(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def collect(run_dirs):
-    """Turn one or more deck-list runs (later runs retry what earlier ones could not place) into the record."""
+def collect(run_dirs=()):
+    """Turn deck-list runs (later runs retry what earlier ones could not place) into the record.
+
+    A planned unit no run passed is replayed from the committed record when its row still names the
+    current renderer's deck and its archived log still hashes to the row: a retry of a few decks, or a
+    record rebuilt after a change to the derivation, needs no new fleet run. A deck the record does not
+    plan (``hold``, until ``PLANNED`` names it) is left out of a run's units, never recorded. Every
+    replacement log is staged and parsed first; the archive and the JSON are published only once the
+    whole record is built, so a rejected collection leaves both as they were.
+    """
     run_dirs = [run_dirs] if isinstance(run_dirs, (str, Path)) else list(run_dirs)
-    RECORD.parent.mkdir(parents=True, exist_ok=True)
-    LOGS.mkdir(parents=True, exist_ok=True)
     planned = {uid: (sentinel, variant, step) for uid, sentinel, variant, step in unit_ids()}
     collected, reports = {}, []
     for index, run_dir in enumerate(run_dirs):
         units, report = passed(run_dir, allow_stale=index < len(run_dirs) - 1)
         reports.append(report)
         for uid, unit in units.items():
-            collected[uid] = (Path(run_dir), unit)
+            if uid in planned:
+                collected[uid] = (Path(run_dir), unit)
+    prior = json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys) if RECORD.is_file() else None
+    prior_rows = {row["id"]: row for row in prior["records"]} if prior else {}
     missing = sorted(set(planned) - set(collected))
-    if missing:
-        raise SystemExit(f"{len(missing)} units did not pass in any run, e.g. {missing[:4]}")
-    records = []
-    for uid, (base, unit) in collected.items():
-        log = archive_unit_log(base, unit, LOGS)
-        row = record_from_log(uid, log.decode())
-        row["log_sha256"] = hashlib.sha256(log).hexdigest()
-        row["log_file"] = f"{uid}.log.gz"
-        try:
-            row["fleet_engine_version"] = int(unit.get("engine_version"))
-        except (TypeError, ValueError):
-            raise SystemExit(f"{uid}: unrecognised engine version {unit.get('engine_version')!r}")
-        records.append(row)
-    records.sort(key=lambda r: list(planned).index(r["id"]))
-    environment = None
+    replayed = [uid for uid in missing if uid in prior_rows]
+    if len(replayed) != len(missing):
+        unplaced = [uid for uid in missing if uid not in prior_rows]
+        raise SystemExit(f"{len(unplaced)} units did not pass in any run and are not in the record, e.g. {unplaced[:4]}")
+    for uid in replayed:
+        deck, *_ = build_deck(*parse_unit(uid))
+        if prior_rows[uid]["deck_sha256"] != hashlib.sha256(deck.encode()).hexdigest():
+            raise SystemExit(f"{uid}: the recorded deck differs from the current renderer; run it again")
+        for key, value in (("model_sha256", MODEL_SHA), ("gated_netlist_sha256", digest_of(GATED))):
+            if prior["inputs"].get(key) != value:
+                raise SystemExit(f"{uid}: the record was made on a different {key}; a complete fleet run is required")
+    records, fresh = [], {}
+    stage = Path(tempfile.mkdtemp(prefix=".standby-stage-", dir=LOGS.parent if LOGS.parent.is_dir() else None))
+    try:
+        for uid in planned:
+            if uid in collected:
+                base, unit = collected[uid]
+                log = archive_unit_log(base, unit, stage)
+                try:
+                    engine_version = int(unit.get("engine_version"))
+                except (TypeError, ValueError):
+                    raise SystemExit(f"{uid}: unrecognised engine version {unit.get('engine_version')!r}")
+                fresh[uid] = True
+            else:
+                old = prior_rows[uid]
+                try:
+                    log = gzip.decompress((LOGS / old["log_file"]).read_bytes())
+                except (OSError, EOFError) as exc:
+                    raise SystemExit(f"{uid}: the archived log cannot be read ({exc})")
+                if hashlib.sha256(log).hexdigest() != old["log_sha256"]:
+                    raise SystemExit(f"{uid}: the archived log differs from the record")
+                engine_version = old["fleet_engine_version"]
+            try:
+                row = record_from_log(uid, log.decode())
+            except ValueError as exc:
+                raise SystemExit(f"{uid}: the log is refused ({exc})")
+            row["log_sha256"] = hashlib.sha256(log).hexdigest()
+            row["log_file"] = f"{uid}.log.gz"
+            row["fleet_engine_version"] = engine_version
+            records.append(row)
+        document = build_document(records, reports, prior if replayed else None)
+        LOGS.mkdir(parents=True, exist_ok=True)
+        RECORD.parent.mkdir(parents=True, exist_ok=True)
+        pending = RECORD.with_suffix(".json.pending")
+        pending.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
+        # The JSON is the commit point: the replacement logs go first, and every one of them was parsed above.
+        for uid in fresh:
+            (stage / f"{uid}.log.gz").replace(LOGS / f"{uid}.log.gz")
+        pending.replace(RECORD)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return document
+
+
+def build_document(records, reports, prior):
+    """The record document for ``records``; ``prior`` carries the environment and runs of a partial replay."""
+    environment = prior["environment"] if prior else None
     for report in reports:
         environment = fleet_environment(report, MODEL_SHA, pdk_revision=compare.PDK_REV, prior=environment)
+    runs = list(prior["runs"]) if prior else []
+    runs += [{"units": len(r["units"]), "passed": sum(1 for u in r["units"] if u["status"] == "pass")} for r in reports]
     document = {
         "schema_version": 1,
         "description": "High-voltage charge-pump variant with the EN-low bias cut (issue #144) at the five sentinel corners "
@@ -576,14 +664,11 @@ def collect(run_dirs):
                    "landed_netlist_sha256": digest_of(compare.DESIGN_NETLIST), "generator_sha256": digest_of(GENERATOR),
                    "bench_sha256": digest_of(Path(__file__).resolve()), "compare_sha256": digest_of(Path(compare.__file__).resolve()),
                    "model_sha256": MODEL_SHA, "ungated_record_sha256": digest_of(UNGATED)},
-        "runs": [{"units": len(r["units"]), "passed": sum(1 for u in r["units"] if u["status"] == "pass")} for r in reports],
+        "runs": runs,
         "area_delta": area_delta(),
         "summary": summarize(records),
         "records": records,
     }
-    pending = RECORD.with_suffix(".json.pending")
-    pending.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
-    pending.replace(RECORD)
     return document
 
 
@@ -644,11 +729,11 @@ def main(argv=None):
     parser.add_argument("--skip-run", type=Path, action="append", default=[],
                         help="render: an earlier run directory whose passed units are left out (a capacity retry)")
     parser.add_argument("--variant", action="append", default=[], choices=("cold", "hold", "fine"),
-                        help="render: only these decks (default: all fifteen)")
+                        help="render: only these decks (default: the record's planned variants; hold is rendered only on request)")
     args = parser.parse_args(argv)
     if args.command == "render":
         skip = {uid for run in args.skip_run for uid in passed(run, allow_stale=True)[0]}
-        variants = tuple(args.variant) or ("cold", "hold", "fine")
+        variants = tuple(args.variant) or PLANNED
         print(f"{len(render(args.paths[0], skip, variants)['decks'])} decks in {args.paths[0] / 'decks'}")
     elif args.command == "collect":
         print(json.dumps(collect(args.paths)["summary"], indent=2))

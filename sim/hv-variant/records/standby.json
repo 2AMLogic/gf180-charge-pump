@@ -142,7 +142,7 @@
     "patch_sha256": "c1248f9d93cdea48409c03c659412ec88b133b7dd920cf98231f168e9efb3cf1",
     "landed_netlist_sha256": "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312",
     "generator_sha256": "622a60e0bfa9cd2048ee16bc900a01c2fc933a8b13af302c8fe55d79b3646602",
-    "bench_sha256": "1cabfba0cdca884348e7be3b81a7b20c699cb583654f506613336b915a322ec6",
+    "bench_sha256": "475e2cd142b0c61a9924cf65ef9c5a801e7f7a66688a986bb0496879ef43b4b3",
     "compare_sha256": "c2f05bce1f80ac43837d969d7432b5e0281017444f85573c0d62903c2875b66a",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
@@ -379,16 +379,24 @@
     },
     "all_out_max_v": {
       "by_sentinel": {
-        "nominal": 8.42655,
+        "nominal": 8.42662,
         "low_line": 8.40782,
-        "release": 8.52194,
-        "high_cold": 8.2016,
+        "release": 8.52202,
+        "high_cold": 8.20167,
         "high_hot": 8.43577
       },
-      "nominal": 8.42655,
+      "deck_by_sentinel": {
+        "nominal": "cold-nominal-fine",
+        "low_line": "cold-low_line",
+        "release": "cold-release-fine",
+        "high_cold": "cold-high_cold-fine",
+        "high_hot": "cold-high_hot"
+      },
+      "nominal": 8.42662,
       "worst": {
         "sentinel": "release",
-        "value": 8.52194
+        "deck": "cold-release-fine",
+        "value": 8.52202
       }
     },
     "ceiling_pass": 10,
@@ -1820,9 +1828,17 @@
             "high_cold": -0.0435775,
             "high_hot": 0.0454692
           },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold-fine",
+            "high_hot": "cold-high_hot"
+          },
           "nominal": -0.0393137,
           "worst": {
             "sentinel": "release",
+            "deck": "cold-release",
             "value": -0.0488379
           }
         },
@@ -1834,9 +1850,17 @@
             "high_cold": 3.62761,
             "high_hot": 3.62711
           },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
+          },
           "nominal": 3.29772,
           "worst": {
             "sentinel": "high_cold",
+            "deck": "cold-high_cold",
             "value": 3.62761
           }
         }
@@ -1845,16 +1869,24 @@
         "net": "xdut.en_n",
         "all_min_v": {
           "by_sentinel": {
-            "nominal": 0.269196,
+            "nominal": 0.269104,
             "low_line": 0.260921,
             "release": 0.428578,
-            "high_cold": 0.150165,
+            "high_cold": 0.150154,
             "high_hot": 0.29917
           },
-          "nominal": 0.269196,
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line-fine",
+            "release": "cold-release-fine",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot-fine"
+          },
+          "nominal": 0.269104,
           "worst": {
             "sentinel": "high_cold",
-            "value": 0.150165
+            "deck": "cold-high_cold",
+            "value": 0.150154
           }
         },
         "all_max_v": {
@@ -1865,9 +1897,17 @@
             "high_cold": 3.63001,
             "high_hot": 3.63001
           },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold-fine",
+            "high_hot": "cold-high_hot"
+          },
           "nominal": 3.30001,
           "worst": {
             "sentinel": "high_cold",
+            "deck": "cold-high_cold-fine",
             "value": 3.63001
           }
         }
@@ -1880,11 +1920,19 @@
             "low_line": -7.80875e-06,
             "release": -5.19244e-06,
             "high_cold": -4.27841e-06,
-            "high_hot": -5.58816e-06
+            "high_hot": -5.66881e-06
+          },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal-fine",
+            "low_line": "cold-low_line-fine",
+            "release": "cold-release-fine",
+            "high_cold": "cold-high_cold-fine",
+            "high_hot": "cold-high_hot"
           },
           "nominal": -4.87135e-06,
           "worst": {
             "sentinel": "low_line",
+            "deck": "cold-low_line-fine",
             "value": -7.80875e-06
           }
         },
@@ -1896,9 +1944,17 @@
             "high_cold": 3.63017,
             "high_hot": 3.63007
           },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
+          },
           "nominal": 3.30015,
           "worst": {
             "sentinel": "high_cold",
+            "deck": "cold-high_cold",
             "value": 3.63017
           }
         }
@@ -1907,30 +1963,46 @@
         "net": "xdut.vr",
         "all_min_v": {
           "by_sentinel": {
-            "nominal": -0.00497108,
-            "low_line": -0.00404832,
-            "release": -0.00522981,
-            "high_cold": -0.00557478,
-            "high_hot": 0.000929658
+            "nominal": -0.00497175,
+            "low_line": -0.00404968,
+            "release": -0.00523104,
+            "high_cold": -0.00557513,
+            "high_hot": 0.000928054
           },
-          "nominal": -0.00497108,
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
+          },
+          "nominal": -0.00497175,
           "worst": {
             "sentinel": "high_cold",
-            "value": -0.00557478
+            "deck": "cold-high_cold",
+            "value": -0.00557513
           }
         },
         "all_max_v": {
           "by_sentinel": {
             "nominal": 2.99806,
-            "low_line": 2.92481,
+            "low_line": 2.92487,
             "release": 2.86867,
-            "high_cold": 2.93433,
-            "high_hot": 2.99931
+            "high_cold": 2.93439,
+            "high_hot": 2.99936
+          },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal-fine",
+            "low_line": "cold-low_line",
+            "release": "cold-release-fine",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
           },
           "nominal": 2.99806,
           "worst": {
             "sentinel": "high_hot",
-            "value": 2.99931
+            "deck": "cold-high_hot",
+            "value": 2.99936
           }
         }
       },
@@ -1944,9 +2016,17 @@
             "high_cold": 0.520488,
             "high_hot": 0.0497814
           },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal-fine",
+            "low_line": "cold-low_line-fine",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
+          },
           "nominal": 0.329073,
           "worst": {
             "sentinel": "high_hot",
+            "deck": "cold-high_hot",
             "value": 0.0497814
           }
         },
@@ -1958,9 +2038,17 @@
             "high_cold": 1.18559,
             "high_hot": 1.20854
           },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal-fine",
+            "low_line": "cold-low_line",
+            "release": "cold-release-fine",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
+          },
           "nominal": 1.20751,
           "worst": {
             "sentinel": "low_line",
+            "deck": "cold-low_line",
             "value": 1.2328
           }
         }
@@ -1970,29 +2058,45 @@
         "all_min_v": {
           "by_sentinel": {
             "nominal": 2.12695,
-            "low_line": 1.38768,
-            "release": 1.64747,
+            "low_line": 1.38759,
+            "release": 1.64741,
             "high_cold": 2.52934,
-            "high_hot": 2.67578
+            "high_hot": 2.67557
+          },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal-fine",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold-fine",
+            "high_hot": "cold-high_hot"
           },
           "nominal": 2.12695,
           "worst": {
             "sentinel": "low_line",
-            "value": 1.38768
+            "deck": "cold-low_line",
+            "value": 1.38759
           }
         },
         "all_max_v": {
           "by_sentinel": {
-            "nominal": 3.34392,
-            "low_line": 3.01506,
-            "release": 3.00908,
-            "high_cold": 3.6734,
-            "high_hot": 3.68059
+            "nominal": 3.34408,
+            "low_line": 3.01529,
+            "release": 3.00936,
+            "high_cold": 3.67348,
+            "high_hot": 3.68075
           },
-          "nominal": 3.34392,
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
+          },
+          "nominal": 3.34408,
           "worst": {
             "sentinel": "high_hot",
-            "value": 3.68059
+            "deck": "cold-high_hot",
+            "value": 3.68075
           }
         }
       },
@@ -2003,27 +2107,43 @@
             "nominal": -0.0111596,
             "low_line": 0.00158635,
             "release": -0.0145834,
-            "high_cold": -0.000281728,
-            "high_hot": 0.00516828
+            "high_cold": -0.000281794,
+            "high_hot": 0.00516182
+          },
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal-fine",
+            "low_line": "cold-low_line-fine",
+            "release": "cold-release-fine",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
           },
           "nominal": -0.0111596,
           "worst": {
             "sentinel": "release",
+            "deck": "cold-release-fine",
             "value": -0.0145834
           }
         },
         "all_max_v": {
           "by_sentinel": {
-            "nominal": 2.64222,
-            "low_line": 2.93832,
-            "release": 2.87896,
-            "high_cold": 3.26675,
-            "high_hot": 3.58655
+            "nominal": 2.6448,
+            "low_line": 2.93834,
+            "release": 2.88025,
+            "high_cold": 3.26679,
+            "high_hot": 3.58656
           },
-          "nominal": 2.64222,
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
+          },
+          "nominal": 2.6448,
           "worst": {
             "sentinel": "high_hot",
-            "value": 3.58655
+            "deck": "cold-high_hot",
+            "value": 3.58656
           }
         }
       },
@@ -2031,30 +2151,46 @@
         "net": "xdut.xsh1.gate",
         "all_min_v": {
           "by_sentinel": {
-            "nominal": -0.0189395,
-            "low_line": -0.0267571,
-            "release": -0.0293312,
+            "nominal": -0.0193167,
+            "low_line": -0.0271195,
+            "release": -0.0295791,
             "high_cold": -0.0327589,
             "high_hot": -0.0144441
           },
-          "nominal": -0.0189395,
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold-fine",
+            "high_hot": "cold-high_hot-fine"
+          },
+          "nominal": -0.0193167,
           "worst": {
             "sentinel": "high_cold",
+            "deck": "cold-high_cold-fine",
             "value": -0.0327589
           }
         },
         "all_max_v": {
           "by_sentinel": {
-            "nominal": 0.74656,
-            "low_line": 0.394537,
-            "release": 0.338873,
-            "high_cold": 0.733939,
-            "high_hot": 0.765418
+            "nominal": 0.746634,
+            "low_line": 0.394809,
+            "release": 0.339024,
+            "high_cold": 0.733944,
+            "high_hot": 0.765419
           },
-          "nominal": 0.74656,
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold",
+            "high_hot": "cold-high_hot"
+          },
+          "nominal": 0.746634,
           "worst": {
             "sentinel": "high_hot",
-            "value": 0.765418
+            "deck": "cold-high_hot",
+            "value": 0.765419
           }
         }
       },
@@ -2062,29 +2198,45 @@
         "net": "xdut.xsh2.gate",
         "all_min_v": {
           "by_sentinel": {
-            "nominal": -0.00228945,
-            "low_line": -0.0033173,
-            "release": -0.00273544,
+            "nominal": -0.00229307,
+            "low_line": -0.0033273,
+            "release": -0.00274263,
             "high_cold": -0.0122452,
             "high_hot": -0.00855212
           },
-          "nominal": -0.00228945,
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release",
+            "high_cold": "cold-high_cold-fine",
+            "high_hot": "cold-high_hot-fine"
+          },
+          "nominal": -0.00229307,
           "worst": {
             "sentinel": "high_cold",
+            "deck": "cold-high_cold-fine",
             "value": -0.0122452
           }
         },
         "all_max_v": {
           "by_sentinel": {
-            "nominal": 1.01921,
-            "low_line": 0.380139,
+            "nominal": 1.01936,
+            "low_line": 0.380421,
             "release": 1.02229,
             "high_cold": 0.96708,
             "high_hot": 1.02859
           },
-          "nominal": 1.01921,
+          "deck_by_sentinel": {
+            "nominal": "cold-nominal",
+            "low_line": "cold-low_line",
+            "release": "cold-release-fine",
+            "high_cold": "cold-high_cold-fine",
+            "high_hot": "cold-high_hot-fine"
+          },
+          "nominal": 1.01936,
           "worst": {
             "sentinel": "high_hot",
+            "deck": "cold-high_hot-fine",
             "value": 1.02859
           }
         }

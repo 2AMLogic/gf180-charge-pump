@@ -15,11 +15,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-from sim.tests.support import load, sha256_hex  # noqa: E402
+from sim.tests.support import load, sha256_hex
 
 bench = load("hv_standby", SIM / "hv-variant/standby.py", register=True)
 compare = bench.compare
-from harness.strict_json import no_duplicate_keys  # noqa: E402
+from harness.strict_json import no_duplicate_keys
 
 DESIGN = ROOT / "design"
 GENERATOR = DESIGN / "generate_netlist.py"
@@ -407,6 +407,102 @@ class Record(unittest.TestCase):
         self.assertIn("Status: proposed", (ROOT / "spec/0002-en-low-standby.md").read_text())
         self.assertIn("Gated current remains under #144", (ROOT / "spec/hv-variant.md").read_text())
         self.assertEqual("hold" in bench.PLANNED, "| Sentinel | VOUT before the disable (V) |" in spec)
+
+
+class Collection(unittest.TestCase):
+    """The public collector against a temporary copy of the record and its archive, one fleet unit re-run."""
+
+    UNIT = "cold-nominal"
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.record_path, self.logs = root / "records" / "standby.json", root / "records" / "standby-logs"
+        shutil.copytree(LOGS, self.logs)
+        self.record_path.write_bytes(RECORD.read_bytes())
+        self.run_dir = root / "run"
+        directory = self.run_dir / self.UNIT
+        directory.mkdir(parents=True)
+        deck, *_ = bench.build_deck(*bench.parse_unit(self.UNIT))
+        (directory / f"{self.UNIT}.cir").write_text(deck)
+        shutil.copy(GATED, directory / GATED.name)
+        (self.run_dir / "decks").mkdir()
+        shutil.copy(GATED, self.run_dir / "decks" / GATED.name)
+        with gzip.open(LOGS / f"{self.UNIT}.log.gz", "rb") as handle:
+            self.raw = handle.read()
+        self.stdout = directory / "stdout"
+        self.stdout.write_bytes(self.raw)
+        (directory / "stderr").write_bytes(b"")
+        unit = {"id": self.UNIT, "status": "pass", "engine_version": 47, "deck_sha256": sha256_hex(deck.encode()),
+                "stdout": f"{self.UNIT}/stdout", "stderr": f"{self.UNIT}/stderr"}
+        (self.run_dir / "report.json").write_text(json.dumps(
+            {"mode": "decks", "backend": "batch", "units": [unit], "environment": {"engine_version": 47}}))
+        for replacement in (patch.object(bench, "RECORD", self.record_path), patch.object(bench, "LOGS", self.logs)):
+            replacement.start()
+            self.addCleanup(replacement.stop)
+
+    def snapshot(self):
+        return self.record_path.read_bytes(), {p.name: p.read_bytes() for p in self.logs.iterdir()}
+
+    def test_a_rejected_collection_leaves_the_record_and_every_archived_log(self):
+        before = self.snapshot()
+        self.stdout.write_bytes(b"truncated stdout")
+        with self.assertRaisesRegex(SystemExit, "Missing or non-finite"):
+            bench.collect(self.run_dir)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual([p.name for p in self.record_path.parent.iterdir()], ["standby-logs", "standby.json"])
+        self.assertIsNotNone(bench.check())
+
+    def test_a_retry_of_one_deck_replays_the_rest_from_the_archive(self):
+        before = self.snapshot()
+        document = bench.collect(self.run_dir)
+        self.assertEqual(len(document["records"]), len(planned_ids()))
+        self.assertEqual(self.snapshot()[1], before[1])
+        self.assertEqual(document["records"], json.loads(before[0])["records"])
+        self.assertEqual(len(document["runs"]), len(json.loads(before[0])["runs"]) + 1)
+
+    def test_an_unplaced_deck_or_a_changed_log_is_refused(self):
+        row = json.loads(self.record_path.read_text())
+        row["records"][1]["deck_sha256"] = "0" * 64
+        self.record_path.write_text(json.dumps(row))
+        with self.assertRaisesRegex(SystemExit, "recorded deck differs"):
+            bench.collect(self.run_dir)
+        self.record_path.write_bytes(RECORD.read_bytes())
+        (self.logs / "cold-low_line.log.gz").write_bytes(gzip.compress(b"other"))
+        with self.assertRaisesRegex(SystemExit, "archived log differs"):
+            bench.collect(self.run_dir)
+
+
+class HoldDecks(unittest.TestCase):
+    def test_the_deferred_hold_decks_render_and_probe_without_entering_the_record(self):
+        self.assertEqual(bench.parse_unit("hold-nominal"), ("nominal", "hold", 2))
+        self.assertEqual(len([u for u in bench.unit_ids(planned_only=False) if u[2] == "hold"]), 5)
+        self.assertEqual(len(list(bench.unit_ids(planned_only=False))), 15)
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertEqual(len(bench.render(Path(temp) / "default")["decks"]), len(planned_ids()))
+            held = bench.render(Path(temp) / "hold", variants=("hold",))["decks"]
+        self.assertEqual([d["id"] for d in held], [f"hold-{s}" for s in SENTINELS])
+
+
+class Extrema(unittest.TestCase):
+    def test_every_summary_extremum_is_over_all_decks_of_a_sentinel_and_names_its_deck(self):
+        data = record()
+        s = data["summary"]
+        by_id = {r["id"]: r for r in data["records"]}
+        for name, _net in bench.EXCURSION_NETS:
+            for op, high in (("min", False), ("max", True)):
+                got = s["gated_rail_excursions"][name][f"all_{op}_v"]
+                for sentinel in SENTINELS:
+                    values = [r["measurements"][f"all_{name}_{op}_v"] for r in data["records"] if r["sentinel"] == sentinel]
+                    best = (max if high else min)(values)
+                    self.assertEqual(got["by_sentinel"][sentinel], best, (name, op, sentinel))
+                    self.assertEqual(by_id[got["deck_by_sentinel"][sentinel]]["measurements"][f"all_{name}_{op}_v"], best)
+        pg = s["gated_rail_excursions"]["drv_pass_gate"]["all_max_v"]["worst"]
+        self.assertEqual((pg["sentinel"], pg["deck"], pg["value"]), ("high_hot", "cold-high_hot", 3.68075))
+        out = s["all_out_max_v"]
+        self.assertEqual(out["worst"]["value"], max(r["measurements"]["all_out_max"] for r in data["records"]))
+        self.assertEqual(out["worst"]["deck"], "cold-release-fine")
 
 
 class Probe(unittest.TestCase):
