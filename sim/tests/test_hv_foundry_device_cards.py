@@ -130,7 +130,14 @@ class LayoutVsSchematic:
 klayout = types.ModuleType("klayout")
 klayout.db = types.ModuleType("klayout.db")
 klayout.db.LayoutVsSchematic = LayoutVsSchematic
+NETS = ["vss", "vdd", "en", "pgood", "vout", *(f"n{i:02d}" for i in range(5, 56))]
 generate = types.ModuleType("generate")
+generate.NETLIST = ROOT / "design/charge_pump_hv.spice"
+generate.g = types.SimpleNamespace(
+    flatten=lambda text, top, allow_ldmos: (
+        None, [types.SimpleNamespace(nets=("vss", net)) for net in NETS], (), (),
+    )
+)
 with patch.dict(sys.modules, {"klayout": klayout, "generate": generate}), patch.object(sys, "path", list(sys.path)):
     compare = load("compare", ROOT / "sim/hv-variant/compare.py", register=True)
     simulate_extracted = load("simulate_extracted", HV / "simulate_extracted.py", register=True)
@@ -148,8 +155,8 @@ def replaced(path, text):
         path.write_text(saved)
 
 
-def compact_inputs(work):
-    names = ["vss", "vdd", "en", "pgood", "vout", *(f"n{i:02d}" for i in range(5, 56))]
+def compact_inputs(work, nets=NETS):
+    names = nets
     rows = [{"layout": name, "layout_id": i, "reference": name.upper()} for i, name in enumerate(names)]
     content = "sha256:" + hashlib.sha256(b"gds").hexdigest()
     reports = {
