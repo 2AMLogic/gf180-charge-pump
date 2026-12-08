@@ -28,30 +28,29 @@ per MOSFET, every MIM plate, both PNP polarities and every raised well):
   again at 0.1 ns (``-fine``) to show which peaks the step moves.
 - ``hold``: EN high at 0.1 us, EN low at 11 us with VOUT charged (HV8 discharge
   and hold over 100-150 us), then EN high again (recovery B after a 150 us
-  standby), at the 2 ns step of the committed ``disable`` deck. Deferred by
-  ``PLANNED`` until the fleet runs it (see ``PLANNED``); ``render --variant hold``
-  submits it on its own.
+  standby), at the 2 ns step of the committed ``disable`` deck, and again at
+  1 ns (``-fine``) at the sentinels whose 2 ns deck reads near a bound
+  (``near_limit``, ``HOLD_FINE_SENTINELS``).
 
 Every exceedance is sorted into the ones the committed ungated deck already
 lists at that sentinel (all forward body-junction), the ones on the devices the
 cut adds, and the rest: those are the ones the cut adds, and none is waived.
 
-The five sentinels run as one ``klt sim`` deck list on the batch fleet, never
-as a local loop; one unit may run locally as a probe:
+Each variant runs as one ``klt sim`` deck list on the batch fleet, never as a
+local loop; one unit may run locally as a probe:
 
-    python3 sim/hv-variant/standby.py render /tmp/hv-standby
+    python3 sim/hv-variant/standby.py render /tmp/hv-standby [--variant V ...]
     klt sim /tmp/hv-standby/request.json --backend batch \\
-        --wait-for-capacity 600 -o /tmp/hv-standby/run \\
+        --wait-for-capacity 600 --max-units-per-job 3 -o /tmp/hv-standby/run \\
         --report-out /tmp/hv-standby/run/report.json
-    python3 sim/hv-variant/standby.py collect /tmp/hv-standby/run
+    python3 sim/hv-variant/standby.py collect /tmp/hv-standby/run [MORE_RUN_DIRS]
     python3 sim/hv-variant/standby.py check        # patch, inputs and logs replay
     python3 sim/hv-variant/standby.py area         # the cut's first-order area delta
     python3 sim/hv-variant/standby.py probe [KEEP_DIR] --unit cold-nominal [--short]
 
-The deferred ``hold`` decks render (``render DIR --variant hold``) and probe (``probe --unit hold-nominal``)
-today. To land them: run the hold deck list on the fleet, add ``"hold"`` to ``PLANNED``, and ``collect`` the
-hold run. The ten committed cold and fine rows are replayed from ``records/standby-logs`` once each row's deck
-hash, archived log hash and the model and netlist hashes match, so no cold or fine deck is run again.
+``collect`` takes several run directories: a later run retries what an earlier one could not place. A planned
+unit no run passed is replayed from ``records/standby-logs`` once its row still names the current renderer's
+deck, its archived log still hashes to the row and the model and netlist hashes match, so no deck is run twice.
 """
 
 from __future__ import annotations
@@ -104,7 +103,7 @@ DUT = f"xdut vdd 0 en out pgood {TOP}"
 BAND, CEILING_V, OFF_MAX_V, STARTUP_MAX_S = compare.BAND, compare.CEILING_V, compare.OFF_MAX_V, compare.STARTUP_MAX_S
 S6_BOUNDS, WELL_BOUND = compare.S6_BOUNDS, compare.WELL_BOUND
 MODEL_SHA = compare.ALL_MODEL_SHA
-STEP_NS, FINE_NS, HOLD_NS = 0.2, 0.1, 2
+STEP_NS, FINE_NS, HOLD_NS, HOLD_FINE_NS = 0.2, 0.1, 2, 1
 #: Cold start: the committed ``en_low`` timeline, EN low at power-up for 10 us, then recovery A.
 COLD_TIMELINE = dict(compare.EN_LOW_TIMELINE, standby_window_s=(1e-6, 10e-6), edge_s=("en_edge_s",))
 #: Charged-output disable: the committed ``disable`` deck's edges, 2 ns EN ramps and 150 us hold, with the
@@ -136,12 +135,22 @@ CURRENT_KEYS = ("standby_a", "standby_max_a", "idle_a")
 #: The instances the cut adds devices to: the EN inverter, its RC bypass, the delayed ring enable, the
 #: header, and the series switch and pull-up inside the driver regulator.
 CUT_PREFIXES = ("xdut.xeninv.", "xdut.xbyp.", "xdut.xdel.", "xdut.xhdr.", "xdut.xdrv.xsw.", "xdut.xdrv.xpup.")
+#: The proposed gated standby bound of spec 0005 (its HV8 row), which the standby readings are read against.
+STANDBY_MAX_A = 2e-6
+#: A reading within this fraction of its bound, or over it, is near-limit (``near_limit``).
+NEAR_LIMIT = 0.98
+#: The sentinels whose ``hold`` deck at ``HOLD_NS`` reads near a bound, so that deck runs again at
+#: ``HOLD_FINE_NS``: all five, as the tests derive again from the committed rows.
+HOLD_FINE_SENTINELS = ("nominal", "low_line", "release", "high_cold", "high_hot")
 UNIT_TIMEOUT_S, JOB_TIMEOUT_S, MAX_CONCURRENT_JOBS = 3000, 3400, 10
-#: The variants this record plans. ``collect`` refuses a run that lacks any of their decks. The ``hold``
-#: decks are deferred: the batch fleet refused or reclaimed them for 75 minutes on 2026-12-08
-#: (``batch_no_capacity``, then a spot reclamation 13.5 minutes into the deck), so this record carries the
-#: cold and fine decks and the charged-output disable (HV8) is the next increment's.
-PLANNED = ("cold", "fine")
+#: The variants this record plans. ``collect`` refuses a run that lacks any of their decks: ``cold`` and
+#: ``fine`` are the cold deck at the committed and at the halved step, ``hold`` the charged-output disable at
+#: the committed ``disable`` deck's step, and ``hold_fine`` that deck at half its step, at the sentinels of
+#: ``HOLD_FINE_SENTINELS`` only.
+PLANNED = ("cold", "hold", "fine", "hold_fine")
+#: The plan's decks in record order: variant, deck family, step in ns, id suffix.
+VARIANTS = (("cold", "cold", STEP_NS, ""), ("hold", "hold", HOLD_NS, ""), ("fine", "cold", FINE_NS, "-fine"),
+            ("hold_fine", "hold", HOLD_FINE_NS, "-fine"))
 
 
 def gated_text():
@@ -183,15 +192,21 @@ def check_patch():
 
 
 def unit_ids(planned_only=True):
-    """Every unit in record order: id, sentinel, variant, step in ns.
+    """Every unit in record order: id, sentinel, family (``cold`` or ``hold``), step in ns.
 
-    The record's units by default; ``planned_only=False`` adds the deferred ones (``hold``) so they
-    can be rendered and probed before a record carries them.
+    The record's units by default; ``planned_only=False`` adds the variants ``PLANNED`` leaves out, so they can
+    be rendered and probed before a record carries them. The halved hold step exists at ``HOLD_FINE_SENTINELS``
+    alone.
     """
-    for variant, step_ns, suffix in (("cold", STEP_NS, ""), ("hold", HOLD_NS, ""), ("fine", FINE_NS, "-fine")):
+    for variant, family, step_ns, suffix in VARIANTS:
         if not planned_only or variant in PLANNED:
-            for sentinel in compare.SENTINELS:
-                yield f"cold-{sentinel}{suffix}" if variant != "hold" else f"hold-{sentinel}", sentinel, "cold" if variant == "fine" else variant, step_ns
+            for sentinel in HOLD_FINE_SENTINELS if variant == "hold_fine" else compare.SENTINELS:
+                yield f"{family}-{sentinel}{suffix}", sentinel, family, step_ns
+
+
+def variant_key(family, step_ns):
+    """The plan's name of a deck family at a step: ``cold``, ``fine``, ``hold`` or ``hold_fine``."""
+    return next(v for v, f, step, _ in VARIANTS if (f, step) == (family, step_ns))
 
 
 def parse_unit(unit_id):
@@ -374,7 +389,8 @@ def _by(rows):
 def _extreme(rows, pick, high=True):
     """``{by_sentinel, deck_by_sentinel, nominal, worst}`` of ``pick`` taken across every deck of a sentinel.
 
-    A sentinel has a coarse and a fine deck; its extremum is the largest (or smallest) reading over both, and
+    A sentinel has several decks (the cold deck at two steps, the hold deck at its step and, where it is
+    near-limit, at half of it); its extremum is the largest (or smallest) reading over all of them, and
     ``deck_by_sentinel`` names the deck that set it. ``worst`` is the extremum over the sentinels, with its deck.
     """
     best = {}
@@ -399,8 +415,9 @@ def _extreme(rows, pick, high=True):
 def summarize(records):
     """The figures the spec record quotes, each with its sentinel and the worst one."""
     cold = _by([r for r in records if r["variant"] == "cold" and r["step_ns"] == STEP_NS])
-    hold = _by([r for r in records if r["variant"] == "hold"])
+    hold = _by([r for r in records if r["variant"] == "hold" and r["step_ns"] == HOLD_NS])
     fine = _by([r for r in records if r["variant"] == "cold" and r["step_ns"] == FINE_NS])
+    held_fine = _by([r for r in records if r["variant"] == "hold" and r["step_ns"] == HOLD_FINE_NS])
     prior = json.loads(UNGATED.read_text(), object_pairs_hook=no_duplicate_keys)["summary"]["en_low_by_corner"]
 
     def call(rows, pick, high=True):
@@ -414,6 +431,7 @@ def summarize(records):
 
     m = lambda key: (lambda r: r["measurements"][key])
     d = lambda key: (lambda r: r["derived"][key])
+    near = {s: sorted(r["label"] for r in near_limit(row).values()) for s, row in hold.items()}
     summary = {
         "sentinels": list(compare.SENTINELS),
         "ungated_standby_a": {s: prior[s]["standby_input_a"] for s in compare.SENTINELS},
@@ -426,19 +444,28 @@ def summarize(records):
         "recovery_cold_entry_us": call(cold, d("band_entry_us")),
         "recovery_hold_entry_us": call(hold, d("band_entry_us")),
         "recovery_fine_entry_us": call(fine, d("band_entry_us")),
+        "recovery_hold_fine_entry_us": call(held_fine, d("band_entry_us")),
         "hv4_pass": {"cold": sum(r["derived"]["hv4"] for r in cold.values()),
                      "hold": sum(r["derived"]["hv4"] for r in hold.values()),
-                     "fine": sum(r["derived"]["hv4"] for r in fine.values()), "of": len(compare.SENTINELS)},
+                     "fine": sum(r["derived"]["hv4"] for r in fine.values()),
+                     "hold_fine": sum(r["derived"]["hv4"] for r in held_fine.values()), "of": len(compare.SENTINELS)},
         "hv4_stay_pass": {"cold": sum(r["derived"]["hv4_stay"] for r in cold.values()),
-                          "hold": sum(r["derived"]["hv4_stay"] for r in hold.values())},
-        "recovery_peak_v": {"cold": call(cold, m("peak_v")), "hold": call(hold, m("peak_v")), "fine": call(fine, m("peak_v"))},
+                          "hold": sum(r["derived"]["hv4_stay"] for r in hold.values()),
+                          "hold_fine": sum(r["derived"]["hv4_stay"] for r in held_fine.values())},
+        "recovery_peak_v": {"cold": call(cold, m("peak_v")), "hold": call(hold, m("peak_v")), "fine": call(fine, m("peak_v")),
+                            "hold_fine": call(held_fine, m("peak_v"))},
         "all_out_max_v": _extreme(records, lambda r: r["measurements"]["all_out_max"]),
         "ceiling_pass": sum(r["derived"]["ceiling"] for r in records),
         "cold_out_max_v": call(cold, m("cold_out_max")),
         "hv8_cold_pass": sum(r["derived"]["hv8"] for r in cold.values()),
+        "pre_disable_v": call(hold, m("pre_disable_v"), high=False),
         "discharge_us": call(hold, d("discharge_us")),
         "hold_max_v": call(hold, m("hold_max")),
+        "hold_fine_max_v": call(held_fine, m("hold_max")),
         "hv8_hold_pass": sum(r["derived"]["hv8"] for r in hold.values()),
+        "hv8_hold_fine_pass": sum(r["derived"]["hv8"] for r in held_fine.values()),
+        "hold_near_limit": {s: labels for s, labels in near.items() if labels},
+        "hold_step_confirmation": [dict(sentinel=s, **c) for s, row in held_fine.items() if s in hold for c in confirm(hold[s], row)],
         "s6": {field: _tally(records, f"{field}_exceedances") for field in ("preexisting", "cut_device", "added")},
         "reverse_added": [{"sentinel": r["sentinel"], "variant": r["variant"], "step_ns": r["step_ns"], **e}
                           for r in records for e in r["derived"]["reverse_added"]],
@@ -447,9 +474,17 @@ def summarize(records):
             name: {"net": net, **{f"all_{op}_v": _extreme(records, m(f"all_{name}_{op}_v"), high=op == "max")
                                   for op in ("min", "max")}}
             for name, net in EXCURSION_NETS},
-        "convergence": convergence(cold, fine),
+        "convergence": convergence(cold, fine, (STEP_NS, FINE_NS)),
+        "hold_convergence": convergence(hold, held_fine, (HOLD_NS, HOLD_FINE_NS), HOLD_METRICS),
     }
     return summary
+
+
+def bound_of(family, metric):
+    """The class bound of one MOSFET family's terminal metric."""
+    return (S6_BOUNDS["forward"] if metric in FORWARD_METRICS else
+            S6_BOUNDS["10v0_asym_drain"] if (family, metric) in (("10v0_asym", "ds"), ("10v0_asym", "db")) else
+            S6_BOUNDS["10v0_asym_gate"] if family == "10v0_asym" else S6_BOUNDS[family])
 
 
 def max_ratio(row):
@@ -457,26 +492,93 @@ def max_ratio(row):
     best = (0.0, None)
     for family, group in row["mos_v"].items():
         for metric, (value, instance) in group.items():
-            bound = (S6_BOUNDS["forward"] if metric in FORWARD_METRICS else
-                     S6_BOUNDS["10v0_asym_drain"] if (family, metric) in (("10v0_asym", "ds"), ("10v0_asym", "db")) else
-                     S6_BOUNDS["10v0_asym_gate"] if family == "10v0_asym" else S6_BOUNDS[family])
-            if value / bound > best[0]:
-                best = (value / bound, f"{instance}/{metric}")
+            if value / bound_of(family, metric) > best[0]:
+                best = (value / bound_of(family, metric), f"{instance}/{metric}")
     return best
 
 
-def convergence(cold, fine):
+def readings(row):
+    """``{key: {label, value, bound, ratio}}``: every reading of one hold row that a bound governs.
+
+    The gated figures (band entry, discharge, hold, standby, the peak after the re-enable and the charged
+    output before the disable, as a floor), every terminal metric of every MOSFET family, every well, the MIM
+    plate and the reverse PNP, and the forward metrics on the exceedances of the cut's own classes.
+    """
+    m, d, timeline = row["measurements"], row["derived"], row["timeline"]
+    out = {}
+
+    def add(key, label, value, bound, floor=False):
+        if value is not None and bound:
+            out[key] = {"label": label, "value": value, "bound": bound, "ratio": bound / value if floor else value / bound}
+
+    off = (timeline["off_window_s"][0] - timeline["disable_edge_s"][1]) * 1e6
+    add(("band_entry_us",), "band_entry_us", d["band_entry_us"], STARTUP_MAX_S * 1e6)
+    add(("discharge_us",), "discharge_us", d["discharge_us"], off)
+    add(("hold_max_v",), "hold_max_v", m["hold_max"], OFF_MAX_V)
+    add(("standby_a",), "standby_a", m["standby_a"], STANDBY_MAX_A)
+    add(("standby_max_a",), "standby_max_a", m["standby_max_a"], STANDBY_MAX_A)
+    add(("peak_v",), "peak_v", m["peak_v"], BAND[1])
+    add(("pre_disable_v",), "pre_disable_v", m["pre_disable_v"], BAND[0], floor=True)
+    for family, group in row["mos_v"].items():
+        for metric, (value, instance) in group.items():
+            if metric not in FORWARD_METRICS:
+                add(("mos", family, metric), f"{instance}/{metric}", value, bound_of(family, metric))
+    for family, (value, instance) in row["well_v"].items():
+        add(("well", family), f"{instance}/well", value, WELL_BOUND[family])
+    add(("mim",), f"{row['max_mim_v'][1]}/mim", row["max_mim_v"][0], S6_BOUNDS["mim"])
+    add(("pnp",), f"{row['max_pnp_be_v'][1]}/pnp_be", abs(row["max_pnp_be_v"][0]), S6_BOUNDS["pnp_reverse"])
+    for e in row["cut_device_exceedances"] + row["added_exceedances"]:
+        if e["metric"] in FORWARD_METRICS:
+            add(("forward", e["instance"], e["metric"]), f"{e['instance']}/{e['metric']}", e["value_v"], e["bound_v"])
+    return out
+
+
+def near_limit(row):
+    """``{key: reading}``: the readings of one hold row within ``NEAR_LIMIT`` of their bound or over it.
+
+    The ungated decks' forward class is not among them: it is those decks' own report (the pre-existing
+    exceedances), which the cold pair already read at half its step.
+    """
+    return {key: r for key, r in readings(row).items() if r["ratio"] >= NEAR_LIMIT}
+
+
+def confirm(coarse, refined):
+    """Each near-limit reading of a ``HOLD_NS`` row with the same reading at ``HOLD_FINE_NS``.
+
+    ``halved_value`` and ``halved_ratio`` are the halved step's reading, and ``halved_over_bound`` says
+    whether that reading is an exceedance; a forward reading of a cut device that the halved step no longer
+    lists as an exceedance is not over the bound, and its halved value is that step's family maximum when the
+    same device still sets it, else ``None``.
+    """
+    other = readings(refined)
+    out = []
+    for key, r in near_limit(coarse).items():
+        halved = other.get(key)
+        if halved is None and key[0] == "forward":
+            halved = next((x for k, x in other.items() if k[0] == "mos" and x["label"] == r["label"]), None)
+        out.append({**r, "halved_value": None if halved is None else halved["value"],
+                    "halved_ratio": None if halved is None else halved["ratio"],
+                    "halved_over_bound": halved is not None and halved["ratio"] > 1.0})
+    return out
+
+
+#: What the hold pair adds to the step comparison: the hold, the charged output before the disable and the discharge.
+HOLD_METRICS = (("hold_max", lambda r: r["measurements"]["hold_max"]), ("pre_disable_v", lambda r: r["measurements"]["pre_disable_v"]),
+                ("discharge_us", lambda r: r["derived"]["discharge_us"]))
+
+
+def convergence(coarse_rows, fine_rows, steps_ns, extra=()):
     """Sentinel corners at the committed and the halved step: the peaks that moved."""
     m = lambda key: (lambda r: r["measurements"][key])
     d = lambda key: (lambda r: r["derived"][key])
     out = []
-    for sentinel, refined in fine.items():
-        coarse = cold.get(sentinel)
+    for sentinel, refined in fine_rows.items():
+        coarse = coarse_rows.get(sentinel)
         if coarse is None:
             continue
-        entry = {"sentinel": sentinel, "steps_ns": [STEP_NS, FINE_NS], "metrics": []}
+        entry = {"sentinel": sentinel, "steps_ns": list(steps_ns), "metrics": []}
         for name, pick in (("max_s6_ratio", max_ratio), *[(k, m(k)) for k in (
-                "all_out_max", "standby_a", "peak_v", "all_vbg_min_v", "all_en_n_max_v")], ("band_entry_us", d("band_entry_us"))):
+                "all_out_max", "standby_a", "peak_v", "all_vbg_min_v", "all_en_n_max_v")], ("band_entry_us", d("band_entry_us")), *extra):
             a, b = pick(coarse), pick(refined)
             a, ia = a if isinstance(a, tuple) else (a, None)
             b, ib = b if isinstance(b, tuple) else (b, None)
@@ -509,14 +611,14 @@ def area_delta():
 
 def render(destination, skip=(), variants=PLANNED):
     """Write the deck list into ``destination``; ``skip`` names unit ids an earlier run already passed and
-    ``variants`` keeps ``cold`` (the committed step), ``hold`` or ``fine`` (the halved step) alone; the
-    default is the record's own variants, and ``hold`` is rendered only when asked for."""
+    ``variants`` keeps any of ``cold``, ``hold``, ``fine`` and ``hold_fine`` alone; the default is the record's
+    own variants."""
     destination = Path(destination)
     (destination / "decks").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(GATED, destination / "decks" / GATED.name)
     decks = []
     for unit, sentinel, variant, step_ns in unit_ids(planned_only=False):
-        if unit in skip or ("fine" if step_ns == FINE_NS else variant) not in variants:
+        if unit in skip or variant_key(variant, step_ns) not in variants:
             continue
         deck, *_ = build_deck(sentinel, variant, step_ns)
         decks.append({"id": unit, "text": deck, "inputs": [], "outputs": [], "timeout_s": UNIT_TIMEOUT_S})
@@ -567,9 +669,9 @@ def collect(run_dirs=()):
     A planned unit no run passed is replayed from the committed record when its row still names the
     current renderer's deck and its archived log still hashes to the row: a retry of a few decks, or a
     record rebuilt after a change to the derivation, needs no new fleet run. A deck the record does not
-    plan (``hold``, until ``PLANNED`` names it) is left out of a run's units, never recorded. Every
-    replacement log is staged and parsed first; the archive and the JSON are published only once the
-    whole record is built, so a rejected collection leaves both as they were.
+    plan is left out of a run's units, never recorded. Every replacement log is staged and parsed first;
+    the archive and the JSON are published only once the whole record is built, so a rejected collection
+    leaves both as they were.
     """
     run_dirs = [run_dirs] if isinstance(run_dirs, (str, Path)) else list(run_dirs)
     planned = {uid: (sentinel, variant, step) for uid, sentinel, variant, step in unit_ids()}
@@ -652,21 +754,22 @@ def build_document(records, reports, prior):
     document = {
         "schema_version": 1,
         "description": "High-voltage charge-pump variant with the EN-low bias cut (issue #144) at the five sentinel corners "
-                       "on the pinned GF180D models: standby, recovery and terminal stress from the cold and fine decks "
-                       "(the charged-output disable is the next increment's)",
+                       "on the pinned GF180D models: standby, recovery, charged-output disable and terminal stress from the "
+                       "cold, hold and halved-step decks",
         "spec": {"source": "spec/hv-variant.md (proposed rows HV3, HV4, HV6, HV8) and spec/0005-hv-standby.md",
                  "band_v": list(BAND), "ceiling_v": CEILING_V, "startup_max_s": STARTUP_MAX_S, "off_max_v": OFF_MAX_V,
-                 "s6_bounds_v": S6_BOUNDS, "well_bounds_v": WELL_BOUND},
+                 "standby_max_a": STANDBY_MAX_A, "near_limit": NEAR_LIMIT, "s6_bounds_v": S6_BOUNDS, "well_bounds_v": WELL_BOUND},
         "environment": environment,
         "cold_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in COLD_TIMELINE.items()},
         "hold_timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in HOLD_TIMELINE.items()},
-        "step_ns": {"cold": STEP_NS, "cold_fine": FINE_NS, "hold": HOLD_NS},
+        "step_ns": {"cold": STEP_NS, "cold_fine": FINE_NS, "hold": HOLD_NS, "hold_fine": HOLD_FINE_NS},
         "recovery_probes_us": list(RECOVERY_PROBES_US),
         "sentinels": {name: Point(*values).key() for name, values in compare.SENTINELS.items()},
         "cut": {"patch": "sim/hv-variant/gated.patch", "netlist": "sim/hv-variant/gated.spice", "cut_device_prefixes": list(CUT_PREFIXES),
                 "baseline": "sim/hv-variant/records/hv-variant.json en_low and disable decks at the same sentinel"},
         "planned_variants": list(PLANNED),
-        "deferred_variants": [v for v in ("cold", "hold", "fine") if v not in PLANNED],
+        "deferred_variants": [v for v, *_ in VARIANTS if v not in PLANNED],
+        "hold_fine_sentinels": list(HOLD_FINE_SENTINELS),
         "inputs": {"gated_netlist_sha256": digest_of(GATED), "patch_sha256": digest_of(PATCH),
                    "landed_netlist_sha256": digest_of(compare.DESIGN_NETLIST), "generator_sha256": digest_of(GENERATOR),
                    "bench_sha256": digest_of(Path(__file__).resolve()), "compare_sha256": digest_of(Path(compare.__file__).resolve()),
@@ -737,8 +840,8 @@ def main(argv=None):
     parser.add_argument("--short", action="store_true", help="probe: the 6 us coarse timeline (CI)")
     parser.add_argument("--skip-run", type=Path, action="append", default=[],
                         help="render: an earlier run directory whose passed units are left out (a capacity retry)")
-    parser.add_argument("--variant", action="append", default=[], choices=("cold", "hold", "fine"),
-                        help="render: only these decks (default: the record's planned variants; hold is rendered only on request)")
+    parser.add_argument("--variant", action="append", default=[], choices=[v for v, *_ in VARIANTS],
+                        help="render: only these decks (default: the record's planned variants)")
     args = parser.parse_args(argv)
     if args.command == "render":
         skip = {uid for run in args.skip_run for uid in passed(run, allow_stale=True)[0]}

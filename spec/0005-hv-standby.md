@@ -59,27 +59,42 @@ the landed GDS by hash.
 
 With EN low the output is **discharged, not retained**, as HV8 asks. The shunt and PGOOD feedback
 dividers drain the output reservoir and the stages behind it, and no clamp is held on: the cold-start
-output never exceeds 2.73e−06 V (`high_hot`); the charged-output disable is this record's open item (§4, §8). Retaining VOUT would need the
+output never exceeds 2.73e−06 V (`high_hot`), and after a disable from the charged output VOUT is under `0.1 V` within
+`27.8 µs` (`release`) and never above 3.29 mV over `100–150 µs` after EN reaches zero
+(`low_line`, §4). Retaining VOUT would need the
 dividers gated as well, and the host does not ask for it (0002 §3). Every recovery below is a restart into a
 discharged reservoir.
 
 ## 4. Measurements
 
-Zero load throughout; every node screened over the whole transient against its class bound (§7). One deck per sentinel at two steps: EN low at power-up for `10 µs`, then EN high (cold standby; recovery A), at `0.2 ns` and again at `0.1 ns`.
+Zero load throughout; every node screened over the whole transient against its class bound (§7). Four decks per
+sentinel: the cold deck, EN low at power-up for `10 µs`, then EN high (cold standby; recovery A), at `0.2 ns` and
+again at `0.1 ns`; and the charged-output deck, EN high at `0.1 µs`, EN low at `11 µs` with VOUT charged, a `150 µs`
+hold, then EN high again (HV8 discharge and hold; recovery B), at the `2 ns` step of the committed `disable` deck and
+again at `1 ns`, the halved step, at every sentinel (§7). The committed deck disables `0.9 µs` after EN; with the cut
+the pump takes `3.08 µs`–`8.6 µs` to enter the band, so a disable `0.9 µs` after EN finds VOUT still
+discharged (the first fleet run of that timeline measured `−0.9 µV` at the disable edge), and the disable here is
+`10 µs` after EN.
 
 ### Standby current
 
-| Sentinel | Ungated, EN low at power-up (mA) | Gated, mean over `1–10 µs` after power-up | Largest over `0.5–10 µs` after power-up
-| --- | ---: | ---: | ---: |
-| `nominal` | 0.6086 | 0.488 nA | 0.488 nA |
-| `low_line` | 0.4652 | 2.5 nA | 2.5 nA |
-| `release` | 0.3955 | 0.296 nA | 0.296 nA |
-| `high_cold` | 0.8600 | 1.15 nA | 1.15 nA |
-| `high_hot` | 0.7170 | 150 nA | 150 nA |
+| Sentinel | Ungated, EN low at power-up (mA) | Gated, mean over `1–10 µs` after power-up | Largest over `0.5–10 µs` after power-up | Gated, mean over the last `20 µs` of the hold | Largest over the `150 µs` hold |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `nominal` | 0.6086 | 0.488 nA | 0.488 nA | 0.554 nA | 0.582 nA |
+| `low_line` | 0.4652 | 2.5 nA | 2.5 nA | 2.53 nA | 2.57 nA |
+| `release` | 0.3955 | 0.296 nA | 0.296 nA | 0.367 nA | 0.398 nA |
+| `high_cold` | 0.8600 | 1.15 nA | 1.15 nA | 1.17 nA | 1.18 nA |
+| `high_hot` | 0.7170 | 150 nA | 150 nA | 150 nA | 150 nA |
 
-- **Gated standby:** 150 nA at the worst sentinel (`high_hot`) and never more than 150 nA anywhere in `0.5–10 µs` after power-up, the EN-low hold. That is 2.09e-04 of the ungated figure at `high_hot`, and every sentinel is under `1 µA`.
+- **Gated standby:** 150 nA at the worst sentinel (`high_hot`) with EN low at power-up, and
+  150 nA (`high_hot`) with EN low after a disable, the mean over the last `20 µs` of the hold; the largest current anywhere in
+  the `150 µs` hold is 150 nA (`high_hot`), and nowhere in the `10 µs` cold hold more than 150 nA. That is
+  `2.09e−04` of the ungated figure at `high_hot`, in both states, and every sentinel is under `1 µA`.
+- **The settled current does not depend on how EN got low:** at every sentinel the hold's standby is within `1.24×` of the
+  cold start's, and the halved step reads the hold's within `0.01 %`.
 - **What remains is leakage:** the current rises with temperature (`0.488 nA` at `nominal`, `150 nA` at `high_hot`).
-- **Enabled idle is the ungated circuit's:** 18.9 mA at `nominal`, mean over `18–20 µs` from power-up (`8–10 µs` after EN starts at `10 µs`).
+- **Enabled idle is the ungated circuit's:** 18.9 mA at `nominal`, mean over `18–20 µs` from power-up (`8–10 µs` after EN starts at `10 µs`),
+  and 19.0 mA over `179–181 µs` after the re-enable.
 
 ### Recovery (HV4)
 
@@ -96,32 +111,46 @@ Band entry is the EN half-supply crossing to VOUT entering `[8.0, 9.0] V`; the l
 EN starts rising at `10 µs` in a `20 µs` deck, so `5–10 µs` after EN is `15–20 µs` from the start of the simulation, and the last column is the single end-of-deck sample at `20 µs`, not a window. Every figure is the `0.2 ns` deck's; the `0.1 ns` deck's lowest values over the same window are 8.070, 4.636, 0.000642, 8.009 and 8.048 V.
 
 - **Entry:** the slowest recovery is 8.6 µs (`release`); all five are inside HV4, and the halved step reads the same within 0.0031 µs. The ungated circuit enters in `0.487 µs`; the difference is the cut's sequencing.
-- **Ceiling:** the largest VOUT anywhere is 8.52 V (`release`) against the `9.5 V` HV3 bound; the halved step reads 8.52 V (`release`).
-- **Stay in band:** the first entry is not yet a settled output at `low_line` and `release`: their lowest VOUT in `5–10 µs` after EN is below the band because they enter at 5.83 and 8.60 µs. The stay check only reads windows that start at or after each sentinel's entry: from `5 µs` after EN at `nominal`, `high_cold` and `high_hot`, and the `10 µs` end sample alone at `low_line` and `release`. It is not a statement that VOUT stays in band over the whole of `5–10 µs`.
+- **Recovery B, after the `150 µs` hold:** the band entry after the re-enable is recovery A within `0.008 µs` at `nominal`, `low_line` and `release`, and faster at `high_cold`
+  (`2.694 µs` against A's `3.079 µs`) and `high_hot` (`3.145 µs` against `4.247 µs`); the slowest is 8.59 µs (`release`) either way, and the halved step reads B within 0.005 µs. VOUT is
+  inside the band `10 µs` after the re-enable at every sentinel (lowest 8.041 V), so HV4 is met on B as on A.
+- **Ceiling:** the largest VOUT anywhere is 8.54 V (`hold-release`) against the `9.5 V` HV3 bound; the halved steps read
+  8.52 V (`release`, cold) and 8.54 V (`release`, hold).
 
+### Charged-output disable (HV8) and re-enable (HV4)
 
-### Charged-output disable (HV8): not in this record
+EN falls at `11 µs`, `10.9 µs` after it rose, with VOUT in the band. The deck records VOUT at the edge, the last falling crossing of `0.1 V`
+after it, the largest VOUT over `100–150 µs` after it, the mean supply current over the last `20 µs` of the hold, and
+the recovery after EN rises again at `161 µs`. Every figure is the `2 ns` deck's; §7 reads the same deck at `1 ns`.
 
-The charged-output deck (EN high at `0.1 µs`, EN low at `11 µs` with VOUT charged, a `150 µs` hold, then a
-re-enable) is rendered by the bench and was submitted to the batch fleet three times on 2026-12-08: refused
-for want of fleet capacity for `75` minutes (`batch_no_capacity`), then reclaimed by the spot market `13.5`
-minutes into the deck. It is the next increment's, and until it lands this record does not claim HV8's
-discharge and hold with the cut in place. One local probe of that deck at `nominal` (not a record, ngspice
-47): VOUT `8.34446 V` at the disable edge, under `0.1 V` `19.4 µs` after EN reaches zero and at most
-`−0.0005 V` over `100–150 µs`, standby 0.554 nA after the hold, and recovery B into the band `4.35 µs` after the
-re-enable.
+| Sentinel | VOUT before the disable (V) | Under `0.1 V` after EN reaches zero (µs) | Largest VOUT over `100–150 µs` (V) | Peak VOUT after the re-enable (V) | Standby, last `20 µs` with EN low | Recovery B (µs) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `nominal` | 8.344 | 19.388 | −0.000496 V | 8.432 | 0.554 nA | 4.351 |
+| `low_line` | 8.317 | 27.258 | 0.00329 V | 8.447 | 2.53 nA | 5.832 |
+| `release` | 8.424 | 27.768 | −0.000846 V | 8.539 | 0.367 nA | 8.589 |
+| `high_cold` | 8.125 | 12.055 | −0.000288 V | 8.202 | 1.17 nA | 2.694 |
+| `high_hot` | 8.397 | 23.695 | 0.00143 V | 8.443 | 150 nA | 3.145 |
+
+- **Charged before the disable:** VOUT is inside the band at the edge at every sentinel, 8.125–8.424 V; the lowest is `high_cold`,
+  `125 mV` over the band floor: the cold deck reads 8.010 V at its lowest `5–10 µs` after EN there and 8.129 V at `10 µs`, and the regulation is still settling when the disable comes. The halved step reads the edge within `24 mV` of the `2 ns` deck at every sentinel, the sample's place in the output ripple.
+- **Discharged:** under `0.1 V` within `12.055`–`27.768 µs` after EN reaches zero, the slowest at `release`; the halved step agrees within 0.002 µs.
+- **Held:** the largest VOUT over `100–150 µs` is 3.29 mV (`low_line`), `3.29 %` of the `0.1 V` bound; the halved step agrees within
+  `1 µV`. HV8's hold is met at every sentinel: `5 of 5` at `2 ns`, `5 of 5` at `1 ns`.
+- **Standby after the disable:** at most 150 nA (`high_hot`) over the last `20 µs` of the hold and 150 nA anywhere in it, against the `2 µA` proposed below; the halved step reads the same within `1 %`.
+- **Recovery B:** in band within `2.694`–`8.589 µs` of the re-enable (`≤ 10 µs`), in band `10 µs` after it at every sentinel, and peaking at 8.54 V (`release`), under the `9.5 V` ceiling.
 
 ## 5. Proposed HV8 row
 
 | # | Parameter | Proposed target | Load / corner | Basis |
 |---|---|---|---|---|
-| HV8 | Off state | VOUT ≤ 0.1 V over 0.5–10 µs from cold start with EN low (measured here); over 100–150 µs after a charged-output disable as in `hv-variant.md` (not re-measured here, §4); standby current **`I_VDD ≤ 2 µA`**, settled | zero load, all five sentinels (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`); standby settled `1–10 µs` after power-up with EN low | this record §4, on the cut of §2 |
+| HV8 | Off state | VOUT ≤ 0.1 V over 0.5–10 µs from cold start with EN low and over 100–150 µs after a charged-output disable (both measured here); standby current **`I_VDD ≤ 2 µA`**, settled | zero load, all five sentinels (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`); standby settled over `1–10 µs` after power-up with EN low and over the last `20 µs` of a `150 µs` hold after a disable | this record §4, on the cut of §2 |
 
-The bound is justified by measurement and by the slot. By measurement: the worst simulated standby is 150 nA at `high_hot`, so `2 µA` leaves
+The bound is justified by measurement and by the slot. By measurement: the worst simulated standby is
+150 nA at `high_hot` with EN low at power-up and 150 nA at `high_hot` after a disable, so `2 µA` leaves
 `13.4×` of margin over the model, and the models are the only evidence: silicon leakage at `125 °C` is
 the risk a gated row must absorb. By the slot: the bound is the shutdown maximum the PR #6 market review cited
 for comparable regulated charge pumps and `0002` proposes for the 5 V pump, a reference and not the basis; it
-is `0.233 %` of the block's own ungated standby current. The row rests on a circuit
+is `0.233 %` of the block's own ungated standby current at its worst sentinel. The row rests on a circuit
 whose stress screen is §7's: the cut adds the exceedances listed there, and the row is proposed with them
 recorded, not passed around them.
 
@@ -138,103 +167,151 @@ remeasured: the cut is not laid out.
 ## 7. Device stress (HV6)
 
 Every terminal pair of all `133` MOSFETs (the landed `125` and the cut's `8`), every MIM plate, both PNP
-polarities and every raised well, over each whole transient, scored against the bounds of `hv-variant.md`
-HV6. Each exceedance is in exactly one class:
+polarities and every raised well, over each whole transient of the `20` decks: the cold pair's ten and the hold decks'
+ten, the disable, the hold and the re-enable included. A cold deck is read against the committed `en_low` deck at
+its sentinel and a hold deck against the `disable` and `en_low` decks together. Each exceedance is in exactly one class:
 
-- **Pre-existing:** 84 instance metrics, `796` exceedances over the 10 decks. These are the
+- **Pre-existing:** 100 instance metrics, `1752` exceedances over the 20 decks. These are the
   forward body-junction excursions of the pump's own switches that the committed ungated decks list at the
   same sentinel (all forward, none reverse); the cut did not add them and this record does not pass them.
-- **On the cut's devices:** 15 instance metrics, `50` exceedances.
-- **On landed devices, not in the ungated decks:** 16 instance metrics, `42` exceedances.
+- **On the cut's devices:** 18 instance metrics, `116` exceedances.
+- **On landed devices, not in the ungated decks:** 23 instance metrics, `126` exceedances.
 
 The last two classes are the ones the cut adds; none is waived.
 
-| Instance | Model | Metric | Decks | Peak |
-| --- | --- | --- | --- | ---: |
-| `xdut.xdel.xn` | `nfet_03v3` | `db` | 4 of 10 | 3.63017 V |
-| `xdut.xeninv.xn` | `nfet_03v3` | `db` | 4 of 10 | 3.63858 V |
-| `xdut.xdel.xn` | `nfet_03v3` | `ds` | 4 of 10 | 3.63017 V |
-| `xdut.xeninv.xn` | `nfet_03v3` | `ds` | 4 of 10 | 3.63858 V |
-| `xdut.xdel.xn` | `nfet_03v3` | `gb` | 4 of 10 | 3.63001 V |
-| `xdut.xdel.xn` | `nfet_03v3` | `gd` | 4 of 10 | 3.63001 V |
-| `xdut.xdel.xn` | `nfet_03v3` | `gs` | 4 of 10 | 3.63001 V |
-| `xdut.xdel.xp` | `pfet_03v3` | `db` | 4 of 10 | 3.63001 V |
-| `xdut.xhdr.xt` | `pfet_03v3` | `db` | 2 of 10 | 3.67358 V |
-| `xdut.xdel.xp` | `pfet_03v3` | `ds` | 4 of 10 | 3.63001 V |
-| `xdut.xdrv.xsw.xt` | `pfet_03v3` | `ds` | 2 of 10 | 3.67364 V |
-| `xdut.xhdr.xt` | `pfet_03v3` | `ds` | 2 of 10 | 3.67358 V |
-| `xdut.xdel.xp` | `pfet_03v3` | `gd` | 4 of 10 | 3.63001 V |
-| `xdut.xdrv.xsw.xt` | `pfet_03v3` | `gs` | 2 of 10 | 3.63000 V |
-| `xdut.xdrv.xsw.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.63028 V |
-| `xdut.xdrv.xerr.xp2.xt` | `pfet_03v3` | `db` | 2 of 10 | 3.63028 V |
-| `xdut.xdrv.xpass.xt` | `pfet_03v3` | `db` | 2 of 10 | 3.63558 V |
-| `xdut.xref.xpd.xt` | `pfet_03v3` | `db` | 4 of 10 | 3.63037 V |
-| `xdut.xdrv.xpass.xt` | `pfet_03v3` | `ds` | 2 of 10 | 3.63558 V |
-| `xdut.xref.xp1.xt` | `pfet_03v3` | `gb` | 4 of 10 | 3.63037 V |
-| `xdut.xref.xp2.xt` | `pfet_03v3` | `gb` | 4 of 10 | 3.63037 V |
-| `xdut.xref.xp3.xt` | `pfet_03v3` | `gb` | 4 of 10 | 3.63037 V |
-| `xdut.xdrv.xpass.xt` | `pfet_03v3` | `gd` | 4 of 10 | 3.67771 V |
-| `xdut.xdrv.xerr.xp1.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xdrv.xerr.xp2.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xctl.xp1.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xctl.xp2.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xp1.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xp2.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xp3.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xpd.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
+| Class | Instance | Model | Metric | Decks | Peak |
+| --- | --- | --- | --- | ---: | ---: |
+| cut device | `xdut.xdel.xn` | `nfet_03v3` | `db` | 8 of 20 | 3.63059 V |
+| cut device | `xdut.xeninv.xn` | `nfet_03v3` | `db` | 8 of 20 | 3.63858 V |
+| cut device | `xdut.xdel.xn` | `nfet_03v3` | `ds` | 8 of 20 | 3.63059 V |
+| cut device | `xdut.xeninv.xn` | `nfet_03v3` | `ds` | 8 of 20 | 3.63858 V |
+| cut device | `xdut.xdel.xn` | `nfet_03v3` | `gb` | 8 of 20 | 3.63001 V |
+| cut device | `xdut.xdel.xn` | `nfet_03v3` | `gd` | 8 of 20 | 3.63001 V |
+| cut device | `xdut.xdel.xn` | `nfet_03v3` | `gs` | 8 of 20 | 3.63001 V |
+| cut device | `xdut.xdel.xp` | `pfet_03v3` | `db` | 8 of 20 | 3.63001 V |
+| cut device | `xdut.xeninv.xp` | `pfet_03v3` | `db` | 4 of 20 | 3.63484 V |
+| cut device | `xdut.xhdr.xt` | `pfet_03v3` | `db` | 4 of 20 | 3.67358 V |
+| cut device | `xdut.xdel.xp` | `pfet_03v3` | `ds` | 8 of 20 | 3.63001 V |
+| cut device | `xdut.xdrv.xsw.xt` | `pfet_03v3` | `ds` | 6 of 20 | 3.68343 V |
+| cut device | `xdut.xeninv.xp` | `pfet_03v3` | `ds` | 4 of 20 | 3.63484 V |
+| cut device | `xdut.xhdr.xt` | `pfet_03v3` | `ds` | 4 of 20 | 3.67358 V |
+| cut device | `xdut.xdel.xp` | `pfet_03v3` | `gd` | 8 of 20 | 3.63001 V |
+| cut device | `xdut.xdrv.xsw.xt` | `pfet_03v3` | `gs` | 4 of 20 | 3.63001 V |
+| cut device | `xdut.xbyp.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.63484 V |
+| cut device | `xdut.xdrv.xsw.xt` | `pfet_03v3` | `sb` | 6 of 20 | 3.63250 V |
+| landed, not in the ungated decks | `xdut.xosc.xcompout.xn` | `nfet_03v3` | `db_forward` | 10 of 20 | 0.54226 V |
+| landed, not in the ungated decks | `xdut.xosc.xtrueout.xn` | `nfet_03v3` | `db_forward` | 6 of 20 | 0.36728 V |
+| landed, not in the ungated decks | `xdut.xdrv.xerr.xp2.xt` | `pfet_03v3` | `db` | 6 of 20 | 3.63250 V |
+| landed, not in the ungated decks | `xdut.xdrv.xpass.xt` | `pfet_03v3` | `db` | 4 of 20 | 3.63559 V |
+| landed, not in the ungated decks | `xdut.xref.xctl.xp2.xt` | `pfet_03v3` | `db` | 2 of 20 | 3.73873 V |
+| landed, not in the ungated decks | `xdut.xref.xpd.xt` | `pfet_03v3` | `db` | 8 of 20 | 3.64179 V |
+| landed, not in the ungated decks | `xdut.xdrv.xpass.xt` | `pfet_03v3` | `ds` | 4 of 20 | 3.63559 V |
+| landed, not in the ungated decks | `xdut.xref.xp1.xt` | `pfet_03v3` | `gb` | 8 of 20 | 3.64179 V |
+| landed, not in the ungated decks | `xdut.xref.xp2.xt` | `pfet_03v3` | `gb` | 8 of 20 | 3.64179 V |
+| landed, not in the ungated decks | `xdut.xref.xp3.xt` | `pfet_03v3` | `gb` | 8 of 20 | 3.64179 V |
+| landed, not in the ungated decks | `xdut.xref.xpd.xt` | `pfet_03v3` | `gb` | 2 of 20 | 3.73873 V |
+| landed, not in the ungated decks | `xdut.xdrv.xpass.xt` | `pfet_03v3` | `gd` | 8 of 20 | 3.67848 V |
+| landed, not in the ungated decks | `xdut.xdrv.xerr.xp1.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.67358 V |
+| landed, not in the ungated decks | `xdut.xdrv.xerr.xp2.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.67358 V |
+| landed, not in the ungated decks | `xdut.xref.xctl.xp1.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.67358 V |
+| landed, not in the ungated decks | `xdut.xref.xctl.xp2.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.67358 V |
+| landed, not in the ungated decks | `xdut.xref.xp1.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.67358 V |
+| landed, not in the ungated decks | `xdut.xref.xp2.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.67358 V |
+| landed, not in the ungated decks | `xdut.xref.xp3.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.67358 V |
+| landed, not in the ungated decks | `xdut.xref.xpd.xt` | `pfet_03v3` | `sb` | 4 of 20 | 3.67358 V |
+| landed, not in the ungated decks | `xdut.xosc.xpand1.xm` | `pfet_06v0` | `db_forward` | 6 of 20 | 0.46182 V |
+| landed, not in the ungated decks | `xdut.xosc.xpand2.xm` | `pfet_06v0` | `db_forward` | 6 of 20 | 0.46182 V |
+| landed, not in the ungated decks | `xdut.xosc.xring2.xp.xm` | `pfet_06v0` | `db_forward` | 8 of 20 | 0.45409 V |
 
-Every exceedance the cut adds (92 over the 10 decks) is a reverse terminal stress on a 3.3 V device, and every one is a transient overshoot during the bias start-up: a node taken above VDD, or the EN logic sitting on VDD itself plus microvolts. None is above `3.67771 V`, `0.048 V` over the bound:
+Two kinds, by when they occur:
 
-| Instance | Model | Metric | Decks | Peak |
-| --- | --- | --- | ---: | ---: |
-| `xdut.xdel.xn` | `nfet_03v3` | `db` | 4 of 10 | 3.63017 V |
-| `xdut.xeninv.xn` | `nfet_03v3` | `db` | 4 of 10 | 3.63858 V |
-| `xdut.xdel.xn` | `nfet_03v3` | `ds` | 4 of 10 | 3.63017 V |
-| `xdut.xeninv.xn` | `nfet_03v3` | `ds` | 4 of 10 | 3.63858 V |
-| `xdut.xdel.xn` | `nfet_03v3` | `gb` | 4 of 10 | 3.63001 V |
-| `xdut.xdel.xn` | `nfet_03v3` | `gd` | 4 of 10 | 3.63001 V |
-| `xdut.xdel.xn` | `nfet_03v3` | `gs` | 4 of 10 | 3.63001 V |
-| `xdut.xdel.xp` | `pfet_03v3` | `db` | 4 of 10 | 3.63001 V |
-| `xdut.xdrv.xerr.xp2.xt` | `pfet_03v3` | `db` | 2 of 10 | 3.63028 V |
-| `xdut.xdrv.xpass.xt` | `pfet_03v3` | `db` | 2 of 10 | 3.63558 V |
-| `xdut.xhdr.xt` | `pfet_03v3` | `db` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xpd.xt` | `pfet_03v3` | `db` | 4 of 10 | 3.63037 V |
-| `xdut.xdel.xp` | `pfet_03v3` | `ds` | 4 of 10 | 3.63001 V |
-| `xdut.xdrv.xpass.xt` | `pfet_03v3` | `ds` | 2 of 10 | 3.63558 V |
-| `xdut.xdrv.xsw.xt` | `pfet_03v3` | `ds` | 2 of 10 | 3.67364 V |
-| `xdut.xhdr.xt` | `pfet_03v3` | `ds` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xp1.xt` | `pfet_03v3` | `gb` | 4 of 10 | 3.63037 V |
-| `xdut.xref.xp2.xt` | `pfet_03v3` | `gb` | 4 of 10 | 3.63037 V |
-| `xdut.xref.xp3.xt` | `pfet_03v3` | `gb` | 4 of 10 | 3.63037 V |
-| `xdut.xdel.xp` | `pfet_03v3` | `gd` | 4 of 10 | 3.63001 V |
-| `xdut.xdrv.xpass.xt` | `pfet_03v3` | `gd` | 4 of 10 | 3.67771 V |
-| `xdut.xdrv.xsw.xt` | `pfet_03v3` | `gs` | 2 of 10 | 3.63000 V |
-| `xdut.xdrv.xerr.xp1.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xdrv.xerr.xp2.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xdrv.xsw.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.63028 V |
-| `xdut.xref.xctl.xp1.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xctl.xp2.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xp1.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xp2.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xp3.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
-| `xdut.xref.xpd.xt` | `pfet_03v3` | `sb` | 2 of 10 | 3.67358 V |
+- **Reverse, `206` exceedances on 3.3 V devices:** 92 in the cold decks and 114 in the hold decks' ten, none above
+  3.73873 V, `0.109 V` over the bound. The cold decks' are transient overshoots of the bias start-up: a node taken above VDD, or the EN logic
+  sitting on VDD itself plus microvolts. The hold decks read them again at their re-enable, which is that start-up, and at
+  their EN logic's disable. 5 instance metrics appear in the hold decks alone, at the `3.63 V` supply corners: `xdut.xeninv.xp` `db` (3.63484 V), `xdut.xeninv.xp` `ds` (3.63484 V), `xdut.xbyp.xt` `sb` (3.63484 V), the EN inverter's output at VDD plus `5 mV`, at both corners,
+  which the cold decks, whose EN only rises, do not read; and at `high_cold` alone `xdut.xref.xctl.xp2.xt` `db` (3.73873 V), `xdut.xref.xpd.xt` `gb` (3.73873 V), the bandgap's control output
+  `err` dipping below ground while it floats over its collapsed rail: a local probe at `high_cold` (`2 ns`, not a record) reads
+  it at `−0.109 V` at `15.38 µs`, `4.4 µs` into the hold with VOUT at `3.13 V`. It is the largest reverse reading of this record,
+  and the halved step reads it at `3.73872 V`.
+
+- **Forward, `36` exceedances in the ten hold decks and none in a cold deck:** the ring oscillator's own drivers, `5` instance
+  metrics: the NAND loads `xpand1`/`xpand2` and `xring2`'s PMOS with a drain above the driver rail they sit on, and the
+  `clkb`/`clka` buffers' NMOS with an output below ground, at most 0.54226 V (`xdut.xosc.xcompout.xn`, `release`) against the `0.3 V`
+  forward bound. A local probe at `nominal` and `release` (`2 ns`, not a record) places them in the hold, `3–7 µs` after the
+  disable edge, while VOUT drains: at `release` `xpand1`'s drain stands `0.462 V` above the rail at `17.77 µs` with VOUT at
+  `4.20 V`, and `clkb` dips `0.542 V` below ground at `15.65 µs` with VOUT at `4.49 V`; the re-enable reads smaller ones
+  (`0.36–0.38 V`), which the whole-transient maxima do not carry. They are the forward class HV6 reports, and the committed
+  ungated decks, whose driver rail stays regulated through the disable, do not list them.
 
 The gated rail dips below ground at the header's turn-on: the deepest dip is −0.0488 V (`release`, 2.97 V supply),
 and the header's drain-body peak of 3.67358 V is at `high_cold` (3.63 V supply and a −0.04358 V rail). The pass gate rises to
-3.68 V (`high_hot`, 3.68075 V), so the pass device's gate-drain reaches the bound plus that rise, as the 5 V cut's do (#155). The EN inverter's output
+  3.68136 V (`high_hot`, `hold-high_hot-fine`), so the pass device's gate-drain reaches the bound plus that rise, as the 5 V cut's do (#155). The EN inverter's output
 overshoots VDD by a few millivolts, which the delayed-enable inverter then carries on every pair. No 6 V or
-10 V device, no MIM plate and no well gains an exceedance.
+10 V device, no MIM plate and no well gains an exceedance; the `xbyp` well sits at VDD, which is the `3.63 V` class bound
+at `high_cold` and `high_hot`, without going over it.
+
+### Near-limit readings at half the step
+
+A hold deck's reading is near a bound when it is within `98 %` of its bound or over it, among the gated figures (band
+entry, discharge, hold, standby, the peak after the re-enable and the charged output before the disable), every reverse terminal metric of every
+device, every well, the MIM plate and the reverse PNP, and the forward metrics of the cut's own exceedance classes;
+the ungated decks' forward class is not a reading of this record. Every sentinel's `2 ns` deck has at least one, so
+every hold deck runs again at `1 ns`. Each reading below is the `2 ns` deck's, with the same reading at `1 ns`:
+
+| Sentinel | Reading | Bound | At `2 ns` | At `1 ns` |
+| --- | --- | ---: | ---: | ---: |
+| `nominal` | `xdut.xosc.xcompout.xn/db_forward` | 0.30000 V | 0.46767 V | 0.46767 V |
+| `nominal` | `xdut.xosc.xpand1.xm/db_forward` | 0.30000 V | 0.39345 V | 0.39345 V |
+| `nominal` | `xdut.xosc.xpand2.xm/db_forward` | 0.30000 V | 0.39345 V | 0.39345 V |
+| `nominal` | `xdut.xosc.xring2.xp.xm/db_forward` | 0.30000 V | 0.38818 V | 0.38819 V |
+| `low_line` | `xdut.xosc.xcompout.xn/db_forward` | 0.30000 V | 0.43610 V | 0.43613 V |
+| `low_line` | `xdut.xosc.xring2.xp.xm/db_forward` | 0.30000 V | 0.30559 V | 0.30121 V |
+| `low_line` | `xdut.xosc.xtrueout.xn/db_forward` | 0.30000 V | 0.30125 V | 0.30131 V |
+| `release` | `xdut.xosc.xcompout.xn/db_forward` | 0.30000 V | 0.54220 V | 0.54226 V |
+| `release` | `xdut.xosc.xpand1.xm/db_forward` | 0.30000 V | 0.46175 V | 0.46182 V |
+| `release` | `xdut.xosc.xpand2.xm/db_forward` | 0.30000 V | 0.46175 V | 0.46182 V |
+| `release` | `xdut.xosc.xring2.xp.xm/db_forward` | 0.30000 V | 0.45409 V | 0.45028 V |
+| `release` | `xdut.xosc.xtrueout.xn/db_forward` | 0.30000 V | 0.31261 V | 0.31272 V |
+| `high_cold` | `pre_disable_v` | 8.00000 V | 8.12468 V | 8.12437 V |
+| `high_cold` | `xdut.xdel.xn/gs` | 3.63000 V | 3.63001 V | 3.63000 V |
+| `high_cold` | `xdut.xdrv.xpass.xt/gd` | 3.63000 V | 3.67269 V | 3.67270 V |
+| `high_cold` | `xdut.xref.xpd.xt/gb` | 3.63000 V | 3.73873 V | 3.73872 V |
+| `high_cold` | `xdut.xdrv.xsw.xt/ds` | 3.63000 V | 3.67368 V | 3.67369 V |
+| `high_cold` | `xdut.xref.xctl.xp2.xt/db` | 3.63000 V | 3.73873 V | 3.73872 V |
+| `high_cold` | `xdut.xdrv.xerr.xp1.xt/sb` | 3.63000 V | 3.67357 V | 3.67357 V |
+| `high_cold` | `xdut.xbyp.xt/well` | 3.63000 V | 3.63000 V | 3.63000 V |
+| `high_cold` | `xdut.xosc.xcompout.xn/db_forward` | 0.30000 V | 0.46796 V | 0.46796 V |
+| `high_cold` | `xdut.xosc.xpand1.xm/db_forward` | 0.30000 V | 0.40684 V | 0.40684 V |
+| `high_cold` | `xdut.xosc.xpand2.xm/db_forward` | 0.30000 V | 0.40684 V | 0.40684 V |
+| `high_cold` | `xdut.xosc.xring2.xp.xm/db_forward` | 0.30000 V | 0.40290 V | 0.40290 V |
+| `high_hot` | `xdut.xdel.xn/gs` | 3.63000 V | 3.63001 V | 3.63001 V |
+| `high_hot` | `xdut.xdrv.xpass.xt/gd` | 3.63000 V | 3.67841 V | 3.67848 V |
+| `high_hot` | `xdut.xref.xp1.xt/gb` | 3.63000 V | 3.64179 V | 3.64179 V |
+| `high_hot` | `xdut.xdrv.xsw.xt/ds` | 3.63000 V | 3.68337 V | 3.68343 V |
+| `high_hot` | `xdut.xref.xpd.xt/db` | 3.63000 V | 3.64179 V | 3.64179 V |
+| `high_hot` | `xdut.xbyp.xt/sb` | 3.63000 V | 3.63484 V | 3.63482 V |
+| `high_hot` | `xdut.xbyp.xt/well` | 3.63000 V | 3.63000 V | 3.63000 V |
+| `high_hot` | `xdut.xosc.xcompout.xn/db_forward` | 0.30000 V | 0.45285 V | 0.45233 V |
+| `high_hot` | `xdut.xosc.xtrueout.xn/db_forward` | 0.30000 V | 0.36725 V | 0.36728 V |
+
+- 30 of the 33 readings are over their bound at `2 ns`: the ring's forward ones at every sentinel, and at `high_cold` and `high_hot` the reverse
+  ones, the EN logic and the bypass, switch and bandgap devices that a `3.63 V` supply puts over the `3.63 V` class bound. The other
+  3 are not over: the charged output before the disable at `high_cold`, `8.12468 V`, `125 mV` over the band floor, and
+  the `xbyp` well at VDD at `high_cold` and `high_hot`, `3.63000 V`, which is the bound.
+- **The halved step moves no reading by more than `1.5 %` of its bound** (`low_line`, `xdut.xosc.xring2.xp.xm/db_forward`, 0.30559 V to 0.30121 V), every reading over its bound at `2 ns` is over it at `1 ns`, and each `1 ns` deck sorts its exceedances
+into the same classes with the same counts as its `2 ns` deck. Nothing here is an artefact of the `2 ns` step, and the step hides nothing that `1 ns` clears.
 
 ## 8. What this record does not show
 
-- **The charged-output disable is not measured with the cut.** The `hold` deck is deferred (§4): HV8's discharge and
-  hold limits are shown here for the cold start only, and the row's hold half rests on the ungated record
-  and one local probe until the fleet runs it.
-- **The stress screen is not clean.** §7 lists every exceedance the cut adds. A gated row that rests on a
-  device over its bound is proposed as such; containing the overshoots is open work, as it is for the 5 V
-  cut (#155).
+- **The stress screen is not clean.** §7 lists every exceedance the cut adds: the reverse overshoots of the bias
+  start-up, at the cold start and at the re-enable, the control output's dip and the ring's forward excursions of the
+  hold. A gated row that rests on a device over its bound is proposed as such; containing them is open work, as it is
+  for the 5 V cut (#155).
+- **Where in the hold the peaks fall is a probe's, not the record's.** The screen reads each hold deck over its whole
+  transient; the window and time §7 gives for the ring's forward excursions and the control output's dip come from local
+  probes, not from the committed decks.
 - **Stay in band after the entry.** The sequencing RC leaves the driver rail settling for about `10 µs`
-  after EN. VOUT is in band over each window that starts at or after its entry (§4; the end sample alone at `low_line` and `release`). HV4 is met on its entry
+  after EN. VOUT is in band over each window that starts at or after its entry (§4; the end sample alone at `low_line` and `release`), for recovery B as for A. HV4 is met on its entry
   definition; HV2's hold is a loaded hold after start-up and is not re-measured here.
 - **An EN glitch is a probe, not a record.** With EN low for `0.5 µs` at `11 µs`, from the operating state,
   and high again at `nominal` and `high_hot` (local probes, `0.2 ns`), VOUT falls to 3.217 V and
