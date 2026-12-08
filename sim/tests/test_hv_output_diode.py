@@ -432,7 +432,7 @@ class Readme(unittest.TestCase):
                 self.assertTrue(row in text, row)
         for statement in ("**The 50 × 50 µm pad junction is `not compatible`.**",
                           "**The 1.7 × 1.9 µm PCell junction is `not compatible`.**",
-                          "31.10 µs is the worst measured baseline", "**No ESD claim is made.**", "HV2 is `Status: RATIFIED`"):
+                          "31.10 µs is the worst measured baseline", "**No ESD claim is made.**", "HV2 is ratified"):
             self.assertTrue(statement in text, statement)
         self.assertIn("`low_line` is below the floor", text)
 

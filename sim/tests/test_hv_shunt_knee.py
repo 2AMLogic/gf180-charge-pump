@@ -580,7 +580,7 @@ class DecisionRecord(unittest.TestCase):
         self.assertNotIn("| proposed |", spec)
         self.assertRegex(spec, r"\| D3 \| The output rows — HV2, HV3, HV5 and HV7 in \[`hv-variant\.md`\]\(hv-variant\.md\) — "
                                r"screen the same nine corners\. No output-row claim covers fewer\.")
-        self.assertIn("D1, D2 and D3 are ratified separately or together by marking their rows.", spec)
+        self.assertIn("D3 sets the HV2, HV3, HV5 and HV7 columns to nine corners.", spec)
         self.assertIn("- **HV4 and HV8 keep their five sentinels.**", spec)
         self.assertNotIn("HV2–HV5, HV7 and HV8 keep their five sentinels", spec)
 

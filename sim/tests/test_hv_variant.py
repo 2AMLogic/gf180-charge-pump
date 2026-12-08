@@ -757,8 +757,9 @@ class Record(unittest.TestCase):
         text = RECORD_SPEC.read_text()
         self.assertIn("Status: RATIFIED", text)
         self.assertNotIn("Status: proposed\n", text)
-        section = text.split("## 4. Proposed rows\n", 1)[1].split("\n## ", 1)[0]
-        (table,) = self._tables_under(text, "## 4. Proposed rows")
+        heading = "## 4. Run 3 specification rows"
+        section = text.split(heading + "\n", 1)[1].split("\n## ", 1)[0]
+        (table,) = self._tables_under(text, heading)
         rows = {row[0]: row for row in table[1:]}
         for name in ("HV2", "HV3", "HV5", "HV6", "HV7"):
             self.assertIn("nine corners", rows[name][3].lower(), name)
@@ -776,6 +777,13 @@ class Record(unittest.TestCase):
         hold = by_row["HV2 loaded hold"]
         forward = by_row["HV6 forward body junction"]
         reverse = by_row["HV6 reverse stress"]
+        bypass = by_row["D2 reference bypass"]
+        self.assertIn("**64 units**", bypass[1])
+        extracted = (ROOT / "layout/hv/extracted.spice").read_text()
+        bypass_pattern = r"^XC\d+ ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u$"
+        landed_units = len(re.findall(bypass_pattern, extracted, re.MULTILINE))
+        self.assertIn(f"**FAIL**, {landed_units} of the required 64 bypass units", bypass[2])
+        self.assertIn("verify the 100 mV sizing margin across all nine corners", bypass[3])
         data = record()
         summary = data["summary"]
         self.assertIn(data["inputs"]["design_netlist_sha256"][:12], section)
