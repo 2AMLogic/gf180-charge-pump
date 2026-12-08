@@ -219,7 +219,7 @@ def _regulators(d: dict, cut: bool = False) -> list[str]:
         "xinv pd out vr vss inv3",
         ".ends",
     ]
-    return _cut(lines) if cut else lines
+    return _cut_5v(lines) if cut else lines
 
 
 #: The EN-low bias cut (#144, ported by #152 from sim/active-regulation/standby.py's
@@ -251,7 +251,7 @@ CUT_REGULATOR_EDITS = (
 )
 
 
-def _cut(lines: list[str]) -> list[str]:
+def _cut_5v(lines: list[str]) -> list[str]:
     """Apply CUT_REGULATOR_EDITS to the regulator block lines; each edit must match exactly once."""
     text = "\n".join(lines)
     for old, new in CUT_REGULATOR_EDITS:

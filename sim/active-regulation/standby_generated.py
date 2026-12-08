@@ -31,7 +31,6 @@ SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM))
-import standby
 from standby import (
     BAND, COLD, DISABLE, ENABLE_A, ENABLE_B, END, IDLE, MODELS, RECOVERY_PROBES_US, STEP_NS, STIMULUS,
     JOB_TIMEOUT_S, MAX_CONCURRENT_JOBS, UNIT_TIMEOUT_S, WARM, slug, stress, verdict,
