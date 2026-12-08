@@ -409,6 +409,22 @@ class Record(unittest.TestCase):
         self.assertEqual("hold" in bench.PLANNED, "| Sentinel | VOUT before the disable (V) |" in spec)
 
 
+    def test_the_recovery_table_quotes_every_sentinel_s_own_figures(self):
+        rows = {(r["sentinel"], r["step_ns"]): r for r in record()["records"] if r["variant"] == "cold"}
+        table = [line for line in SPEC.read_text().splitlines()
+                 if line.startswith("| `") and line.split("|")[1].strip("` ") in compare.SENTINELS]
+        quoted = [line for line in table if len(line.split("|")) == 8]
+        self.assertEqual([line.split("|")[1].strip("` ") for line in quoted], list(compare.SENTINELS))
+        for line in quoted:
+            cells = [c.strip() for c in line.split("|")[1:-1]]
+            coarse, fine = rows[(cells[0].strip("`"), bench.STEP_NS)], rows[(cells[0].strip("`"), bench.FINE_NS)]
+            expected = [coarse["derived"]["band_entry_us"], fine["derived"]["band_entry_us"], coarse["measurements"]["peak_v"],
+                        coarse["measurements"]["rec_5us_min"], coarse["measurements"]["rec_10us_min"]]
+            for cell, value in zip(cells[1:], expected):
+                places = len(cell.split(".")[1])
+                self.assertLessEqual(abs(float(cell) - value), 0.5 * 10 ** -places, (cells[0], cell, value))
+
+
 class Collection(unittest.TestCase):
     """The public collector against a temporary copy of the record and its archive, one fleet unit re-run."""
 
@@ -451,7 +467,7 @@ class Collection(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Missing or non-finite"):
             bench.collect(self.run_dir)
         self.assertEqual(self.snapshot(), before)
-        self.assertEqual([p.name for p in self.record_path.parent.iterdir()], ["standby-logs", "standby.json"])
+        self.assertCountEqual([p.name for p in self.record_path.parent.iterdir()], ["standby-logs", "standby.json"])
         self.assertIsNotNone(bench.check())
 
     def test_a_retry_of_one_deck_replays_the_rest_from_the_archive(self):
@@ -461,6 +477,44 @@ class Collection(unittest.TestCase):
         self.assertEqual(self.snapshot()[1], before[1])
         self.assertEqual(document["records"], json.loads(before[0])["records"])
         self.assertEqual(len(document["runs"]), len(json.loads(before[0])["runs"]) + 1)
+
+    def test_a_deferred_hold_unit_in_the_run_is_left_out_before_it_is_validated(self):
+        report = json.loads((self.run_dir / "report.json").read_text())
+        stale = self.run_dir / "hold-nominal"
+        stale.mkdir()
+        (stale / "hold-nominal.cir").write_text("* an older timeline\n")
+        report["units"].append({"id": "hold-nominal", "status": "pass", "engine_version": 47, "deck_sha256": "0" * 64,
+                                "stdout": "hold-nominal/stdout", "stderr": "hold-nominal/stderr"})
+        (self.run_dir / "report.json").write_text(json.dumps(report))
+        document = bench.collect(self.run_dir)
+        self.assertEqual([row["id"] for row in document["records"]], planned_ids())
+
+    def test_a_partial_retry_refuses_rows_made_on_another_process_kit(self):
+        row = json.loads(self.record_path.read_text())
+        row["environment"]["pdk"]["variant"] = "gf180mcuC"
+        self.record_path.write_text(json.dumps(row))
+        before = self.snapshot()
+        with self.assertRaisesRegex(SystemExit, "different PDK"):
+            bench.collect(self.run_dir)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_the_output_maximum_covers_every_row_including_hold(self):
+        rows = json.loads(RECORD.read_text())["records"]
+        hold = json.loads(json.dumps(rows[0]))
+        hold.update(id="hold-nominal", variant="hold", sentinel="nominal")
+        hold["measurements"]["all_out_max"] = 9.6
+        hold["derived"].update(discharge_us=1.0, hv8=True)
+        hold["measurements"].setdefault("hold_max", 0.0)
+        summary = bench.summarize([*rows, hold])
+        self.assertEqual(summary["all_out_max_v"]["worst"]["value"], 9.6)
+        self.assertEqual(summary["all_out_max_v"]["worst"]["deck"], "hold-nominal")
+
+    def test_a_stored_summary_that_does_not_replay_is_refused(self):
+        data = json.loads(self.record_path.read_text())
+        data["summary"]["all_out_max_v"]["worst"]["value"] = 0
+        self.record_path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "summary does not replay"):
+            bench.check()
 
     def test_an_unplaced_deck_or_a_changed_log_is_refused(self):
         row = json.loads(self.record_path.read_text())

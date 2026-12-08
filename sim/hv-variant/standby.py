@@ -432,7 +432,7 @@ def summarize(records):
         "hv4_stay_pass": {"cold": sum(r["derived"]["hv4_stay"] for r in cold.values()),
                           "hold": sum(r["derived"]["hv4_stay"] for r in hold.values())},
         "recovery_peak_v": {"cold": call(cold, m("peak_v")), "hold": call(hold, m("peak_v")), "fine": call(fine, m("peak_v"))},
-        "all_out_max_v": _extreme([*cold.values(), *fine.values()], lambda r: r["measurements"]["all_out_max"]),
+        "all_out_max_v": _extreme(records, lambda r: r["measurements"]["all_out_max"]),
         "ceiling_pass": sum(r["derived"]["ceiling"] for r in records),
         "cold_out_max_v": call(cold, m("cold_out_max")),
         "hv8_cold_pass": sum(r["derived"]["hv8"] for r in cold.values()),
@@ -524,11 +524,12 @@ def render(destination, skip=(), variants=PLANNED):
                                job_timeout_s=JOB_TIMEOUT_S, max_concurrent_jobs=MAX_CONCURRENT_JOBS, max_units_per_job=4)
 
 
-def passed(run_dir, allow_stale=False):
+def passed(run_dir, allow_stale=False, only=None):
     """The units a deck-list run passed, each with its staged deck and include verified against the renderer.
 
     A unit whose staged deck is not what the renderer writes now is stale: it raises, unless
-    ``allow_stale`` names a run that a later one supersedes, in which case it is left out.
+    ``allow_stale`` names a run that a later one supersedes, in which case it is left out. ``only`` limits the
+    units to those ids; any other unit is left out before its staged files are opened.
     """
     base = Path(run_dir)
     report = load_deck_report(base)
@@ -542,7 +543,7 @@ def passed(run_dir, allow_stale=False):
             sentinel, variant, step_ns = parse_unit(unit["id"])
         except ValueError:
             continue  # a deck this record does not plan (an earlier run of another variant)
-        if unit["status"] != "pass":
+        if unit["status"] != "pass" or (only is not None and unit["id"] not in only):
             continue
         staged = base / unit["id"] / f"{unit['id']}.cir"
         text, *_ = build_deck(sentinel, variant, step_ns)
@@ -574,7 +575,7 @@ def collect(run_dirs=()):
     planned = {uid: (sentinel, variant, step) for uid, sentinel, variant, step in unit_ids()}
     collected, reports = {}, []
     for index, run_dir in enumerate(run_dirs):
-        units, report = passed(run_dir, allow_stale=index < len(run_dirs) - 1)
+        units, report = passed(run_dir, allow_stale=index < len(run_dirs) - 1, only=set(planned))
         reports.append(report)
         for uid, unit in units.items():
             if uid in planned:
@@ -586,6 +587,11 @@ def collect(run_dirs=()):
     if len(replayed) != len(missing):
         unplaced = [uid for uid in missing if uid not in prior_rows]
         raise SystemExit(f"{len(unplaced)} units did not pass in any run and are not in the record, e.g. {unplaced[:4]}")
+    if replayed:
+        pdk = (prior["environment"] or {}).get("pdk") or {}
+        if (pdk.get("variant") != compare.PDK_VARIANT or pdk.get("revision") != compare.PDK_REV
+                or pdk.get("model_sha256") != compare.ALL_MODEL_SHA):
+            raise SystemExit("the archived rows were made on a different PDK variant, revision or model hashes; a complete fleet run is required")
     for uid in replayed:
         deck, *_ = build_deck(*parse_unit(uid))
         if prior_rows[uid]["deck_sha256"] != hashlib.sha256(deck.encode()).hexdigest():
@@ -710,6 +716,8 @@ def check():
         committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256", "log_file")}
         if replayed != committed:
             raise ValueError(f"{row['id']}: the record does not replay from its log")
+    if json.loads(json.dumps(summarize(data["records"]), allow_nan=False)) != data["summary"]:
+        raise ValueError("the stored summary does not replay from the archived rows")
     return data
 
 
@@ -743,6 +751,8 @@ def main(argv=None):
         data = check()
         print(f"Verified the patch, the inputs and {len(data['records'])} archived logs against the record")
     else:
+        if args.short and parse_unit(args.unit)[1] == "hold":
+            parser.error("--short has no hold timeline; probe a hold unit without it")
         row, folder = probe(args.unit, keep=args.paths[0] if args.paths else None, short=args.short)
         print(json.dumps({"measurements": row["measurements"], "derived": row["derived"],
                           "exceedance_classes": row["exceedance_classes"], "reverse_added": row["derived"]["reverse_added"],
