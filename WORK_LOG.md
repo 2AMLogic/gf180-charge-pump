@@ -8,8 +8,26 @@ _None yet._
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #330**: refactor(hv): share the shunt benches' local probe renderer and log verifier
+- **PR #326**: feat(hv): record the HV pump's charged-output disable and re-enable at the five sentinels with the bias cut
+- **PR #325**: feat(hv): gate the HV pump's EN-low bias as a generator patch and measure standby at the sentinels
+- **PR #322**: fix(sim): state the MIM capacitor voltages separately in the cap-model producer
+- **PR #324**: feat(hv): stage the stage-1 shunt repair macro, generated, verified and extracted
+- **Issue #327** (closed): Share the shunt benches’ local probe renderer and log verifier
+- **Issue #144** (closed): Implement an EN-low off state and gate standby current before the Run 3 GDS
+- **Issue #62** (closed): Correct the MIM voltage comparison in the capacitor-model producer
+
 ### 2026-12-07
 
+- **PR #323**: feat(hv): export pad-free HV and 5V LibreLane macro bundles
+- **PR #321**: feat(hv): derive quarter-slot pad routing from the placed macro and land whole-chip fill
+- **PR #320**: feat(hv): record the stage-1 shunt repair with both margins on the 24 µs deck
+- **PR #319**: refactor(hv): define the merged PDK model-hash map once as ALL_MODEL_SHA
+- **PR #317**: feat(hv): record the start-up probes of the shunt repairs and the added clock drive
+- **Issue #258** (closed): Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die
+- **Issue #315** (closed): Define the merged PDK model-hash map once instead of rebuilding it at 13 sites
 - **PR #316**: refactor(hv): share the wafer.space pin between both HV runners
 - **PR #305**: feat(hv): stage the knee shunt repair as a verified macro candidate and measure its stress
 - **PR #313**: fix(sim): run the device-stress negative controls on one ngspice thread
