@@ -87,7 +87,30 @@ def planned_ids():
     ids = [f"cold-{s}" for s in SENTINELS]
     if "hold" in bench.PLANNED:
         ids += [f"hold-{s}" for s in SENTINELS]
-    return ids + [f"cold-{s}-fine" for s in SENTINELS]
+    ids += [f"cold-{s}-fine" for s in SENTINELS]
+    return ids + [f"hold-{s}-fine" for s in bench.HOLD_FINE_SENTINELS]
+
+
+def held(data, step_ns=bench.HOLD_NS):
+    """The hold decks' rows at one step: the committed ``2 ns`` by default, the halved step with ``bench.HOLD_FINE_NS``."""
+    return [r for r in data["records"] if r["variant"] == "hold" and r["step_ns"] == step_ns]
+
+
+def table(spec, header):
+    """The data rows of the markdown table whose header line starts with ``header``: each row's stripped cells."""
+    lines = spec.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(header))
+    rows = []
+    for line in lines[start + 2:]:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.strip() for cell in line.split("|")[1:-1]])
+    return rows
+
+
+def number(cell):
+    """A table cell as a number: its first token, without code quotes and with an ASCII minus sign."""
+    return float(cell.strip("` ").split()[0].replace("−", "-"))
 
 
 def figures(data):
@@ -170,6 +193,11 @@ class Decks(unittest.TestCase):
         self.assertEqual("hold" in bench.PLANNED, "hold-nominal" in ids)
         if "hold" in bench.PLANNED:
             self.assertEqual(bench.parse_unit("hold-nominal"), ("nominal", "hold", 2))
+            self.assertEqual([bench.parse_unit(f"hold-{s}-fine") for s in bench.HOLD_FINE_SENTINELS],
+                             [(s, "hold", 1) for s in bench.HOLD_FINE_SENTINELS])
+            for other in set(SENTINELS) - set(bench.HOLD_FINE_SENTINELS):
+                with self.assertRaises(ValueError, msg=other):
+                    bench.parse_unit(f"hold-{other}-fine")
         with self.assertRaises(ValueError):
             bench.parse_unit("cold-nominal-9")
         for uid, sentinel, variant, step_ns in bench.unit_ids():
@@ -250,9 +278,17 @@ class Record(unittest.TestCase):
         self.assertEqual(data["inputs"]["generator_sha256"], sha256_hex(GENERATOR.read_bytes()))
         self.assertEqual(data["inputs"]["model_sha256"], compare.ALL_MODEL_SHA)
         self.assertEqual(data["spec"]["s6_bounds_v"], compare.S6_BOUNDS)
+        self.assertEqual((data["spec"]["standby_max_a"], data["spec"]["near_limit"]), (STANDBY_MAX_A, bench.NEAR_LIMIT))
         self.assertEqual(data["sentinels"], {k: compare.Point(*v).key() for k, v in compare.SENTINELS.items()})
         self.assertEqual(data["environment"]["pdk"]["revision"], compare.PDK_REV)
+        self.assertEqual(data["planned_variants"], ["cold", "hold", "fine", "hold_fine"])
+        self.assertEqual(data["deferred_variants"], [])
+        self.assertEqual(data["hold_fine_sentinels"], list(bench.HOLD_FINE_SENTINELS))
+        self.assertEqual(data["step_ns"], {"cold": 0.2, "cold_fine": 0.1, "hold": 2, "hold_fine": 1})
+        self.assertEqual(data["hold_timeline"]["reenable_edge_s"], [161.002e-6, 161.004e-6])
         self.assertEqual([r["id"] for r in data["records"]], [uid for uid, *_ in bench.unit_ids()])
+        self.assertEqual(len(held(data)), 5)
+        self.assertEqual([r["sentinel"] for r in held(data, bench.HOLD_FINE_NS)], list(bench.HOLD_FINE_SENTINELS))
         self.assertGreaterEqual(sum(r["passed"] for r in data["runs"]), len(planned_ids()))
         self.assertEqual({r["fleet_engine_version"] for r in data["records"]}, {47})
 
@@ -300,39 +336,47 @@ class Record(unittest.TestCase):
             self.assertLessEqual(row["measurements"]["standby_max_a"], STANDBY_MAX_A, row["id"])
             self.assertEqual(row["measurements"]["standby_a"], s["cold_standby_a"]["by_sentinel"][row["sentinel"]])
             self.assertLess(row["measurements"]["standby_a"], committed[row["sentinel"]]["standby_input_a"] / 1000)
-        for row in rows(data, "hold"):
+        for row in held(data):
             self.assertLessEqual(row["measurements"]["standby_a"], STANDBY_MAX_A, row["id"])
             self.assertLessEqual(row["measurements"]["standby_max_a"], STANDBY_MAX_A, row["id"])
             self.assertEqual(row["measurements"]["standby_a"], s["hold_standby_a"]["by_sentinel"][row["sentinel"]])
+        for row in held(data, bench.HOLD_FINE_NS):
+            self.assertLessEqual(row["measurements"]["standby_a"], STANDBY_MAX_A, row["id"])
+            self.assertLessEqual(row["measurements"]["standby_max_a"], STANDBY_MAX_A, row["id"])
         self.assertEqual(min(s["ungated_standby_a"].values()) * 1e3, 0.395482)
         self.assertEqual(max(s["ungated_standby_a"].values()) * 1e3, 0.860023)
 
     def test_recovery_and_discharge_meet_hv4_and_hv8_at_every_sentinel(self):
         data = record()
         s = data["summary"]
+        hold, halved = held(data), held(data, bench.HOLD_FINE_NS)
         for row in rows(data, "cold"):
             self.assertTrue(row["derived"]["hv8"], row["id"])
             self.assertLessEqual(row["measurements"]["cold_out_max"], compare.OFF_MAX_V, row["id"])
-        held = rows(data, "hold")
-        for row in rows(data, "cold") + rows(data, "hold") + rows(data, "cold", 0.1):
+        for row in data["records"]:
             self.assertTrue(row["derived"]["hv4"], row["id"])
             self.assertTrue(row["derived"]["hv4_stay"], row["id"])
             self.assertLessEqual(row["derived"]["band_entry_us"], 10.0, row["id"])
             self.assertTrue(row["derived"]["ceiling"], row["id"])
             self.assertLessEqual(row["measurements"]["peak_v"], compare.BAND[1], row["id"])
-        for row in held:
+        for row in hold + halved:
             self.assertTrue(row["derived"]["hv8"], row["id"])
             self.assertLess(row["derived"]["discharge_us"], 100.0, row["id"])
             self.assertLessEqual(row["measurements"]["hold_max"], compare.OFF_MAX_V, row["id"])
             self.assertGreaterEqual(row["measurements"]["pre_disable_v"], compare.BAND[0], row["id"])
-        held = rows(data, "hold")
-        self.assertEqual(s["hv4_pass"], {"cold": 5, "hold": len(held), "fine": 5, "of": 5})
-        self.assertEqual(s["hv4_stay_pass"], {"cold": 5, "hold": len(held)})
-        self.assertEqual((s["hv8_cold_pass"], s["hv8_hold_pass"], s["ceiling_pass"]), (5, len(held), len(planned_ids())))
-        self.assertEqual(s["recovery_cold_entry_us"]["worst"]["value"], max(r["derived"]["band_entry_us"] for r in rows(data, "cold")))
+        self.assertEqual(len(hold), 5)
+        self.assertEqual(s["hv4_pass"], {"cold": 5, "hold": 5, "fine": 5, "hold_fine": len(halved), "of": 5})
+        self.assertEqual(s["hv4_stay_pass"], {"cold": 5, "hold": 5, "hold_fine": len(halved)})
+        self.assertEqual((s["hv8_cold_pass"], s["hv8_hold_pass"], s["hv8_hold_fine_pass"], s["ceiling_pass"]),
+                         (5, 5, len(halved), len(planned_ids())))
+        self.assertEqual(s["recovery_cold_entry_us"]["worst"]["value"],
+                         max(r["derived"]["band_entry_us"] for r in rows(data, "cold", bench.STEP_NS)))
+        self.assertEqual(s["recovery_hold_entry_us"]["worst"]["value"], max(r["derived"]["band_entry_us"] for r in hold))
+        self.assertEqual(s["discharge_us"]["worst"]["value"], max(r["derived"]["discharge_us"] for r in hold))
+        self.assertEqual(s["discharge_us"]["worst"]["sentinel"], max(hold, key=lambda r: r["derived"]["discharge_us"])["sentinel"])
+        self.assertEqual(s["hold_max_v"]["worst"]["value"], max(r["measurements"]["hold_max"] for r in hold))
+        self.assertEqual(s["pre_disable_v"]["worst"]["value"], min(r["measurements"]["pre_disable_v"] for r in hold))
         self.assertEqual(len(s["convergence"]), 5)
-        if held:
-            self.assertEqual(s["discharge_us"]["worst"]["value"], max(r["derived"]["discharge_us"] for r in held))
         for entry in s["convergence"]:
             self.assertEqual(entry["steps_ns"], [0.2, 0.1])
             delta = next(x for x in entry["metrics"] if x["name"] == "standby_a")["delta"]
@@ -410,19 +454,60 @@ class Record(unittest.TestCase):
 
 
     def test_the_recovery_table_quotes_every_sentinel_s_own_figures(self):
-        rows = {(r["sentinel"], r["step_ns"]): r for r in record()["records"] if r["variant"] == "cold"}
-        table = [line for line in SPEC.read_text().splitlines()
-                 if line.startswith("| `") and line.split("|")[1].strip("` ") in compare.SENTINELS]
-        quoted = [line for line in table if len(line.split("|")) == 8]
-        self.assertEqual([line.split("|")[1].strip("` ") for line in quoted], list(compare.SENTINELS))
-        for line in quoted:
-            cells = [c.strip() for c in line.split("|")[1:-1]]
-            coarse, fine = rows[(cells[0].strip("`"), bench.STEP_NS)], rows[(cells[0].strip("`"), bench.FINE_NS)]
+        cold = {(r["sentinel"], r["step_ns"]): r for r in record()["records"] if r["variant"] == "cold"}
+        rows_ = table(SPEC.read_text(), "| Sentinel | Recovery A")
+        self.assertEqual([cells[0].strip("` ") for cells in rows_], list(compare.SENTINELS))
+        for cells in rows_:
+            coarse, fine = cold[(cells[0].strip("` "), bench.STEP_NS)], cold[(cells[0].strip("` "), bench.FINE_NS)]
             expected = [coarse["derived"]["band_entry_us"], fine["derived"]["band_entry_us"], coarse["measurements"]["peak_v"],
                         coarse["measurements"]["rec_5us_min"], coarse["measurements"]["rec_10us_min"]]
             for cell, value in zip(cells[1:], expected):
-                places = len(cell.split(".")[1])
-                self.assertLessEqual(abs(float(cell) - value), 0.5 * 10 ** -places, (cells[0], cell, value))
+                self.quotes(cell, value)
+
+    def test_the_charged_output_table_quotes_every_sentinel_s_own_figures(self):
+        hold = {r["sentinel"]: r for r in held(record())}
+        rows_ = table(SPEC.read_text(), "| Sentinel | VOUT before the disable (V) |")
+        self.assertEqual([cells[0].strip("` ") for cells in rows_], list(compare.SENTINELS))
+        for cells in rows_:
+            row = hold[cells[0].strip("` ")]
+            m, d = row["measurements"], row["derived"]
+            expected = [m["pre_disable_v"], d["discharge_us"], m["hold_max"], m["peak_v"], m["standby_a"] * 1e9, d["band_entry_us"]]
+            for cell, value in zip(cells[1:], expected):
+                self.quotes(cell, value)
+            self.assertTrue(cells[5].endswith("nA"), cells)
+            # the deck's own definitions: before the disable, the last falling 0.1 V crossing, the hold window, its last 20 us
+            self.assertEqual(d["discharge_us"], (m["t_discharged"] - row["timeline"]["disable_edge_s"][1]) * 1e6)
+            self.assertEqual(row["timeline"]["standby_window_s"], [141.002e-6, 161.002e-6])
+            self.assertEqual(row["timeline"]["off_window_s"], [111.002e-6, 161.002e-6])
+
+    def test_the_standby_table_quotes_the_cold_and_the_hold_currents(self):
+        data = record()
+        by = {(r["variant"], r["step_ns"], r["sentinel"]): r for r in data["records"]}
+        for cells in table(SPEC.read_text(), "| Sentinel | Ungated, EN low at power-up (mA) |"):
+            sentinel = cells[0].strip("` ")
+            cold, hold = by[("cold", bench.STEP_NS, sentinel)], by[("hold", bench.HOLD_NS, sentinel)]
+            expected = [data["summary"]["ungated_standby_a"][sentinel] * 1e3, cold["measurements"]["standby_a"] * 1e9,
+                        cold["measurements"]["standby_max_a"] * 1e9, hold["measurements"]["standby_a"] * 1e9,
+                        hold["measurements"]["standby_max_a"] * 1e9]
+            for cell, value in zip(cells[1:], expected):
+                self.quotes(cell, value)
+            self.assertTrue(all(c.endswith("nA") for c in cells[2:]), cells)
+
+    def quotes(self, cell, value):
+        """A cell quotes ``value`` at the precision it is printed with: three significant digits at least."""
+        self.assertLessEqual(abs(number(cell) - value), max(abs(value) * 0.0051, 1e-12), (cell, value))
+
+    def test_the_spec_names_each_near_limit_reading_at_both_steps(self):
+        s = record()["summary"]
+        rows_ = {(cells[0].strip("` "), cells[1].strip("` ")): cells
+                 for cells in table(SPEC.read_text(), "| Sentinel | Reading | Bound |")}
+        self.assertEqual(list(rows_), [(c["sentinel"], c["label"]) for c in s["hold_step_confirmation"]])
+        for c in s["hold_step_confirmation"]:
+            cells = rows_[(c["sentinel"], c["label"])]
+            for cell, key in zip(cells[2:], ("bound", "value", "halved_value")):
+                self.assertEqual(cell.strip("` "), f"{c[key]:.5f} V", (c["label"], key))
+            self.assertEqual(c["halved_over_bound"], c["halved_ratio"] > 1.0)
+        self.assertIn(f"within `{bench.NEAR_LIMIT * 100:g} %` of its bound", SPEC.read_text())
 
 
 class Collection(unittest.TestCase):
@@ -478,13 +563,13 @@ class Collection(unittest.TestCase):
         self.assertEqual(document["records"], json.loads(before[0])["records"])
         self.assertEqual(len(document["runs"]), len(json.loads(before[0])["runs"]) + 1)
 
-    def test_a_deferred_hold_unit_in_the_run_is_left_out_before_it_is_validated(self):
+    def test_a_deck_this_record_does_not_plan_is_left_out_before_it_is_validated(self):
         report = json.loads((self.run_dir / "report.json").read_text())
-        stale = self.run_dir / "hold-nominal"
+        stale = self.run_dir / "glitch-nominal"
         stale.mkdir()
-        (stale / "hold-nominal.cir").write_text("* an older timeline\n")
-        report["units"].append({"id": "hold-nominal", "status": "pass", "engine_version": 47, "deck_sha256": "0" * 64,
-                                "stdout": "hold-nominal/stdout", "stderr": "hold-nominal/stderr"})
+        (stale / "glitch-nominal.cir").write_text("* a probe deck that shares the run directory\n")
+        report["units"].append({"id": "glitch-nominal", "status": "pass", "engine_version": 47, "deck_sha256": "0" * 64,
+                                "stdout": "glitch-nominal/stdout", "stderr": "glitch-nominal/stderr"})
         (self.run_dir / "report.json").write_text(json.dumps(report))
         document = bench.collect(self.run_dir)
         self.assertEqual([row["id"] for row in document["records"]], planned_ids())
@@ -499,15 +584,11 @@ class Collection(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_the_output_maximum_covers_every_row_including_hold(self):
-        rows = json.loads(RECORD.read_text())["records"]
-        hold = json.loads(json.dumps(rows[0]))
-        hold.update(id="hold-nominal", variant="hold", sentinel="nominal")
-        hold["measurements"]["all_out_max"] = 9.6
-        hold["derived"].update(discharge_us=1.0, hv8=True)
-        hold["measurements"].setdefault("hold_max", 0.0)
-        summary = bench.summarize([*rows, hold])
-        self.assertEqual(summary["all_out_max_v"]["worst"]["value"], 9.6)
-        self.assertEqual(summary["all_out_max_v"]["worst"]["deck"], "hold-nominal")
+        rows_ = json.loads(RECORD.read_text())["records"]
+        extra = json.loads(json.dumps(next(r for r in rows_ if r["id"] == "hold-release")))
+        extra["id"], extra["measurements"]["all_out_max"] = "hold-release-fine", 9.6
+        summary = bench.summarize([*rows_, extra])
+        self.assertEqual(summary["all_out_max_v"]["worst"], {"sentinel": "release", "deck": "hold-release-fine", "value": 9.6})
 
     def test_a_stored_summary_that_does_not_replay_is_refused(self):
         data = json.loads(self.record_path.read_text())
@@ -529,14 +610,61 @@ class Collection(unittest.TestCase):
 
 
 class HoldDecks(unittest.TestCase):
-    def test_the_deferred_hold_decks_render_and_probe_without_entering_the_record(self):
+    def test_the_hold_decks_are_planned_and_render_alone_at_either_step(self):
         self.assertEqual(bench.parse_unit("hold-nominal"), ("nominal", "hold", 2))
-        self.assertEqual(len([u for u in bench.unit_ids(planned_only=False) if u[2] == "hold"]), 5)
-        self.assertEqual(len(list(bench.unit_ids(planned_only=False))), 15)
+        self.assertEqual(len([u for u in bench.unit_ids(planned_only=False) if u[2] == "hold"]), 5 + len(bench.HOLD_FINE_SENTINELS))
+        self.assertEqual(len(list(bench.unit_ids(planned_only=False))), 20)
         with tempfile.TemporaryDirectory() as temp:
             self.assertEqual(len(bench.render(Path(temp) / "default")["decks"]), len(planned_ids()))
-            held = bench.render(Path(temp) / "hold", variants=("hold",))["decks"]
-        self.assertEqual([d["id"] for d in held], [f"hold-{s}" for s in SENTINELS])
+            decks = {v: [d["id"] for d in bench.render(Path(temp) / v, variants=(v,))["decks"]] for v in ("hold", "hold_fine")}
+        self.assertEqual(decks, {"hold": [f"hold-{s}" for s in SENTINELS],
+                                 "hold_fine": [f"hold-{s}-fine" for s in bench.HOLD_FINE_SENTINELS]})
+
+    def test_the_halved_step_is_the_same_deck_at_half_the_step(self):
+        for sentinel in bench.HOLD_FINE_SENTINELS:
+            coarse, *_ = bench.build_deck(sentinel, "hold", bench.HOLD_NS)
+            fine, *_ = bench.build_deck(sentinel, "hold", bench.HOLD_FINE_NS)
+            self.assertEqual([l for l in coarse.splitlines() if not l.startswith("tran ")],
+                             [l for l in fine.splitlines() if not l.startswith("tran ")], sentinel)
+            self.assertEqual([l for l in coarse.splitlines() if l.startswith("tran ")], ["tran 2n 0.000181002 0 2n"])
+            self.assertEqual([l for l in fine.splitlines() if l.startswith("tran ")], ["tran 1n 0.000181002 0 1n"])
+
+    def test_the_halved_step_runs_exactly_at_the_near_limit_sentinels(self):
+        data = record()
+        s = data["summary"]
+        near = {r["sentinel"]: sorted(x["label"] for x in bench.near_limit(r).values()) for r in held(data)}
+        self.assertEqual(s["hold_near_limit"], {k: v for k, v in near.items() if v})
+        self.assertEqual(list(s["hold_near_limit"]), list(bench.HOLD_FINE_SENTINELS))
+        self.assertEqual([r["sentinel"] for r in held(data, bench.HOLD_FINE_NS)], list(bench.HOLD_FINE_SENTINELS))
+        # the ungated decks' forward class is not a near-limit reading of this record
+        for row in held(data):
+            listed = {e["label"] for e in bench.near_limit(row).values()}
+            self.assertFalse(listed & {f"{e['instance']}/{e['metric']}" for e in row["preexisting_exceedances"]}, row["id"])
+        confirmed = {(c["sentinel"], c["label"]) for c in s["hold_step_confirmation"]}
+        self.assertEqual(confirmed, {(k, label) for k, labels in s["hold_near_limit"].items() for label in labels})
+        for c in s["hold_step_confirmation"]:
+            self.assertGreaterEqual(c["ratio"], bench.NEAR_LIMIT)
+            self.assertIsNotNone(c["halved_ratio"])
+            self.assertEqual(c["halved_over_bound"], c["halved_ratio"] > 1.0)
+            self.assertLessEqual(abs(c["halved_value"] - c["value"]), 0.02 * c["bound"])
+            if c["ratio"] > 1.0:
+                self.assertTrue(c["halved_over_bound"], c["label"])
+        # the halved step sorts each deck's exceedances as the committed step does
+        for row in held(data):
+            fine = next(r for r in held(data, bench.HOLD_FINE_NS) if r["sentinel"] == row["sentinel"])
+            self.assertEqual(row["exceedance_classes"], fine["exceedance_classes"], row["id"])
+            self.assertEqual(len(row["derived"]["reverse_added"]), len(fine["derived"]["reverse_added"]), row["id"])
+        # what the halved step confirms: the ring's forward excursions at every sentinel, and the reverse ones at the 3.63 V corners
+        for sentinel in SENTINELS:
+            labels = s["hold_near_limit"][sentinel]
+            self.assertTrue(any(l.endswith("/db_forward") and "xosc" in l for l in labels), sentinel)
+            self.assertEqual(any("/db_forward" not in l for l in labels), sentinel in ("high_cold", "high_hot"), sentinel)
+        self.assertEqual([(e["sentinel"], e["steps_ns"]) for e in s["hold_convergence"]],
+                         [(k, [2, 1]) for k in bench.HOLD_FINE_SENTINELS])
+        for entry in s["hold_convergence"]:
+            self.assertEqual({m["name"] for m in entry["metrics"]},
+                             {"max_s6_ratio", "all_out_max", "standby_a", "peak_v", "all_vbg_min_v", "all_en_n_max_v",
+                              "band_entry_us", "hold_max", "pre_disable_v", "discharge_us"})
 
 
 class Extrema(unittest.TestCase):
@@ -553,10 +681,10 @@ class Extrema(unittest.TestCase):
                     self.assertEqual(got["by_sentinel"][sentinel], best, (name, op, sentinel))
                     self.assertEqual(by_id[got["deck_by_sentinel"][sentinel]]["measurements"][f"all_{name}_{op}_v"], best)
         pg = s["gated_rail_excursions"]["drv_pass_gate"]["all_max_v"]["worst"]
-        self.assertEqual((pg["sentinel"], pg["deck"], pg["value"]), ("high_hot", "cold-high_hot", 3.68075))
+        self.assertEqual((pg["sentinel"], pg["deck"], pg["value"]), ("high_hot", "hold-high_hot-fine", 3.68136))
         out = s["all_out_max_v"]
         self.assertEqual(out["worst"]["value"], max(r["measurements"]["all_out_max"] for r in data["records"]))
-        self.assertEqual(out["worst"]["deck"], "cold-release-fine")
+        self.assertEqual(out["worst"]["deck"], "hold-release")
 
 
 class Probe(unittest.TestCase):
