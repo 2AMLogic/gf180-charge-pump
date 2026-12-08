@@ -1,0 +1,241 @@
+"""The stage-1 shunt repair of issue #271, generated, laid out, verified and extracted: the landing-ready macro."""
+
+import gzip
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+HV = ROOT / "layout/hv"
+REPAIR = HV / "probes/shunt-repair"
+MACRO = HV / "experiments/shunt-repair"
+DESIGN = ROOT / "design"
+sys.path.insert(0, str(ROOT))
+from sim.tests.support import load
+
+#: The committed files the macro's patch changes: the netlist generator, the ERC's well boxes, the composer's
+#: stream pin, and the quarter-slot compose record's placement.
+PATCHED = ("design/generate_netlist.py", "layout/hv/erc/supply-spec.json",
+           "layout/hv/precheck/compose_die.py", "layout/hv/precheck/charge_pump_hv_quarter.compose.json")
+LANDED_MODELS = {"cap_mim_2f0_m4m5_noshield": 151, "nfet_03v3": 48, "nfet_06v0": 48, "nfet_10v0_asym": 8,
+                 "pfet_03v3": 91, "pfet_06v0": 8, "pfet_10v0_asym": 64, "pnp_05p00x05p00": 10,
+                 "ppolyf_u_1k": 8, "ppolyf_u_1k_6p0": 19}
+REPAIR_MODELS = {**LANDED_MODELS, "cap_mim_2f0_m4m5_noshield": 149, "nfet_03v3": 72, "nfet_06v0": 88,
+                 "pfet_03v3": 115, "pfet_06v0": 16}
+
+
+def bench():
+    """The macro's bench with the benches it imports, apart from other screens' cached modules."""
+    with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
+        # A cached topology-compare/compare.py would mask the bench's hv-variant/compare.py.
+        for stem in ("compare", "routed_corners_bench", "reference_bypass_bench", "bench",
+                     "screen_corners_bench", "shunt_repair_macro"):
+            sys.modules.pop(stem, None)
+        return load("shunt_repair_macro", MACRO / "bench.py")
+
+
+def patched(temp):
+    """The committed files the macro's patch changes, with the patch applied, under `temp`."""
+    for name in PATCHED:
+        (Path(temp) / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, Path(temp) / name)
+    # Keep git apply rooted at the scratch tree even when TMPDIR is inside the checkout.
+    subprocess.run(["git", "init", "--quiet"], cwd=temp, check=True)
+    subprocess.run(["git", "apply", str(MACRO / "repair.patch")], cwd=temp, check=True)
+    return Path(temp)
+
+
+class Macro(unittest.TestCase):
+    """The stream, its receipts and its routed circuit: the repair circuit PR #320 measured, drawn and checked."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.stream = (MACRO / "charge_pump_hv.gds").read_bytes()
+        cls.digest = sha256(cls.stream).hexdigest()
+        cls.record = json.loads((MACRO / "record.json").read_text())
+        cls.circuit = gzip.decompress((MACRO / "capacitance.spice.gz").read_bytes())
+
+    def test_the_patch_applies_to_the_committed_design_and_reproduces_the_measured_netlist(self):
+        with tempfile.TemporaryDirectory() as temp:
+            tree = patched(temp)
+            netlist = tree / "charge_pump_hv.spice"
+            subprocess.run([sys.executable, str(tree / PATCHED[0]), "--hv", "--output", str(netlist)], check=True)
+            # the generated design is byte for byte the circuit the 24 us deck measured in PR #320
+            self.assertEqual(netlist.read_bytes(), (REPAIR / "repair.spice").read_bytes())
+        for flag in ((), ("--hv",)):
+            result = subprocess.run([sys.executable, str(DESIGN / "generate_netlist.py"), *flag, "--check"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("xdiode", (DESIGN / "charge_pump_hv.spice").read_text())
+
+    def test_the_macro_is_generated_from_the_repair_netlist(self):
+        record, landed = self.record, json.loads((HV / "record.json").read_text())
+        self.assertEqual(record["gds_sha256"], self.digest)
+        self.assertEqual(record["netlist_sha256"], sha256((REPAIR / "repair.spice").read_bytes()).hexdigest())
+        self.assertEqual((record["instances"], record["instances_by_model"]), (549, REPAIR_MODELS))
+        self.assertEqual((landed["instances"], landed["instances_by_model"]), (455, LANDED_MODELS))
+        self.assertEqual(record["ldmos_source_sha256"], landed["ldmos_source_sha256"])
+        for key in ("cell", "ports", "layout_pdk"):
+            self.assertEqual(record[key], landed[key], key)
+        # the 40 diode fingers, 24 inverter copies and 8 PMOS fingers cost 20.22 um of height and no width
+        self.assertEqual(record["outline_xywh_um"][:3], landed["outline_xywh_um"][:3])
+        self.assertAlmostEqual(record["outline_xywh_um"][3] - landed["outline_xywh_um"][3], 20.22, places=2)
+        self.assertAlmostEqual(record["functional_projection"]["open_fraction"], 0.5338, places=3)
+
+    def test_the_foundry_and_project_checks_bind_the_stream(self):
+        verification = json.loads((MACRO / "verification.json").read_text())
+        landed = json.loads((HV / "verification.json").read_text())
+        self.assertEqual(verification["gds_sha256"], self.digest)
+        self.assertEqual(verification["native_lvs"], {"devices": {"Match": 549}, "nets": {"Match": 57},
+                                                     "pins": {"Match": 5}, "status": "match"})
+        self.assertEqual(verification["native_vout_open"]["status"], "mismatch")
+        self.assertEqual(verification["klt_lvs"]["status"], "match")
+        self.assertEqual(verification["klt_lvs"]["counts"],
+                         {"nets": {"layout": 57, "reference": 57, "matched": 57},
+                          "devices": {"layout": 549, "reference": 549, "matched": 549},
+                          "pins": {"layout": 5, "reference": 5, "matched": 5}})
+        self.assertEqual((verification["klt_drc"]["violations"], verification["klt_vout_open"]["status"]), (0, "mismatch"))
+        self.assertEqual(verification["native_ldmos_junctions"]["status"], "match")
+        # the six disclosed 10 V PCell markers and nothing else, under the tools that checked the landed macro
+        self.assertEqual(verification["native_drc"], landed["native_drc"])
+        for key in ("shuttle_image", "shuttle_pdk"):
+            self.assertEqual(verification[key], landed[key], key)
+        for key in ("klt_drc", "klt_lvs"):
+            self.assertEqual(verification[key]["klt_commit"], landed[key]["klt_commit"], key)
+
+    def test_every_physical_device_has_one_pdk_call_and_the_nominal_runs_bind_it(self):
+        result = json.loads((MACRO / "electrical.json").read_text())
+        deck = (MACRO / "extracted.spice").read_bytes()
+        self.assertEqual(sha256(deck).hexdigest(), result["extracted_device_netlist_sha256"])
+        self.assertEqual(result["gds_sha256"], self.digest)
+        calls = [line.lower().split() for line in deck.decode().splitlines() if line.startswith("X")]
+        models = Counter()
+        for row in calls:
+            model, = (arg for arg in row if arg in self.record["instances_by_model"])
+            models[model] += 1
+        self.assertEqual(models, self.record["instances_by_model"])
+        self.assertEqual(len(calls), self.record["instances"])
+        light, sizing = sorted(result["cases"], key=lambda case: case["load_a"])
+        self.assertEqual([case["load_a"] for case in (light, sizing)], [1e-5, 2.5e-4])
+        for case in (light, sizing):
+            self.assertGreaterEqual(case["hold_v"][0], 8.0)
+            self.assertLessEqual(case["hold_v"][1], 9.0)
+
+    def test_the_supply_erc_binds_the_stream(self):
+        report = json.loads((MACRO / "erc/report.json").read_text())
+        landed = json.loads((HV / "erc/report.json").read_text())
+        self.assertEqual(report["provenance"]["input"]["content_hash"], "sha256:" + self.digest)
+        self.assertEqual(report["provenance"]["spec"]["content_hash"],
+                         "sha256:" + sha256((MACRO / "erc/supply-spec.json").read_bytes()).hexdigest())
+        self.assertEqual((report["erc_status"], report["erc_findings"]), ("clean", []))
+        self.assertEqual(report["erc_coverage"], landed["erc_coverage"])
+        self.assertEqual(report["nets"], landed["nets"])
+
+        def classes(report):
+            return sorted((body["kind"], tuple(body["ties"])) for body in report["provenance"]["substrate_bodies"])
+
+        self.assertEqual(classes(report), classes(landed))
+        self.assertEqual(len(classes(report)), 36)
+
+        def vout_wells(spec):
+            return next(tie for tie in spec["ties"] if tie["name"] == "vout_wells")
+
+        former, fresh = (json.loads(path.read_text()) for path in
+                         (HV / "erc/supply-spec.json", MACRO / "erc/supply-spec.json"))
+        # only the sixteen vout deep wells move, with the placer; every other class and declaration is the landed one
+        self.assertEqual([tie for tie in former["ties"] if tie is not vout_wells(former)],
+                         [tie for tie in fresh["ties"] if tie is not vout_wells(fresh)])
+        for key in ("stackup", "vias", "nets", "ties_disclosure", "_comment"):
+            self.assertEqual(former[key], fresh[key], key)
+        self.assertEqual(len(vout_wells(fresh)["well_requires_boxes"]), 16)
+        self.assertNotEqual(vout_wells(former)["well_requires_boxes"], vout_wells(fresh)["well_requires_boxes"])
+
+    def test_the_composed_die_places_the_macro_and_the_patch_carries_the_precheck_pin(self):
+        # the quarter-slot die of the compose flow on main (pad routing and dummy fill), on this stream
+        compose = json.loads((MACRO / "precheck/compose.json").read_text())
+        landed = json.loads((HV / "precheck/charge_pump_hv_quarter.compose.json").read_text())
+        self.assertEqual(compose["pump_gds_sha256"], self.digest)
+        self.assertEqual(sha256((MACRO / "precheck/charge_pump_hv_quarter.oas").read_bytes()).hexdigest(),
+                         compose["output_sha256"])
+        self.assertEqual(compose["placement_transform"], {"dx_um": 569.0, "dy_um": 748.0, "rotation_deg": 0,
+                                                           "mirror": False, "scale": 1.0})
+        self.assertEqual(compose["placed_macro_extent_um"], [551.4, 748.0, 1382.71, 1782.25])
+        self.assertEqual(compose["core_clearances_um"], {"left": 109.4, "right": 111.29, "bottom": 306.0, "top": 306.75})
+        self.assertEqual((compose["xor_diff_polygons"], compose["frame_overlap_layers"]), (0, []))
+        for key in ("frame_input_sha256", "frame_instances", "frame_only", "top_cell", "macro_cell", "dbu_um",
+                    "die_extent_um", "core_area_um", "xor_layers_checked", "output"):
+            self.assertEqual(compose[key], landed[key], key)
+        # the landed die is 10 um higher and carries the landed stream; both carry the fill and pad routing
+        self.assertEqual(landed["placement_transform"]["dy_um"], 758.0)
+        self.assertEqual(landed["pump_gds_sha256"], sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        for key in ("pad_routing", "dummy_fill"):
+            self.assertEqual(list(compose[key]), list(landed[key]), key)
+        with tempfile.TemporaryDirectory() as temp:
+            tree = patched(temp)
+            self.assertEqual((tree / PATCHED[1]).read_bytes(), (MACRO / "erc/supply-spec.json").read_bytes())
+            self.assertEqual(json.loads((tree / PATCHED[3]).read_text()), compose)
+            compose_source = (tree / PATCHED[2]).read_text()
+            self.assertIn(f'PUMP_GDS_SHA256 = "{self.digest}"', compose_source)
+            self.assertIn("PLACEMENT_DY_UM = 748.0", compose_source)
+        landed_source = (HV / "precheck/compose_die.py").read_text()
+        self.assertIn("PLACEMENT_DY_UM = 758.0", landed_source)
+        self.assertIn(f'PUMP_GDS_SHA256 = "{landed["pump_gds_sha256"]}"', landed_source)
+
+    def test_the_routed_circuit_is_this_stream_s_extraction_and_carries_the_repair(self):
+        calls = [line.split() for line in self.circuit.decode().splitlines() if line.startswith("X")]
+        models = Counter(next(arg for arg in row if arg in REPAIR_MODELS) for row in calls)
+        self.assertEqual(len(calls), 549)
+        self.assertEqual(dict(models), REPAIR_MODELS)
+        # each stage-1 clamp finger returns through a diode of its own geometry, and the amplifier has no capacitor
+        diode = [row for row in calls if row[1:3] == ["xsh1_cs", "xsh1_cs"]]
+        clamp = [row for row in calls if row[1:4] == ["v1", "xsh1_gate", "xsh1_cs"]]
+        self.assertEqual((len(diode), len(clamp)), (40, 40))
+        self.assertEqual({tuple(row[4:]) for row in diode}, {tuple(row[4:]) for row in clamp})
+        self.assertEqual([row for row in calls if row[1:3] == ["xsh1_gate", "v1"]], [])
+        # twenty-four inverter copies on each output clock, six fingers on each stage-1 PMOS switch
+        for pins in (("vr", "xosc_a1", "clka"), ("vss", "xosc_a1", "clka"),
+                     ("vr", "xosc_b1", "clkb"), ("vss", "xosc_b1", "clkb")):
+            self.assertEqual(sum(1 for row in calls if tuple(row[1:4]) == pins), 24, pins)
+        for anode, cathode in (("c1a", "c1b"), ("c1b", "c1a")):
+            self.assertEqual(sum(1 for row in calls if row[1:5] == [anode, cathode, "v1", "v1"]
+                                 and row[5] == "pfet_06v0"), 6)
+        # the output divider's high side is 32 squares from vout to its midpoint and 30 from there to feedback
+        divider = sorted((int(row[5].removeprefix("r_length=").removesuffix("U")), row[1], row[2]) for row in calls
+                         if row[4] == "ppolyf_u_1k_6p0" and "xsh2_xhi_m" in row[1:3])
+        self.assertEqual(divider, [(30, "xsh2_xhi_m", "xsh2_fb"), (32, "vout", "xsh2_xhi_m")])
+        self.assertEqual(sum(1 for line in self.circuit.decode().splitlines() if line.startswith("Croute")), 378)
+
+
+class MacroRecords(unittest.TestCase):
+    """The macro's nine-corner bench: the decks it renders on this extraction."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bench = bench()
+        cls.directory = MACRO / "corners"
+
+    def test_the_bench_reads_the_landed_bench_s_decks_on_this_extraction(self):
+        bench = self.bench
+        self.assertEqual(bench.INVENTORY, (363, 149, 10))
+        self.assertEqual(bench.input_hashes(), {
+            "gds_sha256": sha256((MACRO / "charge_pump_hv.gds").read_bytes()).hexdigest(),
+            "device_and_capacitance_netlist_sha256": sha256(bench.circuit_text()).hexdigest()})
+        self.assertEqual(sorted(bench.CASES), sorted(
+            [f"load-{corner}" for corner in bench.SCREENED] + [f"shutdown-{corner}" for corner in bench.SENTINELS]))
+        self.assertEqual(len(bench.CASES), 14)
+        with tempfile.TemporaryDirectory() as temp:
+            bench.render(Path(temp) / "fleet")
+            request = json.loads((Path(temp) / "fleet/request.json").read_text())
+            self.assertEqual((Path(temp) / "fleet/decks/charge_pump_hv.spice").read_bytes(), bench.circuit_text())
+        self.assertEqual(sorted(deck["id"] for deck in request["decks"]), sorted(bench.CASES))
+
+
+if __name__ == "__main__":
+    unittest.main()

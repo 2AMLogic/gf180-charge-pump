@@ -1,0 +1,393 @@
+{
+  "frame_input_sha256": "bc5ffc942b2a49320c36a3e9395181ba86a47da926d11008c1e3eedc28fe0307",
+  "frame_instances": 430,
+  "frame_only": false,
+  "pump_gds_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+  "top_cell": "charge_pump_hv_quarter",
+  "macro_cell": "CHARGE_PUMP_HV",
+  "dbu_um": 0.001,
+  "die_extent_um": [
+    0.0,
+    0.0,
+    1936.0,
+    2531.0
+  ],
+  "core_area_um": [
+    442.0,
+    442.0,
+    1494.0,
+    2089.0
+  ],
+  "placement_transform": {
+    "dx_um": 569.0,
+    "dy_um": 748.0,
+    "rotation_deg": 0,
+    "mirror": false,
+    "scale": 1.0
+  },
+  "placed_macro_extent_um": [
+    551.4,
+    748.0,
+    1382.71,
+    1782.25
+  ],
+  "core_clearances_um": {
+    "left": 109.4,
+    "right": 111.29,
+    "bottom": 306.0,
+    "top": 306.75
+  },
+  "xor_layers_checked": 29,
+  "xor_diff_polygons": 0,
+  "frame_overlap_layers": [],
+  "pad_routing": {
+    "cell": "PAD_ROUTING",
+    "placed_macro_extent_um": [
+      551.4,
+      748.0,
+      1382.71,
+      1782.25
+    ],
+    "checks": {
+      "min_jog_clearance_above_macro_um": 18.0,
+      "cross_net_violations": 0
+    },
+    "routed_pins": [
+      {
+        "macro_pin": "en",
+        "top_label": "EN",
+        "slot_pad": "analog[2].pad",
+        "pad_cell": "gf180mcu_fd_io__asig_5p0",
+        "pad_terminal": "ASIG5V",
+        "pad_opening_box_um": [
+          522.0,
+          2443.0,
+          582.0,
+          2503.0
+        ],
+        "macro_pin_box_um": [
+          649.0,
+          1762.25,
+          669.0,
+          1782.25
+        ],
+        "trace_width_um": 6.0,
+        "m2_bar_um": [
+          529.84,
+          2146.0,
+          574.16,
+          2155.4
+        ],
+        "landing_stack_um": [
+          548.0,
+          2146.5,
+          556.0,
+          2154.0
+        ],
+        "m5_south_um": [
+          660.0,
+          1772.25,
+          666.0,
+          1866.25
+        ],
+        "m4_jog_um": [
+          548.0,
+          1860.25,
+          666.0,
+          1866.25
+        ],
+        "m5_north_um": [
+          549.0,
+          1860.25,
+          555.0,
+          2154.0
+        ],
+        "via4_turns_um": [
+          [
+            660.0,
+            1860.25,
+            666.0,
+            1866.25
+          ],
+          [
+            549.0,
+            1860.25,
+            555.0,
+            1866.25
+          ]
+        ],
+        "jog_clearance_above_macro_um": 78.0,
+        "via_counts": {
+          "via2_pad": 121,
+          "via3_pad": 121,
+          "via4_pad": 121,
+          "via4_turns": 128
+        }
+      },
+      {
+        "macro_pin": "vss",
+        "top_label": "VSS",
+        "slot_pad": "dvss_pads[2].pad",
+        "pad_cell": "gf180mcu_fd_io__dvss",
+        "pad_terminal": "DVSS",
+        "pad_opening_box_um": [
+          626.0,
+          2443.0,
+          686.0,
+          2503.0
+        ],
+        "macro_pin_box_um": [
+          609.0,
+          1762.25,
+          629.0,
+          1782.25
+        ],
+        "trace_width_um": 20.0,
+        "m2_bar_um": [
+          619.86,
+          2146.0,
+          692.14,
+          2155.4
+        ],
+        "landing_stack_um": [
+          636.0,
+          2146.5,
+          656.0,
+          2154.0
+        ],
+        "m5_south_um": [
+          609.0,
+          1772.25,
+          629.0,
+          1820.25
+        ],
+        "m4_jog_um": [
+          609.0,
+          1800.25,
+          656.0,
+          1820.25
+        ],
+        "m5_north_um": [
+          636.0,
+          1800.25,
+          656.0,
+          2154.0
+        ],
+        "via4_turns_um": [
+          [
+            609.0,
+            1800.25,
+            629.0,
+            1820.25
+          ],
+          [
+            636.0,
+            1800.25,
+            656.0,
+            1820.25
+          ]
+        ],
+        "jog_clearance_above_macro_um": 18.0,
+        "via_counts": {
+          "via2_pad": 330,
+          "via3_pad": 330,
+          "via4_pad": 330,
+          "via4_turns": 1800
+        }
+      },
+      {
+        "macro_pin": "vdd",
+        "top_label": "VDD",
+        "slot_pad": "dvdd_pads[2].pad",
+        "pad_cell": "gf180mcu_fd_io__dvdd",
+        "pad_terminal": "DVDD",
+        "pad_opening_box_um": [
+          730.0,
+          2443.0,
+          790.0,
+          2503.0
+        ],
+        "macro_pin_box_um": [
+          569.0,
+          1762.25,
+          589.0,
+          1782.25
+        ],
+        "trace_width_um": 20.0,
+        "m2_bar_um": [
+          723.86,
+          2146.0,
+          796.14,
+          2155.4
+        ],
+        "landing_stack_um": [
+          750.0,
+          2146.5,
+          770.0,
+          2154.0
+        ],
+        "m5_south_um": [
+          569.0,
+          1772.25,
+          589.0,
+          1920.25
+        ],
+        "m4_jog_um": [
+          569.0,
+          1900.25,
+          770.0,
+          1920.25
+        ],
+        "m5_north_um": [
+          750.0,
+          1900.25,
+          770.0,
+          2154.0
+        ],
+        "via4_turns_um": [
+          [
+            569.0,
+            1900.25,
+            589.0,
+            1920.25
+          ],
+          [
+            750.0,
+            1900.25,
+            770.0,
+            1920.25
+          ]
+        ],
+        "jog_clearance_above_macro_um": 118.0,
+        "via_counts": {
+          "via2_pad": 330,
+          "via3_pad": 330,
+          "via4_pad": 330,
+          "via4_turns": 1800
+        }
+      },
+      {
+        "macro_pin": "pgood",
+        "top_label": "PGOOD",
+        "slot_pad": "analog[1].pad",
+        "pad_cell": "gf180mcu_fd_io__asig_5p0",
+        "pad_terminal": "ASIG5V",
+        "pad_opening_box_um": [
+          834.0,
+          2443.0,
+          894.0,
+          2503.0
+        ],
+        "macro_pin_box_um": [
+          729.0,
+          1762.25,
+          749.0,
+          1782.25
+        ],
+        "trace_width_um": 6.0,
+        "m2_bar_um": [
+          841.84,
+          2146.0,
+          886.16,
+          2155.4
+        ],
+        "landing_stack_um": [
+          860.0,
+          2146.5,
+          868.0,
+          2154.0
+        ],
+        "m5_south_um": [
+          736.0,
+          1772.25,
+          742.0,
+          1966.25
+        ],
+        "m4_jog_um": [
+          736.0,
+          1960.25,
+          868.0,
+          1966.25
+        ],
+        "m5_north_um": [
+          861.0,
+          1960.25,
+          867.0,
+          2154.0
+        ],
+        "via4_turns_um": [
+          [
+            736.0,
+            1960.25,
+            742.0,
+            1966.25
+          ],
+          [
+            861.0,
+            1960.25,
+            867.0,
+            1966.25
+          ]
+        ],
+        "jog_clearance_above_macro_um": 178.0,
+        "via_counts": {
+          "via2_pad": 121,
+          "via3_pad": 121,
+          "via4_pad": 121,
+          "via4_turns": 128
+        }
+      }
+    ],
+    "unrouted_pins": [
+      {
+        "macro_pin": "vout",
+        "macro_pin_box_um": [
+          689.0,
+          1762.25,
+          709.0,
+          1782.25
+        ],
+        "reason": "Deliberately unrouted: VOUT (8-9 V) would forward-bias the pad-to-DVDD diode (D3) of gf180mcu_fd_io__asig_5p0 at 3.3 V DVDD; HV pad path stays open under #210/#147."
+      }
+    ]
+  },
+  "dummy_fill": {
+    "cells": {
+      "COMP_FILL": {
+        "layer": "22/4",
+        "tile_count": 10713,
+        "fill_area_um2": 171268.0
+      },
+      "POLY2_FILL": {
+        "layer": "30/4",
+        "tile_count": 5538,
+        "fill_area_um2": 332280.0
+      },
+      "METAL1_FILL": {
+        "layer": "34/4",
+        "tile_count": 10119,
+        "fill_area_um2": 364284.0
+      },
+      "METAL2_FILL": {
+        "layer": "36/4",
+        "tile_count": 10408,
+        "fill_area_um2": 374688.0
+      }
+    },
+    "estimated_global_density_pct": {
+      "comp_pct": 31.5,
+      "poly2_pct": 17.8,
+      "metal1_pct": 36.26,
+      "metal2_pct": 37.48
+    },
+    "keepouts_verified": {
+      "comp_fill_overlaps_feol_devices": 0,
+      "comp_fill_overlaps_pad_openings": 0,
+      "poly2_m1_m2_fill_overlaps_macro": 0,
+      "poly2_m1_m2_fill_overlaps_pad_openings": 0
+    }
+  },
+  "output": "charge_pump_hv_quarter.oas",
+  "output_sha256": "0bd64b648d15318697e094a447844719ce007bd348bf0551adad2996d1e7e576",
+  "output_bytes": 177127
+}
