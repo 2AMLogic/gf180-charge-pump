@@ -24,7 +24,7 @@ def bench():
     """The bench with the benches it imports, apart from other screens' cached modules."""
     with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
         for stem in ("compare", "routed_corners_bench", "reference_bypass_bench", "bench", "screen_corners_bench",
-                     "shunt_knee", "shunt_drive"):
+                     "shunt_knee", "shunt_drive", "shunt_probe"):
             sys.modules.pop(stem, None)
         return load("shunt_drive", DRIVE / "bench.py")
 

@@ -20,6 +20,7 @@ DRIVE = ROOT / "layout/hv/probes/shunt-drive"
 sys.path.insert(0, str(ROOT))
 from sim.tests.support import load
 from sim.tests.test_hv_screen_corners import fleet_run
+from sim.tests.test_hv_shunt_drive import bench as drive_bench
 
 PLATE_CLASS_V = 6.0
 HV2_FLOOR_V = 8.0
@@ -31,7 +32,7 @@ def bench():
     """The bench with the benches it imports, apart from other screens' cached modules."""
     with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
         for stem in ("compare", "routed_corners_bench", "reference_bypass_bench", "bench", "screen_corners_bench",
-                     "shunt_knee_bench", "shunt_repair"):
+                     "shunt_knee_bench", "shunt_repair", "shunt_probe"):
             sys.modules.pop(stem, None)
         return load("shunt_repair", REPAIR / "bench.py")
 
@@ -72,6 +73,29 @@ class ShuntRepair(unittest.TestCase):
             self.assertEqual(module.sha(module.circuit_text(name)), drive[name.replace("16", "")], name)
         with self.assertRaisesRegex(ValueError, "unknown circuit"):
             module.circuit_text("knee")
+
+    def test_the_measurement_lists_are_the_common_list_and_the_one_load_figure(self):
+        """`gate_avg` is the repair's one measurement beyond the drive's, and the last of its load decks (#327)."""
+        drive, module = drive_bench(), bench()
+        for kind in module.TIMELINES:
+            common, repair = drive.measures(kind), module.measures(kind)
+            self.assertEqual({key: expr for key, expr in repair.items() if key != "gate_avg"}, common, kind)
+            self.assertEqual(list(repair), [*common, "gate_avg"] if kind == "load" else list(common), kind)
+
+    def test_the_drive_decks_and_record_replay_through_this_benchs_entry_points(self):
+        """Both benches bring their own circuit, probe identity and measurement list to one deck renderer and one
+        log verifier (#327): given the drive's, this bench's reproduce every drive deck and the drive record."""
+        drive, module = drive_bench(), bench()
+        with patch.object(module, "circuit_text", drive.circuit_text), patch.object(module, "measures", drive.measures):
+            for circuit in drive.CIRCUITS:
+                for corner in module.screen.SCREENED:
+                    for kind in module.TIMELINES:
+                        self.assertEqual(module.deck(corner, circuit, kind)[0], drive.deck(corner, circuit, kind)[0],
+                                         (circuit, corner, kind))
+            for row in json.loads((DRIVE / "probes/measurements.json").read_text())["probes"]:
+                text, circuit, raw = drive.archived(drive.RESULTS, row["id"])
+                self.assertEqual(module.verified(row["corner"], row["circuit"], row["kind"], circuit, text, raw),
+                                 row["measurements"], row["id"])
 
     def test_the_repair_edits_are_in_its_circuit_and_in_no_earlier_one(self):
         module = bench()

@@ -1,0 +1,155 @@
+diff --git a/design/generate_netlist.py b/design/generate_netlist.py
+index 9b698cb..db85e8a 100644
+--- a/design/generate_netlist.py
++++ b/design/generate_netlist.py
+@@ -44,7 +44,9 @@ the second design this file emits, beside and independent of the 5 V one:
+         their wells on the stage output, the stage-3 and reservoir MIM units
+         stacked two in series, a bandgap-referenced shunt on the intermediate
+         node and a second one on the output, so VOUT is a parameter (HV
+-        'target_v') rather than a redesign
++        'target_v') rather than a redesign; with the EN-low bias cut of issue
++        #144 (HV_CUT_EDITS), which gates the bandgap and the three error
++        amplifiers behind an EN-controlled header so EN low is a standby state
+ 
+ The HV file shares the 5 V device wrappers, bandgap, driver-rail LDO,
+ error amplifier and oscillator subcircuits verbatim from this module; only
+@@ -467,6 +469,101 @@ def _hv_bandgap(d: dict) -> list[str]:
+     return [new if line == old else line for line in block]
+ 
+ 
++# --------------------------------------------------------- HV EN-low bias cut
++
++#: The EN-low bias cut (issue #144): exact-line edits of the HV emission, the
++#: 5 V cut of sim/active-regulation/standby.py ported into the generator. EN
++#: gated the ring alone; the bandgap and the three ``otan`` error amplifiers
++#: stayed biased from VDD and the driver rail stayed up, so EN low drew
++#: 0.3955-0.8600 mA at the five sentinels. The cut switches the bandgap's and
++#: the driver error amplifier's sources to a gated rail ``vbg`` behind a 3.3 V
++#: PMOS header (the PMOS bodies stay on VDD, so no body junction is
++#: forward-biased when the rail collapses, and a 1 MOhm bleed defines the rail
++#: at 0 V), pulls the driver pass gate to VDD and opens a series switch between
++#: that gate and its amplifier, so the driver rail is off and the dead amplifier
++#: cannot conduct the pull-up into the gated rail, and sequences both EN edges
++#: through an RC on the inverted EN: the bias starts before the ring is
++#: released, and the ring enable and the driver rail go away before the bias
++#: does. The two shunt amplifiers run on the driver rail and are off with it.
++#: Only the HV emission carries the cut; the 5 V netlist() output is unchanged.
++HV_CUT_EDITS = {
++    "ota": (
++        (".subckt ota plus minus out vin vss params: tail=6", ".subckt ota plus minus out vin vbg vss params: tail=6"),
++        ("xtail vin s vss poly units={tail}", "xtail vbg s vss poly units={tail}"),
++    ),
++    "bandgap": (
++        (".subckt bandgap vin ref vss", ".subckt bandgap vin vbg ref vss"),
++        ("xctl small ptat err vin vss ota tail=10", "xctl small ptat err vin vbg vss ota tail=10"),
++        ("xpd gate err vin vin mp3 width=8u len=1u", "xpd gate err vbg vin mp3 width=8u len=1u"),
++        ("xp1 small gate vin vin mp3 width=8u len=2u", "xp1 small gate vbg vin mp3 width=8u len=2u"),
++        ("xp2 ptat gate vin vin mp3 width=8u len=2u", "xp2 ptat gate vbg vin mp3 width=8u len=2u"),
++        ("xp3 ref gate vin vin mp3 width=8u len=2u", "xp3 ref gate vbg vin mp3 width=8u len=2u"),
++    ),
++    "otan": (
++        (".subckt otan plus minus out vin vss params: tail=1.5", ".subckt otan plus minus out vin vbg vss params: tail=1.5"),
++        ("xp1 m m vin vin mp3 width=60u len=1u", "xp1 m m vbg vin mp3 width=60u len=1u"),
++        ("xp2 out m vin vin mp3 width=60u len=1u", "xp2 out m vbg vin mp3 width=60u len=1u"),
++    ),
++    "regdriver": (
++        (".subckt regdriver vin ref vr vss", ".subckt regdriver vin vbg en en_n ref vr vss"),
++        ("xerr fb ref pg vin vss otan tail=1.25", "xerr fb ref apg vin vbg vss otan tail=1.25"),
++        ("xpass vr pg vin vin mp3 width=40u len=.28u copies=40",
++         "xsw pg en_n apg vin mp3 width=20u len=.6u\n"
++         "xpass vr pg vin vin mp3 width=40u len=.28u copies=40\n"
++         "xpup pg en vin vin mp3 width=40u len=.6u"),
++    ),
++    # The two shunt amplifiers run on the driver rail ``vr`` and are off with it; they
++    # keep ``vr`` on their loads and bodies as landed, which the gated rail would
++    # forward-bias (vbg sits a junction above vr).
++    "regshunt1": (
++        ("xerr fb ref gate vr vss otan tail=.8", "xerr fb ref gate vr vr vss otan tail=.8"),
++    ),
++    "regshunt2": (
++        ("xerr fb ref gate vr vss otan tail=.8", "xerr fb ref gate vr vr vss otan tail=.8"),
++    ),
++}
++#: The top-level calls the cut rewires: every biased block takes the gated rail
++#: and the ring takes the delayed enable.
++HV_CUT_TOP_EDITS = (
++    ("xref vdd ref vss bandgap", "xref vdd vbg ref vss bandgap"),
++    ("xdrv vdd ref vr vss regdriver", "xdrv vdd vbg en en_n ref vr vss regdriver"),
++    ("xosc en vr clka clkb vss oscillator", "xosc en_d vr clka clkb vss oscillator"),
++)
++#: The devices the cut adds: an EN inverter, the RC on the inverted EN (the
++#: bypass diode pulls it up fast on the falling EN edge, the resistor drops it
++#: slowly on the rising one), the delayed ring enable, the header and the rail
++#: bleed.
++HV_CUT_ADDED = (
++    "* EN-low bias cut (issue #144): the bias leads the ring on both EN edges through",
++    "* an RC on the inverted EN; a PMOS header switches the gated rail (bodies kept on",
++    "* vdd), a 1 MOhm bleed defines that rail with EN low, and the ring is released by",
++    "* the delayed inverted EN.",
++    "xeninv en en_n0 vdd vss inv3",
++    "xrn en_n0 en_n vss poly units=470",
++    "xbyp en_n en_n en_n0 vdd mp3 width=10u len=.6u",
++    f"xcn en_n vss {_mim('40u', 2)}",
++    "xdel en_n en_d vdd vss inv3 copies=5",
++    "xhdr vbg en_n vdd vdd mp3 width=40u len=.28u copies=24",
++    "xpdn vbg vss vss poly units=1000",
++)
++
++
++def _cut(lines: list[str], edits) -> list[str]:
++    """``lines`` with the cut's exact-line ``edits`` applied; each replaced line must occur exactly once."""
++    for old, new in edits:
++        if lines.count(old) != 1:
++            raise ValueError(f"the EN-low bias cut expected exactly one line {old!r}, found {lines.count(old)}")
++        lines = [new if line == old else line for line in lines]
++    return lines
++
++
++def _cut_block(lines: list[str], name: str, edits) -> list[str]:
++    """``lines`` with the ``.subckt <name>`` block's exact-line ``edits`` applied in place."""
++    start = next(i for i, line in enumerate(lines) if line.startswith(f".subckt {name} "))
++    end = lines.index(".ends", start)
++    return lines[:start] + _cut(lines[start:end + 1], edits) + lines[end + 1:]
++
++
+ def _hv_top_level(d: dict) -> list[str]:
+     fingers, units = d["switch_fingers"], d["flying_units"]
+     hw = d["hv_switch_w"]
+@@ -519,7 +616,8 @@ def _hv_top_level(d: dict) -> list[str]:
+ HEADER_HV = """\
+ * gf180 charge pump: high-voltage variant (three-stage cross-coupled doubler
+ * cascade with the 5 V design's oscillator, regulated clock rail, bandgap,
+-* an intermediate-node shunt and a 10 V-class output shunt).
++* an intermediate-node shunt and a 10 V-class output shunt), with its bias
++* gated by EN (issue #144).
+ * GENERATED by design/generate_netlist.py --hv -- DO NOT EDIT.
+ * Regenerate with: python3 design/generate_netlist.py --hv
+ * Check with:       python3 design/generate_netlist.py --hv --check
+@@ -532,18 +630,23 @@ HEADER_HV = """\
+ 
+ 
+ def hv_netlist() -> str:
+-    """``design/charge_pump_hv.spice``: the shared subcircuits of the 5 V design plus the HV stages."""
++    """``design/charge_pump_hv.spice``: the 5 V design's shared subcircuits, the HV stages and the EN-low bias cut."""
+     shared = _device_wrappers() + _regulators(DESIGN)
+     blocks = ["n6", "p6", "inv6", "inv3", "mn3", "mp3", "n6reg", "poly", "hpoly",
+               "ota", "bandgap", "otan", "regdriver"]
+     merged = {**DESIGN, **HV}
+     lines = [HEADER_HV]
+     lines += [line for name in blocks
+-              for line in (_hv_bandgap(merged) if name == "bandgap" else _block(shared, name))]
++              for line in _cut(_hv_bandgap(merged) if name == "bandgap" else _block(shared, name),
++                               HV_CUT_EDITS.get(name, ()))]
+     lines += _hv_device_wrappers()
+-    lines += _hv_regulators({**DESIGN, **HV})
++    regulators = _hv_regulators({**DESIGN, **HV})
++    for name in ("regshunt1", "regshunt2"):
++        regulators = _cut_block(regulators, name, HV_CUT_EDITS[name])
++    lines += regulators
+     lines += _block(_oscillator(HV), "oscillator")
+-    lines += _hv_top_level({**DESIGN, **HV})
++    top = _cut(_hv_top_level({**DESIGN, **HV}), HV_CUT_TOP_EDITS)
++    lines += top[:-1] + list(HV_CUT_ADDED) + top[-1:]
+     return "\n".join(lines) + "\n"
+ 
+ 
