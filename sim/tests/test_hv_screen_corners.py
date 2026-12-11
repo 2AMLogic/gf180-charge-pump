@@ -528,16 +528,24 @@ class DecisionRecord(unittest.TestCase):
         cls.screen = load_screen()
         cls.spec = SPEC.read_text()
 
-    def test_the_record_is_proposed_and_indexed(self):
+    def test_the_record_is_ratified_and_indexed(self):
         spec = self.spec
-        self.assertIn("Status: proposed", spec)
-        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | proposed |",
+        self.assertIn("Status: RATIFIED", spec)
+        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | RATIFIED |",
                       (ROOT / "spec/README.md").read_text())
         self.assertIn("probes/screen-corners/README.md", (HV / "README.md").read_text())
         self.assertNotIn("{{", spec)
         self.assertIn("**changes spec rows and no bound**", spec)
-        self.assertIn("| proposed |", spec)
-        self.assertNotIn("| ratified |", spec.lower())
+        decisions = [
+            line.split("|") for line in spec.splitlines()
+            if line.startswith(("| D1 |", "| D2 |", "| D3 |"))
+        ]
+        self.assertEqual([(row[1].strip(), row[-2].strip()) for row in decisions],
+                         [("D1", "RATIFIED"), ("D2", "RATIFIED"), ("D3", "RATIFIED")])
+        d3 = decisions[2][2]
+        self.assertIn("disclosed HV2 FAIL", d3)
+        self.assertIn("2026-12-16", d3)
+        self.assertIn("[disclosed D2 FAIL](hv-variant.md#disclosed-fails-and-run-3-disposition)", spec)
 
     def test_the_record_s_figures_are_the_records_s(self):
         """The count, its thinnest margin, the screen table and the margin table are read from the fleet records."""
