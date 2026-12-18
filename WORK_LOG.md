@@ -8,6 +8,9 @@ _None yet._
 
 ## Entries
 
+### 2026-12-17
+- **PR #334**: Bump Repo Skills 0.27.8 -> 0.29.20
+
 ### 2026-12-08
 
 - **PR #330**: refactor(hv): share the shunt benches' local probe renderer and log verifier
