@@ -1,6 +1,6 @@
 # Topology selection: the high-voltage variant (three-stage cross-coupled cascade)
 
-Status: **selected for the variant**, proposed as spec rows in
+Status: **selected for the variant**. The spec rows are in
 [`spec/hv-variant.md`](../spec/hv-variant.md) (issue #147). This record
 changes no row of the 5 V design (`design/topology-selection.md` is
 untouched, and `design/charge_pump.spice` is byte-identical to its last
@@ -509,7 +509,8 @@ block. None of these is assumed here.
    gate-drain pair.
 8. **Not modelled**: extracted routing, well and plate parasitics beyond the
    assumed 1 % stage-1 plate parasitic, junction current, electromigration,
-   the `nfet_10v0_asym` PCell's native-DRC findings (#113/#115/#117).
+   the unmodified `nfet_10v0_asym` PCell's native DRC findings. Issue #210
+   records the PCell correction used for Run 3 physical verification.
 
 ## What must be redone if the target moves
 
@@ -618,7 +619,7 @@ forward_junction_max_v = 0.99521
 max_mim_plate_v = 5.54624
 ```
 
-`spec/hv-variant.md` still quotes the sweep before the reference bypass: issue #260 changes no spec row, and its rows are refreshed through the record's own review.
+The [Run 3 specification rows](../spec/hv-variant.md#4-run-3-specification-rows) cite the sweep on the landed eight-unit bypass. The figures below preserve the circuit measured before #260.
 
 ## Edge-inclusive 42-case sweep before the reference bypass (`61f53006ee4c`)
 
@@ -651,8 +652,8 @@ max_mim_plate_v = 5.55944
 ## Stage-1 shunt repair: the EE choice (issue #271)
 
 Status: **measured, not adopted as staged.** The decision changes no spec row or bound. It
-serves D3 of [`spec/0004`](../spec/0004-hv-stress-screen-corners.md), which is still proposed,
-and it is recorded here because the repair would change this design.
+serves D3 of [`spec/0004`](../spec/0004-hv-stress-screen-corners.md).
+The repair would change this design.
 
 **`knee` was the circuit to start with, and it fails the stress check it was staged for.**
 The stage-1 shunt's clamp returns to ground through a diode-connected copy of itself, one
@@ -819,7 +820,7 @@ routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the
   under the floor, where the landed macro leaves 17 mV. At that corner the output shunt
   regulates and its one-stage amplifier holds the output 0.3 V under its level. At 62:10 squares
   the level is 7.2 × `ref` instead of 7.0 ×; the corner reads **8.21277–8.40328 V**, and the
-  nominal clamp target moves from 8.5 V to 8.7 V, inside the proposed 8.0–9.0 V band. The
+  nominal clamp target moves from 8.5 V to 8.7 V, inside the HV2 8.0–9.0 V band. The
   output's largest excursion in the probes is 9.0486 V at `sf`, −40 °C start-up, under the
   9.5 V HV3 bound.
 - **What was measured and not taken.** A 0.4 kΩ amplifier tail moved the cold plate by 23 mV;

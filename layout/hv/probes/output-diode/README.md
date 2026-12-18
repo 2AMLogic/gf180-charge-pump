@@ -4,7 +4,7 @@
 
 **The 1.7 × 1.9 µm PCell junction is `not compatible`.** Its largest reverse excursion rises by 42.321 µV on `xdut.xm256` at `low_line`. Its largest forward excursion also rises at `nominal`, `low_line`, `high_cold`, and `high_hot`. Criterion (b) alone decides both verdicts. [Measurements and verdicts](results/measurements.json)
 
-The control reproduces the original ten routed cases. At 250 µA it already misses the 8.0 V floor at `low_line` by 32.47 mV and carries 456 forward-stress exceedances and zero reverse exceedances. HV2 is `Status: proposed`. The worst baseline discharge time is 31.099 µs.
+The control reproduces the original ten routed cases. At 250 µA it already misses the 8.0 V floor at `low_line` by 32.47 mV and carries 456 forward-stress exceedances and zero reverse exceedances. HV2 is ratified. The worst baseline discharge time is 31.099 µs.
 
 **No ESD claim is made.** Nothing here simulates a strike, and the PDK carries no ESD data for the junction.
 
