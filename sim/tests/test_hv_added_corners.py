@@ -31,6 +31,9 @@ ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
 #: The corner whose hold misses the HV2 floor on the landed macro.
 MISSING = "ff_125c"
 FLOOR_V, CEILING_V = 8.0, 9.5
+ARCHIVES = (("results", "check"), ("added", "check-added"))
+WIRE_MODEL = {"wire_resistance": "ideal", "wire_capacitance_corner": "nominal"}
+MISSTATED = {"wire_resistance": "extracted", "wire_capacitance_corner": "worst"}
 
 
 def load_bench():
@@ -345,6 +348,66 @@ class FleetCollection(unittest.TestCase):
             self.assertFalse(output.exists(), "an incomplete collection published its directory")
         finally:
             (self.fleet / "report.json").write_bytes(original)
+
+
+class Replay(unittest.TestCase):
+    """The standalone `check` and `check-added` replay either archived record from a temporary copy, and refuse a
+    copy whose wire-model metadata is not the one the collector records (issue #347)."""
+
+    def copy(self, archive, document=None):
+        """A temporary copy of the routed `archive`, its `measurements.json` replaced by `document` when given."""
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        target = Path(temp.name) / archive
+        shutil.copytree(ROUTED / archive, target)
+        if document is not None:
+            (target / "measurements.json").write_text(json.dumps(document, indent=2) + "\n")
+        return target
+
+    def replay(self, command, archive):
+        """Run the standalone `command` on `archive` and return what it printed."""
+        with patch.object(sys, "argv", ["bench.py", command, str(archive)]), patch.dict(sys.modules), \
+                patch.object(sys, "path", list(sys.path)), contextlib.redirect_stdout(io.StringIO()) as out:
+            for stem in ("compare", "routed_corners_bench", "bench"):
+                sys.modules.pop(stem, None)
+            runpy.run_path(str(ROUTED / "bench.py"), run_name="__main__")
+        return out.getvalue()
+
+    def committed(self, archive):
+        """The committed record of `archive`, read only."""
+        return json.loads((ROUTED / archive / "measurements.json").read_text())
+
+    def test_each_committed_archive_verifies_from_a_copy(self):
+        """Both committed records declare the collector's wire model and replay as they are."""
+        for archive, command in ARCHIVES:
+            with self.subTest(archive=archive):
+                document = self.committed(archive)
+                self.assertEqual({key: document[key] for key in WIRE_MODEL}, WIRE_MODEL)
+                self.assertIn(f"Verified {len(document['results'])} routed simulations against the GDS, model, "
+                              "decks and logs.", self.replay(command, self.copy(archive)))
+
+    def test_each_misstated_wire_model_field_alone_is_rejected(self):
+        """`extracted` resistance and `worst` capacitance, each alone in either archive, stop the replay, and the
+        same copy verifies again once the field is restored."""
+        for archive, command in ARCHIVES:
+            original = self.committed(archive)
+            for field, value in MISSTATED.items():
+                with self.subTest(archive=archive, **{field: value}):
+                    copy = self.copy(archive, {**original, field: value})
+                    with self.assertRaisesRegex(ValueError, f"recorded wire model differs: {field}$"):
+                        self.replay(command, copy)
+                    shutil.copyfile(ROUTED / archive / "measurements.json", copy / "measurements.json")
+                    self.assertIn("Verified", self.replay(command, copy))
+
+    def test_an_archive_without_a_wire_model_field_is_rejected(self):
+        """A record that drops either declaration does not say which circuit was simulated."""
+        for archive, command in ARCHIVES:
+            original = self.committed(archive)
+            for field in WIRE_MODEL:
+                with self.subTest(archive=archive, missing=field):
+                    document = {key: value for key, value in original.items() if key != field}
+                    with self.assertRaisesRegex(ValueError, f"recorded wire model differs: {field}$"):
+                        self.replay(command, self.copy(archive, document))
 
 
 class Documents(unittest.TestCase):

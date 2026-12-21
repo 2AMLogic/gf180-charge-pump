@@ -36,6 +36,7 @@ ADDED_RESULTS = HERE / "added"
 ADDED_CASES = {f"load-{corner}" for corner in ADDED}
 #: Foundry MOS, MIM and PNP cards the circuit must carry.
 INVENTORY = (267, 151, 10)
+WIRE_MODEL = {"wire_resistance": "ideal", "wire_capacitance_corner": "nominal"}
 
 
 def corner_point(corner):
@@ -196,6 +197,9 @@ def check(directory, expected_inputs=None, cases=CASES):
             or document["pdk_model_hashes_on_submit_host"] != compare.ALL_MODEL_SHA
             or set(document["results"]) != cases):
         raise ValueError("recorded inputs or case list differ")
+    misstated = [field for field, value in WIRE_MODEL.items() if document.get(field) != value]
+    if misstated:
+        raise ValueError(f"recorded wire model differs: {' '.join(misstated)}")
     for uid, recorded in document["results"].items():
         mode, corner = uid.split("-", 1)
         raw = gzip.decompress((directory / f"{uid}.log.gz").read_bytes())
@@ -275,8 +279,7 @@ def collect(runs, output, cases=CASES, environment=None, verify=None):
     if found.keys() != cases:
         raise ValueError(f"incomplete cases: {sorted(cases - found.keys())}")
     result = {
-        **input_hashes(), "wire_resistance": "ideal", "wire_capacitance_corner": "nominal",
-        **(environment or {}),
+        **input_hashes(), **WIRE_MODEL, **(environment or {}),
         "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": compare.ALL_MODEL_SHA,
         "results": dict(sorted(found.items())),
     }
