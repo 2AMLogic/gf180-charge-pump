@@ -652,7 +652,10 @@ max_mim_plate_v = 5.55944
 
 Status: **measured, not adopted as staged.** The decision changes no spec row or bound. It
 serves D3 of [`spec/0004`](../spec/0004-hv-stress-screen-corners.md), which is still proposed,
-and it is recorded here because the repair would change this design.
+and it is recorded here because the repair would change this design. **The EE call is open**
+(operator ruling of 2026-12-21): this section records the two measured directions and chooses
+neither; [the last subsection](#the-call-stays-open-knee-against-diode-2026-12-21) states what
+the EE is asked to decide.
 
 **`knee` was the circuit to start with, and it fails the stress check it was staged for.**
 The stage-1 shunt's clamp returns to ground through a diode-connected copy of itself, one
@@ -827,16 +830,15 @@ routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the
   and width worsened both corners; twice the PMOS 10 V switch width cost 290 mV of fast-hot
   hold. These four screens are not bound by the record.
 
-**What follows for the choice.** The `repair` circuit is the one to land:
+**What follows for the choice.** The `repair` circuit is the `diode` direction measured:
 `layout/hv/probes/shunt-repair/repair.patch` is its change to `design/generate_netlist.py`,
-unapplied. Landing it replaces this record's sweep and the figures above, and reruns the
-nine-corner screens, the HV5 loads and the charged-shutdown case on the repaired macro's
-extraction. The 62:10 divider is a design decision for the EE review: it moves the nominal
-clamp target.
+unapplied. It is a candidate and not the choice. Its 62:10 divider moves the nominal clamp
+target, a divider the spec record names, and the call is the EE's
+([below](#the-call-stays-open-knee-against-diode-2026-12-21)).
 
 ### The repair generated, laid out, verified and extracted (2026-12-07)
 
-**Landing-ready, not landed.** The patch is applied in a scratch tree and regenerates a netlist
+**Staged, not landed.** The patch is applied in a scratch tree and regenerates a netlist
 byte for byte equal to the measured `repair.spice` (`9673ae94b829…`); the unchanged layout
 generator draws it. The macro and its receipts are staged under
 [`layout/hv/experiments/shunt-repair`](../layout/hv/experiments/shunt-repair/README.md), and the
@@ -861,9 +863,48 @@ still describe the original shunt.
   250 µA, and the largest output including start-up is 8.90330 V. The routed-capacitance matrix of
   the new stream is 378 capacitors, 15.681 pF to substrate and 2.807 pF between nets.
 
-**What remains before the repair lands.** The quarter-slot precheck on the composed, filled die;
+**What the `diode` candidate still owes.** The quarter-slot precheck on the composed, filled die;
 the nine-corner output and stress screen on this extraction (routed capacitance, 24 µs deck, the four added corners beside the five sentinels),
-of which nine of fourteen cases returned and `ff`, 125 °C is among the five that did not; the
-three refused units of the schematic sweep; then the swap itself: apply the patch, replace this record's sweep and the figures above with the
-repair netlist's, and re-point the probes that read the landed macro's routed circuit at a frozen
-copy of it.
+of which nine of fourteen cases returned and `ff`, 125 °C is among the five that did not; and
+the three refused units of the schematic sweep. The swap itself, which applies the patch, replaces this record's sweep and the figures above with the
+repair netlist's and re-points the probes that read the landed macro's routed circuit at a frozen
+copy of it, follows the EE's call and does not run before it.
+
+### The call stays open: `knee` against `diode` (2026-12-21)
+
+**The Builder records the call and chooses nothing.** The operator ruling of 2026-12-21 on
+#271 ([comment](https://github.com/2AMLogic/gf180-charge-pump/issues/271#issuecomment-7915963187),
+attended `/fleet:decide` round `20261220-r46`) closed PR #328, which had applied `repair.patch`
+to the committed generator without the records that go with it, and returned the issue to the
+build queue with the call still open: **build to the current spec, and record the open call
+rather than choosing it.** So the committed generator, netlist (`b1df6722412c…`), macro, this
+record's sweep and every probe bound to the landed GDS stay as they are, and the subsections
+above stand as evidence for the EE; none of them is the decision.
+
+**What the EE is asked to decide.** The fast-hot hold has to clear 8.0 V at `ff`, 125 °C and
+3.63 V at 250 µA without putting a stage-1 plate over the 6.0 V class of its switch. Two
+directions are measured. Each changes a divider that
+[`spec/hv-variant.md`](../spec/hv-variant.md) names for this design: the intermediate shunt at
+35:10 and the output divider at 60:10, sized at `target_v`, 8.5 V.
+
+| | `knee`: raise the tap's level | `diode`: keep 35:10 and add drive |
+| --- | --- | --- |
+| Circuit | the series diodes under the stage-1 clamp; the tap's divider at 36:10 squares | the series diodes; no compensation capacitor on the stage-1 amplifier; 24 inverter copies per clock; three times the stage-1 PMOS switch width; the output divider at 62:10 squares |
+| Change to a divider the spec names | intermediate shunt, 35:10 to 36:10 | output divider, 60:10 to 62:10; the nominal clamp target moves from 8.5 V to 8.7 V, inside the proposed 8.0–9.0 V band |
+| Fast-hot hold at 250 µA over 10–20 µs | 8.09583–8.32294 V on the landed device cards and routed capacitance; 8.15983–8.36486 V on the candidate's own cards | 8.14209–8.40386 V on the 24 µs deck, with the landed extraction's nominal routed capacitance and ideal conductors |
+| Stage-1 plates against 6.0 V | **fails:** 6.00249 V at `high_hot` in the 42-case sweep, 8 reverse exceedances; 6.12360 V at `fs`, −40 °C on the 24 µs load deck | passes on what returned: 6 V MOS peak 5.84188 V at `high_hot` on 39 of 42 schematic units; highest start-up plate 5.93841 V at `sf`, −40 °C over nine corners |
+| Evidence still missing | no routed capacitance was extracted for the candidate | on its own extraction, `ff`, 125 °C is among the five of fourteen nine-corner cases that did not return; three schematic units; the quarter-slot precheck on the filled die |
+| Where it stands | fails the stress check it was staged for | measured and staged under [`layout/hv/experiments/shunt-repair`](../layout/hv/experiments/shunt-repair/README.md), not adopted |
+
+**What follows from each answer.** `diode`: the EE accepts the 62:10 divider and the 8.7 V
+nominal clamp target, and the 60:10 the spec record names changes through a `spec/` decision
+record; then the swap the subsections above list, with the nine-corner screens, the HV5 loads
+and the charged-shutdown case on the repaired macro's extraction. `knee`: no circuit in that
+direction is measured inside the 6.0 V class, so it starts again at circuit selection. A third
+circuit, or a changed spec, is the EE's to name; the Builder does not choose it.
+
+**What does not wait for the call.** On the landed macro the four 24 µs HV2 and HV3 baselines
+at the added corners are unmeasured on its own extraction
+([`spec/0004`](../spec/0004-hv-stress-screen-corners.md) §8); its fast-hot figure is a 4 µs
+probe. Until replacement measurements exist, the landed macro's `low_line` and fast-hot HV2
+failures stay disclosed in the Run 3 record of #262.
