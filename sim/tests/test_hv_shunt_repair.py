@@ -19,7 +19,7 @@ REPAIR = ROOT / "layout/hv/probes/shunt-repair"
 DRIVE = ROOT / "layout/hv/probes/shunt-drive"
 sys.path.insert(0, str(ROOT))
 from sim.tests.support import load
-from sim.tests.test_hv_screen_corners import fleet_run
+from sim.tests.test_hv_screen_corners import altered_engine, fleet_run
 from sim.tests.test_hv_shunt_drive import bench as drive_bench
 
 PLATE_CLASS_V = 6.0
@@ -241,6 +241,8 @@ class ShuntRepair(unittest.TestCase):
                 self.assertEqual(Path(failure.exception.filename), Path(temp) / missing / "measurements.json")
 
     def test_collect_fleet_writes_the_requested_directory(self):
+        """Each fleet record rebuilds from its archived logs, and a staged `measurements.json` the standalone replay
+        rejects, only its engine changed, is refused before the rename and publishes nothing."""
         module = bench()
         for name, folder in module.FLEET_RECORDS.items():
             with self.subTest(circuit=name), tempfile.TemporaryDirectory() as temp:
@@ -249,9 +251,15 @@ class ShuntRepair(unittest.TestCase):
                 run = fleet_run(Path(temp) / "run", corners, module.circuit_text(name),
                                 lambda uid: module.fleet_deck(corners[uid], name),
                                 lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                command = ["collect-fleet", str(run), "--circuit", name, "--output"]
+                rejected = Path(temp) / "rejected"
+                with altered_engine(module, "ngspice 46"), contextlib.redirect_stdout(io.StringIO()), \
+                        self.assertRaisesRegex(ValueError, "^recorded inputs differ$"):
+                    module.main([*command, str(rejected)])
+                self.assertFalse(rejected.exists(), "a rejected collection published its directory")
                 output = Path(temp) / "collected"
                 with contextlib.redirect_stdout(io.StringIO()):
-                    module.main(["collect-fleet", str(run), "--circuit", name, "--output", str(output)])
+                    module.main([*command, str(output)])
                 self.assertEqual((output / "measurements.json").read_bytes(), (archive / "measurements.json").read_bytes())
 
     def test_readme_tables_carry_the_measured_figures(self):
