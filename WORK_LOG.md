@@ -10,7 +10,19 @@ _None yet._
 
 ### 2026-12-21
 
+- **PR #349**: fix(hv): validate wire-model metadata during routed archive replay
+- **PR #346**: fix: prefer the pinned PDK install in the search-root fallback
+- **PR #345**: fix(hv): verify staged shunt-knee records before publishing
+- **PR #348**: docs: record the unratified 5 V target spec in README and spec index
+- **PR #342**: feat(hv): record landed 24 µs baselines at the four added corners
+- **PR #343**: fix(hv): verify shunt-repair fleet records from their staged files
+- **PR #336**: docs: write the roadmap
 - **PR #337**: docs(design): record the open knee-vs-diode EE call for the stage-1 shunt repair
+- **Issue #347** (closed): Validate wire-model metadata during routed-corner archive replay
+- **Issue #339** (closed): Resolve the pinned PDK install when a host holds more than one
+- **Issue #344** (closed): Replay staged measurements before publishing the shunt-knee archives
+- **Issue #340** (closed): State the closure of issue #1 in the README and the spec index
+- **Issue #338** (closed): Use the staged measurements file for shunt-repair fleet replay
 
 ### 2026-12-17
 - **PR #334**: Bump Repo Skills 0.27.8 -> 0.29.20
