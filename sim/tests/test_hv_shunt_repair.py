@@ -200,12 +200,31 @@ class ShuntRepair(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "recorded inputs differ"):
                     module.check(temp)
 
+    def test_the_fleet_decks_screen_each_circuit_s_own_pairs_and_a_wrong_inventory_is_refused(self):
+        """Each fleet circuit's pairs carry its own inventory and screen its own 24 us decks; rendered between
+        landed ones they leave the landed deck byte-identical, and a wrong inventory is still refused."""
+        module = bench()
+        landed = module.routed.deck("high_cold", "load")
+        for name in module.FLEET_RECORDS:
+            with self.subTest(circuit=name):
+                pairs = module.pairs(name)
+                self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), module.inventory(name))
+                self.assertIn("xdut.xd0", pairs.devices)
+                self.assertIn("xdut.xd39", pairs.devices)
+                for corner in module.FLEET_CORNERS:
+                    self.assertEqual(module.fleet_deck(corner, name),
+                                     module.routed.deck(corner, "load", point=module.point(corner), pairs=pairs))
+                    self.assertEqual(module.routed.deck("high_cold", "load"), landed)
+        with patch.object(module, "inventory", lambda name: (267, 151, 10)), \
+                self.assertRaisesRegex(ValueError, "inventory"):
+            module.pairs("repair")
+
     def test_a_tampered_fleet_log_is_refused(self):
         module = bench()
         read = module.routed.read_case
 
-        def tampered(corner, mode, log):
-            return dict(read(corner, mode, log), hold_min=0.0)
+        def tampered(corner, mode, log, pairs=None):
+            return dict(read(corner, mode, log, pairs), hold_min=0.0)
 
         with patch.object(module.routed, "read_case", tampered), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(ValueError, "archived log, deck or measurements differ"):

@@ -16,8 +16,6 @@ import gzip
 import importlib.util
 import json
 import sys
-import tempfile
-from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 
@@ -54,18 +52,9 @@ def circuit_text():
     return gzip.decompress(CIRCUIT.read_bytes())
 
 
-@contextmanager
-def circuit():
-    """The routed bench on the macro's routed-capacitance circuit."""
-    restore = routed.NETLIST, routed.INVENTORY
-    with tempfile.TemporaryDirectory() as tmp:
-        variant = Path(tmp) / "capacitance.spice.gz"
-        variant.write_bytes(gzip.compress(circuit_text(), mtime=0))
-        routed.NETLIST, routed.INVENTORY = variant, INVENTORY
-        try:
-            yield variant
-        finally:
-            routed.NETLIST, routed.INVENTORY = restore
+def pairs():
+    """The routed bench's screened terminal pairs of the macro's routed-capacitance circuit."""
+    return routed.circuit_pairs(circuit_text().decode(), INVENTORY)
 
 
 def point(corner):
@@ -75,8 +64,7 @@ def point(corner):
 def deck(uid):
     """The routed bench's own load or charged-shutdown deck of case `uid` on the macro's routed circuit."""
     mode, corner = uid.split("-", 1)
-    with circuit():
-        return routed.deck(corner, mode, point=point(corner))
+    return routed.deck(corner, mode, point=point(corner), pairs=pairs())
 
 
 def input_hashes():
@@ -107,9 +95,8 @@ def render(destination):
 def score(uid, raw):
     """The routed bench's reading of one log, with the hashes of its deck and circuit."""
     mode, corner = uid.split("-", 1)
-    with circuit():
-        return {**routed.read_case(corner, mode, raw.decode()),
-                "deck_sha256": sha256(deck(uid).encode()).hexdigest(), "log_sha256": sha256(raw).hexdigest()}
+    return {**routed.read_case(corner, mode, raw.decode(), pairs=pairs()),
+            "deck_sha256": sha256(deck(uid).encode()).hexdigest(), "log_sha256": sha256(raw).hexdigest()}
 
 
 def read_run(run):

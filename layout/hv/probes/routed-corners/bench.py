@@ -61,14 +61,14 @@ def circuit_pairs(netlist, inventory):
     return pairs
 
 
-def deck(corner, mode, point=None):
+def deck(corner, mode, point=None, pairs=None):
     """The load or charged-shutdown deck at `corner`, a sentinel or one of the four added ones, or at `point`
-    when a bench screens another corner."""
+    when a bench screens another corner; `pairs` screens a circuit other than the landed one (the load case's)."""
     point = point or corner_point(corner)
     lines = [*compare.header(point, mode), '.include "charge_pump_hv.spice"',
              DUT, f"vinput vdd 0 {point.vin:g}"]
     if mode == "load":
-        pairs = physical_pairs()
+        pairs = pairs or physical_pairs()
         lines.extend([
             f"ven en 0 pwl(0 0 100n 0 102n {point.vin:g})",
             "iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)",
@@ -132,9 +132,10 @@ def render_added(destination):
     write_request(destination, [(f"load-{corner}", deck(corner, "load")) for corner in ADDED])
 
 
-def read_case(corner, mode, log):
+def read_case(corner, mode, log, pairs=None):
+    """Read one log of `mode` at `corner`, on the landed circuit's pairs unless `pairs` screens another circuit."""
     if mode == "load":
-        pairs = physical_pairs()
+        pairs = pairs or physical_pairs()
         required = {"hold_min", "hold_max", "settled_min", "settled_max", "release_peak", "all_max"}
         values = compare.read_measurements(log, {"end_time", *required, *pairs.keys})
         stresses = compare.stress(pairs, values)
