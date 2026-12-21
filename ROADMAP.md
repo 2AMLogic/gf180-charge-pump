@@ -161,11 +161,35 @@ characterization refer to one design revision, the one #57 verifies.
   need one design revision across all of them. #59 also waits on #57, and #60
   on #57 and #59. If the HV pump is selected, #59 and #60 further wait on the
   layout changes of #271 and D2, which move that revision.
-- **#210** waits on three things it names: the December 10 precheck decision
-  (the foundry rule correction merged and adopted by the shuttle precheck, or
-  an operator choice between a waiver limited to `DF.13_MV` and `MDN.17` and a
-  fallback to the 5 V pump); the stress disposition under #147; and the
-  ratified Run 3 rows. The `VOUT` pad path also waits on the HV pad decision
+- **#210** waits on no decision about which pump Run 3 carries or about the
+  stress limits. Both are made. It waits on execution and ratification:
+  - **The record of the December 10 precheck checkpoint.** The operator ruled
+    on 2026-12-05 that Run 3 keeps the HV pump
+    ([ruling](https://github.com/2AMLogic/gf180-charge-pump/issues/210#issuecomment-7431882809)).
+    If the foundry rule correction had merged and the shuttle precheck had
+    adopted it by December 10, the submission is verified against that
+    published deck. If not, a waiver limited to `DF.13_MV` and `MDN.17` is
+    requested. A fallback to the 5 V pump is not one of the paths, and only an
+    official precheck pass or a granted waiver counts as precheck success.
+    Which path was taken, and its result, is not recorded (open direction
+    question 1).
+  - **Placement on the shared Run 3 die.** The operator direction of
+    2026-12-06 made this block third priority on that die, placed only if
+    space and pads remain. This repository's deliverable is a DRC- and
+    LVS-clean macro at a pinned commit with its pad needs; the die's frame,
+    pad table, routing and precheck belong to the shared-die assembly
+    ([direction](https://github.com/2AMLogic/gf180-charge-pump/issues/210#issuecomment-7451752654)).
+    Whether the die was submitted with the HV macro on it is not recorded
+    either.
+  - **The ratified Run 3 rows** (PR #262, above).
+
+  The stress disposition is not on that list. It was given on 2026-12-05
+  (#147): the limits stay and the measured misses are disclosed FAILs. It did
+  not waive the verification. Full qualification is still required before
+  design signoff (#147), and the work toward it is under Now and Next: the
+  #271 repair with its nine-corner output and stress screens, the D2 margin on
+  a re-extracted 64-unit layout, and the loaded result with physical wire
+  resistance. The `VOUT` pad path also waits on the HV pad decision
   ([README §High-voltage pump](README.md#high-voltage-pump-10-v-devices-run-3)).
 - **PR #329** waits on an operator scope ruling: whether to split the generator
   change from the regeneration of records, layout and signoff.
@@ -189,7 +213,7 @@ characterization refer to one design revision, the one #57 verifies.
 
 ## Open direction questions
 
-1. Was the Run 3 GDS submitted on the December 16 date with the HV macro, and what was the disposition of the December 10 precheck decision on #210 (foundry fix adopted, waiver requested, or fallback to the 5 V pump)? Nothing on `main` or on #210 records either outcome.
+1. How was the December 10 precheck checkpoint on #210 carried out, and was the Run 3 die submitted on the December 16 date with the HV macro on it? The 2026-12-05 ruling kept the HV pump and fixed the two paths: verify against the published deck if it had adopted the foundry fix, otherwise request a waiver limited to `DF.13_MV` and `MDN.17`. The question is which deck the submission passed, or whether the waiver was requested and granted. The 2026-12-06 direction made placement on the shared die conditional on space and pads, so it is also whether the macro was placed. Nothing on `main` or on #210 records either outcome.
 2. Which pump is the design of record for the T1 tier request on #3? Issues #57 and #58 were re-scoped to the HV rows, but the signoff manifest, the README Status fields and the four met layout items all describe the 5 V pump. The T1 order under Next waits on this answer.
 3. Is the 5 V 10 mA target spec retired or only parked? Issue #1 was closed as superseded by an auto-selected option that its own text says is not an operator ruling, while records `0002`, `0003` and `run3-demo-variant.md` still amend a record `0001` that is not on `main`, and #152 is still being built.
 4. Is the antifuse C1 contract (9.50–9.70 V at ≤ 10 µA in 0.030 mm²) the next design this repository should start, and for which run, or does it stay a recorded target until Run 3 results exist?
