@@ -183,13 +183,16 @@ class Circuits(unittest.TestCase):
     def test_the_routed_bench_screens_each_repair_circuit_and_its_new_devices(self):
         bench = self.bench
         before = bench.routed.NETLIST, bench.routed.INVENTORY
+        landed = bench.routed.deck(MISSING, "load", point=bench.point(MISSING))
         for name in ("diode", "knee"):
-            with self.subTest(circuit=name), bench.circuit(name):
-                pairs = bench.routed.physical_pairs()
+            with self.subTest(circuit=name):
+                pairs = bench.pairs(name)
                 self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), bench.inventory(name))
                 self.assertIn("xdut.xd0", pairs.devices)
                 self.assertIn("xdut.xd39", pairs.devices)
                 deck = bench.deck(MISSING, name)
+                self.assertEqual(deck, bench.routed.deck(MISSING, "load", point=bench.point(MISSING), pairs=pairs))
+                self.assertEqual(bench.routed.deck(MISSING, "load", point=bench.point(MISSING)), landed)
                 self.assertIn('.include "charge_pump_hv.spice"', deck)
                 self.assertIn("iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)", deck)
                 self.assertIn("meas tran hold_min MIN v(out) from=10u to=20u", deck)
@@ -197,6 +200,12 @@ class Circuits(unittest.TestCase):
                 self.assertTrue(any("xdut.xsh1_cs" in pair for pair in pairs.pairs))
                 self.assertIn("v(xdut.xsh1_cs)", deck)
         self.assertEqual((bench.routed.NETLIST, bench.routed.INVENTORY), before)
+        def landed_inventory(name, ammeters=False):
+            return (267, 151, 10)
+
+        with self.subTest(circuit="knee"), patch.object(bench, "inventory", landed_inventory), \
+                self.assertRaisesRegex(ValueError, "inventory"):
+            bench.pairs("knee")
 
 
 class Candidate(unittest.TestCase):
@@ -440,6 +449,30 @@ class CandidateRecords(unittest.TestCase):
         with self.assertRaises(ValueError):
             bench.score("load-ff_125c", legacy, "candidate")
         self.assertEqual(len(bench.LEGACY), 18)
+
+    def test_the_decks_and_the_identity_check_read_each_circuit_s_own_pairs(self):
+        """Both log identities render on the circuit's own pairs, a landed render between them is unchanged, a log
+        is refused under another circuit's pairs whatever its title, and a wrong inventory is still refused."""
+        bench = self.bench
+        landed = bench.routed.deck("high_cold", "load")
+        for name, (_, _, inventory) in bench.CIRCUITS.items():
+            with self.subTest(circuit=name):
+                pairs = bench.pairs(name)
+                self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), inventory)
+                for corner in bench.SCREENED:
+                    legacy = bench.legacy_deck(corner, name)
+                    self.assertEqual(legacy, bench.routed.deck(corner, "load", point=bench.point(corner), pairs=pairs))
+                    self.assertEqual(bench.deck(corner, name).partition("\n")[2], legacy.partition("\n")[2])
+                self.assertEqual(bench.routed.deck("high_cold", "load"), landed)
+        self.assertNotEqual(len(bench.pairs("candidate").pairs), len(bench.pairs("landed").pairs))
+        raw = gzip.decompress((CANDIDATE / "corners/load-fs_m40c.log.gz").read_bytes())
+        deck = bench.legacy_deck("fs_m40c", "candidate").encode()
+        bench.verify_identity("load-fs_m40c", raw, deck, bench.pairs("candidate"))
+        with self.assertRaisesRegex(ValueError, "different circuit's terminal pairs"):
+            bench.verify_identity("load-fs_m40c", raw, deck, bench.pairs("landed"))
+        wrong = {**bench.CIRCUITS, "candidate": (*bench.CIRCUITS["candidate"][:2], (267, 151, 10))}
+        with patch.object(bench, "CIRCUITS", wrong), self.assertRaisesRegex(ValueError, "inventory"):
+            bench.pairs("candidate")
 
     def test_collect_requires_the_title_and_records_the_hash_of_the_reported_deck(self):
         bench = self.bench
@@ -741,8 +774,7 @@ class Record(unittest.TestCase):
         spec = " ".join(SPEC.read_text().split())
 
         def tap_max(name, path):
-            with self.bench.screen.circuit(8) if name == "study" else self.bench.circuit(name):
-                pairs = self.bench.routed.physical_pairs()
+            pairs = self.bench.screen.pairs(8) if name == "study" else self.bench.pairs(name)
             raw = gzip.decompress(path.read_bytes()).decode()
             return pairs.extrema(self.bench.compare.read_measurements(raw, pairs.keys))[("xdut.v1", "0")][1]
 

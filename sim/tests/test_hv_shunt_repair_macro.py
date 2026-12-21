@@ -236,6 +236,36 @@ class MacroRecords(unittest.TestCase):
             self.assertEqual((Path(temp) / "fleet/decks/charge_pump_hv.spice").read_bytes(), bench.circuit_text())
         self.assertEqual(sorted(deck["id"] for deck in request["decks"]), sorted(bench.CASES))
 
+    def test_the_fourteen_decks_screen_the_macro_s_own_pairs_and_the_shutdown_cases_are_the_landed_ones(self):
+        """The nine load cases are the routed bench's 24 us deck on the macro's own screened pairs; the five
+        charged-shutdown cases, which have fixed measurements, are byte-identical to the landed ones; a landed
+        render between them is unchanged, and a wrong inventory is still refused."""
+        bench = self.bench
+        pairs = bench.pairs()
+        self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), bench.INVENTORY)
+        cards = [nets for _, nets in pairs.devices.values()]
+        self.assertEqual(sum(nets[:2] == ["xdut.xsh1_cs", "xdut.xsh1_cs"] for nets in cards), 40)
+        self.assertEqual(sum(nets[2] == "xdut.xsh1_cs" for nets in cards), 40)
+        landed = bench.routed.deck("nominal", "load")
+        for uid in sorted(bench.CASES):
+            mode, corner = uid.split("-", 1)
+            with self.subTest(case=uid):
+                deck = bench.deck(uid)
+                self.assertEqual(deck, bench.routed.deck(corner, mode, point=bench.point(corner), pairs=pairs))
+                routed = bench.routed.deck(corner, mode, point=bench.point(corner))
+                self.assertEqual(deck == routed, mode == "shutdown")
+                self.assertEqual(bench.routed.deck("nominal", "load"), landed)
+        with tempfile.TemporaryDirectory() as temp:
+            bench.render(Path(temp) / "fleet")
+            request = json.loads((Path(temp) / "fleet/request.json").read_text())
+            self.assertEqual(len(request["decks"]), 14)
+            for deck in request["decks"]:
+                with self.subTest(rendered=deck["id"]):
+                    self.assertEqual(sha256((Path(temp) / "fleet" / deck["deck"]).read_bytes()).hexdigest(),
+                                     sha256(bench.deck(deck["id"]).encode()).hexdigest())
+        with patch.object(bench, "INVENTORY", (267, 151, 10)), self.assertRaisesRegex(ValueError, "inventory"):
+            bench.pairs()
+
 
 if __name__ == "__main__":
     unittest.main()

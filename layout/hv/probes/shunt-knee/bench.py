@@ -23,8 +23,6 @@ import importlib.util
 import json
 import re
 import sys
-import tempfile
-from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 
@@ -115,18 +113,9 @@ def inventory(name="landed", ammeters=False):
     return (267 + (40 if VARIANTS.get(name, (False,))[0] else 0), 151, 10)
 
 
-@contextmanager
-def circuit(name="landed", ammeters=False):
-    """The routed bench on circuit `name`; the pairs it screens are read from that circuit."""
-    restore = routed.NETLIST, routed.INVENTORY
-    with tempfile.TemporaryDirectory() as tmp:
-        variant = Path(tmp) / "capacitance.spice.gz"
-        variant.write_bytes(gzip.compress(circuit_text(name, ammeters), mtime=0))
-        routed.NETLIST, routed.INVENTORY = variant, inventory(name, ammeters)
-        try:
-            yield variant
-        finally:
-            routed.NETLIST, routed.INVENTORY = restore
+def pairs(name="landed", ammeters=False):
+    """The routed bench's screened terminal pairs of circuit `name`, read from that circuit's own cards."""
+    return routed.circuit_pairs(circuit_text(name, ammeters).decode(), inventory(name, ammeters))
 
 
 def point(corner):
@@ -135,8 +124,7 @@ def point(corner):
 
 def deck(corner, name="landed"):
     """The routed bench's load deck at `corner` on circuit `name`."""
-    with circuit(name):
-        return routed.deck(corner, "load", point=point(corner))
+    return routed.deck(corner, "load", point=point(corner), pairs=pairs(name))
 
 
 def write_request(destination, name, corners):
@@ -187,10 +175,9 @@ def environment():
 def score(uid, raw):
     """The routed bench's reading of one load log, with the hashes of its deck and circuit."""
     corner, name = uid.removeprefix("load-").rsplit("-", 1)
-    with circuit(name):
-        return {**routed.read_case(corner, "load", raw.decode()),
-                "deck_sha256": sha256(deck(corner, name).encode()).hexdigest(),
-                "log_sha256": sha256(raw).hexdigest()}
+    return {**routed.read_case(corner, "load", raw.decode(), pairs=pairs(name)),
+            "deck_sha256": sha256(deck(corner, name).encode()).hexdigest(),
+            "log_sha256": sha256(raw).hexdigest()}
 
 
 def collect(runs, output):
