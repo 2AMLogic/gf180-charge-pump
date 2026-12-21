@@ -86,6 +86,19 @@ class SearchRootsPreferThePin(unittest.TestCase):
         install = self.find([self.pinned, self.unpinned])
         self.assertEqual(install.source, f"search_root:{self.pinned}")
 
+    def test_a_revision_read_error_does_not_hide_a_later_pin(self):
+        with mock.patch.object(pdk.Pdk, "version", new_callable=mock.PropertyMock,
+                               side_effect=[PermissionError("SOURCES"), PINNED]):
+            install = self.find([self.unpinned, self.pinned])
+        self.assertEqual(install.path, self.pinned / VARIANT)
+
+    def test_an_undecodable_revision_only_wins_as_the_first_valid_fallback(self):
+        (self.unpinned / VARIANT / "SOURCES").write_bytes(b"open_pdks first\n\xff\n")
+        roots = [self.unpinned, self.pinned]
+        self.assertEqual(self.find(roots).path, self.pinned / VARIANT)
+        (self.pinned / VARIANT / "SOURCES").write_text(UNPINNED)
+        self.assertEqual(self.find(roots).path, self.unpinned / VARIANT)
+
     def test_without_a_pinned_install_anywhere_the_first_valid_one_is_returned(self):
         (self.pinned / VARIANT / "SOURCES").write_text("open_pdks anotherrev\n")
         install = self.find([self.unpinned, self.pinned])
