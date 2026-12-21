@@ -1,0 +1,141 @@
+# Roadmap
+
+This repository is an open-source canary block: a charge pump on the gf180mcu
+open PDK, designed and verified by AI agents, that raises a 3.3 V core supply
+to a programming supply for on-die one-time-programmable cells. It carries two
+designs: a 5 V reference pump (draft target 5.0 V ±10% at ≥ 10 mA) and a
+three-stage high-voltage pump on the 10 V devices, ruled the Run 3 standalone
+demonstrator against 8.0–9.0 V at 0.25 mA. The work drives toward a
+ratified spec whose every row is verified under load, at the worst corner,
+inside device ratings, on extracted parasitics, and from there to the T1
+checklist and silicon measurement. Its second job is to file every
+klayout-tools friction it meets as a generic issue against the tool.
+
+Status as of 2026-12-21, `main` @ `12d0316`. This file orders the work. It is
+not evidence: the results of record live in [`README.md`](README.md),
+[`spec/`](spec/README.md), [`design/`](design/topology-selection-hv.md),
+[`layout/`](layout/README.md), [`layout/hv/`](layout/hv/README.md),
+[`sim/`](sim/README.md) and [`signoff/`](signoff/README.md). `WORK_PLAN.md` is
+a generated snapshot of the tracker, not direction.
+
+## Where it stands
+
+- **5 V reference pump.** Design stage `layout-DRC-LVS-clean` at 0.580744 mm²
+  including five pads; whole-block LVS pairs 564 devices, 39 nets and five
+  pins, and the curated DRC deck reports zero violations. The native PDK deck
+  and extracted-parasitic verification are pending
+  ([README §Status](README.md#status), [layout records](layout/README.md)).
+- **High-voltage pump.** The routed `CHARGE_PUMP_HV` macro is on `main`:
+  831.31 × 1014.03 µm including five pads, foundry and project LVS matching
+  455 devices, 56 nets and five pins. Precheck 1.8.2 reports six PFET markers
+  (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
+  ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
+- **HV electrical results, with routed capacitance and ideal conductors.**
+  Four of five corners hold 8.0–9.0 V at 250 µA; low line reaches 7.96753 V.
+  The forward body junction reaches 0.98514 V against 0.30 V. The loaded
+  voltage with physical wire resistance is unverified
+  ([layout/hv §Five corners](layout/hv/README.md#five-corners-with-routed-capacitance)).
+- **Spec.** Every record in [`spec/`](spec/README.md) is `Status: proposed`;
+  nothing is ratified. The operator ruled on 2026-12-05 that the Run 3 limits
+  stay in the rows and the measured misses are recorded as disclosed FAILs
+  (#147). The ratification PR for those rows is open (#262).
+- **Signoff.** The committed grader report counts 7 of 11 T1 items met (1–4
+  and 9–11) with no tier awarded; items 5–8 are unmet
+  ([report](signoff/block-manifest.signoff.json), tracker #3).
+- **Silicon.** None. [`measurements/`](measurements/README.md) is empty until
+  tape-out.
+
+## Now
+
+- **#271 — repair the stage-1 shunt so HV2 holds at `ff`, 125 °C, 3.63 V.**
+  The measured candidates each miss: the series diodes break the 6.0 V plate
+  class at cold start, and added clock drive alone still misses the fast-hot
+  floor ([shunt-repair probes](layout/hv/probes/shunt-repair/README.md)). The
+  operator ruling of 2026-12-21 is to build to the current spec and record the
+  open knee-versus-diode EE call instead of choosing it. Landing a circuit
+  means generator, layout, DRC, LVS, precheck, re-extraction and the nine-corner
+  output and stress screens.
+- **#147 / PR #262 — ratify the Run 3 HV rows.** `spec/hv-variant.md` (HV1–HV9)
+  and `spec/0004-hv-stress-screen-corners.md` (D1–D3), with disclosed FAILs on
+  HV2, HV6 and D2. Approved by Judge; it waits on the reviews and ratification
+  listed under Blocked.
+- **#152 / PR #329 — fold the EN-low bias cut into the 5 V generator.** The PR
+  regenerates the design netlist, which every hash-bound record depends on, so
+  it cannot go green without a scope ruling (see Blocked).
+
+## Next
+
+In the order the T1 tracker (#3) gives them, each against the HV rows as they
+ratify:
+
+1. **#57 — item 5.** Verify the selected HV pump against each ratified row at
+   the nine corners of record `0004`, recording HV2 and HV6 as `fail` with the
+   measured worst case, never omitted.
+2. **#58 — item 6.** Statistical coverage. The grader accepts no analog
+   `not_applicable` form, so this needs Monte Carlo evidence or stays a gap.
+3. **#59 — item 7.** Rerun performance and stress on extracted parasitics.
+   This is where the unverified wire-resistance result has to be settled; the
+   resistance extraction currently falls back on all 56 nets
+   ([layout/hv §Routed interconnect](layout/hv/README.md#routed-interconnect-at-250-µa)).
+4. **#60 — item 8.** The regenerable per-row characterization report.
+5. **D2 follow-through.** The spec sizes the reference bypass at 64 units; the
+   landed macro has eight. Design signoff needs the 100 mV margin verified at
+   all nine corners on a re-extracted 64-unit layout (PR #262).
+6. **#3.** Request the operator's Bronze decision once the above are on `main`.
+
+## Later
+
+- **The antifuse C1 integration contract**: 9.50–9.70 V at ≤ 10 µA inside
+  0.030 mm² when the VPP pad is removed. It is recorded as a later-run
+  integration target, not a Run 3 row, and needs a new design decision (#147,
+  [`spec/hv-variant.md` §2](spec/hv-variant.md)). The landed macro is
+  0.842973 mm².
+- **Sharing an external VPP pin.** The disabled pump sinks 34.82 mA at 10 V
+  against a 50 µA budget, so sharing needs isolation
+  ([external-vpp probe](layout/hv/probes/external-vpp)).
+- **HV gated standby** (record [`0005`](spec/0005-hv-standby.md)): the EN-low
+  cut exists as a generator patch beside the netlist and is not landed.
+- **5 V stretch rows**: tight regulation and programmable output remain
+  stretch goals ([README](README.md#status)).
+- **Silicon characterization** into `measurements/` after tape-out.
+
+## Blocked and waiting
+
+- **PR #262** waits on distinct EE and market reviews of its current head, then
+  operator ratification and a green `2am/ratification` status. A new push
+  restarts the reviews ([CLAUDE.md](CLAUDE.md)).
+- **#57, #58, #59, #60** wait on #262: there are no ratified rows to verify
+  against until it merges. #59 also waits on #57.
+- **#210** waits on three things it names: the December 10 precheck decision
+  (the foundry rule correction merged and adopted by the shuttle precheck, or
+  an operator choice between a waiver limited to `DF.13_MV` and `MDN.17` and a
+  fallback to the 5 V pump); the stress disposition under #147; and the
+  ratified Run 3 rows. The `VOUT` pad path also waits on the HV pad decision
+  ([README §High-voltage pump](README.md#high-voltage-pump-10-v-devices-run-3)).
+- **PR #329** waits on an operator scope ruling: whether to split the generator
+  change from the regeneration of records, layout and signoff.
+- **#3** stays blocked by convention until the tier award is requested.
+- **#45** is an auto-maintained digest, not a work item.
+
+## Not planned
+
+- **Relaxing a spec row to make a result pass.** Misses are recorded as
+  disclosed FAILs against unchanged limits ([CLAUDE.md](CLAUDE.md), #147).
+- **Quoting an output without its load and corner**, or reaching one by
+  exceeding a device rating: that is a failing result ([CLAUDE.md](CLAUDE.md)).
+- **Fake MVSD geometry** to clear the precheck markers; the operator prohibits
+  it (#210).
+- **Placing the unmodified `nfet_10v0_asym` PCell** without a decision record
+  ([CLAUDE.md](CLAUDE.md)).
+- **The independently pumped PMOS-well experiment for tapeout.** Foundry rule
+  DF.15b blocks it ([layout/hv](layout/hv/README.md)).
+- **Describing downstream applications.** The only framing is a programming
+  supply for on-die OTP cells ([CLAUDE.md](CLAUDE.md)).
+
+## Open direction questions
+
+1. Was the Run 3 GDS submitted on the December 16 date with the HV macro, and what was the disposition of the December 10 precheck decision on #210 (foundry fix adopted, waiver requested, or fallback to the 5 V pump)? Nothing on `main` or on #210 records either outcome.
+2. Which pump is the design of record for the T1 tier request on #3? Issues #57 and #58 were re-scoped to the HV rows, but the signoff manifest, the README Status fields and the four met layout items all describe the 5 V pump.
+3. Is the 5 V 10 mA target spec retired or only parked? Issue #1 was closed as superseded by an auto-selected option that its own text says is not an operator ruling, while records `0002`, `0003` and `run3-demo-variant.md` still amend a record `0001` that is not on `main`, and #152 is still being built.
+4. Is the antifuse C1 contract (9.50–9.70 V at ≤ 10 µA in 0.030 mm²) the next design this repository should start, and for which run, or does it stay a recorded target until Run 3 results exist?
+5. For T1 item 6 (#58), should statistical rows be added to the HV spec by a ratified decision record with Monte Carlo evidence, or is item 6 to be declared a gap?
