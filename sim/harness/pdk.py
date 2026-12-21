@@ -23,7 +23,8 @@ Resolution order:
 Steps 1 and 2 select a valid install regardless of its revision. Across the
 configured and built-in search roots, discovery prefers the first valid
 install whose revision matches the ``pdk_version`` in ``sim/toolchain.json``.
-If there is no pin or no match, discovery returns the first valid install,
+Search roots whose model path cannot be inspected are skipped. If there is
+no readable pin or no match, discovery returns the first valid install,
 even if its revision cannot be read.
 
 EXTENSION POINT -- ``sim/pdk.json`` (block-authored, not part of this core):
@@ -200,7 +201,7 @@ def _pinned_version(sim_dir: Path) -> str | None:
     """
     try:
         return toolchain.load_pins(sim_dir).get("pdk_version")
-    except toolchain.PinsError:
+    except (toolchain.PinsError, OSError):
         return None
 
 
@@ -250,7 +251,10 @@ def find_pdk(sim_dir: Path | None = None) -> Pdk:
     for root in roots:
         path = _expand(root) / variant
         tried.append(str(path))
-        if not _is_valid_variant_dir(path, model_lib_rel):
+        try:
+            if not _is_valid_variant_dir(path, model_lib_rel):
+                continue
+        except OSError:
             continue
         found = Pdk(
             name=name, path=path, variant=variant, source=f"search_root:{root}",

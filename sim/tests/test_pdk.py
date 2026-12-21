@@ -18,7 +18,7 @@ from unittest import mock
 SIM = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM))
 
-from harness import ngspice_screen, pdk  # noqa: E402
+from harness import ngspice_screen, pdk, simgate  # noqa: E402
 
 VARIANT = "gf180mcuD"
 MODEL_LIB = "libs.tech/ngspice/sm141064.ngspice"
@@ -98,6 +98,40 @@ class SearchRootsPreferThePin(unittest.TestCase):
         self.assertEqual(self.find(roots).path, self.pinned / VARIANT)
         (self.pinned / VARIANT / "SOURCES").write_text(UNPINNED)
         self.assertEqual(self.find(roots).path, self.unpinned / VARIANT)
+
+    def test_an_inaccessible_root_does_not_hide_the_pin_or_first_valid_store(self):
+        inaccessible = self.base / "inaccessible"
+        inaccessible.mkdir()
+        is_file = Path.is_file
+
+        def check_file(path):
+            if path == inaccessible / VARIANT / MODEL_LIB:
+                raise PermissionError(str(path))
+            return is_file(path)
+
+        cases = (
+            ([self.unpinned, inaccessible, self.pinned], self.pinned),
+            ([self.unpinned, inaccessible], self.unpinned),
+        )
+        with mock.patch.object(Path, "is_file", check_file):
+            for index, (roots, expected) in enumerate(cases):
+                with self.subTest(roots=roots), pdk_env():
+                    sim = fake_sim(self.base / f"sim{index}", roots)
+                    self.assertEqual(pdk.find_pdk(sim).path, expected / VARIANT)
+                    self.assertTrue(simgate.can_find_pdk(sim))
+
+    def test_an_inaccessible_pin_file_leaves_the_walk_as_it_was(self):
+        sim = fake_sim(self.base / "sim", [self.unpinned, self.pinned])
+        is_file = Path.is_file
+
+        def check_file(path):
+            if path == sim / "toolchain.json":
+                raise PermissionError(str(path))
+            return is_file(path)
+
+        with pdk_env(), mock.patch.object(Path, "is_file", check_file):
+            self.assertEqual(pdk.find_pdk(sim).path, self.unpinned / VARIANT)
+            self.assertTrue(simgate.can_find_pdk(sim))
 
     def test_without_a_pinned_install_anywhere_the_first_valid_one_is_returned(self):
         (self.pinned / VARIANT / "SOURCES").write_text("open_pdks anotherrev\n")
