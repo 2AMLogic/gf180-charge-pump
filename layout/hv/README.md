@@ -90,7 +90,16 @@ The four 3.63 V corners outside the sentinel set ran the same 24 µs load deck o
 
 Three corners hold 8.0–9.0 V at 250 µA. **The hot fast corner does not: VOUT reaches 7.79803 V, 202.0 mV below the floor, and its settled window lies wholly under the floor at 7.79874–7.93979 V.** The earlier study, which substituted eight bypass units on the macro before the bypass landed, read 7.81855–8.06907 V there, and the landed 4 µs probe 7.80092–8.05627 V. Every output stays under the 9.5 V ceiling; the largest is 8.76164 V at `sf`, −40 °C. Across the four transients the screen counts 368 forward and 0 reverse-bound exceedances, the largest forward 0.98742 V at `fs`, −40 °C on `xdut.xm258`. The larger stage-1 plate peaks at 5.93513 V at `fs`, −40 °C against the 6.00 V limit.
 
-Replay the four added logs with `python3 layout/hv/probes/routed-corners/bench.py check-added`. To repeat them, `render-added DIRECTORY` writes the four-case request, `klt sim DIRECTORY/request.json --backend batch --wait-for-capacity 600 -o RUN` runs it on the fleet, and `collect-added RUN --output DIRECTORY` publishes it once `check-added` accepts the staged record. [Measurements and logs](probes/routed-corners/added/measurements.json) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
+Replay the four archived logs with `python3 layout/hv/probes/routed-corners/bench.py check-added`. To repeat the runs, execute these commands from the repository root. The collector publishes the verified record under `record/`. [Measurements and logs](probes/routed-corners/added/measurements.json) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
+
+```sh
+work=$(mktemp -d)
+bench=layout/hv/probes/routed-corners/bench.py
+python3 "$bench" render-added "$work/request"
+klt sim "$work/request/request.json" --backend batch --wait-for-capacity 600 -o "$work/run"
+python3 "$bench" collect-added "$work/run" --output "$work/record"
+python3 "$bench" check-added "$work/record"
+```
 
 ### A deep n-well diode on the output pad
 

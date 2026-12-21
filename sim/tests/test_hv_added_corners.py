@@ -6,6 +6,7 @@ import gzip
 import io
 import json
 import runpy
+import shutil
 import sys
 import tempfile
 import unittest
@@ -281,6 +282,27 @@ class FleetCollection(unittest.TestCase):
 
     def test_the_record_rebuilds_from_its_archived_logs(self):
         self.assertRebuilds(self.root / "rebuilt")
+
+    def test_collect_rejects_25c_stdout_for_the_125c_unit(self):
+        run = landed_run(self.root / "swapped-run")
+        shutil.copyfile(run / "load-ff_25c/stdout", run / "load-ff_125c/stdout")
+        output = self.root / "swapped-record"
+        # A good retry would hide the swap from a check of the final archive.
+        with self.assertRaisesRegex(ValueError, "load-ff_125c: .*title"):
+            self.bench.collect_added([run, self.fleet], output)
+        self.assertFalse(output.exists())
+
+    def test_replay_rejects_a_swapped_log_even_when_its_row_matches(self):
+        archive = self.root / "swapped-archive"
+        shutil.copytree(ROUTED / "added", archive)
+        ambient, hot = "load-ff_25c", "load-ff_125c"
+        shutil.copyfile(archive / f"{ambient}.log.gz", archive / f"{hot}.log.gz")
+        document = record()
+        rows = document["results"]
+        rows[hot] = {**rows[ambient], "deck_sha256": rows[hot]["deck_sha256"]}
+        (archive / "measurements.json").write_text(json.dumps(document))
+        with self.assertRaisesRegex(ValueError, "load-ff_125c: .*title"):
+            self.bench.check_added(archive)
 
     def test_each_checked_input_changed_alone_is_rejected_before_publication(self):
         """Changed alone on the last unit, each checked input makes the collector name that unit and publish

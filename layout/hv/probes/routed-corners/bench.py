@@ -11,6 +11,7 @@ import math
 import gzip
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -175,6 +176,18 @@ def input_hashes():
     return {"gds_sha256": gds_sha, "device_and_capacitance_netlist_sha256": model_sha}
 
 
+def verified_case(corner, mode, spec, raw):
+    """Bind the measurements to the rendered deck using ngspice's lower-case title."""
+    header = b"Circuit: " + spec.partition(b"\n")[0].lower()
+    if re.findall(rb"^Circuit:[^\r\n]*", raw, re.MULTILINE) != [header]:
+        raise ValueError(f"{mode}-{corner}: expected log title {header.decode()!r}")
+    return {
+        **read_case(corner, mode, raw.decode()),
+        "deck_sha256": sha256(spec).hexdigest(),
+        "log_sha256": sha256(raw).hexdigest(),
+    }
+
+
 def check(directory, expected_inputs=None, cases=CASES):
     expected = input_hashes() if expected_inputs is None else expected_inputs
     document = json.loads((directory / "measurements.json").read_text())
@@ -186,9 +199,7 @@ def check(directory, expected_inputs=None, cases=CASES):
     for uid, recorded in document["results"].items():
         mode, corner = uid.split("-", 1)
         raw = gzip.decompress((directory / f"{uid}.log.gz").read_bytes())
-        measured = read_case(corner, mode, raw.decode())
-        measured["deck_sha256"] = sha256(deck(corner, mode).encode()).hexdigest()
-        measured["log_sha256"] = sha256(raw).hexdigest()
+        measured = verified_case(corner, mode, deck(corner, mode).encode(), raw)
         if measured != recorded:
             raise ValueError(f"{uid}: archived log, deck or measurements differ")
     print(f"Verified {len(cases)} routed simulations against the GDS, model, decks and logs.")
@@ -257,9 +268,9 @@ def collect(runs, output, cases=CASES, environment=None, verify=None):
             mode, corner = uid.split("-", 1)
             if mode not in modes:
                 continue
-            raw = read_unit(run, unit, deck(corner, mode).encode(), model, sha)
-            found[uid] = {**read_case(corner, mode, raw.decode()),
-                          "deck_sha256": unit["deck_sha256"], "log_sha256": sha256(raw).hexdigest()}
+            spec = deck(corner, mode).encode()
+            raw = read_unit(run, unit, spec, model, sha)
+            found[uid] = verified_case(corner, mode, spec, raw)
             logs[uid] = raw
     if found.keys() != cases:
         raise ValueError(f"incomplete cases: {sorted(cases - found.keys())}")
