@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-12T01:59:33Z (snapshot; compare against live labels)_
+_Generated: 2026-12-21T16:46:30Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -27,12 +27,13 @@ _None._
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
+- **#339**: Resolve the pinned PDK install when a host holds more than one
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#338**: Use the staged measurements file for shunt-repair fleet replay
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -52,7 +53,7 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#336**: docs: write the roadmap
 
 ## Approved (Awaiting Merge)
 
@@ -71,7 +72,8 @@ Issues carrying `loom:curated`.
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#339**: Resolve the pinned PDK install when a host holds more than one *(architect)*
+- **#340**: State the closure of issue #1 in the README and the spec index *(architect)*
 
 ## Epics
 
@@ -83,13 +85,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 3 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Important | 4 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 6 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 4 |
-| Architect / Hermit proposals | 0 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

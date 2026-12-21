@@ -8,6 +8,10 @@ _None yet._
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #337**: docs(design): record the open knee-vs-diode EE call for the stage-1 shunt repair
+
 ### 2026-12-17
 - **PR #334**: Bump Repo Skills 0.27.8 -> 0.29.20
 
