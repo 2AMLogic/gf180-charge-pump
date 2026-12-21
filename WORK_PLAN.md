@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-21T16:46:30Z (snapshot; compare against live labels)_
+_Generated: 2026-12-21T21:43:59Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -26,14 +26,13 @@ _None._
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
-- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
-- **#339**: Resolve the pinned PDK install when a host holds more than one
+- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(held)*
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#338**: Use the staged measurements file for shunt-repair fleet replay
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -47,13 +46,13 @@ Issues currently being built (`loom:building`).
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout
-- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
+- **#350**: Pass validated terminal pairs directly to HV variant screens
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#336**: docs: write the roadmap
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -68,12 +67,11 @@ Issues carrying `loom:curated`.
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
 - **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout *(curated)*
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(curated)* *(held)*
-- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)*
+- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#339**: Resolve the pinned PDK install when a host holds more than one *(architect)*
-- **#340**: State the closure of issue #1 in the README and the spec index *(architect)*
+_None._
 
 ## Epics
 
@@ -85,13 +83,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 4 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Important | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 6 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 4 |
-| Architect / Hermit proposals | 2 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
