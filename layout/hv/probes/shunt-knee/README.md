@@ -74,7 +74,7 @@ Local 4 µs probes of `knee`: start-up, one microsecond at zero load and two at 
 
 ## Reproduce
 
-Set `PDK_ROOT` to the parent of the pinned GF180D installation. Rendering verifies the pinned models; collect refuses a run whose decks, include or engine are not the ones this bench renders.
+Set `PDK_ROOT` to the parent of the pinned GF180D installation. Rendering verifies the pinned models; collect refuses a run whose decks, include or engine are not the ones this bench renders. `collect` and `collect-probes` publish their directories only after `check` and `check_probes` accept them as staged, by the same replay of the staged `measurements.json` and logs that `check` later runs on the committed directories.
 
 ```sh
 python3 layout/hv/probes/shunt-knee/bench.py render /tmp/shunt-knee
