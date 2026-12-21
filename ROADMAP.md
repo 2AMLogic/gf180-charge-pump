@@ -48,40 +48,90 @@ a generated snapshot of the tracker, not direction.
 ## Now
 
 - **#271 — repair the stage-1 shunt so HV2 holds at `ff`, 125 °C, 3.63 V.**
-  The measured candidates each miss: the series diodes break the 6.0 V plate
-  class at cold start, and added clock drive alone still misses the fast-hot
-  floor ([shunt-repair probes](layout/hv/probes/shunt-repair/README.md)). The
-  operator ruling of 2026-12-21 is to build to the current spec and record the
-  open knee-versus-diode EE call instead of choosing it. Landing a circuit
-  means generator, layout, DRC, LVS, precheck, re-extraction and the nine-corner
-  output and stress screens.
+  Nothing is landed. Three records stand behind the repair, and they say
+  different things:
+  - **The single-change trials miss.** The series diodes alone break the
+    6.0 V plate class at cold start (6.09455 V at `fs`, −40 °C), and added
+    clock drive alone leaves the `ff`, 125 °C, 3.63 V hold at
+    7.93072–8.19094 V at 250 µA, under the 8.0 V floor
+    ([shunt-drive probes](layout/hv/probes/shunt-drive/README.md)).
+  - **The combined `repair` circuit clears the corner on the edited landed
+    extraction.** As netlist edits on the landed macro's routed capacitance,
+    with ideal conductors, it holds 8.14209–8.40386 V at 250 µA over the
+    whole 10–20 µs hold at `ff`, 125 °C, 3.63 V on the 24 µs deck, with zero
+    reverse exceedances in that run
+    ([shunt-repair probes](layout/hv/probes/shunt-repair/README.md#the-24-µs-deck)).
+  - **The staged repair macro has no fast-hot result on its own extraction.**
+    The circuit is generated, laid out, LVS-matched and extracted, but its
+    nine-corner screen returned nine of fourteen cases and published no
+    record: `load-ff_125c`, `load-high_cold`, `load-sf_m40c`,
+    `shutdown-low_line` and `shutdown-high_cold` are missing. Three of its 42
+    schematic units, the quarter-slot precheck on its composed die and the
+    HV5 loads at the four added corners are missing too
+    ([staged macro](layout/hv/experiments/shunt-repair/README.md#what-this-record-does-not-show)).
+
+  Those missing cases are the qualification work to pick up, and it can
+  proceed while the EE choice stays open. The operator ruling of 2026-12-21 is
+  to build to the current spec and record the open knee-versus-diode EE call
+  instead of choosing it; the repair's 62:10 output divider is recorded for
+  the same review. Landing a circuit means generator, layout, DRC, LVS,
+  precheck, re-extraction and the nine-corner output and stress screens.
 - **#147 / PR #262 — ratify the Run 3 HV rows.** `spec/hv-variant.md` (HV1–HV9)
   and `spec/0004-hv-stress-screen-corners.md` (D1–D3), with disclosed FAILs on
   HV2, HV6 and D2. Approved by Judge; it waits on the reviews and ratification
   listed under Blocked.
 - **#152 / PR #329 — fold the EN-low bias cut into the 5 V generator.** The PR
-  regenerates the design netlist, which every hash-bound record depends on, so
-  it cannot go green without a scope ruling (see Blocked).
+  regenerates the 5 V design netlist. The records bound to that netlist go
+  stale with it: the topology-comparison record, the layout record and the
+  item 1 attestation pin its hash, and the 5 V stream generated from it is
+  what items 2–4 and 11 bind. Hash-bound records that do not derive from that
+  netlist, such as the item 9 bench and item 10 hygiene inventories, are
+  outside the change. The PR cannot go green without a scope ruling (see
+  Blocked).
 
 ## Next
 
-In the order the T1 tracker (#3) gives them, each against the HV rows as they
-ratify:
+T1 items 5–8, in the order the tracker (#3) gives them. The order cannot be
+worked yet: it waits on the design of record for the tier request (open
+direction question 2). The met items 1–4 and 11 bind the 5 V pump's netlist
+and stream ([item 2 inventory](signoff/item2.json)), while #57 and #58 were
+re-scoped to the HV schematic. #59 extracts the exact stream item 2 publishes
+and #60 reports from #57 and #59, so worked as listed today the items would
+pair a 5 V layout with HV measurements in one tier report.
 
-1. **#57 — item 5.** Verify the selected HV pump against each ratified row at
-   the nine corners of record `0004`, recording HV2 and HV6 as `fail` with the
+Whichever pump is selected, the layout, the extraction and the final
+characterization refer to one design revision, the one #57 verifies.
+
+- **If the HV pump is selected**, that revision includes the layout changes
+  still owed. The stage-1 repair (#271) changes the macro, and so does D2: the
+  spec sizes the reference bypass at 64 units and the landed macro has eight,
+  and design signoff needs the 100 mV margin verified at all nine corners on a
+  re-extracted 64-unit layout (PR #262). The HV stream at that revision is
+  then the one item 2 binds and #59 extracts.
+- **If the 5 V pump is selected**, the met items already describe it, #57 and
+  #58 as re-scoped do not, and its rows are unratified and amend a record
+  that is not on `main` (open direction question 3).
+
+1. **#57 — item 5.** Verify the pump of record against each ratified row at
+   that row's own ratified conditions, not one corner count for every row. In
+   the HV rows as PR #262 proposes them, D1 gives HV6 nine corners and D3 gives
+   HV2, HV3, HV5 and HV7 nine; HV4 and HV8 keep their five sentinel corners;
+   HV1 and HV9 have no corner set (input range, reported area). A five-corner
+   result satisfies a five-corner row. Record HV2 and HV6 as `fail` with the
    measured worst case, never omitted.
 2. **#58 — item 6.** Statistical coverage. The grader accepts no analog
    `not_applicable` form, so this needs Monte Carlo evidence or stays a gap.
-3. **#59 — item 7.** Rerun performance and stress on extracted parasitics.
-   This is where the unverified wire-resistance result has to be settled; the
-   resistance extraction currently falls back on all 56 nets
+3. **#59 — item 7.** Rerun performance and stress on parasitics extracted
+   from the stream item 2 binds, at the revision #57 verified. This is where
+   the unverified wire-resistance result has to be settled: the one loaded
+   run with a resistance model was measured on the macro before the reference
+   bypass landed and was not re-extracted for the current macro, and the
+   resistance-graph extraction recorded with it fell back on all 56 nets
    ([layout/hv §Routed interconnect](layout/hv/README.md#routed-interconnect-at-250-µa)).
-4. **#60 — item 8.** The regenerable per-row characterization report.
-5. **D2 follow-through.** The spec sizes the reference bypass at 64 units; the
-   landed macro has eight. Design signoff needs the 100 mV margin verified at
-   all nine corners on a re-extracted 64-unit layout (PR #262).
-6. **#3.** Request the operator's Bronze decision once the above are on `main`.
+4. **#60 — item 8.** The regenerable per-row characterization report, from
+   the #57 and #59 records of that same revision.
+5. **#3.** Request the operator's Bronze decision once the above are on `main`
+   for the one design of record.
 
 ## Later
 
@@ -105,7 +155,12 @@ ratify:
   operator ratification and a green `2am/ratification` status. A new push
   restarts the reviews ([CLAUDE.md](CLAUDE.md)).
 - **#57, #58, #59, #60** wait on #262: there are no ratified rows to verify
-  against until it merges. #59 also waits on #57.
+  against until it merges. They also wait on the design of record for the
+  tier request (open direction question 2): #57 and #58 target the HV
+  schematic while the stream item 2 binds is the 5 V one, and #59 and #60
+  need one design revision across all of them. #59 also waits on #57, and #60
+  on #57 and #59. If the HV pump is selected, #59 and #60 further wait on the
+  layout changes of #271 and D2, which move that revision.
 - **#210** waits on three things it names: the December 10 precheck decision
   (the foundry rule correction merged and adopted by the shuttle precheck, or
   an operator choice between a waiver limited to `DF.13_MV` and `MDN.17` and a
@@ -135,7 +190,7 @@ ratify:
 ## Open direction questions
 
 1. Was the Run 3 GDS submitted on the December 16 date with the HV macro, and what was the disposition of the December 10 precheck decision on #210 (foundry fix adopted, waiver requested, or fallback to the 5 V pump)? Nothing on `main` or on #210 records either outcome.
-2. Which pump is the design of record for the T1 tier request on #3? Issues #57 and #58 were re-scoped to the HV rows, but the signoff manifest, the README Status fields and the four met layout items all describe the 5 V pump.
+2. Which pump is the design of record for the T1 tier request on #3? Issues #57 and #58 were re-scoped to the HV rows, but the signoff manifest, the README Status fields and the four met layout items all describe the 5 V pump. The T1 order under Next waits on this answer.
 3. Is the 5 V 10 mA target spec retired or only parked? Issue #1 was closed as superseded by an auto-selected option that its own text says is not an operator ruling, while records `0002`, `0003` and `run3-demo-variant.md` still amend a record `0001` that is not on `main`, and #152 is still being built.
 4. Is the antifuse C1 contract (9.50–9.70 V at ≤ 10 µA in 0.030 mm²) the next design this repository should start, and for which run, or does it stay a recorded target until Run 3 results exist?
 5. For T1 item 6 (#58), should statistical rows be added to the HV spec by a ratified decision record with Monte Carlo evidence, or is item 6 to be declared a gap?
