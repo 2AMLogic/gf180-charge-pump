@@ -87,7 +87,7 @@
         "role": "testbench",
         "path": "sim/harness/pdk.py",
         "passed": true,
-        "content_hash": "sha256:f460d26bc0a069e5108ae836a684ba98c9965c5fea68afd7a30736482abae96b"
+        "content_hash": "sha256:66f3c2d03d8bb31bb6fd275eaa2ce897c40ac924f0c976bbe94510fbb0a59601"
       },
       {
         "check": "present",

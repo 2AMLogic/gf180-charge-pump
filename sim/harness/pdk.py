@@ -21,6 +21,14 @@ Resolution order (first hit wins):
 5. Built-in search roots -- volare store, ciel store, common install
    prefixes.
 
+Steps 1-3 are literal first-hit-wins: an install named there is returned
+as given, pinned or not. Over the search roots (step 4's ``"search_roots"``
+then step 5), an install whose ``version`` equals the ``pdk_version`` pinned
+in ``sim/toolchain.json`` is preferred to whichever valid install is listed
+first, so a host holding several stores resolves the one the pin check
+accepts. With no matching install the first valid one is returned, and the
+pin check refuses it as before.
+
 EXTENSION POINT -- ``sim/pdk.json`` (block-authored, not part of this core):
 
     {
@@ -55,6 +63,8 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import toolchain
 
 HARNESS_DIR = Path(__file__).resolve().parent
 SIM_DIR = HARNESS_DIR.parent
@@ -184,6 +194,19 @@ def _is_valid_variant_dir(path: Path, model_lib_rel: str) -> bool:
     return (path / model_lib_rel).is_file()
 
 
+def _pinned_version(sim_dir: Path) -> str | None:
+    """The ``pdk_version`` ``sim_dir``'s ``toolchain.json`` pins, or ``None`` when it pins none.
+
+    A pin file that cannot be read pins nothing here: the check that refuses
+    a drifted install (:func:`toolchain.check`, the CLI preflight) reports the
+    malformed file itself, so discovery raises nothing it did not already.
+    """
+    try:
+        return toolchain.load_pins(sim_dir).get("pdk_version")
+    except toolchain.PinsError:
+        return None
+
+
 def find_pdk(sim_dir: Path | None = None) -> Pdk:
     """Locate a PDK install, or raise :class:`PdkNotFound` / :class:`PdkConfigError`."""
     sim_dir = sim_dir or SIM_DIR
@@ -225,14 +248,23 @@ def find_pdk(sim_dir: Path | None = None) -> Pdk:
             )
 
     roots = list(config.get("search_roots") or ()) + list(BUILTIN_SEARCH_ROOTS)
+    pinned = _pinned_version(sim_dir)
+    first: Pdk | None = None
     for root in roots:
         path = _expand(root) / variant
         tried.append(str(path))
-        if _is_valid_variant_dir(path, model_lib_rel):
-            return Pdk(
-                name=name, path=path, variant=variant, source=f"search_root:{root}",
-                model_lib_rel=model_lib_rel, design_include_rel=design_include_rel,
-            )
+        if not _is_valid_variant_dir(path, model_lib_rel):
+            continue
+        found = Pdk(
+            name=name, path=path, variant=variant, source=f"search_root:{root}",
+            model_lib_rel=model_lib_rel, design_include_rel=design_include_rel,
+        )
+        if pinned is None or found.version == pinned:
+            return found
+        if first is None:
+            first = found
+    if first is not None:
+        return first
 
     raise PdkNotFound(
         "Looked for %s variant %r in:\n  %s\n\n%s"
