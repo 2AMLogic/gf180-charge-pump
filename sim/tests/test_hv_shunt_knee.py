@@ -105,6 +105,17 @@ def outside_stage_1_shunt(lines):
     return lines[:start] + lines[start + len(block):]
 
 
+def altered_engine(bench, engine):
+    """A context manager under which the shared writer stages `engine` for the document's own, and hands on the
+    files and the verifier as the collector gave them."""
+    writer = bench.routed.publish_files
+
+    def stage_altered(output, files, document, verify=None):
+        writer(output, files, json.dumps({**json.loads(document), "engine": engine}, indent=2) + "\n", verify)
+
+    return patch.object(bench.routed, "publish_files", stage_altered)
+
+
 class Circuits(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -646,6 +657,40 @@ class Record(unittest.TestCase):
             self.bench.check()
         self.assertIn("Verified 2 routed simulations against the GDS, model, decks and logs.", out.getvalue())
 
+    def fleet_runs(self, root):
+        """The two repair circuits' fleet runs, laid out from the committed logs as the fleet writes one."""
+        bench, committed = self.bench, KNEE / "results"
+        runs = {}
+        for name in bench.VARIANTS:
+            runs[name] = fleet_run(root / name, [f"load-{MISSING}-{name}"], bench.circuit_text(name),
+                                   lambda uid: bench.deck(uid.removeprefix("load-").removesuffix(f"-{name}"), name),
+                                   lambda uid: gzip.decompress((committed / f"{uid}.log.gz").read_bytes()))
+        return runs
+
+    def test_the_collector_publishes_through_the_routed_bench_s_writer_and_rebuilds_the_committed_archive(self):
+        """The shared writer rebuilds the committed fleet record: its document and both logs once decompressed."""
+        committed = KNEE / "results"
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            rebuilt = root / "rebuilt"
+            self.bench.collect(self.fleet_runs(root), rebuilt)
+            self.assertEqual({p.name for p in rebuilt.iterdir()}, {p.name for p in committed.iterdir()})
+            self.assertEqual((rebuilt / "measurements.json").read_bytes(), (committed / "measurements.json").read_bytes())
+            self.assertEqual({p.name: gzip.decompress(p.read_bytes()) for p in rebuilt.glob("*.log.gz")},
+                             {p.name: gzip.decompress(p.read_bytes()) for p in committed.glob("*.log.gz")})
+
+    def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
+        """With only the engine of the staged `measurements.json` changed, the collector refuses before the rename
+        and publishes nothing."""
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            runs = self.fleet_runs(root)
+            with altered_engine(self.bench, "ngspice 46"):
+                output = root / "collected"
+                with self.assertRaisesRegex(ValueError, "recorded inputs or case list differ"):
+                    self.bench.collect(runs, output)
+                self.assertFalse(output.exists(), "a rejected collection published its directory")
+
     def test_each_repair_circuit_is_bound_to_the_land_circuit_and_the_gds(self):
         bench, rows = self.bench, self.rows
         self.landed = gzip.decompress(bench.LANDED.read_bytes())
@@ -777,8 +822,21 @@ class Probes(unittest.TestCase):
                     (root / f"{target}.{suffix}.gz").write_bytes(gzip.compress(blob))
                 row = {**self.rows[target], "log_sha256": sha256(raw).hexdigest(),
                        "measurements": self.rows[wrong]["measurements"]}
+                (root / "measurements.json").write_text(json.dumps({**self.document, "probes": [row]}) + "\n")
                 with self.assertRaisesRegex(ValueError, "legacy probe log"):
-                    bench.check_probes(root, {**self.document, "probes": [row]})
+                    bench.check_probes(root)
+
+    def probe_folders(self, root):
+        """The committed probes as the probe command writes them: one folder per probe under `root`."""
+        committed = KNEE / "probes"
+        folders = []
+        for row in self.document["probes"]:
+            folder = root / row["id"]
+            folder.mkdir()
+            for dest, suffix in (("deck.cir", "cir"), ("charge_pump_hv.spice", "spice"), ("log.txt", "log")):
+                (folder / dest).write_bytes(gzip.decompress((committed / f"{row['id']}.{suffix}.gz").read_bytes()))
+            folders.append(folder)
+        return folders
 
     def test_the_binder_publishes_through_the_routed_bench_s_writer_and_rebuilds_the_committed_archive(self):
         """The shared writer rebuilds the committed probes at a string destination."""
@@ -793,13 +851,7 @@ class Probes(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             root = Path(tmp)
-            folders = []
-            for row in self.document["probes"]:
-                folder = root / row["id"]
-                folder.mkdir()
-                for dest, suffix in (("deck.cir", "cir"), ("charge_pump_hv.spice", "spice"), ("log.txt", "log")):
-                    (folder / dest).write_bytes(gzip.decompress((committed / f"{row['id']}.{suffix}.gz").read_bytes()))
-                folders.append(folder)
+            folders = self.probe_folders(root)
             with patch.object(bench.routed, "publish_files", recorded):
                 bench.collect_probes_folders(folders, str(root / "rebuilt"))
             self.assertEqual(calls, [sorted(p.name for p in committed.glob("*.gz"))])
@@ -817,6 +869,18 @@ class Probes(unittest.TestCase):
                         expected = gzip.decompress(expected)
                         actual = gzip.decompress(actual)
                     self.assertEqual(actual, expected)
+
+    def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
+        """With only the engine of the staged `measurements.json` changed, the binder refuses before the rename and
+        publishes nothing."""
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            folders = self.probe_folders(root)
+            with altered_engine(self.bench, "ngspice 46"):
+                output = root / "collected"
+                with self.assertRaisesRegex(ValueError, "recorded inputs or probe list differ"):
+                    self.bench.collect_probes_folders(folders, output)
+                self.assertFalse(output.exists(), "a rejected collection published its directory")
 
     def test_the_log_publisher_keys_its_logs_and_takes_a_str_destination_like_the_writer(self):
         """`publish` keeps its signature: each log is written as `<uid>.log.gz` beside the document, under a `str`
