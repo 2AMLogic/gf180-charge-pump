@@ -564,6 +564,31 @@ class CandidateRecords(unittest.TestCase):
             self.assertIn(phrase, readme)
         self.assertIn("experiments/shunt-knee/README.md", (HV / "README.md").read_text())
 
+    def test_the_design_record_leaves_the_call_to_the_ee_and_the_design_as_it_stands(self):
+        """The operator ruling of 2026-12-21: the `knee`-against-`diode` call is the EE's, so the record states it and chooses nothing."""
+        selection = (ROOT / "design/topology-selection-hv.md").read_text()
+        heading = "### The call stays open: `knee` against `diode` (2026-12-21)"
+        self.assertEqual(selection.count(heading), 1)
+        call = " ".join(selection.split(heading, 1)[1].split())
+        for phrase in ("records the call and chooses nothing", "build to the current spec",
+                       "rather than choosing it", "PR #328", "issues/271#issuecomment-7915963187",
+                       "the intermediate shunt at 35:10 and the output divider at 60:10",
+                       "`knee`: raise the tap's level", "`diode`: keep 35:10 and add drive",
+                       "35:10 to 36:10", "60:10 to 62:10", "from 8.5 V to 8.7 V",
+                       "What does not wait for the call"):
+            self.assertIn(phrase, call)
+        self.assertIn(f"{self.sweep['summary']['six_v_max_v']:.5f}", call)
+        probes = " ".join((HV / "probes/shunt-repair/README.md").read_text().split())
+        macro = " ".join((HV / "experiments/shunt-repair/README.md").read_text().split())
+        for figure, record in (("8.14209–8.40386", probes), ("5.93841", probes), ("5.84188", macro)):
+            self.assertIn(figure, call)
+            self.assertIn(figure, record)
+        stage1 = " ".join(selection.split("## Stage-1 shunt repair: the EE choice (issue #271)", 1)[1].split())
+        for verdict in ("is the one to land", "Landing-ready"):
+            self.assertNotIn(verdict, stage1)
+        (pinned,) = re.findall(r"netlist \(`([0-9a-f]{12})…`\)", call)
+        self.assertTrue(sha256((DESIGN / "charge_pump_hv.spice").read_bytes()).hexdigest().startswith(pinned))
+
 class DecisionRecord(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
