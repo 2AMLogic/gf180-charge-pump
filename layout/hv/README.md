@@ -77,6 +77,21 @@ With no load, the pump enables at 0.100–0.102 µs and EN falls at 1.000–1.00
 
 Replay the ten archived logs with `python3 layout/hv/probes/routed-corners/bench.py check`. [Measurements and logs](probes/routed-corners/results) · [Fleet bench](probes/routed-corners/bench.py)
 
+### The four added corners with routed capacitance
+
+The four 3.63 V corners outside the sentinel set ran the same 24 µs load deck on this macro, one fleet job of one case each, 805–1293 s: `klt-sim-fda2c4519e1e`, `klt-sim-14dc153fe94d`, `klt-sim-6f96e6979e48` and `klt-sim-e3313fe880f0`.
+
+| Corner | Whole hold at 250 µA (V) | Settled (V) | HV2, 8.0–9.0 V | Maximum anywhere (V) | HV3, 9.5 V ceiling |
+| --- | ---: | ---: | --- | ---: | --- |
+| `ff`, 25 °C | 8.09599–8.28106 | 8.09804–8.23303 | pass | 8.42882 | pass |
+| `ff`, 125 °C | 7.79803–8.04296 | 7.79874–7.93979 | **FAIL** | 8.13082 | pass |
+| `fs`, −40 °C | 8.08928–8.25443 | 8.10979–8.24572 | pass | 8.47717 | pass |
+| `sf`, −40 °C | 8.16662–8.32633 | 8.20104–8.31266 | pass | 8.76164 | pass |
+
+Three corners hold 8.0–9.0 V at 250 µA. **The hot fast corner does not: VOUT reaches 7.79803 V, 202.0 mV below the floor, and its settled window lies wholly under the floor at 7.79874–7.93979 V.** The earlier study, which substituted eight bypass units on the macro before the bypass landed, read 7.81855–8.06907 V there, and the landed 4 µs probe 7.80092–8.05627 V. Every output stays under the 9.5 V ceiling; the largest is 8.76164 V at `sf`, −40 °C. Across the four transients the screen counts 368 forward and 0 reverse-bound exceedances, the largest forward 0.98742 V at `fs`, −40 °C on `xdut.xm258`. The larger stage-1 plate peaks at 5.93513 V at `fs`, −40 °C against the 6.00 V limit.
+
+Replay the four added logs with `python3 layout/hv/probes/routed-corners/bench.py check-added`. To repeat them, `render-added DIRECTORY` writes the four-case request, `klt sim DIRECTORY/request.json --backend batch --wait-for-capacity 600 -o RUN` runs it on the fleet, and `collect-added RUN --output DIRECTORY` publishes it once `check-added` accepts the staged record. [Measurements and logs](probes/routed-corners/added/measurements.json) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
+
 ### A deep n-well diode on the output pad
 
 The proposed `diode_dw2ps` junction on `PUMP_OUT` is **`not compatible` at both sizes** under criterion (b). Drop it from the output pad. At 50 × 50 µm the largest forward excursion rises by 0.817 µV at `nominal`, 3.319 µV at `low_line`, and 4.155 µV at `high_hot`. The 1.7 × 1.9 µm PCell junction raises the largest reverse excursion by 42.321 µV at `low_line` and the largest forward excursion at four corners.
@@ -95,7 +110,7 @@ The five sentinels miss the worst case of that excursion. Screened on the fleet 
 
 ### The fast-hot hold miss
 
-The earlier eight-unit bypass study holds 7.81855–8.06907 V at `ff`, 125 °C, 3.63 V during the 10–20 µs load window. On the landed extraction a 4 µs ammeter probe measures **7.80092–8.05627 V** during the 2–4 µs hold. All four added corners still need a 24 µs run on the unmodified landed extraction. The stage-1 shunt is the cause: its clamp draws 1.26 mA while the tap sits 0.2 V below its regulation level, and the tap falls until stage 1 can supply the clamp and the upper stages together. A diode-connected `nfet_06v0` under each of the 40 clamp fingers holds **7.99416–8.20986 V** there on the same 24 µs deck, 5.8 mV under the floor at the load edge. With the tap divider at 36:10 squares it holds **8.09583–8.32294 V**, and holds the tap 0.12 V higher at every corner where the shunt regulates. Both repairs are netlist edits. The landed fast-hot probe shortfall and the measured 24 µs `low_line` failure remain disclosed. [Trace and repair record](probes/shunt-knee/README.md) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
+The earlier eight-unit bypass study holds 7.81855–8.06907 V at `ff`, 125 °C, 3.63 V during the 10–20 µs load window. On the landed extraction a 4 µs ammeter probe measures **7.80092–8.05627 V** during the 2–4 µs hold, and the 24 µs signoff deck **7.79803–8.04296 V** over the whole 10–20 µs window, 202.0 mV under the floor at its lowest point ([added-corner record](probes/routed-corners/added/measurements.json)). The stage-1 shunt is the cause: its clamp draws 1.26 mA while the tap sits 0.2 V below its regulation level, and the tap falls until stage 1 can supply the clamp and the upper stages together. A diode-connected `nfet_06v0` under each of the 40 clamp fingers holds **7.99416–8.20986 V** there on the same 24 µs deck, 5.8 mV under the floor at the load edge. With the tap divider at 36:10 squares it holds **8.09583–8.32294 V**, and holds the tap 0.12 V higher at every corner where the shunt regulates. Both repairs are netlist edits. The landed fast-hot and `low_line` 24 µs HV2 failures remain disclosed. [Trace and repair record](probes/shunt-knee/README.md) · [Decision record](../../spec/0004-hv-stress-screen-corners.md)
 
 **The 36:10 circuit is measured and staged as a candidate, and it is not adopted as it stands.** Foundry LVS matches all 495 devices, 57 nets and five pins. The supply ERC passes. The candidate and landed composed dies both fail the quarter-slot precheck (exit 1), each with the six disclosed KLayout DRC errors. The candidate's unfilled die has 120 density errors, where the landed die had 122 before its whole-chip fill and pad hookup and now reports 0. On its own device cards it holds **8.15983–8.36486 V** at `ff`, 125 °C, 3.63 V, against 7.88003–8.14679 V on the landed circuit beside it. But its schematic load cases put the stage-1 switches at **6.00249 V** at `high_hot`, over the 6.0 V class, and the 24 µs load deck on its device cards puts them at 6.12360 V at `fs`, −40 °C, because the divider holds the tap 0.12 V higher. The committed netlist and macro are unchanged and every figure above still describes them. [Candidate record](experiments/shunt-knee/README.md) · [EE choice](../../design/topology-selection-hv.md#stage-1-shunt-repair-the-ee-choice-issue-271)
 
