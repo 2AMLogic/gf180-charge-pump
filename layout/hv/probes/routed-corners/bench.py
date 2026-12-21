@@ -1,4 +1,9 @@
-"""Render or collect routed-capacitance load and charged-shutdown simulations."""
+"""Render or collect routed-capacitance load and charged-shutdown simulations.
+
+`render`, `collect` and `check` are the five sentinels' ten cases, under `results/`.
+`render-added`, `collect-added` and `check-added` are the load case at the four 3.63 V
+corners outside the sentinel set, on the same landed circuit and deck, under `added/`.
+"""
 
 import argparse
 from hashlib import sha256
@@ -6,6 +11,7 @@ import math
 import gzip
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -16,9 +22,30 @@ import compare
 
 DUT = "xdut vdd 0 en out pgood charge_pump_hv"
 NETLIST = HERE.parent / "interconnect/capacitance.spice.gz"
+RESULTS = HERE / "results"
 CASES = {f"{mode}-{corner}" for mode in ("load", "shutdown") for corner in compare.SENTINELS}
+#: The four 3.63 V corners outside the sentinel set, `mos/mim/res/bjt` with the temperature and input
+#: (spec/0004, D3). Every bench that screens them reads them here.
+ADDED = {
+    "ff_25c": ("ff", "ff", "ff", "ff", 25, 3.63),
+    "ff_125c": ("ff", "ff", "ff", "ff", 125, 3.63),
+    "fs_m40c": ("fs", "typical", "typical", "typical", -40, 3.63),
+    "sf_m40c": ("sf", "ss", "ss", "ss", -40, 3.63),
+}
+ADDED_RESULTS = HERE / "added"
+ADDED_CASES = {f"load-{corner}" for corner in ADDED}
 #: Foundry MOS, MIM and PNP cards the circuit must carry.
 INVENTORY = (267, 151, 10)
+
+
+def corner_point(corner):
+    """The corner `corner` names: a sentinel, or one of the four outside the sentinel set."""
+    return compare.Point(*(compare.SENTINELS.get(corner) or ADDED[corner]))
+
+
+def added_environment():
+    """The corners the added record names, as `../screen-corners` spells them."""
+    return {"corners": {name: list(values) for name, values in ADDED.items()}}
 
 
 def physical_pairs():
@@ -34,8 +61,9 @@ def circuit_pairs(netlist, inventory):
 
 
 def deck(corner, mode, point=None):
-    """The load or charged-shutdown deck at sentinel `corner`, or at `point` when a bench screens another corner."""
-    point = point or compare.Point(*compare.SENTINELS[corner])
+    """The load or charged-shutdown deck at `corner`, a sentinel or one of the four added ones, or at `point`
+    when a bench screens another corner."""
+    point = point or corner_point(corner)
     lines = [*compare.header(point, mode), '.include "charge_pump_hv.spice"',
              DUT, f"vinput vdd 0 {point.vin:g}"]
     if mode == "load":
@@ -75,22 +103,32 @@ def deck(corner, mode, point=None):
     return "\n".join([*lines, "let end_time=vecmax(time)", "print end_time", "quit", ".endc", ".end", ""])
 
 
-def render(destination, units=()):
+def write_request(destination, decks):
+    """Write the landed circuit and the `decks` as a four- or ten-case fleet request into `destination`."""
     folder = destination / "decks"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "charge_pump_hv.spice").write_bytes(gzip.decompress(NETLIST.read_bytes()))
-    entries = []
+    entries = [{"id": uid, "text": text, "inputs": [], "outputs": [], "timeout_s": 3600} for uid, text in decks]
+    compare.render_deck_request(destination, entries, model_sha=compare.ALL_MODEL_SHA,
+                                timeout_s=3600, job_timeout_s=3600, max_concurrent_jobs=3,
+                                max_units_per_job=1, interrupted_grace_s=180)
+
+
+def render(destination, units=()):
+    decks = []
     for mode in ("load", "shutdown"):
         for corner in compare.SENTINELS:
             name = f"{mode}-{corner}"
             if not units or name in units:
-                entries.append({"id": name, "text": deck(corner, mode), "inputs": [],
-                                "outputs": [], "timeout_s": 3600})
-    if units and {r["id"] for r in entries} != set(units):
+                decks.append((name, deck(corner, mode)))
+    if units and {uid for uid, _ in decks} != set(units):
         raise ValueError("unknown case name")
-    compare.render_deck_request(destination, entries, model_sha=compare.ALL_MODEL_SHA,
-                                timeout_s=3600, job_timeout_s=3600, max_concurrent_jobs=3,
-                                max_units_per_job=1, interrupted_grace_s=180)
+    write_request(destination, decks)
+
+
+def render_added(destination):
+    """Write the fleet request of the load case at the four corners outside the sentinel set."""
+    write_request(destination, [(f"load-{corner}", deck(corner, "load")) for corner in ADDED])
 
 
 def read_case(corner, mode, log):
@@ -138,23 +176,38 @@ def input_hashes():
     return {"gds_sha256": gds_sha, "device_and_capacitance_netlist_sha256": model_sha}
 
 
-def check(directory, expected_inputs=None):
+def verified_case(corner, mode, spec, raw):
+    """Bind the measurements to the rendered deck using ngspice's lower-case title."""
+    header = b"Circuit: " + spec.partition(b"\n")[0].lower()
+    if re.findall(rb"^Circuit:[^\r\n]*", raw, re.MULTILINE) != [header]:
+        raise ValueError(f"{mode}-{corner}: expected log title {header.decode()!r}")
+    return {
+        **read_case(corner, mode, raw.decode()),
+        "deck_sha256": sha256(spec).hexdigest(),
+        "log_sha256": sha256(raw).hexdigest(),
+    }
+
+
+def check(directory, expected_inputs=None, cases=CASES):
     expected = input_hashes() if expected_inputs is None else expected_inputs
     document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in expected.items())
             or document["engine"] != "ngspice 47"
             or document["pdk_model_hashes_on_submit_host"] != compare.ALL_MODEL_SHA
-            or set(document["results"]) != CASES):
+            or set(document["results"]) != cases):
         raise ValueError("recorded inputs or case list differ")
     for uid, recorded in document["results"].items():
         mode, corner = uid.split("-", 1)
         raw = gzip.decompress((directory / f"{uid}.log.gz").read_bytes())
-        measured = read_case(corner, mode, raw.decode())
-        measured["deck_sha256"] = sha256(deck(corner, mode).encode()).hexdigest()
-        measured["log_sha256"] = sha256(raw).hexdigest()
+        measured = verified_case(corner, mode, deck(corner, mode).encode(), raw)
         if measured != recorded:
             raise ValueError(f"{uid}: archived log, deck or measurements differ")
-    print(f"Verified {len(CASES)} routed simulations against the GDS, model, decks and logs.")
+    print(f"Verified {len(cases)} routed simulations against the GDS, model, decks and logs.")
+
+
+def check_added(directory=ADDED_RESULTS):
+    """Replay the four added corners' archived load logs against the GDS, the circuit, the decks and the logs."""
+    check(directory, {**input_hashes(), **added_environment()}, ADDED_CASES)
 
 
 def publish(output, logs, document, verify=None):
@@ -197,10 +250,10 @@ def read_unit(run, unit, spec, model, sha):
     return (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
 
 
-def collect(runs, output):
+def collect(runs, output, cases=CASES, environment=None, verify=None):
     model = gzip.decompress(NETLIST.read_bytes())
     sha = sha256(model).hexdigest()
-    cases = {}
+    found = {}
     logs = {}
     for run, modes in runs:
         report = compare.load_deck_report(run)
@@ -208,26 +261,32 @@ def collect(runs, output):
             raise ValueError("a batch fleet report is required")
         for unit in report["units"]:
             uid = unit["id"]
-            if uid not in CASES:
+            if uid not in cases:
                 raise ValueError(f"unknown unit {uid}")
             if unit["status"] != "pass":
                 continue
             mode, corner = uid.split("-", 1)
             if mode not in modes:
                 continue
-            raw = read_unit(run, unit, deck(corner, mode).encode(), model, sha)
-            cases[uid] = {**read_case(corner, mode, raw.decode()),
-                          "deck_sha256": unit["deck_sha256"], "log_sha256": sha256(raw).hexdigest()}
+            spec = deck(corner, mode).encode()
+            raw = read_unit(run, unit, spec, model, sha)
+            found[uid] = verified_case(corner, mode, spec, raw)
             logs[uid] = raw
-    if cases.keys() != CASES:
-        raise ValueError(f"incomplete cases: {sorted(CASES - cases.keys())}")
+    if found.keys() != cases:
+        raise ValueError(f"incomplete cases: {sorted(cases - found.keys())}")
     result = {
         **input_hashes(), "wire_resistance": "ideal", "wire_capacitance_corner": "nominal",
+        **(environment or {}),
         "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": compare.ALL_MODEL_SHA,
-        "results": dict(sorted(cases.items())),
+        "results": dict(sorted(found.items())),
     }
     # Publish the complete directory only after all the deck bindings and measurements verify.
-    publish(output, logs, json.dumps(result, indent=2) + "\n")
+    publish(output, logs, json.dumps(result, indent=2) + "\n", verify)
+
+
+def collect_added(runs, output):
+    """Collect the added corners' batch `runs` into `output`, once `check_added` accepts it as staged."""
+    collect([(run, ("load",)) for run in runs], output, ADDED_CASES, added_environment(), check_added)
 
 
 if __name__ == "__main__":
@@ -236,19 +295,32 @@ if __name__ == "__main__":
     maker = commands.add_parser("render")
     maker.add_argument("directory", type=Path)
     maker.add_argument("--unit", action="append", default=[])
+    added = commands.add_parser("render-added", help="write the four added corners' load request")
+    added.add_argument("directory", type=Path)
     reader = commands.add_parser("collect")
     reader.add_argument("runs", type=Path, nargs="*")
     reader.add_argument("--load-run", type=Path, action="append", default=[])
     reader.add_argument("--shutdown-run", type=Path, action="append", default=[])
     reader.add_argument("--output", type=Path, required=True)
+    added_reader = commands.add_parser("collect-added", help="collect the added corners' load runs")
+    added_reader.add_argument("runs", type=Path, nargs="*")
+    added_reader.add_argument("--output", type=Path, required=True)
     replay = commands.add_parser("check")
-    replay.add_argument("directory", type=Path, nargs="?", default=HERE / "results")
+    replay.add_argument("directory", type=Path, nargs="?", default=RESULTS)
+    added_replay = commands.add_parser("check-added")
+    added_replay.add_argument("directory", type=Path, nargs="?", default=ADDED_RESULTS)
     args = parser.parse_args()
     if args.command == "render":
         render(args.directory, args.unit)
+    elif args.command == "render-added":
+        render_added(args.directory)
     elif args.command == "check":
         check(args.directory)
-    else:
+    elif args.command == "check-added":
+        check_added(args.directory)
+    elif args.command == "collect":
         collect([(p, ("load", "shutdown")) for p in args.runs]
                 + [(p, ("load",)) for p in args.load_run]
                 + [(p, ("shutdown",)) for p in args.shutdown_run], args.output)
+    else:
+        collect_added(args.runs, args.output)
