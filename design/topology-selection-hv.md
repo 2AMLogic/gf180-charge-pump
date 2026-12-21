@@ -804,7 +804,8 @@ routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the
   **8.14209–8.40386 V at 250 µA over the whole 10–20 µs hold**, 142 mV above the floor at
   its minimum. The historical 7.81732–8.06749 V fast-hot range is the zero-bypass case on GDS
   `b5079f7fb4b0`. On the landed extraction (`38102cdc8b93`), the 4 µs fast-hot probe holds
-  7.80092–8.05624 V and the 24 µs fast-hot baseline is unmeasured. At `low_line` the 24 µs
+  7.80092–8.05624 V; its 24 µs fast-hot baseline, measured on 2026-12-21, is 7.79803–8.04296 V
+  ([added-corner record](../layout/hv/probes/routed-corners/added/measurements.json)). At `low_line` the 24 µs
   minimum rises from 7.96753 V on the landed extraction to 8.08213 V on the repair. The repair
   holds 8.29790–8.50959 V at `fs`, −40 °C. All four repair decks report zero reverse exceedances.
   [Historical fast-hot record](../layout/hv/probes/screen-corners/results/measurements.json) ·
@@ -904,7 +905,11 @@ direction is measured inside the 6.0 V class, so it starts again at circuit sele
 circuit, or a changed spec, is the EE's to name; the Builder does not choose it.
 
 **What does not wait for the call.** On the landed macro the four 24 µs HV2 and HV3 baselines
-at the added corners are unmeasured on its own extraction
-([`spec/0004`](../spec/0004-hv-stress-screen-corners.md) §8); its fast-hot figure is a 4 µs
-probe. Until replacement measurements exist, the landed macro's `low_line` and fast-hot HV2
+at the added corners are measured on its own extraction
+([added-corner record](../layout/hv/probes/routed-corners/added/measurements.json);
+[`spec/0004`](../spec/0004-hv-stress-screen-corners.md) §8). At `ff`, 125 °C and 3.63 V the
+hold is **7.79803–8.04296 V at 250 µA over the whole 10–20 µs hold**, 202.0 mV under the floor
+at its lowest point, where the 4 µs probe read 7.80092–8.05627 V. The other three added
+corners hold 8.0–9.0 V, every output stays under 9.5 V, and no device exceeds a reverse
+bound. Until replacement measurements exist, the landed macro's `low_line` and fast-hot HV2
 failures stay disclosed in the Run 3 record of #262.

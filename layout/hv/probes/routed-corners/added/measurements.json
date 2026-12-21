@@ -1,0 +1,138 @@
+{
+  "gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
+  "device_and_capacitance_netlist_sha256": "43699eb675181ade568b713f1a2f71719508a65667a901a088b06d3b0262a50e",
+  "wire_resistance": "ideal",
+  "wire_capacitance_corner": "nominal",
+  "corners": {
+    "ff_25c": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      25,
+      3.63
+    ],
+    "ff_125c": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      125,
+      3.63
+    ],
+    "fs_m40c": [
+      "fs",
+      "typical",
+      "typical",
+      "typical",
+      -40,
+      3.63
+    ],
+    "sf_m40c": [
+      "sf",
+      "ss",
+      "ss",
+      "ss",
+      -40,
+      3.63
+    ]
+  },
+  "engine": "ngspice 47",
+  "pdk_model_hashes_on_submit_host": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "results": {
+    "load-ff_125c": {
+      "measurements": {
+        "all_max": 8.13082,
+        "hold_max": 8.04296,
+        "hold_min": 7.79803,
+        "release_peak": 8.0652,
+        "settled_max": 7.93979,
+        "settled_min": 7.79874
+      },
+      "forward_exceedances": 104,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm258",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.7741414753,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "ad18b2906a5ef0e8a32e19287cabc87f239ec26cd510795b86cf4890a58c3b52",
+      "log_sha256": "a5b72bfbc50e967cdf3268b516fd96faf47877a4ab64d0f462766955e01da97c"
+    },
+    "load-ff_25c": {
+      "measurements": {
+        "all_max": 8.42882,
+        "hold_max": 8.28106,
+        "hold_min": 8.09599,
+        "release_peak": 8.31509,
+        "settled_max": 8.23303,
+        "settled_min": 8.09804
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm258",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9061029427,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "982631909bb00ce3554a05bfe8e06806d59b8ca008f73157183bbfea4d67d0a5",
+      "log_sha256": "c4bbc136aa8ebee4cb4fef2380bbd4c458d0750c0876cf96eafad3bf38207a29"
+    },
+    "load-fs_m40c": {
+      "measurements": {
+        "all_max": 8.47717,
+        "hold_max": 8.25443,
+        "hold_min": 8.08928,
+        "release_peak": 8.36035,
+        "settled_max": 8.24572,
+        "settled_min": 8.10979
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm258",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.987421419,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "63d2d65d96e9db30051f0f48f20c4bb7d23db1e47fc9fdeb0dbc546d71e08c6a",
+      "log_sha256": "f2c474043587d2e146806abc15c2bfba93b96659ca41cb7799719613e3186698"
+    },
+    "load-sf_m40c": {
+      "measurements": {
+        "all_max": 8.76164,
+        "hold_max": 8.32633,
+        "hold_min": 8.16662,
+        "release_peak": 8.34895,
+        "settled_max": 8.31266,
+        "settled_min": 8.20104
+      },
+      "forward_exceedances": 88,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm258",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9797770759,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "d20088b0398c856cda3522388c4891ef037328e7d198b091fb608ec2a4af0608",
+      "log_sha256": "4d4e194a3c2e2b5e5bdbcd43495aab0d54f4134173636e0b73de41b23d25d506"
+    }
+  }
+}
