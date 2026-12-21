@@ -1,10 +1,12 @@
 # spec
 
-Ratified specification and decision records. Empty until issue #1 closes.
+Specification and decision records, none of them ratified. Issue #1, which
+was to ratify the 5 V target spec, closed on 2026-12-07 without a ratified
+record, and its PR #6 was not merged, so record `0001` is not on `main`.
 
 | Record | Status | Scope |
 |---|---|---|
-| [0001 — Target specification](https://github.com/2AMLogic/gf180-charge-pump/issues/1) (PR #6, not on `main`) | proposed; S7 number withdrawn pending the variant below | S1–S11 for the 10 mA target |
+| [0001 — Target specification](https://github.com/2AMLogic/gf180-charge-pump/pull/6) (PR #6, closed unmerged, not on `main`) | proposed; its ratification issue #1 [closed on 2026-12-07](https://github.com/2AMLogic/gf180-charge-pump/issues/1#issuecomment-7477089315) without a ratified 5 V record; S7 number withdrawn pending the variant below | S1–S11 for the 10 mA target |
 | [run3-demo-variant.md](run3-demo-variant.md) | proposed | minimum demo-size shuttle variant (#86): shuttle floor, on-die vs. off-die capacitors, proposed S7 restatement |
 | [0002 — EN-low standby current](0002-en-low-standby.md) | proposed | amends 0001 row S11: a gated EN-low standby bound for the bias-cut candidate (#144), with its VOUT, S4, S8 and area evidence |
 | [hv-variant.md](hv-variant.md) | proposed | the high-voltage variant's own rows HV1–HV9 (#147): 8.0–9.0 V at 0.25 mA on `pfet_10v0_asym`, a parametrised target, stress screen, clamp control, off state and area; no 5 V row changes |
