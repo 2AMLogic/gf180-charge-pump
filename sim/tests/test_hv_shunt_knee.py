@@ -625,7 +625,8 @@ class DecisionRecord(unittest.TestCase):
             with self.subTest(corner=corner):
                 self.assertIn(row, spec)
         self.assertIn("earlier eight-unit bypass study", spec)
-        self.assertIn("All four 24 µs HV2 and HV3 baselines remain unmeasured", spec)
+        self.assertIn("its own four 24 µs HV2 and HV3 baselines on the unmodified landed extraction", spec)
+        self.assertNotIn("remain unmeasured", spec)
         self.assertIn(provenance["gds_sha256"][:8], spec)
         self.assertIn(provenance["device_and_capacitance_netlist_sha256"]["bypass8"][:8], spec)
         self.assertIn("the stage-1 shunt draws 1.3 mA at that corner", spec)

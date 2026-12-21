@@ -1,6 +1,6 @@
 # The fast-hot hold miss and its repair
 
-**The stage-1 shunt loads the tap it is meant to hold.** At `ff`, 125 °C and 3.63 V the 4 µs ammeter probe on the landed extraction measures 7.80092–8.05627 V during the 2–4 µs hold at 250 µA. The minimum is 199 mV below the HV2 floor. The probe shows why: with the tap 0.2 V below its regulation level the shunt's clamp still draws **1.26 mA**, about 3 times what the upper stages receive. A diode-connected `nfet_06v0` under each of the 40 clamp fingers raises the clamp's turn-on threshold by one junction. On the routed bench's 24 µs load deck the hold at that corner becomes **7.99416–8.20986 V**, which still misses the floor by 5.8 mV at the load edge, and **8.09583–8.32294 V** with the tap divider moved to 36:10 squares, which clears it by 96 mV. Both repairs are netlist edits. The unmodified landed extraction still needs the full 24 µs load case at all four added corners. [Fleet record](results/measurements.json) · [Local probes](probes/measurements.json) · [Decision record](../../../../spec/0004-hv-stress-screen-corners.md) · [Bench](bench.py)
+**The stage-1 shunt loads the tap it is meant to hold.** At `ff`, 125 °C and 3.63 V the 4 µs ammeter probe on the landed extraction measures 7.80092–8.05627 V during the 2–4 µs hold at 250 µA. The minimum is 199 mV below the HV2 floor. The probe shows why: with the tap 0.2 V below its regulation level the shunt's clamp still draws **1.26 mA**, about 3 times what the upper stages receive. A diode-connected `nfet_06v0` under each of the 40 clamp fingers raises the clamp's turn-on threshold by one junction. On the routed bench's 24 µs load deck the hold at that corner becomes **7.99416–8.20986 V**, which still misses the floor by 5.8 mV at the load edge, and **8.09583–8.32294 V** with the tap divider moved to 36:10 squares, which clears it by 96 mV. Both repairs are netlist edits. The unmodified landed extraction's full 24 µs load case at all four added corners is recorded since 2026-12-21 in [`../routed-corners/added`](../routed-corners/added/measurements.json): 7.79803–8.04296 V at this corner, 202.0 mV under the floor. [Fleet record](results/measurements.json) · [Local probes](probes/measurements.json) · [Decision record](../../../../spec/0004-hv-stress-screen-corners.md) · [Bench](bench.py)
 
 Issue #271. The committed macro and the spec rows are not changed here.
 
@@ -35,8 +35,9 @@ A diode-connected `nfet_06v0` takes each clamp finger's own geometry and sits un
 | Earlier bypass study, eight units | 7.81855–8.06907 | 7.81936–7.95850 | 8.17336 | 8.08241 | 0 | 104 |
 | `diode` | 7.99416–8.20986 | 8.00399–8.14416 | 8.44172 | 8.24789 | 0 | 104 |
 | `knee` | 8.09583–8.32294 | 8.10704–8.24565 | 8.47177 | 8.33155 | 0 | 104 |
+| Landed extraction (measured 2026-12-21) | 7.79803–8.04296 | 7.79874–7.93979 | 8.13082 | 8.06520 | 0 | 104 |
 
-The study used the earlier GDS (`b5079f7f…`) and substituted an eight-unit bypass in its netlist (`e734718a…`). The two repairs derive from the landed GDS (`38102cdc…`) and its re-extracted netlist (`43699eb6…`). All three rows include the 1 ns load edge. The 10–20 µs baseline on the unmodified landed extraction remains unmeasured. [Bypass study](../screen-corners/results/measurements.json) · [Landed extraction](../interconnect/measurements.json)
+The study used the earlier GDS (`b5079f7f…`) and substituted an eight-unit bypass in its netlist (`e734718a…`). The two repairs derive from the landed GDS (`38102cdc…`) and its re-extracted netlist (`43699eb6…`). All four rows include the 1 ns load edge. The unmodified landed extraction's own row ran later; it misses the floor by 202.0 mV at its lowest point. [Bypass study](../screen-corners/results/measurements.json) · [Landed extraction](../interconnect/measurements.json) · [Landed added-corner record](../routed-corners/added/measurements.json)
 
 - **`diode` misses the floor at the load edge.** Its settled window is above the floor at 8.00399–8.14416 V; the load edge at 10.088 µs still takes the output to 7.99416 V, 5.8 mV under.
 - **`knee` clears the floor by 96 mV** at the same edge, and pays at the tap: it lifts the level the shunt regulates the tap to by 0.12 V.
@@ -44,7 +45,7 @@ The study used the earlier GDS (`b5079f7f…`) and substituted an eight-unit byp
 
 ### The tap at the missing corner
 
-During start-up the tap reaches 5.65367 V on `diode` and 5.71849 V on `knee`. The earlier eight-unit bypass study peaked at 5.29511 V. The 24 µs peak on the unmodified landed extraction is still unknown.
+During start-up the tap reaches 5.65367 V on `diode` and 5.71849 V on `knee`. The earlier eight-unit bypass study peaked at 5.29511 V. The 24 µs peak on the unmodified landed extraction is 5.27439 V ([added-corner record](../routed-corners/added/measurements.json)).
 
 ### The repair circuits at the nine corners
 
