@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T13:19:54Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T18:08:22Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -46,7 +46,6 @@ Issues currently being built (`loom:building`).
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout
-- **#354**: Centralize batch report filtering in HV fleet collectors
 
 ## PRs Awaiting Review
 
@@ -59,7 +58,6 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold: EE and market reviews and operator ratification missing at 2129bb5)*
-- **#355**: refactor: share one batch-report filter across HV fleet collectors — closes #354
 
 ## Proposed
 
@@ -86,10 +84,10 @@ _None._
 | Very important | 0 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 6 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 2 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 4 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |

@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #355**: refactor: share one batch-report filter across HV fleet collectors
+- **Issue #354** (closed): Centralize batch report filtering in HV fleet collectors
+
 ### 2026-12-21
 
 - **PR #352**: refactor: pass terminal pairs explicitly to HV routed deck screens
