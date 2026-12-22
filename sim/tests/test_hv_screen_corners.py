@@ -6,6 +6,7 @@ import io
 import json
 from hashlib import sha256
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import unittest
@@ -27,6 +28,8 @@ MARGIN_V = 0.1
 SWITCHES = {"xdut.xm254", "xdut.xm255", "xdut.xm257", "xdut.xm258"}
 SENTINELS = ("nominal", "low_line", "release", "high_cold", "high_hot")
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
+#: A unit of the shunt repair's fleet run: no other HV collector accepts it (issue #354).
+OTHER_CIRCUIT_UNIT = "load-ff_125c-repair"
 #: The landed pump: the re-extracted circuit and its ten fleet cases.
 ROUTED = HV / "probes/routed-corners"
 ROUTED_BATCH = {"job_timeout_s": 3600, "capacity_wait_s": 600, "max_units_per_job": 1,
@@ -109,6 +112,31 @@ def fleet_run(run, units, circuit, deck_of, log_of):
                                 "engine_version": "47", "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"})
     (run / "report.json").write_text(json.dumps(report))
     return run
+
+
+def reported(run, units, backend="batch", mode="decks"):
+    """Lay out only the deck-list `report.json` of a `run` that reported `units` as `(id, status)`, nothing else."""
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "report.json").write_text(json.dumps(
+        {"mode": mode, "backend": backend, "units": [{"id": uid, "status": status} for uid, status in units]}))
+    return run
+
+
+@contextlib.contextmanager
+def report_as(run, **changes):
+    """Under this context the deck-list `report.json` of `run` reads as its own document with `changes` applied."""
+    path = run / "report.json"
+    original = path.read_bytes()
+    path.write_text(json.dumps({**json.loads(original), **changes}))
+    try:
+        yield
+    finally:
+        path.write_bytes(original)
+
+
+def units_of(run):
+    """The units a laid-out `run`'s `report.json` lists."""
+    return json.loads((run / "report.json").read_text())["units"]
 
 
 def collection_paths(screen, root):
@@ -569,6 +597,60 @@ class DecisionRecord(unittest.TestCase):
                 self.assertTrue(row in spec, row)
 
 
+class ReportFilter(unittest.TestCase):
+    """The one acceptance rule behind every HV fleet collector (issue #354), `routed.read_report`, read from deck
+    reports alone: the cases the staged repair's collectors were compared on before the rule moved here."""
+
+    CASES = {"load-nominal", "load-low_line", "shutdown-nominal"}
+
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.root = Path(temp.name)
+        cls.routed = load_screen().routed
+
+    def test_a_mixed_report_yields_its_passed_units_in_report_order_and_skips_a_known_failed_one(self):
+        run = reported(self.root / "mixed", [("shutdown-nominal", "pass"), ("load-low_line", "error"),
+                                             ("load-nominal", "pass")])
+        self.assertEqual([unit["id"] for unit in self.routed.read_report(run, self.CASES)],
+                         ["shutdown-nominal", "load-nominal"])
+        self.assertEqual(list(self.routed.read_report(reported(self.root / "all-failed", [("load-nominal", "error")]),
+                                                    self.CASES)), [])
+
+    def test_an_unknown_unit_is_refused_after_the_valid_ones_before_it_however_it_ran(self):
+        """ID membership comes before status: a unit of another circuit is refused even when it failed, and only
+        once the valid units before it have been yielded."""
+        for status in ("error", "pass"):
+            with self.subTest(status=status):
+                run = reported(self.root / f"unknown-{status}",
+                               [("load-nominal", "pass"), (OTHER_CIRCUIT_UNIT, status), ("shutdown-nominal", "pass")])
+                units = self.routed.read_report(run, self.CASES)
+                self.assertEqual(next(units)["id"], "load-nominal")
+                with self.assertRaisesRegex(ValueError, f"^unknown unit {OTHER_CIRCUIT_UNIT}$"):
+                    next(units)
+
+    def test_a_run_that_is_not_a_batch_deck_list_is_refused(self):
+        """A local backend report, and a report that is not a deck list at all, end the collection before any unit."""
+        for n, (changes, error, message) in enumerate(
+                (({"backend": "local"}, ValueError, "^a batch fleet report is required$"),
+                 ({"mode": "single"}, SystemExit, "^not a klt sim deck-list report$"))):
+            with self.subTest(**changes):
+                run = reported(self.root / f"refused-{n}", [("load-nominal", "pass")], **changes)
+                with self.assertRaisesRegex(error, message):
+                    list(self.routed.read_report(run, self.CASES))
+
+    def test_every_other_hv_bench_reads_its_run_through_this_filter(self):
+        """No bench beside the routed one parses a deck report or lists a report's units itself."""
+        for path in sorted(HV.rglob("bench.py")):
+            if path.parent == ROUTED:
+                continue
+            with self.subTest(bench=path.parent.relative_to(HV)):
+                source = path.read_text()
+                self.assertNotIn('report["units"]', source)
+                self.assertNotIn("load_deck_report", source)
+
+
 class FleetCollection(unittest.TestCase):
     """The three collectors read a fleet run through one verifier (issue #292), from runs laid out as the fleet
     writes them."""
@@ -630,6 +712,50 @@ class FleetCollection(unittest.TestCase):
                 self.assertFalse(output.exists(), "a rejected collection published its directory")
             with self.subTest(path=name, staged="the collector's document"):
                 self.assertRebuilds(collect, runs, archive, folder / "published")
+
+    def test_an_unknown_unit_in_a_run_is_refused_by_name_before_publication_however_it_ran(self):
+        """A unit of another circuit appended to the last run, failed or passed, makes each collector name it and
+        publish nothing; the same runs collected unaltered still reproduce the committed archive."""
+        for name, collect, runs, archive in self.paths:
+            last = run_folders(runs)[-1]
+            units = units_of(last)
+            for status in ("error", "pass"):
+                with self.subTest(path=name, status=status), report_as(
+                        last, units=[*units, {"id": OTHER_CIRCUIT_UNIT, "status": status}]):
+                    output = self.root / name / f"unknown-{status}"
+                    with self.assertRaisesRegex(ValueError, f"^unknown unit {OTHER_CIRCUIT_UNIT}$"):
+                        collect(runs, output)
+                    self.assertFalse(output.exists(), "a refused collection published its directory")
+            with self.subTest(path=name, restored=True):
+                self.assertRebuilds(collect, runs, archive, self.root / name / "unaltered")
+
+    def test_a_local_run_is_refused_before_publication(self):
+        """A run whose report names the local backend rather than the batch fleet ends each collection, and
+        nothing is published."""
+        for name, collect, runs, _ in self.paths:
+            with self.subTest(path=name), report_as(run_folders(runs)[-1], backend="local"):
+                output = self.root / name / "local"
+                with self.assertRaisesRegex(ValueError, "^a batch fleet report is required$"):
+                    collect(runs, output)
+                self.assertFalse(output.exists(), "a refused collection published its directory")
+
+    def test_the_routed_record_rebuilds_from_a_run_that_lost_a_unit_and_the_rerun_of_it(self):
+        """The load run reports its last unit failed, as an interrupted job leaves it, and a later run reports
+        that unit alone passed: the collector skips the first, reads the second and publishes the committed
+        record; without the rerun the completeness check names the missing case."""
+        _, collect, runs, archive = self.paths[0]
+        load = runs[0][0]
+        unit = units_of(load)[-1]
+        rerun = self.root / "routed" / "rerun"
+        rerun.mkdir()
+        shutil.copytree(load / unit["id"], rerun / unit["id"])
+        (rerun / "report.json").write_text(json.dumps({"mode": "decks", "backend": "batch", "units": [unit]}))
+        with report_as(load, units=[*units_of(load)[:-1],
+                                    {**unit, "status": "error", "diagnostics": "batch_shard_unfinished"}]):
+            self.assertRebuilds(collect, [*runs, (rerun, ("load",))], archive, self.root / "routed" / "rerun-collected")
+            with self.assertRaisesRegex(ValueError, f"^incomplete cases: \\['{unit['id']}'\\]$"):
+                collect(runs, self.root / "routed" / "still-lost")
+            self.assertFalse((self.root / "routed" / "still-lost").exists())
 
 
 if __name__ == "__main__":

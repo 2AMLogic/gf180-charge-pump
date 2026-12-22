@@ -19,7 +19,7 @@ REPAIR = ROOT / "layout/hv/probes/shunt-repair"
 DRIVE = ROOT / "layout/hv/probes/shunt-drive"
 sys.path.insert(0, str(ROOT))
 from sim.tests.support import load
-from sim.tests.test_hv_screen_corners import altered_engine, fleet_run
+from sim.tests.test_hv_screen_corners import altered_engine, fleet_run, report_as, units_of
 from sim.tests.test_hv_shunt_drive import bench as drive_bench
 
 PLATE_CLASS_V = 6.0
@@ -280,6 +280,36 @@ class ShuntRepair(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     module.main([*command, str(output)])
                 self.assertEqual((output / "measurements.json").read_bytes(), (archive / "measurements.json").read_bytes())
+
+    def test_the_fleet_run_may_report_any_screened_corner_but_the_record_needs_the_four_recorded_ones(self):
+        """`read_run` accepts the nine screened corners' unit IDs, so a run that also lost a screened corner outside
+        `FLEET_CORNERS` still publishes the committed record; a unit of the other circuit is refused by name even
+        when it failed, a local run is refused, and neither publishes anything."""
+        module = bench()
+        for name, folder in module.FLEET_RECORDS.items():
+            other = next(circuit for circuit in module.FLEET_RECORDS if circuit != name)
+            with self.subTest(circuit=name), tempfile.TemporaryDirectory() as temp:
+                archive = REPAIR / folder
+                corners = {module.fleet_id(c, name): c for c in module.FLEET_CORNERS}
+                run = fleet_run(Path(temp) / "run", corners, module.circuit_text(name),
+                                lambda uid: module.fleet_deck(corners[uid], name),
+                                lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                units = units_of(run)
+                self.assertNotIn("high_hot", module.FLEET_CORNERS)
+                self.assertIn("high_hot", module.screen.SCREENED)
+                lost = {"id": module.fleet_id("high_hot", name), "status": "error", "diagnostics": "batch_shard_unfinished"}
+                with report_as(run, units=[*units, lost]), contextlib.redirect_stdout(io.StringIO()):
+                    module.collect_fleet(run, name, Path(temp) / "collected")
+                self.assertEqual((Path(temp) / "collected/measurements.json").read_bytes(),
+                                 (archive / "measurements.json").read_bytes())
+                for n, (changes, message) in enumerate((
+                        ({"units": [*units, {"id": module.fleet_id("high_hot", other), "status": "error"}]},
+                         f"^unknown unit load-high_hot-{other}$"),
+                        ({"backend": "local"}, "^a batch fleet report is required$"))):
+                    output = Path(temp) / f"refused-{n}"
+                    with self.subTest(refused=n), report_as(run, **changes), self.assertRaisesRegex(ValueError, message):
+                        module.collect_fleet(run, name, output)
+                    self.assertFalse(output.exists(), "a refused collection published its directory")
 
     def test_readme_tables_carry_the_measured_figures(self):
         module = bench()

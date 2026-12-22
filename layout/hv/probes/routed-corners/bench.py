@@ -255,21 +255,31 @@ def read_unit(run, unit, spec, model, sha):
     return (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
 
 
+def read_report(run, cases):
+    """Yield the passed fleet units of the batch `run` whose IDs are in `cases`, in report order.
+
+    Anything but a deck-list report that ran on the batch fleet is refused. Each unit's ID is checked
+    against `cases` before its status, so a unit of another circuit is refused by name even when it
+    failed; a known unit that did not pass is skipped, for a later run of the same cases to report.
+    """
+    report = compare.load_deck_report(run)
+    if report["backend"] != "batch":
+        raise ValueError("a batch fleet report is required")
+    for unit in report["units"]:
+        if unit["id"] not in cases:
+            raise ValueError(f"unknown unit {unit['id']}")
+        if unit["status"] == "pass":
+            yield unit
+
+
 def collect(runs, output, cases=CASES, environment=None, verify=None):
     model = gzip.decompress(NETLIST.read_bytes())
     sha = sha256(model).hexdigest()
     found = {}
     logs = {}
     for run, modes in runs:
-        report = compare.load_deck_report(run)
-        if report["backend"] != "batch":
-            raise ValueError("a batch fleet report is required")
-        for unit in report["units"]:
+        for unit in read_report(run, cases):
             uid = unit["id"]
-            if uid not in cases:
-                raise ValueError(f"unknown unit {uid}")
-            if unit["status"] != "pass":
-                continue
             mode, corner = uid.split("-", 1)
             if mode not in modes:
                 continue

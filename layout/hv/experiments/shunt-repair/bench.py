@@ -101,18 +101,10 @@ def score(uid, raw):
 
 def read_run(run):
     """Yield the unit id and raw log for each passed unit of the batch `run`, bound to its deck and circuit."""
-    report = compare.load_deck_report(run)
-    if report["backend"] != "batch":
-        raise ValueError("a batch fleet report is required")
     model = circuit_text()
     sha = sha256(model).hexdigest()
-    for unit in report["units"]:
-        uid = unit["id"]
-        if uid not in CASES:
-            raise ValueError(f"unknown unit {uid}")
-        if unit["status"] != "pass":
-            continue
-        yield uid, routed.read_unit(run, unit, deck(uid).encode(), model, sha)
+    for unit in routed.read_report(run, CASES):
+        yield unit["id"], routed.read_unit(run, unit, deck(unit["id"]).encode(), model, sha)
 
 
 def collect(run, output):

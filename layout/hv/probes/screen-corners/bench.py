@@ -97,17 +97,10 @@ def read_run(run, units, prefix, spec_of, corners):
 
     Each unit's deck, its include and its engine must be the ones this bench renders.
     """
-    report = compare.load_deck_report(run)
-    if report["backend"] != "batch":
-        raise ValueError("a batch fleet report is required")
     model = bypass.circuit_text(units).encode()
     sha = sha256(model).hexdigest()
-    for unit in report["units"]:
+    for unit in routed.read_report(run, {prefix + corner for corner in corners}):
         corner = unit["id"].removeprefix(prefix)
-        if not unit["id"].startswith(prefix) or corner not in corners:
-            raise ValueError(f"unknown unit {unit['id']}")
-        if unit["status"] != "pass":
-            continue
         yield corner, routed.read_unit(run, unit, spec_of(corner).encode(), model, sha)
 
 
