@@ -813,11 +813,23 @@ class Record(unittest.TestCase):
                                   object_pairs_hook=no_duplicate_keys)
         (landed_probe,) = (r["measurements"] for r in probe_record["probes"]
                            if r["id"] == "probe-ff_ff_ff_ff_125C_3.63V_landed_ammeters")
-        probe_row = by_row["HV2 fast-hot probe"][2]
-        self.assertIn("**FAIL** at `ff_125c`", probe_row)
-        self.assertIn(f"{landed_probe['hold_min']:.5f}–{landed_probe['hold_max']:.5f} V", probe_row)
+        fast_hot_row = by_row["HV2 fast-hot hold"][2]
+        self.assertIn("**FAIL** at `ff_125c`", fast_hot_row)
+        self.assertIn(f"{landed_probe['hold_min']:.5f}–{landed_probe['hold_max']:.5f} V", fast_hot_row)
         timeline = probe_record["timeline"]
-        self.assertIn(f"{timeline['load_on_s'] * 1e6:g}–{timeline['load_off_s'] * 1e6:g} µs", probe_row)
+        self.assertIn(f"{timeline['load_on_s'] * 1e6:g}–{timeline['load_off_s'] * 1e6:g} µs", fast_hot_row)
+
+        added = json.loads((probes / "routed-corners/added/measurements.json").read_text(),
+                           object_pairs_hook=no_duplicate_keys)
+        self.assertEqual(added["gds_sha256"], routed["gds_sha256"])
+        landed_hold = added["results"]["load-ff_125c"]["measurements"]
+        self.assertIn(f"{landed_hold['hold_min']:.5f}–{landed_hold['hold_max']:.5f} V", fast_hot_row)
+        self.assertIn("10–20 µs", fast_hot_row)
+        added_loads = added["results"].values()
+        self.assertIn(f"{sum(r['forward_exceedances'] for r in added_loads)} exceedances", forward[2])
+        added_peak = max(r["worst_forward"]["value_v"] for r in added_loads)
+        self.assertIn(f"{added_peak:.5f} V", forward[2])
+        self.assertEqual(sum(r["reverse_exceedances"] for r in added_loads), 0)
 
         screen = json.loads((probes / "screen-corners/results/measurements.json").read_text(),
                             object_pairs_hook=no_duplicate_keys)

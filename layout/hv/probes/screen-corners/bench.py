@@ -13,7 +13,6 @@ lists on the batch fleet.
 """
 
 import argparse
-from contextlib import contextmanager
 from hashlib import sha256
 import gzip
 import importlib.util
@@ -21,7 +20,6 @@ import json
 from pathlib import Path
 import re
 import sys
-import tempfile
 
 HERE = Path(__file__).resolve().parent
 _SPEC = importlib.util.spec_from_file_location(
@@ -53,18 +51,9 @@ PROBES = {bypass.probe_id(corner, units) for corner in SCREENED for units in SWE
 MODEL_SHA = compare.ALL_MODEL_SHA
 
 
-@contextmanager
-def circuit(units):
-    """The routed bench on the circuit with `units` 40 x 40 um units on `ref` (0: as routed)."""
-    restore = routed.NETLIST, routed.INVENTORY
-    with tempfile.TemporaryDirectory() as tmp:
-        variant = Path(tmp) / "capacitance.spice.gz"
-        variant.write_bytes(gzip.compress(bypass.circuit_text(units).encode(), mtime=0))
-        routed.NETLIST, routed.INVENTORY = variant, bypass.AS_ROUTED_INVENTORY
-        try:
-            yield variant
-        finally:
-            routed.NETLIST, routed.INVENTORY = restore
+def pairs(units):
+    """The routed bench's screened terminal pairs of the circuit with `units` 40 x 40 um units on `ref` (0: as routed)."""
+    return routed.circuit_pairs(bypass.circuit_text(units), bypass.AS_ROUTED_INVENTORY)
 
 
 def point(corner):
@@ -73,8 +62,7 @@ def point(corner):
 
 def deck(corner, units):
     """The routed bench's load deck at an added corner, on the circuit with `units`."""
-    with circuit(units):
-        return routed.deck(corner, "load", point=point(corner))
+    return routed.deck(corner, "load", point=point(corner), pairs=pairs(units))
 
 
 def probe(corner, units):
@@ -146,10 +134,9 @@ def environment():
 def score(uid, raw):
     """The routed bench's reading of one load log, with the hashes of its deck and circuit."""
     corner, units = uid.removeprefix("load-").split("-bypass")
-    with circuit(int(units)):
-        return {**routed.read_case(corner, "load", raw.decode()),
-                "deck_sha256": sha256(deck(corner, int(units)).encode()).hexdigest(),
-                "log_sha256": sha256(raw).hexdigest()}
+    return {**routed.read_case(corner, "load", raw.decode(), pairs=pairs(int(units))),
+            "deck_sha256": sha256(deck(corner, int(units)).encode()).hexdigest(),
+            "log_sha256": sha256(raw).hexdigest()}
 
 
 def collect(runs, output):

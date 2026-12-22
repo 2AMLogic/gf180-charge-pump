@@ -23,8 +23,6 @@ import json
 import os
 import re
 import sys
-import tempfile
-from contextlib import contextmanager
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -163,24 +161,14 @@ def inventory(name):
             sum(any(f.startswith("pnp_") for f in card) for card in cards))
 
 
-@contextmanager
-def routed_circuit(name):
-    """The routed bench on circuit `name`; the pairs it screens are read from that circuit."""
-    restore = routed.NETLIST, routed.INVENTORY
-    with tempfile.TemporaryDirectory() as tmp:
-        variant = Path(tmp) / "capacitance.spice.gz"
-        variant.write_bytes(gzip.compress(circuit_text(name), mtime=0))
-        routed.NETLIST, routed.INVENTORY = variant, inventory(name)
-        try:
-            yield variant
-        finally:
-            routed.NETLIST, routed.INVENTORY = restore
+def pairs(name):
+    """The routed bench's screened terminal pairs of circuit `name`, read from that circuit's own cards."""
+    return routed.circuit_pairs(circuit_text(name).decode(), inventory(name))
 
 
 def fleet_deck(corner, name):
     """The routed bench's 24 us load deck at `corner` on circuit `name`."""
-    with routed_circuit(name):
-        return routed.deck(corner, "load", point=point(corner))
+    return routed.deck(corner, "load", point=point(corner), pairs=pairs(name))
 
 
 def fleet_id(corner, name):
@@ -217,9 +205,8 @@ def read_run(run, name):
 def score(uid, raw):
     """The routed bench's reading of one 24 us load log, with the hashes of its deck and circuit."""
     corner, name = uid.removeprefix("load-").rsplit("-", 1)
-    with routed_circuit(name):
-        return {**routed.read_case(corner, "load", raw.decode()),
-                "deck_sha256": sha(fleet_deck(corner, name).encode()), "log_sha256": sha(raw)}
+    return {**routed.read_case(corner, "load", raw.decode(), pairs=pairs(name)),
+            "deck_sha256": sha(fleet_deck(corner, name).encode()), "log_sha256": sha(raw)}
 
 
 def fleet_document(cases):
@@ -230,7 +217,10 @@ def fleet_document(cases):
 
 
 def collect_fleet(run, name, output=None):
-    """Collect the fleet `run` of circuit `name` into its record directory."""
+    """Collect the fleet `run` of circuit `name` into its record directory.
+
+    The directory is published only after `check_fleet` accepts it as staged.
+    """
     output = HERE / FLEET_RECORDS[name] if output is None else Path(output)
     if name not in EDITS:
         raise ValueError(f"unknown circuit {name}")
@@ -239,14 +229,14 @@ def collect_fleet(run, name, output=None):
         raise ValueError(f"incomplete cases: {sorted({fleet_id(c, name) for c in FLEET_CORNERS} - logs.keys())}")
     cases = {uid: score(uid, raw) for uid, raw in sorted(logs.items())}
     routed.publish(output, logs, json.dumps(fleet_document(cases), indent=2) + "\n",
-                   verify=lambda staged: check_fleet(name, staged, fleet_document(cases)))
+                   verify=lambda staged: check_fleet(name, staged))
     return cases
 
 
-def check_fleet(name, directory=None, expected=None):
+def check_fleet(name, directory=None):
     """Replay the archived 24 us load logs of circuit `name` against the GDS, the circuits, the decks and the logs."""
     directory = HERE / FLEET_RECORDS[name] if directory is None else Path(directory)
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if set(document["results"]) != {fleet_id(corner, name) for corner in FLEET_CORNERS}:
         raise ValueError("recorded case list differs")
     if document != fleet_document(document["results"]):

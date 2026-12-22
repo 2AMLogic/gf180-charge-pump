@@ -112,18 +112,19 @@ The nine-corner screen adds `ff_25c`, `ff_125c`, `fs_m40c` and
 `sf_m40c`, all at 3.63 V. [Decision record 0004](0004-hv-stress-screen-corners.md)
 covers HV6 in D1 and the output rows in D3 (#271). The [four-corner study](../layout/hv/probes/screen-corners/results/measurements.json)
 used the earlier routing (`b5079f7f`) at 250 µA, with the original capacitor
-and with eight- and 64-unit bypass substitutions. The landed routing still
-needs the full 24 µs load runs at those four corners and the other load points
-required by HV5 and HV6. HV4 and HV8 retain the five sentinels.
+and with eight- and 64-unit bypass substitutions. The [December 21 measurements](../layout/hv/probes/routed-corners/added/measurements.json)
+cover the full 24 µs deck at 250 µA on the landed routing at all four added
+corners. The 0.1, 0.5 and 1.0 mA points required by HV5 and HV6 remain open there.
+HV4 and HV8 retain the five sentinels.
 
 | # | Parameter | Target | Load / corner | Basis |
 |---|---|---|---|---|
 | HV1 | Input range | 2.97–3.63 V (the 5 V S1 range) | — | Shared input and periphery with the 5 V design |
-| HV2 | Output voltage band | **8.0–9.0 V** throughout the 10–20 µs loaded hold, including the 1 ns edge (**Run 3 standalone demonstrator**) | **0.25 mA**, nine corners | The five schematic sentinels pass. The landed 24 µs run misses the floor at `low_line`. The 4 µs ammeter probe on the landed extraction also falls below the floor at `ff_125c` (below). |
-| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, including zero load before breakdown | 0 A to 0.25 mA, nine corners | Five-sentinel schematic release peak 8.69110 V across all four loads, peak including startup **8.69393 V**. Landed 250 µA routed maximum 8.68731 V at `release`. In the added-corner study the eight-unit maximum was 8.79450 V at `sf_m40c`. |
+| HV2 | Output voltage band | **8.0–9.0 V** throughout the 10–20 µs loaded hold, including the 1 ns edge (**Run 3 standalone demonstrator**) | **0.25 mA**, nine corners | The five schematic sentinels pass. The landed 24 µs runs miss the floor at `low_line` and `ff_125c`. The other seven corners hold the band. |
+| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, including zero load before breakdown | 0 A to 0.25 mA, nine corners | Five-sentinel schematic release peak 8.69110 V across all four loads, peak including startup **8.69393 V**. At 250 µA the landed maximum is 8.68731 V at `release` among the five sentinels and 8.76164 V at `sf_m40c` across all nine. The earlier eight-unit study reached 8.79450 V at `sf_m40c`. |
 | HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | Zero load, five sentinels | Worst measured schematic sentinel 0.487 µs at `low_line`. |
 | HV5 | Load line | Report settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per corner | Nine corners | Schematic five-sentinel load lines give output impedance 0.141–1.416 kΩ. |
-| HV6 | Device stress | **Zero exceedances** on every instance, transients included. Reverse terminal limits are **3.63 V** for 3.3 V MOS, **6.0 V** for 6 V MOS and 10 V gate/`sb`, **10.0 V** for 10 V drain. MIM plates ≤ 6.0 V, well-to-substrate ≤ 3.63 / 6.0 / 10.0 V by class, PNP reverse ≤ 3.63 V and **forward body junction ≤ 0.30 V, zero exceedances**. | Four loads, nine corners (D1) | Forward junction **FAIL** on schematic and routed capacitance. Reverse stress passes on the five landed 250 µA transients. The 6 V, 10 V and MIM ratings remain unconfirmed name-plates. |
+| HV6 | Device stress | **Zero exceedances** on every instance, transients included. Reverse terminal limits are **3.63 V** for 3.3 V MOS, **6.0 V** for 6 V MOS and 10 V gate/`sb`, **10.0 V** for 10 V drain. MIM plates ≤ 6.0 V, well-to-substrate ≤ 3.63 / 6.0 / 10.0 V by class, PNP reverse ≤ 3.63 V and **forward body junction ≤ 0.30 V, zero exceedances**. | Four loads, nine corners (D1) | Forward junction **FAIL** on schematic and routed capacitance. Reverse stress passes on all nine landed 250 µA transients. The 6 V, 10 V and MIM ratings remain unconfirmed name-plates. |
 | HV7 | Ripple | Report settled peak-to-peak voltage | 0.25 mA, nine corners | Five schematic sentinels span 143.39–182.26 mV at 0.25 mA (199.98 mV maximum across 0.1–1.0 mA). |
 | HV8 | Off state | **VOUT ≤ 0.1 V** over 0.5–10 µs from cold start with EN low, and over 100–150 µs after EN reaches zero with VOUT initially charged to ≥8 V. Report the last falling 0.1 V crossing and standby current. | Zero load, five sentinels | Five schematic sentinels pass at cold start (≤0.03654 V, 0.3955–0.8600 mA standby) and charged shutdown (≤0.03944 V, last crossing 13.788–31.173 µs). Five landed routed shutdowns pass (peak 0.039034 V, last crossing 14.192–31.099 µs). Gated current remains under #144. |
 | HV9 | Area | Report standalone shuttle fit and later-run C1 budget | First-order model and routed GDS | **0.481899 mm²** first-order. The **0.842973 mm²** landed outline fits the 1052 × 1647 µm shuttle core and exceeds the later-run 0.030 mm² budget (§7). |
@@ -132,10 +133,10 @@ required by HV5 and HV6. HV4 and HV8 retain the five sentinels.
 
 | Row | Schematic or earlier study | Landed macro | Disposition |
 |---|---|---|---|
-| HV2 loaded hold | **PASS** at 0.25 mA, 8.01188–8.54317 V across the five corners | **FAIL** at `low_line`, **7.96753–8.40744 V** (32.5 mV below the floor). The other four holds pass. | Keep the 8.0 V floor. Carry the measured failure into the 2026-12-16 GDS record until a re-extracted repair passes. |
-| HV2 fast-hot probe | Outside the five-sentinel sweep | **FAIL** at `ff_125c` (3.63 V, 125 °C, 250 µA). The landed 4 µs ammeter probe held **7.80092–8.05627 V** over 2–4 µs, 199 mV below the floor at its minimum. | Carry the shortfall into the same Run 3 record. The full 24 µs case on the unmodified landed extraction is still due (#271). |
-| HV6 forward body junction | **FAIL**, 1,744 exceedances across 20 load transients. Peak **0.99521 V** on `xdut.xn2.xm`, `db_forward`, at `high_cold`, 0.1 mA. | **FAIL**, 456 exceedances across five 0.25 mA transients. Peak **0.98514 V** on `xdut.xm258`, `db_forward`, at `high_cold`. | Disclose against ≤ 0.30 V and zero exceedances. Full qualification is required before design signoff (#211). |
-| HV6 reverse stress | **PASS**, 0 reverse exceedances across 42 cases. The 6 V MOS load-transient peak is 5.87893 V. | **PASS**, 0 reverse exceedances across five 0.25 mA transients. Stage-1 plates reach 5.80820 V at `high_cold` and 5.88029 V at `high_hot`. | #273 resolves #260 on the five sentinels. The [pre-bypass record](../layout/hv/probes/reference-decap/as-routed/measurements.json) retains the 12 reverse exceedances, including 6.12108 V and 6.02672 V at those corners. |
+| HV2 loaded hold | **PASS** at 0.25 mA, 8.01188–8.54317 V across the five corners | **FAIL** at `low_line`, **7.96753–8.40744 V** (32.5 mV below the floor). The other four sentinel holds pass. | Keep the 8.0 V floor. Carry the measured failure into the 2026-12-16 GDS record until a re-extracted repair passes. |
+| HV2 fast-hot hold | Outside the five-sentinel sweep | **FAIL** at `ff_125c` (3.63 V, 125 °C, 250 µA). The 24 µs run on the unmodified extraction held **7.79803–8.04296 V** over 10–20 µs, 202.0 mV below the floor at its minimum. The earlier 4 µs ammeter probe held **7.80092–8.05627 V** over 2–4 µs, 199 mV below the floor at its minimum. | The December 21 full-window result confirms the shortfall on the December 16 GDS. Keep the failure open pending a re-extracted repair (#271). |
+| HV6 forward body junction | **FAIL**, 1,744 exceedances across 20 load transients. Peak **0.99521 V** on `xdut.xn2.xm`, `db_forward`, at `high_cold`, 0.1 mA. | **FAIL**, 456 exceedances across five 0.25 mA transients. Sentinel peak **0.98514 V** on `xdut.xm258`, `db_forward`, at `high_cold`. The four added 0.25 mA cases contribute 368 exceedances and reach **0.98742 V** on the same instance at `fs_m40c`. | Disclose against ≤ 0.30 V and zero exceedances. Full qualification is required before design signoff (#211). |
+| HV6 reverse stress | **PASS**, 0 reverse exceedances across 42 cases. The 6 V MOS load-transient peak is 5.87893 V. | **PASS**, 0 reverse exceedances across nine 0.25 mA transients. The largest stage-1 plate peak is 5.93513 V at `fs_m40c`. Among the sentinels the plates reach 5.80820 V at `high_cold` and 5.88029 V at `high_hot`. | #273 resolves #260 on the five sentinels. The [pre-bypass record](../layout/hv/probes/reference-decap/as-routed/measurements.json) retains the 12 reverse exceedances, including 6.12108 V and 6.02672 V at those corners. |
 | D2 reference bypass | The [earlier nine-corner study](0004-hv-stress-screen-corners.md#5-the-bypass-count) selects **64 units**, with a minimum margin of 104.0 mV at `fs`, −40 °C. | **FAIL**, 8 of the required 64 bypass units (40 × 40 µm each) in the committed netlist and routed macro (#273). | Carry the count mismatch into the 2026-12-16 Run 3 record. Implement 64 units and verify the 100 mV sizing margin across all nine corners on the re-extracted layout before design signoff. |
 
 **HV2 at `ff_125c` (3.63 V, 125 °C, 250 µA) — disclosed FAIL.** On the
@@ -319,13 +320,14 @@ a later run (§2).
 
 Silicon, foundry confirmation of the 6 V / 10 V / MIM ratings, physical wire
 resistance in the routed layout (`layout/hv/README.md` — capacitance-only
-five-corner runs are complete, while resistive RC extraction remains
+250 µA runs cover all nine corners, while resistive RC extraction remains
 unresolved), closing the disclosed forward body-junction FAIL (HV6, 0.30 V
 limit), the HV2 hold failures at low line and fast hot (#271), the PGOOD
-startup finding, full-window measurements at the four added corners on the landed routing, a gated
-standby (#144's cut), the full 135-corner grid, electromigration, and full-die fill /
+startup finding, the remaining HV5 and HV6 loads at the four added corners, gated
+standby (#144's cut), the full 135-corner grid, electromigration, and the
 foundry-fix or waiver disposition for the `pfet_10v0_asym` shuttle-deck
-markers (`3 × DF.13_MV`, `3 × MDN.17`). The native DRC findings inside the
+markers (`3 × DF.13_MV`, `3 × MDN.17`). The [filled quarter-slot die](../layout/hv/precheck/README.md)
+recorded zero density errors. The native DRC findings inside the
 unmodified `nfet_10v0_asym` PCell are outside this electrical verification.
 Section 3 records the drain correction used for Run 3. Issue #210 tracks
 physical verification and the December 10 precheck checkpoint, superseding

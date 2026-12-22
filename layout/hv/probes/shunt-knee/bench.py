@@ -23,8 +23,6 @@ import importlib.util
 import json
 import re
 import sys
-import tempfile
-from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 
@@ -115,18 +113,9 @@ def inventory(name="landed", ammeters=False):
     return (267 + (40 if VARIANTS.get(name, (False,))[0] else 0), 151, 10)
 
 
-@contextmanager
-def circuit(name="landed", ammeters=False):
-    """The routed bench on circuit `name`; the pairs it screens are read from that circuit."""
-    restore = routed.NETLIST, routed.INVENTORY
-    with tempfile.TemporaryDirectory() as tmp:
-        variant = Path(tmp) / "capacitance.spice.gz"
-        variant.write_bytes(gzip.compress(circuit_text(name, ammeters), mtime=0))
-        routed.NETLIST, routed.INVENTORY = variant, inventory(name, ammeters)
-        try:
-            yield variant
-        finally:
-            routed.NETLIST, routed.INVENTORY = restore
+def pairs(name="landed", ammeters=False):
+    """The routed bench's screened terminal pairs of circuit `name`, read from that circuit's own cards."""
+    return routed.circuit_pairs(circuit_text(name, ammeters).decode(), inventory(name, ammeters))
 
 
 def point(corner):
@@ -135,8 +124,7 @@ def point(corner):
 
 def deck(corner, name="landed"):
     """The routed bench's load deck at `corner` on circuit `name`."""
-    with circuit(name):
-        return routed.deck(corner, "load", point=point(corner))
+    return routed.deck(corner, "load", point=point(corner), pairs=pairs(name))
 
 
 def write_request(destination, name, corners):
@@ -187,10 +175,9 @@ def environment():
 def score(uid, raw):
     """The routed bench's reading of one load log, with the hashes of its deck and circuit."""
     corner, name = uid.removeprefix("load-").rsplit("-", 1)
-    with circuit(name):
-        return {**routed.read_case(corner, "load", raw.decode()),
-                "deck_sha256": sha256(deck(corner, name).encode()).hexdigest(),
-                "log_sha256": sha256(raw).hexdigest()}
+    return {**routed.read_case(corner, "load", raw.decode(), pairs=pairs(name)),
+            "deck_sha256": sha256(deck(corner, name).encode()).hexdigest(),
+            "log_sha256": sha256(raw).hexdigest()}
 
 
 def collect(runs, output):
@@ -205,16 +192,14 @@ def collect(runs, output):
         raise ValueError(f"incomplete cases: {sorted(CASES - logs.keys())}")
     document = {**input_hashes(), **environment(), "screen": "load",
                 "results": {uid: score(uid, raw) for uid, raw in sorted(logs.items())}}
-    routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check(staged, input_hashes(), document))
+    routed.publish(output, logs, json.dumps(document, indent=2) + "\n", verify=check)
 
 
-def check(directory=None, expected_inputs=None, expected=None):
+def check(directory=None):
     """Replay the archived load logs of `directory` against the GDS, the circuits, the decks and the logs."""
     directory = RESULTS if directory is None else directory
-    expected_inputs = input_hashes() if expected_inputs is None else expected_inputs
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
-    if (any(document.get(k) != v for k, v in {**expected_inputs, **environment()}.items())
+    document = json.loads((directory / "measurements.json").read_text())
+    if (any(document.get(k) != v for k, v in {**input_hashes(), **environment()}.items())
             or document["engine"] != "ngspice 47" or set(document["results"]) != CASES):
         raise ValueError("recorded inputs or case list differ")
     for uid, recorded in document["results"].items():
@@ -373,16 +358,15 @@ def collect_probes_folders(folders, output):
                 "timeline": {k: (list(v) if isinstance(v, tuple) else v) for k, v in PROBE_TIMELINE.items()},
                 "load_a": 250e-6, "circuits": {name: list(values) for name, values in VARIANTS.items()},
                 "probes": [rows[key] for key in sorted(rows)]}
-    routed.publish_files(output, files, json.dumps(document, indent=2) + "\n",
-                         verify=lambda staged: check_probes(staged, document))
+    routed.publish_files(output, files, json.dumps(document, indent=2) + "\n", verify=check_probes)
 
 
-def check_probes(directory=None, expected=None):
+def check_probes(directory=None):
     """Replay the archived probe logs of `directory` against the circuits and the decks."""
     # Tie the source of the regenerated (including metered) circuits to the GDS and extraction receipt.
     routed.input_hashes()
     directory = PROBES if directory is None else directory
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if (document["engine"] != "ngspice 47" or document["load_a"] != 250e-6
             or document["circuits"] != {name: list(values) for name, values in VARIANTS.items()}
             or document["timeline"] != {k: (list(v) if isinstance(v, tuple) else v) for k, v in PROBE_TIMELINE.items()}):

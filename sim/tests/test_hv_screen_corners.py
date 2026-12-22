@@ -246,23 +246,29 @@ class SameBench(unittest.TestCase):
         self.assertEqual(gzip.decompress((BYPASS / "capacitance.spice.gz").read_bytes()).decode(),
                          bypass.circuit_text(bypass.UNITS))
 
-    def test_the_routed_bench_is_returned_as_the_landed_pump_after_a_circuit(self):
-        """A circuit swaps the netlist and its inventory together, and puts both back when it exits, even on error."""
+    def test_explicit_pairs_screen_each_circuit_and_leave_the_landed_decks_alone(self):
+        """Each circuit's pairs carry its own inventory and screen its own deck and log; rendered between landed
+        ones they leave the landed deck byte-identical, and a wrong inventory is still refused."""
         screen, routed = self.screen, self.screen.routed
         landed = routed.NETLIST, routed.INVENTORY
         reference = routed.deck("high_cold", "load")
-        for units in (0, screen.RECORD_UNITS[-1]):
+        for units in (0, *screen.RECORD_UNITS[1:]):
             with self.subTest(units=units):
-                with screen.circuit(units):
-                    self.assertEqual(gzip.decompress(routed.NETLIST.read_bytes()).decode(),
-                                     screen.bypass.circuit_text(units))
-                    self.assertEqual(routed.INVENTORY, screen.bypass.AS_ROUTED_INVENTORY)
-                self.assertEqual((routed.NETLIST, routed.INVENTORY), landed)
+                pairs = screen.pairs(units)
+                self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)),
+                                 screen.bypass.AS_ROUTED_INVENTORY)
+                self.assertEqual(screen.deck("ff_125c", units),
+                                 routed.deck("ff_125c", "load", point=screen.point("ff_125c"), pairs=pairs))
                 self.assertEqual(routed.deck("high_cold", "load"), reference)
-        with self.assertRaises(ValueError), screen.circuit(screen.RECORD_UNITS[1]):
-            raise ValueError("a deck that failed inside the circuit")
+                uid = f"load-ff_125c-bypass{units}"
+                raw = gzip.decompress((SCREEN / "results" / f"{uid}.log.gz").read_bytes())
+                scored = {key: value for key, value in screen.score(uid, raw).items() if not key.endswith("_sha256")}
+                self.assertEqual(scored, routed.read_case("ff_125c", "load", raw.decode(), pairs=pairs))
         self.assertEqual((routed.NETLIST, routed.INVENTORY), landed)
         self.assertEqual(routed.deck("high_cold", "load"), reference)
+        with patch.object(screen.bypass, "AS_ROUTED_INVENTORY", (267, 151, 10)), \
+                self.assertRaisesRegex(ValueError, "inventory"):
+            screen.pairs(0)
 
 
 class FleetRecord(unittest.TestCase):

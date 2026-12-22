@@ -48,8 +48,10 @@ devices, 39 nets and five interface pins. The curated gf180mcu DRC deck reports
 zero violations on the same GDS. The native PDK deck and extracted-parasitic
 verification are still pending. [Layout verification records](layout/README.md)
 
-The target spec is still in
-ratification; the [topology decision record](design/topology-selection.md)
+No 5 V target-spec record is ratified. Issue #1, which was to take it
+through review, [closed on 2026-12-07](https://github.com/2AMLogic/gf180-charge-pump/issues/1#issuecomment-7477089315)
+without a ratified record; its PR #6 was not merged, so record `0001` is not
+on `main`. The [topology decision record](design/topology-selection.md)
 selects the cross-coupled doubler against its proposed rows with simulated
 evidence, and [the design netlist](design/charge_pump.spice) is generated
 from its Python generator. The decision record lists the remaining device-stress
@@ -118,9 +120,9 @@ result. Where the agents hit friction with the open-source tooling — most ofte
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
-## Target specification (DRAFT — engineering to ratify, see issue #1)
+## Target specification (DRAFT — unratified)
 
-These targets apply to the 5 V reference pump. [Proposed Run 3 high-voltage requirements](https://github.com/2AMLogic/gf180-charge-pump/pull/173)
+The table holds the unratified design targets of the 5 V reference pump. [Proposed Run 3 high-voltage requirements](https://github.com/2AMLogic/gf180-charge-pump/pull/173)
 
 | Parameter | Target | Stretch |
 |---|---|---|
@@ -141,12 +143,23 @@ here, not measured facts. The central tension the review must settle is
 flying capacitance at practical clock rates, so the load row and the area
 row cannot both be taken for granted.
 
-Issue #1 takes this target spec through review. A separate EE reviewer and a
-separate market reviewer, neither the author of the PR or of the design, read centrally pinned
-instructions and record their reviews against the PR's current head; the
-operator then ratifies, and the `2am/ratification` status turns green. The
-review instructions are not stored in this repo, and a new push to the PR
-starts the reviews over.
+No review is running on these targets. Issue #1 [closed on 2026-12-07](https://github.com/2AMLogic/gf180-charge-pump/issues/1#issuecomment-7477089315)
+as superseded by the HV variant record (#262, #147). The closing comment
+states that no 5 V target-spec record is pursued, and describes its own
+selection as auto-selected under `--yolo` in an attended `/fleet:decide`
+round, not an operator ruling. PR #6 was not merged, so record `0001` is not
+on `main`. Whether the 5 V spec is retired or only parked is an open operator
+question ([ROADMAP.md](ROADMAP.md#open-direction-questions)).
+
+The rows now in ratification are the Run 3 high-voltage rows of
+[`spec/hv-variant.md`](spec/hv-variant.md) with
+[`spec/0004-hv-stress-screen-corners.md`](spec/0004-hv-stress-screen-corners.md),
+at [PR #262](https://github.com/2AMLogic/gf180-charge-pump/pull/262). A
+separate EE reviewer and a separate market reviewer, neither the author of the
+PR or of the design, read centrally pinned instructions and record their
+reviews against the PR's current head; the operator then ratifies, and the
+`2am/ratification` status turns green. The review instructions are not stored
+in this repo, and a new push to the PR starts the reviews over.
 
 ## Repo layout
 

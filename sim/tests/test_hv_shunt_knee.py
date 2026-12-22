@@ -105,6 +105,17 @@ def outside_stage_1_shunt(lines):
     return lines[:start] + lines[start + len(block):]
 
 
+def altered_engine(bench, engine):
+    """A context manager under which the shared writer stages `engine` for the document's own, and hands on the
+    files and the verifier as the collector gave them."""
+    writer = bench.routed.publish_files
+
+    def stage_altered(output, files, document, verify=None):
+        writer(output, files, json.dumps({**json.loads(document), "engine": engine}, indent=2) + "\n", verify)
+
+    return patch.object(bench.routed, "publish_files", stage_altered)
+
+
 class Circuits(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -172,13 +183,16 @@ class Circuits(unittest.TestCase):
     def test_the_routed_bench_screens_each_repair_circuit_and_its_new_devices(self):
         bench = self.bench
         before = bench.routed.NETLIST, bench.routed.INVENTORY
+        landed = bench.routed.deck(MISSING, "load", point=bench.point(MISSING))
         for name in ("diode", "knee"):
-            with self.subTest(circuit=name), bench.circuit(name):
-                pairs = bench.routed.physical_pairs()
+            with self.subTest(circuit=name):
+                pairs = bench.pairs(name)
                 self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), bench.inventory(name))
                 self.assertIn("xdut.xd0", pairs.devices)
                 self.assertIn("xdut.xd39", pairs.devices)
                 deck = bench.deck(MISSING, name)
+                self.assertEqual(deck, bench.routed.deck(MISSING, "load", point=bench.point(MISSING), pairs=pairs))
+                self.assertEqual(bench.routed.deck(MISSING, "load", point=bench.point(MISSING)), landed)
                 self.assertIn('.include "charge_pump_hv.spice"', deck)
                 self.assertIn("iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)", deck)
                 self.assertIn("meas tran hold_min MIN v(out) from=10u to=20u", deck)
@@ -186,6 +200,12 @@ class Circuits(unittest.TestCase):
                 self.assertTrue(any("xdut.xsh1_cs" in pair for pair in pairs.pairs))
                 self.assertIn("v(xdut.xsh1_cs)", deck)
         self.assertEqual((bench.routed.NETLIST, bench.routed.INVENTORY), before)
+        def landed_inventory(name, ammeters=False):
+            return (267, 151, 10)
+
+        with self.subTest(circuit="knee"), patch.object(bench, "inventory", landed_inventory), \
+                self.assertRaisesRegex(ValueError, "inventory"):
+            bench.pairs("knee")
 
 
 class Candidate(unittest.TestCase):
@@ -430,6 +450,30 @@ class CandidateRecords(unittest.TestCase):
             bench.score("load-ff_125c", legacy, "candidate")
         self.assertEqual(len(bench.LEGACY), 18)
 
+    def test_the_decks_and_the_identity_check_read_each_circuit_s_own_pairs(self):
+        """Both log identities render on the circuit's own pairs, a landed render between them is unchanged, a log
+        is refused under another circuit's pairs whatever its title, and a wrong inventory is still refused."""
+        bench = self.bench
+        landed = bench.routed.deck("high_cold", "load")
+        for name, (_, _, inventory) in bench.CIRCUITS.items():
+            with self.subTest(circuit=name):
+                pairs = bench.pairs(name)
+                self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), inventory)
+                for corner in bench.SCREENED:
+                    legacy = bench.legacy_deck(corner, name)
+                    self.assertEqual(legacy, bench.routed.deck(corner, "load", point=bench.point(corner), pairs=pairs))
+                    self.assertEqual(bench.deck(corner, name).partition("\n")[2], legacy.partition("\n")[2])
+                self.assertEqual(bench.routed.deck("high_cold", "load"), landed)
+        self.assertNotEqual(len(bench.pairs("candidate").pairs), len(bench.pairs("landed").pairs))
+        raw = gzip.decompress((CANDIDATE / "corners/load-fs_m40c.log.gz").read_bytes())
+        deck = bench.legacy_deck("fs_m40c", "candidate").encode()
+        bench.verify_identity("load-fs_m40c", raw, deck, bench.pairs("candidate"))
+        with self.assertRaisesRegex(ValueError, "different circuit's terminal pairs"):
+            bench.verify_identity("load-fs_m40c", raw, deck, bench.pairs("landed"))
+        wrong = {**bench.CIRCUITS, "candidate": (*bench.CIRCUITS["candidate"][:2], (267, 151, 10))}
+        with patch.object(bench, "CIRCUITS", wrong), self.assertRaisesRegex(ValueError, "inventory"):
+            bench.pairs("candidate")
+
     def test_collect_requires_the_title_and_records_the_hash_of_the_reported_deck(self):
         bench = self.bench
         for name, archive in bench.RESULTS.items():
@@ -564,6 +608,31 @@ class CandidateRecords(unittest.TestCase):
             self.assertIn(phrase, readme)
         self.assertIn("experiments/shunt-knee/README.md", (HV / "README.md").read_text())
 
+    def test_the_design_record_leaves_the_call_to_the_ee_and_the_design_as_it_stands(self):
+        """The operator ruling of 2026-12-21: the `knee`-against-`diode` call is the EE's, so the record states it and chooses nothing."""
+        selection = (ROOT / "design/topology-selection-hv.md").read_text()
+        heading = "### The call stays open: `knee` against `diode` (2026-12-21)"
+        self.assertEqual(selection.count(heading), 1)
+        call = " ".join(selection.split(heading, 1)[1].split())
+        for phrase in ("records the call and chooses nothing", "build to the current spec",
+                       "rather than choosing it", "PR #328", "issues/271#issuecomment-7915963187",
+                       "the intermediate shunt at 35:10 and the output divider at 60:10",
+                       "`knee`: raise the tap's level", "`diode`: keep 35:10 and add drive",
+                       "35:10 to 36:10", "60:10 to 62:10", "from 8.5 V to 8.7 V",
+                       "What does not wait for the call"):
+            self.assertIn(phrase, call)
+        self.assertIn(f"{self.sweep['summary']['six_v_max_v']:.5f}", call)
+        probes = " ".join((HV / "probes/shunt-repair/README.md").read_text().split())
+        macro = " ".join((HV / "experiments/shunt-repair/README.md").read_text().split())
+        for figure, record in (("8.14209–8.40386", probes), ("5.93841", probes), ("5.84188", macro)):
+            self.assertIn(figure, call)
+            self.assertIn(figure, record)
+        stage1 = " ".join(selection.split("## Stage-1 shunt repair: the EE choice (issue #271)", 1)[1].split())
+        for verdict in ("is the one to land", "Landing-ready"):
+            self.assertNotIn(verdict, stage1)
+        (pinned,) = re.findall(r"netlist \(`([0-9a-f]{12})…`\)", call)
+        self.assertTrue(sha256((DESIGN / "charge_pump_hv.spice").read_bytes()).hexdigest().startswith(pinned))
+
 class DecisionRecord(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -600,7 +669,8 @@ class DecisionRecord(unittest.TestCase):
             with self.subTest(corner=corner):
                 self.assertIn(row, spec)
         self.assertIn("earlier eight-unit bypass study", spec)
-        self.assertIn("All four 24 µs HV2 and HV3 baselines remain unmeasured", spec)
+        self.assertIn("its own four 24 µs HV2 and HV3 baselines on the unmodified landed extraction", spec)
+        self.assertNotIn("remain unmeasured", spec)
         self.assertIn(provenance["gds_sha256"][:8], spec)
         self.assertIn(provenance["device_and_capacitance_netlist_sha256"]["bypass8"][:8], spec)
         self.assertIn("the stage-1 shunt draws 1.3 mA at that corner", spec)
@@ -620,6 +690,40 @@ class Record(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.bench.check()
         self.assertIn("Verified 2 routed simulations against the GDS, model, decks and logs.", out.getvalue())
+
+    def fleet_runs(self, root):
+        """The two repair circuits' fleet runs, laid out from the committed logs as the fleet writes one."""
+        bench, committed = self.bench, KNEE / "results"
+        runs = {}
+        for name in bench.VARIANTS:
+            runs[name] = fleet_run(root / name, [f"load-{MISSING}-{name}"], bench.circuit_text(name),
+                                   lambda uid: bench.deck(uid.removeprefix("load-").removesuffix(f"-{name}"), name),
+                                   lambda uid: gzip.decompress((committed / f"{uid}.log.gz").read_bytes()))
+        return runs
+
+    def test_the_collector_publishes_through_the_routed_bench_s_writer_and_rebuilds_the_committed_archive(self):
+        """The shared writer rebuilds the committed fleet record: its document and both logs once decompressed."""
+        committed = KNEE / "results"
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            rebuilt = root / "rebuilt"
+            self.bench.collect(self.fleet_runs(root), rebuilt)
+            self.assertEqual({p.name for p in rebuilt.iterdir()}, {p.name for p in committed.iterdir()})
+            self.assertEqual((rebuilt / "measurements.json").read_bytes(), (committed / "measurements.json").read_bytes())
+            self.assertEqual({p.name: gzip.decompress(p.read_bytes()) for p in rebuilt.glob("*.log.gz")},
+                             {p.name: gzip.decompress(p.read_bytes()) for p in committed.glob("*.log.gz")})
+
+    def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
+        """With only the engine of the staged `measurements.json` changed, the collector refuses before the rename
+        and publishes nothing."""
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            runs = self.fleet_runs(root)
+            with altered_engine(self.bench, "ngspice 46"):
+                output = root / "collected"
+                with self.assertRaisesRegex(ValueError, "recorded inputs or case list differ"):
+                    self.bench.collect(runs, output)
+                self.assertFalse(output.exists(), "a rejected collection published its directory")
 
     def test_each_repair_circuit_is_bound_to_the_land_circuit_and_the_gds(self):
         bench, rows = self.bench, self.rows
@@ -670,8 +774,7 @@ class Record(unittest.TestCase):
         spec = " ".join(SPEC.read_text().split())
 
         def tap_max(name, path):
-            with self.bench.screen.circuit(8) if name == "study" else self.bench.circuit(name):
-                pairs = self.bench.routed.physical_pairs()
+            pairs = self.bench.screen.pairs(8) if name == "study" else self.bench.pairs(name)
             raw = gzip.decompress(path.read_bytes()).decode()
             return pairs.extrema(self.bench.compare.read_measurements(raw, pairs.keys))[("xdut.v1", "0")][1]
 
@@ -752,8 +855,21 @@ class Probes(unittest.TestCase):
                     (root / f"{target}.{suffix}.gz").write_bytes(gzip.compress(blob))
                 row = {**self.rows[target], "log_sha256": sha256(raw).hexdigest(),
                        "measurements": self.rows[wrong]["measurements"]}
+                (root / "measurements.json").write_text(json.dumps({**self.document, "probes": [row]}) + "\n")
                 with self.assertRaisesRegex(ValueError, "legacy probe log"):
-                    bench.check_probes(root, {**self.document, "probes": [row]})
+                    bench.check_probes(root)
+
+    def probe_folders(self, root):
+        """The committed probes as the probe command writes them: one folder per probe under `root`."""
+        committed = KNEE / "probes"
+        folders = []
+        for row in self.document["probes"]:
+            folder = root / row["id"]
+            folder.mkdir()
+            for dest, suffix in (("deck.cir", "cir"), ("charge_pump_hv.spice", "spice"), ("log.txt", "log")):
+                (folder / dest).write_bytes(gzip.decompress((committed / f"{row['id']}.{suffix}.gz").read_bytes()))
+            folders.append(folder)
+        return folders
 
     def test_the_binder_publishes_through_the_routed_bench_s_writer_and_rebuilds_the_committed_archive(self):
         """The shared writer rebuilds the committed probes at a string destination."""
@@ -768,13 +884,7 @@ class Probes(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             root = Path(tmp)
-            folders = []
-            for row in self.document["probes"]:
-                folder = root / row["id"]
-                folder.mkdir()
-                for dest, suffix in (("deck.cir", "cir"), ("charge_pump_hv.spice", "spice"), ("log.txt", "log")):
-                    (folder / dest).write_bytes(gzip.decompress((committed / f"{row['id']}.{suffix}.gz").read_bytes()))
-                folders.append(folder)
+            folders = self.probe_folders(root)
             with patch.object(bench.routed, "publish_files", recorded):
                 bench.collect_probes_folders(folders, str(root / "rebuilt"))
             self.assertEqual(calls, [sorted(p.name for p in committed.glob("*.gz"))])
@@ -792,6 +902,18 @@ class Probes(unittest.TestCase):
                         expected = gzip.decompress(expected)
                         actual = gzip.decompress(actual)
                     self.assertEqual(actual, expected)
+
+    def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
+        """With only the engine of the staged `measurements.json` changed, the binder refuses before the rename and
+        publishes nothing."""
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            folders = self.probe_folders(root)
+            with altered_engine(self.bench, "ngspice 46"):
+                output = root / "collected"
+                with self.assertRaisesRegex(ValueError, "recorded inputs or probe list differ"):
+                    self.bench.collect_probes_folders(folders, output)
+                self.assertFalse(output.exists(), "a rejected collection published its directory")
 
     def test_the_log_publisher_keys_its_logs_and_takes_a_str_destination_like_the_writer(self):
         """`publish` keeps its signature: each log is written as `<uid>.log.gz` beside the document, under a `str`

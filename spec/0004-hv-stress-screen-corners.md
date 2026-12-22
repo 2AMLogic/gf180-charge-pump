@@ -22,7 +22,7 @@ open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 | --- | --- | --- |
 | D1 | The four 3.63 V corners outside the sentinel set — `ff` at 25 °C, `ff` at 125 °C, `fs` at −40 °C and `sf` at −40 °C — join the corners HV6 screens. No HV6 claim covers fewer than these nine corners. | RATIFIED |
 | D2 | The reference bypass carries the count that #263's sizing rule gives on all nine corners: **64 40 × 40 µm units**, the fewest swept count that keeps every screened corner at least 100 mV under the 6.0 V class. Its thinnest margin is **104.0 mV at `fs`, −40 °C**. | RATIFIED |
-| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the landed 24 µs HV2 failure at `low_line`, the 4 µs fast-hot probe shortfall, and the four full-window measurements still due on the landed extraction. Carry each unresolved miss into the 2026-12-16 Run 3 record as a disclosed HV2 FAIL. | RATIFIED |
+| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the landed 24 µs HV2 failures at `low_line` and at `ff`, 125 °C, 3.63 V, the four added corners' full-window measurements on the landed extraction, and the HV5 load points still unrun there. Carry each measured miss into the 2026-12-16 Run 3 record as a disclosed HV2 FAIL. | RATIFIED |
 
 D3 records the 2026-12-06 selection on #271. The bypass study in §§2–5 used
 the earlier 448-device routing. The eight-unit bypass landed in #273 on a
@@ -152,6 +152,7 @@ of the 100 mV sizing margin across all nine corners on that layout's extraction.
   under the HV2 floor, where the deepest miss inside the sentinel set is
   1.84 mV at `low_line`. The bypass moves that hold by less than 2 mV with
   eight units and 8 mV with 64. Even at 64 units the hold minimum is 7.82036 V.
+  On the landed macro the same corner holds 7.79803–8.04296 V (§8).
 - **The D1/D2 baseline.** The pre-bypass extraction fails the stress screen at
   three added corners and two sentinels. §4 records the bypass substitutions
   on that extraction. §8 identifies the evidence on the landed extraction.
@@ -163,9 +164,9 @@ of the 100 mV sizing margin across all nine corners on that layout's extraction.
 D1 sets the HV6 corner column to nine corners. D2 sets the bypass count to
 64 units. Section 5 discloses the eight-unit implementation and the
 verification due on the 64-unit layout. D3 sets the HV2, HV3, HV5 and HV7
-columns to nine corners. The landed macro still needs full-window
-measurements at the four added corners. Section 8 records the low-line
-failure and fast-hot probe shortfall.
+columns to nine corners. Section 8 records the landed 24 µs measurements at all
+four added corners. The low-line and fast-hot HV2 failures remain disclosed.
+The other HV5 load points at the added corners remain open.
 
 The ratifying PR updates its status line or the individual rows before
 distinct EE and market reviewers evaluate that head. Operator ratification
@@ -182,8 +183,10 @@ The four rows below come from the **earlier eight-unit bypass study**. It
 substituted the bypass on GDS `b5079f7f…` (study netlist `e734718a…`). Each
 24 µs run measures the whole 250 µA hold from 10 to 20 µs, including the 1 ns
 load edge, the settled window from 18 to 20 µs, and the maximum anywhere.
-All four 24 µs HV2 and HV3 baselines remain unmeasured on the unmodified landed
-extraction (GDS `38102cdc…`, netlist `43699eb6…`).
+The landed macro carries the same eight units; **its own four 24 µs HV2 and HV3
+baselines on the unmodified landed extraction** (GDS `38102cdc…`, netlist
+`43699eb6…`) are the second table.
+[Landed added-corner record](../layout/hv/probes/routed-corners/added/measurements.json)
 
 | Corner | Hold at 250 µA (V) | Settled (V) | HV2 | Maximum anywhere (V) | HV3, 9.5 V ceiling |
 | --- | ---: | ---: | --- | ---: | --- |
@@ -197,13 +200,42 @@ extraction (GDS `38102cdc…`, netlist `43699eb6…`).
   independently measures 7.80092–8.05627 V during the 2–4 µs hold. At the
   `low_line` sentinel the landed 24 µs run reaches 7.96753 V, 32.5 mV below
   the floor. [Landed sentinel record](../layout/hv/probes/routed-corners/results/measurements.json)
+
+**On the landed extraction** the same four decks ran on the committed macro's
+foundry device cards and its capacitance matrix, as `klt sim` deck lists on the
+batch fleet in ngspice 47, four jobs of one case at 805–1293 s:
+
+| Corner | Hold at 250 µA (V) | Settled (V) | HV2 | Maximum anywhere (V) | HV3, 9.5 V ceiling |
+| --- | ---: | ---: | --- | ---: | --- |
+| `ff`, 25 °C | 8.09599–8.28106 | 8.09804–8.23303 | pass | 8.42882 | pass |
+| `ff`, 125 °C | 7.79803–8.04296 | 7.79874–7.93979 | **FAIL** | 8.13082 | pass |
+| `fs`, −40 °C | 8.08928–8.25443 | 8.10979–8.24572 | pass | 8.47717 | pass |
+| `sf`, −40 °C | 8.16662–8.32633 | 8.20104–8.31266 | pass | 8.76164 | pass |
+
+- **The landed macro fails HV2 at `ff`, 125 °C, 3.63 V on the signoff deck.**
+  Its hold is 7.79803–8.04296 V over the whole 10–20 µs, 202.0 mV under the
+  floor at its lowest point, and its settled window, 7.79874–7.93979 V, lies
+  wholly below the floor, 60.2 mV under at its top. The landed 4 µs probe
+  stands 2.9 mV above the deck at its minimum and 13.3 mV at its maximum. The
+  landed hold sits 20.5–26.1 mV under the study's at that corner and within
+  14.1 mV of it at the other three.
+- **The other three added corners pass HV2 and HV3 on the landed macro.**
+  Their holds clear the floor by 96.0 mV at `ff`, 25 °C, 89.3 mV at `fs`, −40 °C
+  and 166.6 mV at `sf`, −40 °C. The largest output anywhere is 8.76164 V at
+  `sf`, −40 °C, 738 mV under the ceiling, against 8.68731 V on the landed
+  sentinels.
+- **No device exceeds a reverse bound at the four added corners on the landed
+  macro.** The larger stage-1 plate peaks at 5.93513 V at `fs`, −40 °C, 64.9 mV
+  under the 6.0 V class, and the tap at 5.63838 V at `sf`, −40 °C. The forward
+  body-junction miss stands as at the sentinels: 88–104 exceedances per case,
+  the worst 0.98742 V on `XM258` against 0.30 V.
 - **The study passes HV3 at all four added corners.** Its highest output is
   8.79450 V at `sf`, −40 °C. The landed sentinel record peaks at 8.68731 V.
-- **HV5 and HV7 are evidenced at one load only.** The study ran the 250 µA
-  case. The 0.1, 0.5 and 1.0 mA points of HV5 were not run at the added
-  corners, and the settled ripple there, 111–139 mV peak to peak, is reported
-  from the same case. The missing HV5 load points still need measurement
-  under D3's nine-corner scope.
+- **HV5 and HV7 are evidenced at one load only.** The study and the landed
+  record ran the 250 µA case. The 0.1, 0.5 and 1.0 mA points of HV5 were not
+  run at the added corners, and the settled ripple there, 111–141 mV peak to
+  peak, is reported from the same case. The remaining HV5 points still need
+  measurement under D3's nine-corner scope.
 - **The fast-hot miss is traced, and its repair is not on the GDS.**
   In the landed 4 µs probe the stage-1 shunt draws 1.3 mA at that corner
   while the tap is 0.2 V below its regulation level. The clamp draws 2.9 times
@@ -215,7 +247,8 @@ extraction (GDS `38102cdc…`, netlist `43699eb6…`).
   regulates then holds the tap 0.12 V higher. The tap is a 6.0 V class node,
   and at the missing corner it peaks at
   5.65367 V on the diodes alone and 5.71849 V with the 36:10 divider. The
-  earlier eight-unit study peaked at 5.29511 V on its own extraction.
+  earlier eight-unit study peaked at 5.29511 V on its own extraction, and the
+  landed macro peaks at 5.27439 V on its own.
   [The trace and the two circuits](../layout/hv/probes/shunt-knee/README.md)
   record both. Neither is in the routed macro, so this record claims no
   repaired figure, and qualification still requires
