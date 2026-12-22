@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-21
 
+- **PR #352**: refactor: pass terminal pairs explicitly to HV routed deck screens
+- **Issue #350** (closed): Pass validated terminal pairs directly to HV variant screens
 - **PR #349**: fix(hv): validate wire-model metadata during routed archive replay
 - **PR #346**: fix: prefer the pinned PDK install in the search-root fallback
 - **PR #345**: fix(hv): verify staged shunt-knee records before publishing
