@@ -19,6 +19,7 @@ MACRO = HV / "experiments/shunt-repair"
 DESIGN = ROOT / "design"
 sys.path.insert(0, str(ROOT))
 from sim.tests.support import load
+from sim.tests.test_hv_screen_corners import OTHER_CIRCUIT_UNIT, reported
 
 #: The committed files the macro's patch changes: the netlist generator, the ERC's well boxes, the composer's
 #: stream pin, and the quarter-slot compose record's placement.
@@ -265,6 +266,24 @@ class MacroRecords(unittest.TestCase):
                                      sha256(bench.deck(deck["id"]).encode()).hexdigest())
         with patch.object(bench, "INVENTORY", (267, 151, 10)), self.assertRaisesRegex(ValueError, "inventory"):
             bench.pairs()
+
+    def test_the_collector_reads_its_run_through_the_routed_bench_s_filter(self):
+        """A known unit that did not pass is skipped; a unit of another circuit is refused by name however it ran,
+        and a local run, or one that is not a deck list, ends the collection, each before any log is read
+        (issue #354)."""
+        bench = self.bench
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.assertEqual(list(bench.read_run(reported(root / "lost", [("load-nominal", "error")]))), [])
+            for n, (run, error, message) in enumerate((
+                    (reported(root / "other", [("load-nominal", "error"), (OTHER_CIRCUIT_UNIT, "error")]),
+                     ValueError, f"^unknown unit {OTHER_CIRCUIT_UNIT}$"),
+                    (reported(root / "local", [("load-nominal", "error")], backend="local"),
+                     ValueError, "^a batch fleet report is required$"),
+                    (reported(root / "single", [("load-nominal", "error")], mode="single"),
+                     SystemExit, "^not a klt sim deck-list report$"))):
+                with self.subTest(refused=n), self.assertRaisesRegex(error, message):
+                    list(bench.read_run(run))
 
 
 if __name__ == "__main__":

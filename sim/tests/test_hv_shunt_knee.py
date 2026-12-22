@@ -27,11 +27,28 @@ DESIGN = ROOT / "design"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 sys.path.insert(0, str(ROOT))
 from sim.tests.support import load
-from sim.tests.test_hv_screen_corners import fleet_run
+from sim.tests.test_hv_screen_corners import fleet_run, report_as, units_of
 
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
 #: The corner whose hold misses the HV2 floor on the landed macro.
 MISSING = "ff_125c"
+
+
+def assert_reads_through_filter(case, read, run, other):
+    """`read(run)` skips a known unit its run reports failed, and refuses, only after the valid unit before it, a
+    unit of another circuit however it ran, and a local run: the routed bench's one acceptance rule (issue #354)."""
+    unit = units_of(run)[0]
+    with report_as(run, units=[{**unit, "status": "error"}]):
+        case.assertEqual(list(read(run)), [])
+    for status in ("error", "pass"):
+        with case.subTest(status=status), report_as(run, units=[unit, {**other, "status": status}]), \
+                case.assertRaisesRegex(ValueError, f"^unknown unit {other['id']}$"):
+            reader = read(run)
+            next(reader)
+            next(reader)
+    with case.subTest(backend="local"), report_as(run, backend="local"), \
+            case.assertRaisesRegex(ValueError, "^a batch fleet report is required$"):
+        list(read(run))
 
 
 def bench():
@@ -500,6 +517,18 @@ class CandidateRecords(unittest.TestCase):
                 self.assertEqual({uid: row["deck_sha256"] for uid, row in rows.items()},
                                  {unit["id"]: unit["deck_sha256"] for unit in report["units"]})
 
+    def test_the_collector_reads_its_run_through_the_routed_bench_s_filter(self):
+        """On either circuit `read_run` skips a known unit that did not pass, and refuses a unit of the other
+        circuit however it ran, and a local run (issue #354)."""
+        bench = self.bench
+        for name, archive in bench.RESULTS.items():
+            other = bench.unit_id("nominal", next(c for c in bench.RESULTS if c != name))
+            with self.subTest(circuit=name), tempfile.TemporaryDirectory() as tmp:
+                run = fleet_run(Path(tmp) / "run", sorted(bench.cases(name)), bench.circuit_text(name),
+                                lambda uid: bench.deck(uid.split("-", 1)[1], name),
+                                lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                assert_reads_through_filter(self, lambda run: bench.read_run(run, name), run, {"id": other})
+
     def test_the_schematic_sweep_replays_bound_to_the_candidate_netlist(self):
         compare = self.bench.compare
         with patch.object(compare, "DESIGN_NETLIST", CANDIDATE / "charge_pump_hv.spice"):
@@ -724,6 +753,14 @@ class Record(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "recorded inputs or case list differ"):
                     self.bench.collect(runs, output)
                 self.assertFalse(output.exists(), "a rejected collection published its directory")
+
+    def test_the_collector_reads_its_runs_through_the_routed_bench_s_filter(self):
+        """`read_run` skips a known unit that did not pass, and refuses a unit of the other repair circuit however
+        it ran, and a local run (issue #354)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.fleet_runs(Path(tmp))["knee"]
+            assert_reads_through_filter(self, lambda run: self.bench.read_run(run, "knee"), run,
+                                        {"id": f"load-{MISSING}-diode"})
 
     def test_each_repair_circuit_is_bound_to_the_land_circuit_and_the_gds(self):
         bench, rows = self.bench, self.rows

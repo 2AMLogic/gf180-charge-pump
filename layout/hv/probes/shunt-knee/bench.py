@@ -145,17 +145,10 @@ def render(destination, only=None):
 
 def read_run(run, name):
     """Yield `(corner, raw log)` for every passed unit of the batch `run` on circuit `name`."""
-    report = compare.load_deck_report(run)
-    if report["backend"] != "batch":
-        raise ValueError("a batch fleet report is required")
     model = circuit_text(name)
     sha = sha256(model).hexdigest()
-    for unit in report["units"]:
+    for unit in routed.read_report(run, {f"load-{corner}-{name}" for corner in CORNERS}):
         corner = unit["id"].removeprefix("load-").removesuffix(f"-{name}")
-        if unit["id"] != f"load-{corner}-{name}" or corner not in CORNERS:
-            raise ValueError(f"unknown unit {unit['id']}")
-        if unit["status"] != "pass":
-            continue
         yield corner, routed.read_unit(run, unit, deck(corner, name).encode(), model, sha)
 
 
