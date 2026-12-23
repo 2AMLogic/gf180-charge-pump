@@ -156,7 +156,7 @@ HV5 is reported, not gated. The hold crosses 8.0 V at `low_line` from 0.5 mA and
 
 ## What this record does not show
 
-- **HV5 at the four added corners.** The section above has the five sentinels. The added corners wait on D3 of [`0004`](../../../../spec/0004-hv-stress-screen-corners.md), which is still proposed.
+- **HV5 at the four added corners.** The section above has the five sentinels. The added corners wait on D3 of [`0004`](../../../../spec/0004-hv-stress-screen-corners.md), which is still proposed. The bench carries their twelve cases as a set of their own, `--set added-loads`: the nine-corner screen's own decks at the four corners with 0.1, 0.5 and 1.0 mA in place of 250 µA. It has run nowhere, and it publishes `added-loads/` only when every case binds.
 - **Ideal conductors.** Every run keeps the routed capacitance matrix with ideal conductors; the output with physical wire resistance remains unverified, as before.
 - **The output divider is a design decision.** 62:10 squares moves the nominal clamp target from 8.5 V to 8.7 V, inside the proposed 8.0–9.0 V band. It is proposed to the spec in [`0006`](../../../../spec/0006-hv-output-divider.md), which waits on the EE and market reviews.
 
@@ -175,4 +175,4 @@ python3 layout/hv/experiments/shunt-repair/bench.py check
 
 `collect` verifies the fourteen cases before publishing them. It takes a run and its retries together (`collect run1 run2`), publishes only a complete set, and refuses a case that two runs both passed. `check` replays `corners/` against the GDS, the circuit, the decks and the logs: it regenerates each deck and the circuit, binds each log to its deck and its include, and requires every recorded measurement.
 
-Two more sets take the same three commands. `--set loads` is HV5's 0.1, 0.5 and 1.0 mA points at the five sentinels, on the same deck with the load named in its title; it publishes `loads/`. `--set fast-hot` is `load-ff_125c` alone from a `klt sim --backend local` run, for a host whose fleet has no capacity; it publishes `fast-hot/` and its record says `"backend": "local"`.
+Three more sets take the same three commands. `--set loads` is HV5's 0.1, 0.5 and 1.0 mA points at the five sentinels, on the same deck with the load named in its title; it publishes `loads/`. `--set added-loads` is the same three loads at the four added corners, twelve decks in one job, for when D3 of `0004` is ratified; it publishes `added-loads/`. `--set fast-hot` is `load-ff_125c` alone from a `klt sim --backend local` run, for a host whose fleet has no capacity; it publishes `fast-hot/` and its record says `"backend": "local"`.

@@ -9,7 +9,8 @@ PNP polarities and every raised well.
 
 HV5 reports the load line beside it: the same load deck with 0.1, 0.5 and 1.0 mA in place of the 250 uA
 the nine-corner screen holds, at the five sentinels HV5 names. The added corners join it once spec/0004 D3
-is ratified.
+is ratified. Their twelve cases are a set of their own, `added-loads`, and have run nowhere: it renders on
+request and publishes a record only when every case binds.
 
 The fast-hot corner alone, `load-ff_125c`, is also a set of its own, `fast-hot`: a corner the macro before
 the repair misses, and the one the operator's ruling asks for. A single unit may run on the submitting host, so this set takes a
@@ -17,7 +18,8 @@ the repair misses, and the one the operator's ruling asks for. A single unit may
 
 `render` writes the fleet request; `collect` binds one or more fleet runs to the GDS, the circuit, the decks
 and the logs; `check` replays the record against them. `--set loads` selects the HV5 cases and `loads/`,
-`--set fast-hot` the single corner and `fast-hot/`; the default is the nine-corner screen and `corners/`.
+`--set added-loads` their twelve at the four added corners and `added-loads/`, and `--set fast-hot` the single
+corner and `fast-hot/`; the default is the nine-corner screen and `corners/`.
 """
 
 import argparse
@@ -51,15 +53,18 @@ INVENTORY = (363, 149, 10)
 #: The nine corners spec/0004 D3 screens, and the five sentinels its HV4 and HV8 keep.
 SCREENED = screen.SCREENED
 SENTINELS = tuple(compare.SENTINELS)
+ADDED = tuple(routed.ADDED)
 CASES = ({f"load-{corner}" for corner in SCREENED}
          | {f"shutdown-{corner}" for corner in SENTINELS})
 #: HV5's load points beside the 250 uA the screen holds, by the tag of their unit ids.
 HV5_LOADS = {"i0p1": "100u", "i0p5": "500u", "i1": "1000u"}
 LOAD_CASES = {f"{tag}-{corner}" for tag in HV5_LOADS for corner in SENTINELS}
+ADDED_LOAD_CASES = {f"{tag}-{corner}" for tag in HV5_LOADS for corner in ADDED}
 #: The routed bench's load source: 250 uA from 10 to 20 us with 1 ns edges.
 SIZING_SOURCE = "iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)"
 #: Each record's cases and directory.
 SETS = {"corners": (CASES, RESULTS), "loads": (LOAD_CASES, HERE / "loads"),
+        "added-loads": (ADDED_LOAD_CASES, HERE / "added-loads"),
         "fast-hot": ({"load-ff_125c"}, HERE / "fast-hot")}
 #: The sets whose runs came from the submitting host; every other set takes batch fleet reports only.
 LOCAL_SETS = {"fast-hot"}

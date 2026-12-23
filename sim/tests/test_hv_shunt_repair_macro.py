@@ -322,6 +322,88 @@ class MacroRecords(unittest.TestCase):
         with patch.object(bench, "SIZING_SOURCE", "iload out 0 0"), self.assertRaisesRegex(ValueError, "250 uA source"):
             bench.deck("i1-nominal")
 
+    def test_the_added_corner_hv5_set_is_the_sentinel_load_set_at_the_four_added_corners(self):
+        """HV5's 0.1, 0.5 and 1.0 mA points at the four added corners are a set of their own, `added-loads`: twelve
+        cases on the decks the nine-corner screen ran, with another load, from the fleet only. It has run nowhere
+        and publishes no record until every case binds: it waits on the ratification of spec/0004 D3."""
+        bench = self.bench
+        sizing = json.loads((self.directory / "measurements.json").read_text())["results"]
+        self.assertEqual(bench.ADDED, tuple(bench.routed.ADDED))
+        self.assertEqual(tuple(bench.SCREENED), bench.SENTINELS + bench.ADDED)
+        self.assertEqual({bench.point(corner).vin for corner in bench.ADDED}, {3.63})
+        self.assertEqual(sorted(bench.ADDED_LOAD_CASES),
+                         sorted(f"{tag}-{corner}" for tag in bench.HV5_LOADS for corner in bench.ADDED))
+        self.assertEqual(len(bench.ADDED_LOAD_CASES), 12)
+        self.assertFalse(bench.ADDED_LOAD_CASES & (bench.CASES | bench.LOAD_CASES))
+        self.assertEqual(bench.SETS["added-loads"], (bench.ADDED_LOAD_CASES, MACRO / "added-loads"))
+        self.assertNotIn("added-loads", bench.LOCAL_SETS)
+        self.assertEqual(bench.environment("added-loads"), bench.environment("loads"))
+        for uid in sorted(bench.ADDED_LOAD_CASES):
+            tag, corner = uid.split("-", 1)
+            with self.subTest(case=uid):
+                load = bench.HV5_LOADS[tag]
+                self.assertEqual(bench.case(uid), ("load", corner, load))
+                archived = sizing[f"load-{corner}"]["deck_sha256"]
+                self.assertEqual(archived, sha256(bench.deck(f"load-{corner}").encode()).hexdigest())
+                screen, deck = bench.deck(f"load-{corner}").splitlines(), bench.deck(uid).splitlines()
+                self.assertEqual(len(screen), len(deck))
+                self.assertEqual([(a, b) for a, b in zip(screen, deck) if a != b], [
+                    (screen[0], f"{screen[0]} | hv5 load {load}A"),
+                    (bench.SIZING_SOURCE, f"iload out 0 pwl(0 0 10u 0 10.001u {load} 20u {load} 20.001u 0)")])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bench.render(root / "fleet", "added-loads")
+            request = json.loads((root / "fleet/request.json").read_text())
+            self.assertEqual([deck["id"] for deck in request["decks"]], sorted(bench.ADDED_LOAD_CASES))
+            self.assertEqual((root / "fleet/decks/charge_pump_hv.spice").read_bytes(), bench.circuit_text())
+            for deck in request["decks"]:
+                self.assertEqual(sha256((root / "fleet" / deck["deck"]).read_bytes()).hexdigest(),
+                                 sha256(bench.deck(deck["id"]).encode()).hexdigest())
+            self.assertLessEqual(len(request["decks"]), request["batch"]["max_units_per_job"])
+            self.assertEqual((request["batch"]["max_concurrent_jobs"], request["options"]["max_workers"]), (1, 8))
+            command = [sys.executable, str(MACRO / "bench.py"), "render", str(root / "cli"), "--set", "added-loads"]
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual(sorted(path.name for path in (root / "cli/decks").iterdir()),
+                             sorted(path.name for path in (root / "fleet/decks").iterdir()))
+            self.assertTrue(all((root / "cli/decks" / path.name).read_bytes() == path.read_bytes()
+                                for path in (root / "fleet/decks").iterdir()))
+            for uid in ("i1-nominal", "load-ff_125c"):
+                with self.subTest(refused=uid), self.assertRaisesRegex(ValueError, f"^unknown unit {uid}$"):
+                    list(bench.read_run(reported(root / uid, [(uid, "pass")]), bench.ADDED_LOAD_CASES))
+
+    def test_the_added_corner_hv5_set_publishes_only_a_complete_run_and_has_no_record_yet(self):
+        """The collector of `added-loads` joins a run and its retry, publishes nothing short of twelve cases and
+        refuses two passes of one; with no run on record `check` says so, and the README says the same."""
+        bench = self.bench
+        uids = sorted(bench.ADDED_LOAD_CASES)
+        runs = {"first": uids[:8], "retry": uids[8:], "again": uids[7:]}
+
+        def read_run(run, cases, backend):
+            self.assertEqual((cases, backend), (bench.ADDED_LOAD_CASES, "batch"))
+            return [(uid, f"{uid} log".encode()) for uid in runs[run]]
+
+        def publish(out, logs, text, verify):
+            published.update({out: (logs, text)})
+
+        published = {}
+        with (patch.object(bench, "read_run", read_run), patch.object(bench, "score", lambda uid, raw: raw.decode()),
+              patch.object(bench.routed, "publish", publish)):
+            with self.assertRaisesRegex(ValueError, "^incomplete cases: "):
+                bench.collect(["first"], "short", "added-loads")
+            with self.assertRaisesRegex(ValueError, f"^{uids[7]}: passed in more than one run$"):
+                bench.collect(["first", "again"], "twice", "added-loads")
+            self.assertEqual(published, {})
+            bench.collect(["first", "retry"], "whole", "added-loads")
+        logs, document = published["whole"]
+        self.assertEqual(sorted(logs), uids)
+        self.assertEqual(json.loads(document)["results"], {uid: f"{uid} log" for uid in uids})
+        self.assertFalse((MACRO / "added-loads").exists())
+        with self.assertRaisesRegex(ValueError, "^no recorded run in "):
+            bench.check(name="added-loads")
+        readme = (MACRO / "README.md").read_text()
+        self.assertIn("**HV5 at the four added corners.**", readme.split("## What this record does not show")[1])
+        self.assertIn("`--set added-loads`", readme.split("## Reuse")[1])
+
     def test_a_retry_completes_a_run_and_no_case_is_collected_twice(self):
         """The fleet returned nine of the fourteen cases at first, so the collector joins a run and its retries. It
         publishes nothing until every case is in, and refuses two passes of one case instead of choosing one."""
