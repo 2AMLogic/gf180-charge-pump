@@ -1,0 +1,113 @@
+{
+  "gds_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+  "device_and_capacitance_netlist_sha256": "020c1b9aefe2e6a757b53ba12d3f472dcf9e427a10882f14b0e55ea39eebf02d",
+  "backend": "local",
+  "wire_resistance": "ideal",
+  "wire_capacitance_corner": "nominal",
+  "engine": "ngspice 47",
+  "pdk_model_hashes_on_submit_host": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "corners": {
+    "nominal": [
+      "typical",
+      "typical",
+      "typical",
+      "typical",
+      25,
+      3.3
+    ],
+    "low_line": [
+      "ss",
+      "ff",
+      "ss",
+      "ss",
+      125,
+      2.97
+    ],
+    "release": [
+      "ss",
+      "ss",
+      "ss",
+      "ss",
+      25,
+      2.97
+    ],
+    "high_cold": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      -40,
+      3.63
+    ],
+    "high_hot": [
+      "sf",
+      "ss",
+      "typical",
+      "typical",
+      125,
+      3.63
+    ],
+    "ff_25c": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      25,
+      3.63
+    ],
+    "ff_125c": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      125,
+      3.63
+    ],
+    "fs_m40c": [
+      "fs",
+      "typical",
+      "typical",
+      "typical",
+      -40,
+      3.63
+    ],
+    "sf_m40c": [
+      "sf",
+      "ss",
+      "ss",
+      "ss",
+      -40,
+      3.63
+    ]
+  },
+  "results": {
+    "load-ff_125c": {
+      "measurements": {
+        "all_max": 8.55953,
+        "hold_max": 8.40656,
+        "hold_min": 8.14748,
+        "release_peak": 8.40882,
+        "settled_max": 8.32207,
+        "settled_min": 8.14806
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm353",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.8003267418,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "0f2a74f6b75a1241cb94ea8d483e6f2a2755c08a84a59cd905da3ef43c737325",
+      "log_sha256": "37e0ff526d32078984ab49c61e42831eeb999a2c4a3ed222b96279c5ab16ddd2"
+    }
+  }
+}

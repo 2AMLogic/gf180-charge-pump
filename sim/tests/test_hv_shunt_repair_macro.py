@@ -1,6 +1,8 @@
 """The stage-1 shunt repair of issue #271, generated, laid out, verified and extracted: the landing-ready macro."""
 
+import contextlib
 import gzip
+import io
 import json
 import shutil
 import subprocess
@@ -189,6 +191,26 @@ class Macro(unittest.TestCase):
         self.assertIn("PLACEMENT_DY_UM = 758.0", landed_source)
         self.assertIn(f'PUMP_GDS_SHA256 = "{landed["pump_gds_sha256"]}"', landed_source)
 
+    def test_the_quarter_slot_precheck_binds_the_filled_die_and_reads_as_the_landed_one(self):
+        """The shuttle precheck on the composed, filled die fails on the landed die's six disclosed markers alone."""
+        results = json.loads((MACRO / "precheck/results.json").read_text())
+        landed = json.loads((HV / "precheck/results.json").read_text())
+        compose = json.loads((MACRO / "precheck/compose.json").read_text())
+        for key, value in results["placement"].items():
+            self.assertEqual(value, compose[key], key)
+        self.assertEqual(results["placement"]["pump_gds_sha256"], self.digest)
+        for key in ("shuttle_image", "shuttle_pdk", "precheck_commit", "precheck_py_sha256", "rule_file_sha256",
+                    "tools", "template", "options", "stages_run", "attribution"):
+            self.assertEqual(results[key], landed[key], key)
+        die, landed_die = (run["runs"]["charge_pump_hv_quarter.oas"] for run in (results, landed))
+        self.assertEqual(die["input_sha256"],
+                         sha256((MACRO / "precheck/charge_pump_hv_quarter.oas").read_bytes()).hexdigest())
+        self.assertEqual((die["exit_code"], landed_die["exit_code"]), (1, 1))
+        for key in ("metrics", "rule_counts", "errors"):
+            self.assertEqual(die[key], landed_die[key], key)
+        self.assertEqual(die["rule_counts"]["klayout_drc"], {"DF.13_MV": 3, "MDN.17": 3})
+        self.assertEqual(results["runs"]["frame_only.oas"], landed["runs"]["frame_only.oas"])
+
     def test_the_routed_circuit_is_this_stream_s_extraction_and_carries_the_repair(self):
         calls = [line.split() for line in self.circuit.decode().splitlines() if line.startswith("X")]
         models = Counter(next(arg for arg in row if arg in REPAIR_MODELS) for row in calls)
@@ -267,6 +289,62 @@ class MacroRecords(unittest.TestCase):
         with patch.object(bench, "INVENTORY", (267, 151, 10)), self.assertRaisesRegex(ValueError, "inventory"):
             bench.pairs()
 
+    def test_the_hv5_decks_are_the_sizing_deck_with_another_load(self):
+        """HV5's 0.1, 0.5 and 1.0 mA points at the five sentinels change the load source and the title, and nothing
+        else, so a log cannot be read as another load's."""
+        bench = self.bench
+        self.assertEqual(sorted(bench.LOAD_CASES),
+                         sorted(f"{tag}-{corner}" for tag in ("i0p1", "i0p5", "i1") for corner in bench.SENTINELS))
+        self.assertFalse(bench.LOAD_CASES & bench.CASES)
+        with tempfile.TemporaryDirectory() as temp:
+            for name in ("corners", "loads"):
+                bench.render(Path(temp) / name, name)
+                request = json.loads((Path(temp) / name / "request.json").read_text())
+                # a set is one job on one instance, eight decks at a time
+                self.assertLessEqual(len(request["decks"]), request["batch"]["max_units_per_job"])
+                self.assertEqual((request["batch"]["max_concurrent_jobs"], request["options"]["max_workers"]), (1, 8))
+        self.assertEqual({tag: int(load.removesuffix("u")) for tag, load in bench.HV5_LOADS.items()},
+                         {"i0p1": 100, "i0p5": 500, "i1": 1000})
+        titles = set()
+        for uid in sorted(bench.LOAD_CASES):
+            tag, corner = uid.split("-", 1)
+            with self.subTest(case=uid):
+                load = bench.HV5_LOADS[tag]
+                sizing, deck = bench.deck(f"load-{corner}").splitlines(), bench.deck(uid).splitlines()
+                self.assertEqual(len(sizing), len(deck))
+                changed = [(a, b) for a, b in zip(sizing, deck) if a != b]
+                self.assertEqual(changed, [
+                    (sizing[0], f"{sizing[0]} | hv5 load {load}A"),
+                    (bench.SIZING_SOURCE, f"iload out 0 pwl(0 0 10u 0 10.001u {load} 20u {load} 20.001u 0)")])
+                titles.add(deck[0])
+        self.assertEqual(len(titles), 15)
+        with patch.object(bench, "SIZING_SOURCE", "iload out 0 0"), self.assertRaisesRegex(ValueError, "250 uA source"):
+            bench.deck("i1-nominal")
+
+    def test_a_retry_completes_a_run_and_no_case_is_collected_twice(self):
+        """The fleet returned nine of the fourteen cases at first, so the collector joins a run and its retries. It
+        publishes nothing until every case is in, and refuses two passes of one case instead of choosing one."""
+        bench = self.bench
+        uids = sorted(bench.CASES)
+        runs = {"first": uids[:9], "retry": uids[9:], "again": uids[8:]}
+
+        def read_run(run, cases, backend):
+            self.assertEqual((cases, backend), (bench.CASES, "batch"))
+            return [(uid, f"{uid} log".encode()) for uid in runs[run]]
+
+        published = {}
+        with (patch.object(bench, "read_run", read_run), patch.object(bench, "score", lambda uid, raw: raw.decode()),
+              patch.object(bench.routed, "publish", lambda out, logs, text, verify: published.update({out: (logs, text)}))):
+            with self.assertRaisesRegex(ValueError, "^incomplete cases: "):
+                bench.collect(["first"], "short")
+            with self.assertRaisesRegex(ValueError, f"^{uids[8]}: passed in more than one run$"):
+                bench.collect(["first", "again"], "twice")
+            self.assertEqual(published, {})
+            bench.collect(["first", "retry"], "whole")
+        logs, text = published["whole"]
+        self.assertEqual(sorted(logs), uids)
+        self.assertEqual(json.loads(text)["results"], {uid: f"{uid} log" for uid in uids})
+
     def test_the_collector_reads_its_run_through_the_routed_bench_s_filter(self):
         """A known unit that did not pass is skipped; a unit of another circuit is refused by name however it ran,
         and a local run, or one that is not a deck list, ends the collection, each before any log is read
@@ -284,6 +362,88 @@ class MacroRecords(unittest.TestCase):
                      SystemExit, "^not a klt sim deck-list report$"))):
                 with self.subTest(refused=n), self.assertRaisesRegex(error, message):
                     list(bench.read_run(run))
+
+    def test_only_the_fast_hot_set_takes_a_run_of_the_submitting_host(self):
+        """One unit may run locally, so the single fast-hot corner may; its record says it did, and a local run is
+        never read as the fleet's nor the fleet's as a local one."""
+        bench = self.bench
+        self.assertEqual(bench.LOCAL_SETS, {"fast-hot"})
+        self.assertEqual(bench.SETS["fast-hot"][0], {"load-ff_125c"})
+        self.assertLess(bench.SETS["fast-hot"][0], bench.CASES)
+        self.assertEqual(bench.environment("fast-hot"), {"backend": "local", **bench.environment()})
+        self.assertNotIn("backend", bench.environment("loads"))
+        cases = bench.SETS["fast-hot"][0]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            passed = reported(root / "here", [("load-ff_125c", "pass")], backend="local")
+            self.assertEqual([unit["id"] for unit in bench.routed.read_report(passed, cases, "local")], ["load-ff_125c"])
+            lost = reported(root / "lost", [("load-ff_125c", "error")], backend="local")
+            with self.assertRaisesRegex(ValueError, "^incomplete cases: "):
+                bench.collect([lost], root / "out", "fast-hot")
+            for run, message in ((reported(root / "fleet", [("load-ff_125c", "pass")]), "^a local report is required$"),
+                                 (reported(root / "other", [("load-nominal", "pass")], backend="local"),
+                                  "^unknown unit load-nominal$")):
+                with self.subTest(refused=message), self.assertRaisesRegex(ValueError, message):
+                    bench.collect([run], root / "out", "fast-hot")
+            self.assertFalse((root / "out").exists())
+
+    def test_the_nine_corner_screen_replays_and_the_readme_quotes_it(self):
+        """HV2, HV3 and the reverse classes at the nine corners, and HV8's discharge at the five sentinels, on this
+        stream's extraction; the README's rows are the archived logs'."""
+        bench = self.bench
+        with contextlib.redirect_stdout(io.StringIO()):
+            bench.check()
+        results = json.loads((self.directory / "measurements.json").read_text())["results"]
+        readme = (MACRO / "README.md").read_text()
+        pairs = bench.pairs()
+        for corner in bench.SCREENED:
+            with self.subTest(load=corner):
+                row = results[f"load-{corner}"]
+                m = row["measurements"]
+                self.assertGreaterEqual(m["hold_min"], 8.0)
+                self.assertLessEqual(m["hold_max"], 9.0)
+                self.assertLessEqual(m["all_max"], 9.5)
+                self.assertEqual((row["reverse_exceedances"], row["reverse_failures"]), (0, []))
+                raw = gzip.decompress((self.directory / f"load-{corner}.log.gz").read_bytes()).decode()
+                peaks = pairs.extrema(bench.compare.read_measurements(raw, pairs.keys))
+                plate = max(peaks[(f"xdut.{node}", "0")][1] for node in ("c1a", "c1b"))
+                self.assertLess(plate, 6.0)
+                self.assertIn(f"| {m['hold_min']:.5f}–{m['hold_max']:.5f} | {m['settled_min']:.5f}–{m['settled_max']:.5f} "
+                              f"| {m['all_max']:.5f} | {plate:.5f} | {peaks[('xdut.v1', '0')][1]:.5f} | 0 | pass |", readme)
+        for corner in bench.SENTINELS:
+            with self.subTest(shutdown=corner):
+                row = results[f"shutdown-{corner}"]
+                self.assertTrue(row["shutdown_pass"])
+                self.assertIn(f"| {row['measurements']['charged_v']:.5f} | {row['discharge_to_0p1_us']:.2f} "
+                              f"| {row['measurements']['end_hold_max']:.5f} | pass |", readme)
+
+    def test_the_fast_hot_corner_holds_the_band_on_the_macro_s_own_extraction(self):
+        """The condition of the 2026-12-22 ruling: HV2 at `ff`, 125 C, 3.63 V and 250 uA over the whole hold, on this
+        stream's extraction, with no reverse exceedance; and the documents quote the archived log."""
+        bench = self.bench
+        with contextlib.redirect_stdout(io.StringIO()):
+            bench.check(name="fast-hot")
+        record = json.loads((MACRO / "fast-hot/measurements.json").read_text())
+        self.assertEqual(record["gds_sha256"], sha256((MACRO / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        self.assertEqual(record["corners"]["ff_125c"], ["ff", "ff", "ff", "ff", 125, 3.63])
+        row = record["results"]["load-ff_125c"]
+        hold = row["measurements"]
+        self.assertGreaterEqual(hold["hold_min"], 8.0)
+        self.assertLessEqual(hold["hold_max"], 9.0)
+        self.assertLessEqual(hold["all_max"], 9.5)
+        self.assertEqual((row["reverse_exceedances"], row["reverse_failures"]), (0, []))
+        pairs = bench.pairs()
+        raw = gzip.decompress((MACRO / "fast-hot/load-ff_125c.log.gz").read_bytes()).decode()
+        peaks = pairs.extrema(bench.compare.read_measurements(raw, pairs.keys))
+        plate = max(peaks[(f"xdut.{node}", "0")][1] for node in ("c1a", "c1b"))
+        tap = peaks[("xdut.v1", "0")][1]
+        self.assertLess(max(plate, tap), 6.0)
+        ruling = " ".join((DESIGN / "topology-selection-hv.md").read_text()
+                          .split("### The operator chooses `diode` (2026-12-22)", 1)[1].split())
+        for figure in (f"{hold['hold_min']:.5f}–{hold['hold_max']:.5f} V", f"{plate:.5f} V", f"{tap:.5f} V",
+                       f"{row['forward_exceedances']} exceedances, the worst {row['worst_forward']['value_v']:.5f} V"):
+            self.assertIn(figure, ruling)
+        self.assertIn(f"{hold['hold_min']:.5f}–{hold['hold_max']:.5f} V", (HV / "README.md").read_text())
 
 
 if __name__ == "__main__":
