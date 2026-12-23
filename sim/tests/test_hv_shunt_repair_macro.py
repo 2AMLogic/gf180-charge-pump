@@ -267,6 +267,55 @@ class MacroRecords(unittest.TestCase):
         with patch.object(bench, "INVENTORY", (267, 151, 10)), self.assertRaisesRegex(ValueError, "inventory"):
             bench.pairs()
 
+    def test_the_hv5_decks_are_the_sizing_deck_with_another_load(self):
+        """HV5's 0.1, 0.5 and 1.0 mA points at the five sentinels change the load source and the title, and nothing
+        else, so a log cannot be read as another load's."""
+        bench = self.bench
+        self.assertEqual(sorted(bench.LOAD_CASES),
+                         sorted(f"{tag}-{corner}" for tag in ("i0p1", "i0p5", "i1") for corner in bench.SENTINELS))
+        self.assertFalse(bench.LOAD_CASES & bench.CASES)
+        self.assertEqual({tag: int(load.removesuffix("u")) for tag, load in bench.HV5_LOADS.items()},
+                         {"i0p1": 100, "i0p5": 500, "i1": 1000})
+        titles = set()
+        for uid in sorted(bench.LOAD_CASES):
+            tag, corner = uid.split("-", 1)
+            with self.subTest(case=uid):
+                load = bench.HV5_LOADS[tag]
+                sizing, deck = bench.deck(f"load-{corner}").splitlines(), bench.deck(uid).splitlines()
+                self.assertEqual(len(sizing), len(deck))
+                changed = [(a, b) for a, b in zip(sizing, deck) if a != b]
+                self.assertEqual(changed, [
+                    (sizing[0], f"{sizing[0]} | hv5 load {load}A"),
+                    (bench.SIZING_SOURCE, f"iload out 0 pwl(0 0 10u 0 10.001u {load} 20u {load} 20.001u 0)")])
+                titles.add(deck[0])
+        self.assertEqual(len(titles), 15)
+        with patch.object(bench, "SIZING_SOURCE", "iload out 0 0"), self.assertRaisesRegex(ValueError, "250 uA source"):
+            bench.deck("i1-nominal")
+
+    def test_a_retry_completes_a_run_and_no_case_is_collected_twice(self):
+        """The fleet returned nine of the fourteen cases at first, so the collector joins a run and its retries. It
+        publishes nothing until every case is in, and refuses two passes of one case instead of choosing one."""
+        bench = self.bench
+        uids = sorted(bench.CASES)
+        runs = {"first": uids[:9], "retry": uids[9:], "again": uids[8:]}
+
+        def read_run(run, cases):
+            self.assertEqual(cases, bench.CASES)
+            return [(uid, f"{uid} log".encode()) for uid in runs[run]]
+
+        published = {}
+        with (patch.object(bench, "read_run", read_run), patch.object(bench, "score", lambda uid, raw: raw.decode()),
+              patch.object(bench.routed, "publish", lambda out, logs, text, verify: published.update({out: (logs, text)}))):
+            with self.assertRaisesRegex(ValueError, "^incomplete cases: "):
+                bench.collect(["first"], "short")
+            with self.assertRaisesRegex(ValueError, f"^{uids[8]}: passed in more than one run$"):
+                bench.collect(["first", "again"], "twice")
+            self.assertEqual(published, {})
+            bench.collect(["first", "retry"], "whole")
+        logs, text = published["whole"]
+        self.assertEqual(sorted(logs), uids)
+        self.assertEqual(json.loads(text)["results"], {uid: f"{uid} log" for uid in uids})
+
     def test_the_collector_reads_its_run_through_the_routed_bench_s_filter(self):
         """A known unit that did not pass is skipped; a unit of another circuit is refused by name however it ran,
         and a local run, or one that is not a deck list, ends the collection, each before any log is read
