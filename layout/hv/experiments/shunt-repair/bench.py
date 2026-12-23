@@ -139,22 +139,11 @@ def score(uid, raw):
             "deck_sha256": sha256(deck(uid).encode()).hexdigest(), "log_sha256": sha256(raw).hexdigest()}
 
 
-def read_local_report(run, cases):
-    """The passed units of the local deck-list `run`: `routed.read_report`'s filter for a run on this host."""
-    report = compare.load_deck_report(run)
-    if report["backend"] != "local":
-        raise ValueError("a local report is required")
-    unknown = [unit["id"] for unit in report["units"] if unit["id"] not in cases]
-    if unknown:
-        raise ValueError(f"unknown unit {unknown[0]}")
-    return [unit for unit in report["units"] if unit["status"] == "pass"]
-
-
-def read_run(run, cases=CASES, local=False):
-    """Yield the unit id and raw log for each passed unit of `run`, bound to its deck and circuit."""
+def read_run(run, cases=CASES, backend="batch"):
+    """Yield the unit id and raw log for each passed unit of the `backend` run `run`, bound to its deck and circuit."""
     model = circuit_text()
     sha = sha256(model).hexdigest()
-    for unit in (read_local_report if local else routed.read_report)(run, cases):
+    for unit in routed.read_report(run, cases, backend):
         yield unit["id"], routed.read_unit(run, unit, deck(unit["id"]).encode(), model, sha)
 
 
@@ -167,7 +156,7 @@ def collect(runs, output, name="corners"):
     cases, _ = SETS[name]
     logs = {}
     for run in runs:
-        for uid, raw in read_run(run, cases, local=name in LOCAL_SETS):
+        for uid, raw in read_run(run, cases, "local" if name in LOCAL_SETS else "batch"):
             if uid in logs:
                 raise ValueError(f"{uid}: passed in more than one run")
             logs[uid] = raw

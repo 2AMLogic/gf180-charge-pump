@@ -299,8 +299,8 @@ class MacroRecords(unittest.TestCase):
         uids = sorted(bench.CASES)
         runs = {"first": uids[:9], "retry": uids[9:], "again": uids[8:]}
 
-        def read_run(run, cases, local):
-            self.assertEqual((cases, local), (bench.CASES, False))
+        def read_run(run, cases, backend):
+            self.assertEqual((cases, backend), (bench.CASES, "batch"))
             return [(uid, f"{uid} log".encode()) for uid in runs[run]]
 
         published = {}
@@ -347,7 +347,7 @@ class MacroRecords(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             passed = reported(root / "here", [("load-ff_125c", "pass")], backend="local")
-            self.assertEqual([unit["id"] for unit in bench.read_local_report(passed, cases)], ["load-ff_125c"])
+            self.assertEqual([unit["id"] for unit in bench.routed.read_report(passed, cases, "local")], ["load-ff_125c"])
             lost = reported(root / "lost", [("load-ff_125c", "error")], backend="local")
             with self.assertRaisesRegex(ValueError, "^incomplete cases: "):
                 bench.collect([lost], root / "out", "fast-hot")

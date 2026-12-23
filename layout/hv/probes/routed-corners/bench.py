@@ -255,16 +255,17 @@ def read_unit(run, unit, spec, model, sha):
     return (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
 
 
-def read_report(run, cases):
-    """Yield the passed fleet units of the batch `run` whose IDs are in `cases`, in report order.
+def read_report(run, cases, backend="batch"):
+    """Yield the passed units of `run` whose IDs are in `cases`, in report order.
 
-    Anything but a deck-list report that ran on the batch fleet is refused. Each unit's ID is checked
+    Anything but a deck-list report that ran on `backend` is refused: the batch fleet, unless a record of a
+    single unit asks for `local`, the submitting host. Each unit's ID is checked
     against `cases` before its status, so a unit of another circuit is refused by name even when it
     failed; a known unit that did not pass is skipped, for a later run of the same cases to report.
     """
     report = compare.load_deck_report(run)
-    if report["backend"] != "batch":
-        raise ValueError("a batch fleet report is required")
+    if report["backend"] != backend:
+        raise ValueError(f"a {'batch fleet' if backend == 'batch' else backend} report is required")
     for unit in report["units"]:
         if unit["id"] not in cases:
             raise ValueError(f"unknown unit {unit['id']}")
