@@ -66,8 +66,9 @@ a generated snapshot of the tracker, not direction.
     125 °C, 3.63 V, with zero reverse exceedances. Its quarter-slot precheck
     fails on the landed die's six disclosed PFET markers and no others. Its
     nine corners hold 8.09258–8.75048 V at 250 µA with zero reverse
-    exceedances, and its charged shutdown passes at the five sentinels. Three
-    of its 42 schematic units and its HV5 loads are missing
+    exceedances, and its charged shutdown passes at the five sentinels. Its
+    42-case schematic sweep has no bound record, and its HV5 loads have not
+    returned
     ([staged macro](layout/hv/experiments/shunt-repair/README.md#what-this-record-does-not-show)).
 
   The operator chose this circuit, the `diode` option, on 2026-12-22, on the
