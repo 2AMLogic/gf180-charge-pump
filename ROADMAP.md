@@ -61,20 +61,21 @@ a generated snapshot of the tracker, not direction.
     whole 10–20 µs hold at `ff`, 125 °C, 3.63 V on the 24 µs deck, with zero
     reverse exceedances in that run
     ([shunt-repair probes](layout/hv/probes/shunt-repair/README.md#the-24-µs-deck)).
-  - **The staged repair macro has no fast-hot result on its own extraction.**
-    The circuit is generated, laid out, LVS-matched and extracted, but its
-    nine-corner screen returned nine of fourteen cases and published no
-    record: `load-ff_125c`, `load-high_cold`, `load-sf_m40c`,
-    `shutdown-low_line` and `shutdown-high_cold` are missing. Three of its 42
-    schematic units, the quarter-slot precheck on its composed die and the
-    HV5 loads at the four added corners are missing too
+  - **The staged repair macro clears the corner on its own extraction.** It
+    holds 8.14748–8.40656 V at 250 µA over the whole 10–20 µs hold at `ff`,
+    125 °C, 3.63 V, with zero reverse exceedances. Its quarter-slot precheck
+    fails on the landed die's six disclosed PFET markers and no others. The
+    rest of its nine-corner screen has no complete record: `load-high_cold`,
+    `load-sf_m40c`, `shutdown-low_line` and `shutdown-high_cold` are missing.
+    So are three of its 42 schematic units and its HV5 loads
     ([staged macro](layout/hv/experiments/shunt-repair/README.md#what-this-record-does-not-show)).
 
-  Those missing cases are the qualification work to pick up, and it can
-  proceed while the EE choice stays open. The operator ruling of 2026-12-21 is
-  to build to the current spec and record the open knee-versus-diode EE call
-  instead of choosing it; the repair's 62:10 output divider is recorded for
-  the same review. Landing a circuit means generator, layout, DRC, LVS,
+  The operator chose this circuit, the `diode` option, on 2026-12-22, on the
+  condition that it shows the fast-hot corner on its own extraction, which it does
+  ([ruling](design/topology-selection-hv.md#the-operator-chooses-diode-2026-12-22)).
+  Its 62:10 output divider is proposed in
+  [`spec/0006`](spec/0006-hv-output-divider.md). The missing cases are the work to
+  pick up; landing the circuit then means generator, layout, DRC, LVS,
   precheck, re-extraction and the nine-corner output and stress screens.
 - **#147 / PR #262 — ratify the Run 3 HV rows.** `spec/hv-variant.md` (HV1–HV9)
   and `spec/0004-hv-stress-screen-corners.md` (D1–D3), with disclosed FAILs on

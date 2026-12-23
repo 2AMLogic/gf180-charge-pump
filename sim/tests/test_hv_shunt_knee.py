@@ -642,7 +642,7 @@ class CandidateRecords(unittest.TestCase):
         selection = (ROOT / "design/topology-selection-hv.md").read_text()
         heading = "### The call stays open: `knee` against `diode` (2026-12-21)"
         self.assertEqual(selection.count(heading), 1)
-        call = " ".join(selection.split(heading, 1)[1].split())
+        call = " ".join(selection.split(heading, 1)[1].split("\n### ", 1)[0].split())
         for phrase in ("records the call and chooses nothing", "build to the current spec",
                        "rather than choosing it", "PR #328", "issues/271#issuecomment-7915963187",
                        "the intermediate shunt at 35:10 and the output divider at 60:10",
@@ -661,6 +661,49 @@ class CandidateRecords(unittest.TestCase):
             self.assertNotIn(verdict, stage1)
         (pinned,) = re.findall(r"netlist \(`([0-9a-f]{12})…`\)", call)
         self.assertTrue(sha256((DESIGN / "charge_pump_hv.spice").read_bytes()).hexdigest().startswith(pinned))
+
+    def test_the_ruling_for_the_diode_circuit_is_recorded_after_the_open_call_and_moves_no_bound(self):
+        """The operator ruling of 2026-12-22 answers the open call. It chooses the circuit and sets a condition; the
+        committed design keeps the 60:10 divider until the swap, and the spec change is a record of its own."""
+        selection = (ROOT / "design/topology-selection-hv.md").read_text()
+        heading = "### The operator chooses `diode` (2026-12-22)"
+        self.assertEqual(selection.count(heading), 1)
+        self.assertLess(selection.index("### The call stays open: `knee` against `diode` (2026-12-21)"),
+                        selection.index(heading))
+        ruling = " ".join(selection.split(heading, 1)[1].split())
+        record = json.loads((HV / "experiments/shunt-repair/record.json").read_text())
+        for phrase in ("issues/271#issuecomment-7983358050", "must still show the fast-hot corner on its own extraction",
+                       "The swap is still one step, and it has not been made", f"`{record['netlist_sha256'][:12]}…`",
+                       f"`{record['gds_sha256'][:12]}…`", "(../spec/0006-hv-output-divider.md)"):
+            self.assertIn(phrase, ruling)
+        divider = " ".join((ROOT / "spec/0006-hv-output-divider.md").read_text().split())
+        for phrase in ("Status: proposed", "issues/271#issuecomment-7983358050", "**no bound**",
+                       "both the EE review and the market review apply", "It does not ratify this record",
+                       "62:10 divider, ideal balance at 7.2 × `ref`", "`hv-variant.md` is not edited here"):
+            self.assertIn(phrase, divider)
+        self.assertIn("| [0006 — HV output divider](0006-hv-output-divider.md) | proposed |",
+                      (ROOT / "spec/README.md").read_text())
+        # what the record amends is still what the spec and the committed netlist say
+        self.assertIn("60:10 divider, ideal balance at 7 × ref", (ROOT / "spec/hv-variant.md").read_text())
+        self.assertIn("60:10 squares", (DESIGN / "charge_pump_hv.spice").read_text())
+        self.assertIn("62:10 squares", (HV / "probes/shunt-repair/repair.spice").read_text())
+
+    def test_the_divider_record_quotes_the_archived_measurements(self):
+        """Each hold and maximum of the 0006 table is the archived 24 us figure at 60:10 (`candidate`) and 62:10."""
+        divider = (ROOT / "spec/0006-hv-output-divider.md").read_text().replace("**", "")
+        probe = HV / "probes/shunt-repair"
+        former, moved = (json.loads((probe / name / "measurements.json").read_text())["results"]
+                         for name in ("results-candidate", "results"))
+        for corner, label in (("ff_125c", "`ff`, 125 °C, 3.63 V"), ("low_line", "`low_line`"),
+                              ("high_cold", "`high_cold`"), ("fs_m40c", "`fs`, −40 °C, 3.63 V")):
+            old, new = (results[f"load-{corner}-{name}"]["measurements"]
+                        for results, name in ((former, "candidate"), (moved, "repair")))
+            self.assertIn(f"| {label} | {old['hold_min']:.5f}–{old['hold_max']:.5f} "
+                          f"| {new['hold_min']:.5f}–{new['hold_max']:.5f} | {new['all_max']:.5f} |", divider)
+        probes = [row["measurements"] for row in json.loads((probe / "probes/measurements.json").read_text())["probes"]
+                  if row["circuit"] == "repair"]
+        self.assertIn(f"{max(row.get('hold_max', 0) for row in probes):.5f} V at `release`", divider)
+        self.assertAlmostEqual(max(row["outmax_all"] for row in probes), 9.0486, places=4)
 
 class DecisionRecord(unittest.TestCase):
     @classmethod

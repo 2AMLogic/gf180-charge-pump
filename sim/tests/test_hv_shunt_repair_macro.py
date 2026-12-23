@@ -1,6 +1,8 @@
 """The stage-1 shunt repair of issue #271, generated, laid out, verified and extracted: the landing-ready macro."""
 
+import contextlib
 import gzip
+import io
 import json
 import shutil
 import subprocess
@@ -357,6 +359,34 @@ class MacroRecords(unittest.TestCase):
                 with self.subTest(refused=message), self.assertRaisesRegex(ValueError, message):
                     bench.collect([run], root / "out", "fast-hot")
             self.assertFalse((root / "out").exists())
+
+    def test_the_fast_hot_corner_holds_the_band_on_the_macro_s_own_extraction(self):
+        """The condition of the 2026-12-22 ruling: HV2 at `ff`, 125 C, 3.63 V and 250 uA over the whole hold, on this
+        stream's extraction, with no reverse exceedance; and the documents quote the archived log."""
+        bench = self.bench
+        with contextlib.redirect_stdout(io.StringIO()):
+            bench.check(name="fast-hot")
+        record = json.loads((MACRO / "fast-hot/measurements.json").read_text())
+        self.assertEqual(record["gds_sha256"], sha256((MACRO / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        self.assertEqual(record["corners"]["ff_125c"], ["ff", "ff", "ff", "ff", 125, 3.63])
+        row = record["results"]["load-ff_125c"]
+        hold = row["measurements"]
+        self.assertGreaterEqual(hold["hold_min"], 8.0)
+        self.assertLessEqual(hold["hold_max"], 9.0)
+        self.assertLessEqual(hold["all_max"], 9.5)
+        self.assertEqual((row["reverse_exceedances"], row["reverse_failures"]), (0, []))
+        pairs = bench.pairs()
+        raw = gzip.decompress((MACRO / "fast-hot/load-ff_125c.log.gz").read_bytes()).decode()
+        peaks = pairs.extrema(bench.compare.read_measurements(raw, pairs.keys))
+        plate = max(peaks[(f"xdut.{node}", "0")][1] for node in ("c1a", "c1b"))
+        tap = peaks[("xdut.v1", "0")][1]
+        self.assertLess(max(plate, tap), 6.0)
+        ruling = " ".join((DESIGN / "topology-selection-hv.md").read_text()
+                          .split("### The operator chooses `diode` (2026-12-22)", 1)[1].split())
+        for figure in (f"{hold['hold_min']:.5f}–{hold['hold_max']:.5f} V", f"{plate:.5f} V", f"{tap:.5f} V",
+                       f"{row['forward_exceedances']} exceedances, the worst {row['worst_forward']['value_v']:.5f} V"):
+            self.assertIn(figure, ruling)
+        self.assertIn(f"{hold['hold_min']:.5f}–{hold['hold_max']:.5f} V", (HV / "README.md").read_text())
 
 
 if __name__ == "__main__":

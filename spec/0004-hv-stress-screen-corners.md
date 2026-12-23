@@ -258,5 +258,7 @@ batch fleet in ngspice 47, four jobs of one case at 805–1293 s:
   has none in either scope. On the candidate's device cards the 24 µs load deck puts the
   switches at 6.12360 V at `fs`, −40 °C, because the 36:10 divider holds the tap 0.12 V higher.
   [The candidate, its receipts and its screens](../layout/hv/experiments/shunt-knee/README.md)
-  are bound to that stream by hash. The EE choice stays open, the committed netlist and macro
-  are unchanged, and the figures above stand.
+  are bound to that stream by hash. The operator chose the other direction, `diode`, on
+  2026-12-22 ([ruling](../design/topology-selection-hv.md#the-operator-chooses-diode-2026-12-22);
+  its divider is [`0006`](0006-hv-output-divider.md)). It is not landed: the committed netlist and
+  macro are unchanged, and the figures above stand.

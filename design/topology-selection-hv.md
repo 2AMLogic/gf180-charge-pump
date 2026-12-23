@@ -650,12 +650,13 @@ max_mim_plate_v = 5.55944
 
 ## Stage-1 shunt repair: the EE choice (issue #271)
 
-Status: **measured, not adopted as staged.** The decision changes no spec row or bound. It
+Status: **measured, not adopted as staged.** The decision changes no spec bound; the divider the
+spec names moves through [`0006`](../spec/0006-hv-output-divider.md), proposed. It
 serves D3 of [`spec/0004`](../spec/0004-hv-stress-screen-corners.md), which is still proposed,
-and it is recorded here because the repair would change this design. **The EE call is open**
-(operator ruling of 2026-12-21): this section records the two measured directions and chooses
-neither; [the last subsection](#the-call-stays-open-knee-against-diode-2026-12-21) states what
-the EE is asked to decide.
+and it is recorded here because the repair would change this design. **The operator chose
+`diode` on 2026-12-22** ([ruling](#the-operator-chooses-diode-2026-12-22)); it is not landed.
+Until then the EE call was open (operator ruling of 2026-12-21), and the subsections before the
+ruling are kept as they were written: they record the two measured directions and choose neither.
 
 **`knee` was the circuit to start with, and it fails the stress check it was staged for.**
 The stage-1 shunt's clamp returns to ground through a diode-connected copy of itself, one
@@ -913,3 +914,31 @@ at its lowest point, where the 4 µs probe read 7.80092–8.05627 V. The other t
 corners hold 8.0–9.0 V, every output stays under 9.5 V, and no device exceeds a reverse
 bound. Until replacement measurements exist, the landed macro's `low_line` and fast-hot HV2
 failures stay disclosed in the Run 3 record of #262.
+
+### The operator chooses `diode` (2026-12-22)
+
+**The ruling.** @rjwalters, attended `/fleet:decide` round `20261222-r47`, question `r47-n06`
+([comment](https://github.com/2AMLogic/gf180-charge-pump/issues/271#issuecomment-7983358050)):
+"option `diode`. Take the diode repair: it passes the 6.0 V tap class, moves the clamp target to
+8.7 V, and must still show the fast-hot corner on its own extraction." It answers the question
+the subsection above leaves open, and supersedes that subsection's "chooses nothing".
+
+**What it settles.** The circuit is the one staged under
+[`layout/hv/experiments/shunt-repair`](../layout/hv/experiments/shunt-repair/README.md):
+netlist `9673ae94b829…`, GDS `9d74d6aeea82…`. `knee` is closed as a direction. The move of the
+output divider from 60:10 to 62:10 squares, and of the nominal clamp target from 8.5 V to 8.7 V,
+goes to the spec as [`0006`](../spec/0006-hv-output-divider.md), proposed.
+
+**What it does not settle.** The ruling sets a condition, HV2 at `ff`, 125 °C and 3.63 V at
+250 µA on the repaired macro's own extraction. **The condition is met.** On the 24 µs deck
+the macro holds **8.14748–8.40656 V** over the whole 10–20 µs hold, load edges included, 147 mV
+over the floor at its minimum, where the landed macro holds 7.79803–8.04296 V. The stage-1 plates
+peak at 5.78166 V and the tap at 5.70270 V, inside the 6.0 V class, with 0 reverse exceedances.
+The forward body-junction miss stays: 113 exceedances, the worst 0.80033 V against 0.30 V, where
+the landed macro counts 104 and 0.77414 V at that corner.
+
+**The swap is still one step, and it has not been made.** The committed generator, netlist,
+macro, this record's sweep and every probe bound to the landed GDS describe the original shunt.
+They change together, once the repaired netlist's 42-case sweep and the repaired macro's
+nine-corner screen are complete. Until then the landed macro's `low_line` and fast-hot HV2
+failures stay disclosed against the GDS they were measured on.
