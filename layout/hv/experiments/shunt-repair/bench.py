@@ -63,8 +63,10 @@ SETS = {"corners": (CASES, RESULTS), "loads": (LOAD_CASES, HERE / "loads"),
         "fast-hot": ({"load-ff_125c"}, HERE / "fast-hot")}
 #: The sets whose runs came from the submitting host; every other set takes batch fleet reports only.
 LOCAL_SETS = {"fast-hot"}
-FLEET = {"timeout_s": 3600, "job_timeout_s": 3600, "max_concurrent_jobs": 3, "max_units_per_job": 1,
-         "interrupted_grace_s": 180}
+#: One job of eight decks at a time: a set needs one 16 vCPU instance, not one per deck. Two rounds of the longest
+#: deck (1700 s) fit the job limit.
+FLEET = {"timeout_s": 3600, "job_timeout_s": 3600, "max_concurrent_jobs": 1, "max_units_per_job": 15,
+         "max_workers": 8, "interrupted_grace_s": 180}
 MODEL_SHA = compare.ALL_MODEL_SHA
 
 

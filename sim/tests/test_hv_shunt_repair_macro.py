@@ -296,6 +296,13 @@ class MacroRecords(unittest.TestCase):
         self.assertEqual(sorted(bench.LOAD_CASES),
                          sorted(f"{tag}-{corner}" for tag in ("i0p1", "i0p5", "i1") for corner in bench.SENTINELS))
         self.assertFalse(bench.LOAD_CASES & bench.CASES)
+        with tempfile.TemporaryDirectory() as temp:
+            for name in ("corners", "loads"):
+                bench.render(Path(temp) / name, name)
+                request = json.loads((Path(temp) / name / "request.json").read_text())
+                # a set is one job on one instance, eight decks at a time
+                self.assertLessEqual(len(request["decks"]), request["batch"]["max_units_per_job"])
+                self.assertEqual((request["batch"]["max_concurrent_jobs"], request["options"]["max_workers"]), (1, 8))
         self.assertEqual({tag: int(load.removesuffix("u")) for tag, load in bench.HV5_LOADS.items()},
                          {"i0p1": 100, "i0p5": 500, "i1": 1000})
         titles = set()
