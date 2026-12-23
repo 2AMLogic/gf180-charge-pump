@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #359**: feat(hv): land the repaired stage-1 shunt in the netlist, macro and records
+- **PR #358**: feat: qualify the operator's diode repair macro at nine corners
+
 ### 2026-12-22
 
 - **PR #355**: refactor: share one batch-report filter across HV fleet collectors
