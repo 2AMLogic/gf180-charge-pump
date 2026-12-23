@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T18:08:22Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T13:19:46Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -26,7 +26,7 @@ _None._
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
-- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(held)*
+- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
 
 ## Ready
 
@@ -46,12 +46,15 @@ Issues currently being built (`loom:building`).
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout
+- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
+- **#360**: generate_netlist.py: the clock-driver comment still says 12 copies above driver_copies = 24
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#361**: docs(design): correct the driver-copy and switch-width comments
+- **#362**: feat(hv): add the HV5 added-corner load set to the shunt-repair bench
 
 ## Approved (Awaiting Merge)
 
@@ -66,7 +69,8 @@ Issues carrying `loom:curated`.
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
 - **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout *(curated)*
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(curated)* *(held)*
-- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)* *(held)*
+- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)*
+- **#360**: generate_netlist.py: the clock-driver comment still says 12 copies above driver_copies = 24 *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -84,11 +88,11 @@ _None._
 | Very important | 0 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 6 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 2 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 4 |
+| Curated | 5 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
