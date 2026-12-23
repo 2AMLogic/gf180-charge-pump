@@ -299,8 +299,8 @@ class MacroRecords(unittest.TestCase):
         uids = sorted(bench.CASES)
         runs = {"first": uids[:9], "retry": uids[9:], "again": uids[8:]}
 
-        def read_run(run, cases):
-            self.assertEqual(cases, bench.CASES)
+        def read_run(run, cases, local):
+            self.assertEqual((cases, local), (bench.CASES, False))
             return [(uid, f"{uid} log".encode()) for uid in runs[run]]
 
         published = {}
@@ -333,6 +333,30 @@ class MacroRecords(unittest.TestCase):
                      SystemExit, "^not a klt sim deck-list report$"))):
                 with self.subTest(refused=n), self.assertRaisesRegex(error, message):
                     list(bench.read_run(run))
+
+    def test_only_the_fast_hot_set_takes_a_run_of_the_submitting_host(self):
+        """One unit may run locally, so the single fast-hot corner may; its record says it did, and a local run is
+        never read as the fleet's nor the fleet's as a local one."""
+        bench = self.bench
+        self.assertEqual(bench.LOCAL_SETS, {"fast-hot"})
+        self.assertEqual(bench.SETS["fast-hot"][0], {"load-ff_125c"})
+        self.assertLess(bench.SETS["fast-hot"][0], bench.CASES)
+        self.assertEqual(bench.environment("fast-hot"), {"backend": "local", **bench.environment()})
+        self.assertNotIn("backend", bench.environment("loads"))
+        cases = bench.SETS["fast-hot"][0]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            passed = reported(root / "here", [("load-ff_125c", "pass")], backend="local")
+            self.assertEqual([unit["id"] for unit in bench.read_local_report(passed, cases)], ["load-ff_125c"])
+            lost = reported(root / "lost", [("load-ff_125c", "error")], backend="local")
+            with self.assertRaisesRegex(ValueError, "^incomplete cases: "):
+                bench.collect([lost], root / "out", "fast-hot")
+            for run, message in ((reported(root / "fleet", [("load-ff_125c", "pass")]), "^a local report is required$"),
+                                 (reported(root / "other", [("load-nominal", "pass")], backend="local"),
+                                  "^unknown unit load-nominal$")):
+                with self.subTest(refused=message), self.assertRaisesRegex(ValueError, message):
+                    bench.collect([run], root / "out", "fast-hot")
+            self.assertFalse((root / "out").exists())
 
 
 if __name__ == "__main__":

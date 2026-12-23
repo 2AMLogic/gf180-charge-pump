@@ -11,9 +11,13 @@ HV5 reports the load line beside it: the same load deck with 0.1, 0.5 and 1.0 mA
 the nine-corner screen holds, at the five sentinels HV5 names. The added corners join it once spec/0004 D3
 is ratified.
 
+The fast-hot corner alone, `load-ff_125c`, is also a set of its own, `fast-hot`: the one case the landed macro
+misses and the operator's ruling asks for. A single unit may run on the submitting host, so this set takes a
+`klt sim --backend local` run and records that it did. Its deck and circuit are the nine-corner screen's.
+
 `render` writes the fleet request; `collect` binds one or more fleet runs to the GDS, the circuit, the decks
-and the logs; `check` replays the record against them. `--set loads` selects the HV5 cases and `loads/`; the
-default is the nine-corner screen and `corners/`.
+and the logs; `check` replays the record against them. `--set loads` selects the HV5 cases and `loads/`,
+`--set fast-hot` the single corner and `fast-hot/`; the default is the nine-corner screen and `corners/`.
 """
 
 import argparse
@@ -55,7 +59,10 @@ LOAD_CASES = {f"{tag}-{corner}" for tag in HV5_LOADS for corner in SENTINELS}
 #: The routed bench's load source: 250 uA from 10 to 20 us with 1 ns edges.
 SIZING_SOURCE = "iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)"
 #: Each record's cases and directory.
-SETS = {"corners": (CASES, RESULTS), "loads": (LOAD_CASES, HERE / "loads")}
+SETS = {"corners": (CASES, RESULTS), "loads": (LOAD_CASES, HERE / "loads"),
+        "fast-hot": ({"load-ff_125c"}, HERE / "fast-hot")}
+#: The sets whose runs came from the submitting host; every other set takes batch fleet reports only.
+LOCAL_SETS = {"fast-hot"}
 FLEET = {"timeout_s": 3600, "job_timeout_s": 3600, "max_concurrent_jobs": 3, "max_units_per_job": 1,
          "interrupted_grace_s": 180}
 MODEL_SHA = compare.ALL_MODEL_SHA
@@ -107,8 +114,10 @@ def input_hashes():
     return {"gds_sha256": gds_sha, "device_and_capacitance_netlist_sha256": sha256(circuit_text()).hexdigest()}
 
 
-def environment():
-    return {"wire_resistance": "ideal", "wire_capacitance_corner": "nominal", "engine": "ngspice 47",
+def environment(name="corners"):
+    """The engine, conductor and model settings of set `name`; a set run on the submitting host says so."""
+    host = {"backend": "local"} if name in LOCAL_SETS else {}
+    return {**host, "wire_resistance": "ideal", "wire_capacitance_corner": "nominal", "engine": "ngspice 47",
             "pdk_model_hashes_on_submit_host": MODEL_SHA,
             "corners": {corner: list(values) for corner, values in SCREENED.items()}}
 
@@ -130,16 +139,27 @@ def score(uid, raw):
             "deck_sha256": sha256(deck(uid).encode()).hexdigest(), "log_sha256": sha256(raw).hexdigest()}
 
 
-def read_run(run, cases=CASES):
-    """Yield the unit id and raw log for each passed unit of the batch `run`, bound to its deck and circuit."""
+def read_local_report(run, cases):
+    """The passed units of the local deck-list `run`: `routed.read_report`'s filter for a run on this host."""
+    report = compare.load_deck_report(run)
+    if report["backend"] != "local":
+        raise ValueError("a local report is required")
+    unknown = [unit["id"] for unit in report["units"] if unit["id"] not in cases]
+    if unknown:
+        raise ValueError(f"unknown unit {unknown[0]}")
+    return [unit for unit in report["units"] if unit["status"] == "pass"]
+
+
+def read_run(run, cases=CASES, local=False):
+    """Yield the unit id and raw log for each passed unit of `run`, bound to its deck and circuit."""
     model = circuit_text()
     sha = sha256(model).hexdigest()
-    for unit in routed.read_report(run, cases):
+    for unit in (read_local_report if local else routed.read_report)(run, cases):
         yield unit["id"], routed.read_unit(run, unit, deck(unit["id"]).encode(), model, sha)
 
 
 def collect(runs, output, name="corners"):
-    """Collect the fleet `runs` of set `name` into `output`, after every deck binding and measurement verifies.
+    """Collect the `runs` of set `name` into `output`, after every deck binding and measurement verifies.
 
     A later run retries what an earlier one could not place. A case two runs both passed is refused rather than
     chosen between.
@@ -147,13 +167,13 @@ def collect(runs, output, name="corners"):
     cases, _ = SETS[name]
     logs = {}
     for run in runs:
-        for uid, raw in read_run(run, cases):
+        for uid, raw in read_run(run, cases, local=name in LOCAL_SETS):
             if uid in logs:
                 raise ValueError(f"{uid}: passed in more than one run")
             logs[uid] = raw
     if logs.keys() != cases:
         raise ValueError(f"incomplete cases: {sorted(cases - logs.keys())}")
-    document = {**input_hashes(), **environment(),
+    document = {**input_hashes(), **environment(name),
                 "results": {uid: score(uid, raw) for uid, raw in sorted(logs.items())}}
     routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
                    verify=lambda staged: check(staged, document, name))
@@ -166,7 +186,7 @@ def check(directory=None, expected=None, name="corners"):
     if expected is None and not (directory / "measurements.json").is_file():
         raise ValueError(f"no recorded run in {directory}: `collect` publishes one only when all {len(cases)} cases bind")
     document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
-    if (any(document.get(k) != v for k, v in {**input_hashes(), **environment()}.items())
+    if (any(document.get(k) != v for k, v in {**input_hashes(), **environment(name)}.items())
             or document["engine"] != "ngspice 47" or set(document["results"]) != cases):
         raise ValueError("recorded inputs or case list differ")
     for uid, recorded in document["results"].items():
