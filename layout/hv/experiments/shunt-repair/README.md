@@ -156,9 +156,9 @@ HV5 is reported, not gated. The hold crosses 8.0 V at `low_line` from 0.5 mA and
 
 ## What this record does not show
 
-- **HV5 at the four added corners.** The section above has the five sentinels. The added corners wait on D3 of [`0004`](../../../../spec/0004-hv-stress-screen-corners.md), which is still proposed. The bench carries their twelve cases as a set of their own, `--set added-loads`: the nine-corner screen's own decks at the four corners with 0.1, 0.5 and 1.0 mA in place of 250 µA. It has run nowhere, and it publishes `added-loads/` only when every case binds.
+- **HV5 at the four added corners.** The section above has the five sentinels. D3 of [`0004`](../../../../spec/0004-hv-stress-screen-corners.md), ratified, puts the added corners in HV5's scope, and their points remain open. The bench carries their twelve cases as a set of their own, `--set added-loads`: the nine-corner screen's own decks at the four corners with 0.1, 0.5 and 1.0 mA in place of 250 µA. It has run nowhere, and it publishes `added-loads/` only when every case binds.
 - **Ideal conductors.** Every run keeps the routed capacitance matrix with ideal conductors; the output with physical wire resistance remains unverified, as before.
-- **The output divider is a design decision.** 62:10 squares moves the nominal clamp target from 8.5 V to 8.7 V, inside the proposed 8.0–9.0 V band. It is proposed to the spec in [`0006`](../../../../spec/0006-hv-output-divider.md), which waits on the EE and market reviews.
+- **The output divider is a design decision.** 62:10 squares moves the nominal clamp target from 8.5 V to 8.7 V, inside the 8.0–9.0 V band. It is proposed to the spec in [`0006`](../../../../spec/0006-hv-output-divider.md), which waits on the EE and market reviews.
 
 ## Reuse
 

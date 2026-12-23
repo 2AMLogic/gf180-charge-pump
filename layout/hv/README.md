@@ -2,7 +2,7 @@
 
 The routed macro uses a 62:10 output divider and 18 MIM units in each half of the output reservoir. Each phase uses eight flying plates in stage one and ten in stage two. The intermediate shunt divider is 35:10, and the bandgap reference carries eight 40 × 40 µm bypass units (issue #260). It carries the stage-1 repair the operator chose on 2026-12-22 (issue #271): a diode-connected `nfet_06v0` under each of the 40 stage-1 clamp fingers, 24 inverter copies per clock, stage-1 PMOS switches of six 80 µm fingers and no compensation capacitor on the stage-1 amplifier. Its **831.31 × 1034.25 µm** outline includes the five interface pads. Functional polygons leave **53.38%** of the device rectangle open.
 
-With routed capacitance and ideal conductors it holds **8.09258–8.75048 V at 250 µA over nine corners**, inside the proposed 8.0–9.0 V band at every one. The macro before it fell to 7.79803 V at `ff`, 125 °C, 3.63 V. [GDS](charge_pump_hv.gds) · [Geometry and source hashes](record.json) · [Schematic](../../design/charge_pump_hv.spice) · [Repair record](experiments/shunt-repair/README.md) · [Former macro](probes/former-macro/README.md)
+With routed capacitance and ideal conductors it holds **8.09258–8.75048 V at 250 µA over nine corners**, inside the 8.0–9.0 V band at every one. The macro before it fell to 7.79803 V at `ff`, 125 °C, 3.63 V. [GDS](charge_pump_hv.gds) · [Geometry and source hashes](record.json) · [Schematic](../../design/charge_pump_hv.spice) · [Repair record](experiments/shunt-repair/README.md) · [Former macro](probes/former-macro/README.md)
 
 ![Routed charge pump with the repaired stage-1 shunt, rendered from its GDS](charge_pump_hv.png)
 
@@ -21,7 +21,7 @@ A separate routed experiment adds independently pumped PMOS wells. Its five 250 
 
 ## Nine corners with routed capacitance
 
-These 24 µs transients use all 549 foundry device cards, the nominal GDS capacitance matrix (378 capacitors, 15.681 pF to substrate and 2.807 pF between nets) and ideal conductors. The four corners outside the sentinel set are at 3.63 V ([proposed record](../../spec/0004-hv-stress-screen-corners.md)). The hold covers 10–20 µs with its 1 ns load edge inside the window, the settled interval 18–20 µs, the release peak 20–21 µs. [Routed circuit](capacitance.spice.gz) · [Extracted SPEF](wires.spef.gz)
+These 24 µs transients use all 549 foundry device cards, the nominal GDS capacitance matrix (378 capacitors, 15.681 pF to substrate and 2.807 pF between nets) and ideal conductors. The four corners outside the sentinel set are at 3.63 V ([ratified record](../../spec/0004-hv-stress-screen-corners.md)). The hold covers 10–20 µs with its 1 ns load edge inside the window, the settled interval 18–20 µs, the release peak 20–21 µs. [Routed circuit](capacitance.spice.gz) · [Extracted SPEF](wires.spef.gz)
 
 | Corner | Whole hold at 250 µA (V) | Settled (V) | Release peak (V) | Maximum anywhere (V) | Stage-1 plate peak (V) | Forward failures | Reverse failures |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -35,7 +35,7 @@ These 24 µs transients use all 549 foundry device cards, the nominal GDS capaci
 | `fs`, −40 °C | 8.29827–8.49460 | 8.30661–8.47952 | 8.58252 | 8.69517 | 5.81619 | 113 | 0 |
 | `sf`, −40 °C | 8.37264–8.56317 | 8.40563–8.55197 | 8.58760 | 9.05304 | 5.92328 | 113 | 0 |
 
-The lowest hold is 8.09258 V at `low_line`, 93 mV over the 8.0 V floor; the highest is 8.75048 V at `release`, 250 mV under 9.0 V. The largest output anywhere, start-up included, is 9.05304 V at `sf`, −40 °C, against the proposed 9.5 V ceiling.
+The lowest hold is 8.09258 V at `low_line`, 93 mV over the 8.0 V floor; the highest is 8.75048 V at `release`, 250 mV under 9.0 V. The largest output anywhere, start-up included, is 9.05304 V at `sf`, −40 °C, against the 9.5 V ceiling.
 
 No screened pair exceeds its reverse bound at any corner. The stage-1 plates come closest, at 5.92328 V at `sf`, −40 °C against 6.00 V. **The forward body-junction screen still fails at all nine corners**: 1017 exceedances, the worst 1.00287 V on `xdut.xm148` at `sf`, −40 °C against 0.30 V. That miss is disclosed and open under #147.
 
@@ -63,7 +63,7 @@ Settled output, the midpoint of the 18–20 µs range (V), and the output impeda
 | `high_cold` | 8.333 | 8.313 | 8.249 | 8.119 | 0.239 |
 | `high_hot` | 8.462 | 8.405 | 8.310 | 8.111 | 0.390 |
 
-At 0.1 mA every sentinel holds over 8.0 V. `low_line` falls under it at 0.5 mA, and `low_line` and `release` do at 1.0 mA. The sizing load of HV2 is 0.25 mA. The 15 added runs have no reverse exceedance: the stage-1 plates peak at 5.85791 V at `high_hot`, and the largest output anywhere is 8.91622 V at `nominal`. They list 1695 forward body-junction exceedances, the worst 1.00081 V on `xdut.xm353`, the disclosed miss. The four added corners have no HV5 run until D3 of the [proposed record](../../spec/0004-hv-stress-screen-corners.md) is ratified. Replay with `python3 layout/hv/experiments/shunt-repair/bench.py check --set loads`. [Measurements and logs](experiments/shunt-repair/loads/measurements.json)
+At 0.1 mA every sentinel holds over 8.0 V. `low_line` falls under it at 0.5 mA, and `low_line` and `release` do at 1.0 mA. The sizing load of HV2 is 0.25 mA. The 15 added runs have no reverse exceedance: the stage-1 plates peak at 5.85791 V at `high_hot`, and the largest output anywhere is 8.91622 V at `nominal`. They list 1695 forward body-junction exceedances, the worst 1.00081 V on `xdut.xm353`, the disclosed miss. The four added corners have no HV5 run. D3 of the [ratified record](../../spec/0004-hv-stress-screen-corners.md) puts them in HV5's scope, so those points remain open. Replay with `python3 layout/hv/experiments/shunt-repair/bench.py check --set loads`. [Measurements and logs](experiments/shunt-repair/loads/measurements.json)
 
 ### Charged shutdown
 

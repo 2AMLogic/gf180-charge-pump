@@ -18,7 +18,7 @@ target** rather than a Run 3 row. Design evidence:
 macro and extracted-capacitance five-corner evidence:
 [`layout/hv/README.md`](../layout/hv/README.md) ·
 [`layout/hv/probes/routed-corners/results/measurements.json`](../layout/hv/probes/routed-corners/results/measurements.json).
-The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. The intermediate shunt uses a 35:10 divider. The output shunt of the circuit measured in §4 uses 60:10; the committed netlist uses 62:10 ([`0006`](0006-hv-output-divider.md), proposed). The eight-unit reference bypass landed in #273 brings the total to 151 MIM devices. Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The first-order area estimate uses the model in `run3-demo-variant.md`; the routed macro outline of §7 is measured from the [frozen GDS](../layout/hv/probes/former-macro/charge_pump_hv.gds).
+The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. The intermediate shunt uses a 35:10 divider. The output shunt of the circuit measured in §4 uses 60:10; the committed netlist uses 62:10 ([`0006`](0006-hv-output-divider.md), proposed). The eight-unit reference bypass landed in #273 brings the total to 151 MIM devices on the netlist these rows quote (149 on the committed netlist, §7). Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The first-order area estimate uses the model in `run3-demo-variant.md`; the routed macro outline of §7 is measured from the [frozen GDS](../layout/hv/probes/former-macro/charge_pump_hv.gds).
 
 <a id="which-macro"></a>
 **Which macro.** The macro in `layout/hv/` changed on 2026-12-23 to the one with
@@ -323,8 +323,14 @@ The 10-unit baseline occupied an estimated 0.419122 mm². The two dedicated
 pads it would save are 0.0728 mm². The 6 V MIM bound forces the stage-3 and
 reservoir banks into two-unit stacks, and the 10 V PMOS are about four times
 the specific on-resistance of the 6 V devices; a sourced MIM rating above 7 V
-and a smaller program current are the levers. Producer:
-`python3 sim/hv-variant/compare.py area`.
+and a smaller program current are the levers. Producer, on the frozen netlist:
+
+    python3 -c "import pathlib, runpy; area = runpy.run_path('sim/hv-variant/compare.py')['area']; print(area(pathlib.Path('layout/hv/probes/former-macro/charge_pump_hv.spice').read_text()))"
+
+`python3 sim/hv-variant/compare.py area` reads the committed netlist, which
+carries the #271 repair, and gives 149 units and **0.510685 mm²**. This section
+keeps the frozen figures because its rows and outline describe the macro
+before that repair ([Which macro](#which-macro)).
 
 The routed macro of §4 ([frozen GDS](../layout/hv/probes/former-macro/charge_pump_hv.gds), #210) measures **831.31 ×
 1014.03 µm** (**0.842973 mm²**) including its five interface pads, which fits
