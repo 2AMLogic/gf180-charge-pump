@@ -49,10 +49,12 @@ At `low_line` the pump, not the shunt, sets the output, and the divider moves th
 
 - **HV2, upper edge.** The hold moves up with the divider. Its highest maximum over the nine corners is
   **8.80451 V at `release`**, in a 4 µs probe at 250 µA that reads the hold over 2–4 µs
-  ([measurements](../layout/hv/probes/shunt-repair/probes/measurements.json)), 195 mV under 9.0 V. No archived
-  24 µs run of this circuit covers `release`.
+  ([measurements](../layout/hv/probes/shunt-repair/probes/measurements.json)), 195 mV under 9.0 V. On the macro's own
+  extraction and the 24 µs deck, `release` holds 8.49209–8.75048 V and the highest maximum
+  over the nine corners is 8.75048 V.
 - **HV3.** The largest output in the nine-corner probes is 9.0486 V, at `sf`, −40 °C during unloaded start-up
-  ([probe record](../layout/hv/probes/shunt-repair/README.md)), 451 mV under the ceiling.
+  ([probe record](../layout/hv/probes/shunt-repair/README.md)), 451 mV under the ceiling. On the macro's own
+  extraction it is 9.05304 V, at the same corner.
 - **The 10 V class.** The output devices see that same output. Their 10.0 V drain bound is a name-plate, still
   unconfirmed (`hv-variant.md` §3).
 
@@ -62,7 +64,10 @@ At `low_line` the pump, not the shunt, sets the output, and the divider moves th
    **Shown:** 8.14748–8.40656 V at 250 µA over the whole 10–20 µs hold
    ([record](../layout/hv/experiments/shunt-repair/fast-hot/measurements.json)).
 2. The nine-corner output and stress screen and the charged-shutdown cases on that extraction.
+   **Shown:** 8.09258–8.75048 V at 250 µA over the nine corners, 9.05304 V at most anywhere, 0 reverse
+   exceedances, and under 0.1 V within 30.38 µs of disable at the five sentinels
+   ([record](../layout/hv/experiments/shunt-repair/corners/measurements.json)).
 3. The 42-case schematic sweep of the repaired netlist, all units returned.
 
-The state of the other two is in the
+The state of the third is in the
 [repaired macro's record](../layout/hv/experiments/shunt-repair/README.md#what-this-record-does-not-show).

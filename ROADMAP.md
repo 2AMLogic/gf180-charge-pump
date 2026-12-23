@@ -64,10 +64,10 @@ a generated snapshot of the tracker, not direction.
   - **The staged repair macro clears the corner on its own extraction.** It
     holds 8.14748–8.40656 V at 250 µA over the whole 10–20 µs hold at `ff`,
     125 °C, 3.63 V, with zero reverse exceedances. Its quarter-slot precheck
-    fails on the landed die's six disclosed PFET markers and no others. The
-    rest of its nine-corner screen has no complete record: `load-high_cold`,
-    `load-sf_m40c`, `shutdown-low_line` and `shutdown-high_cold` are missing.
-    So are three of its 42 schematic units and its HV5 loads
+    fails on the landed die's six disclosed PFET markers and no others. Its
+    nine corners hold 8.09258–8.75048 V at 250 µA with zero reverse
+    exceedances, and its charged shutdown passes at the five sentinels. Three
+    of its 42 schematic units and its HV5 loads are missing
     ([staged macro](layout/hv/experiments/shunt-repair/README.md#what-this-record-does-not-show)).
 
   The operator chose this circuit, the `diode` option, on 2026-12-22, on the

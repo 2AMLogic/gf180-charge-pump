@@ -937,8 +937,14 @@ peak at 5.78166 V and the tap at 5.70270 V, inside the 6.0 V class, with 0 rever
 The forward body-junction miss stays: 113 exceedances, the worst 0.80033 V against 0.30 V, where
 the landed macro counts 104 and 0.77414 V at that corner.
 
+**The other corners pass on the same extraction.** The nine corners hold 8.09258–8.75048 V at 250 µA
+over the whole 10–20 µs hold; the largest output anywhere is 9.05304 V and the stage-1 plates peak
+at 5.92328 V, with 0 reverse exceedances. At the five sentinels the charged output falls under 0.1 V
+within 30.38 µs of EN reaching zero
+([screen](../layout/hv/experiments/shunt-repair/README.md#the-nine-corner-screen-on-this-extraction)).
+
 **The swap is still one step, and it has not been made.** The committed generator, netlist,
 macro, this record's sweep and every probe bound to the landed GDS describe the original shunt.
-They change together, once the repaired netlist's 42-case sweep and the repaired macro's
-nine-corner screen are complete. Until then the landed macro's `low_line` and fast-hot HV2
+They change together, once the repaired netlist's 42-case sweep is complete; the macro's HV5
+loads run on its extraction with them. Until then the landed macro's `low_line` and fast-hot HV2
 failures stay disclosed against the GDS they were measured on.

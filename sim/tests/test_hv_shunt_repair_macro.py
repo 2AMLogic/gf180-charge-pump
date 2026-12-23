@@ -387,6 +387,36 @@ class MacroRecords(unittest.TestCase):
                     bench.collect([run], root / "out", "fast-hot")
             self.assertFalse((root / "out").exists())
 
+    def test_the_nine_corner_screen_replays_and_the_readme_quotes_it(self):
+        """HV2, HV3 and the reverse classes at the nine corners, and HV8's discharge at the five sentinels, on this
+        stream's extraction; the README's rows are the archived logs'."""
+        bench = self.bench
+        with contextlib.redirect_stdout(io.StringIO()):
+            bench.check()
+        results = json.loads((self.directory / "measurements.json").read_text())["results"]
+        readme = (MACRO / "README.md").read_text()
+        pairs = bench.pairs()
+        for corner in bench.SCREENED:
+            with self.subTest(load=corner):
+                row = results[f"load-{corner}"]
+                m = row["measurements"]
+                self.assertGreaterEqual(m["hold_min"], 8.0)
+                self.assertLessEqual(m["hold_max"], 9.0)
+                self.assertLessEqual(m["all_max"], 9.5)
+                self.assertEqual((row["reverse_exceedances"], row["reverse_failures"]), (0, []))
+                raw = gzip.decompress((self.directory / f"load-{corner}.log.gz").read_bytes()).decode()
+                peaks = pairs.extrema(bench.compare.read_measurements(raw, pairs.keys))
+                plate = max(peaks[(f"xdut.{node}", "0")][1] for node in ("c1a", "c1b"))
+                self.assertLess(plate, 6.0)
+                self.assertIn(f"| {m['hold_min']:.5f}–{m['hold_max']:.5f} | {m['settled_min']:.5f}–{m['settled_max']:.5f} "
+                              f"| {m['all_max']:.5f} | {plate:.5f} | {peaks[('xdut.v1', '0')][1]:.5f} | 0 | pass |", readme)
+        for corner in bench.SENTINELS:
+            with self.subTest(shutdown=corner):
+                row = results[f"shutdown-{corner}"]
+                self.assertTrue(row["shutdown_pass"])
+                self.assertIn(f"| {row['measurements']['charged_v']:.5f} | {row['discharge_to_0p1_us']:.2f} "
+                              f"| {row['measurements']['end_hold_max']:.5f} | pass |", readme)
+
     def test_the_fast_hot_corner_holds_the_band_on_the_macro_s_own_extraction(self):
         """The condition of the 2026-12-22 ruling: HV2 at `ff`, 125 C, 3.63 V and 250 uA over the whole hold, on this
         stream's extraction, with no reverse exceedance; and the documents quote the archived log."""
