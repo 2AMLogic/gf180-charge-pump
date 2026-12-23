@@ -349,9 +349,9 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         die = lvs["composed_die"]
         self.assertEqual(die["pump_lvs"]["status"], "match")
-        self.assertEqual(die["pump_lvs"]["devices"], {"Match": 455})
-        self.assertEqual(len(_reference_elements()), 455)
-        self.assertEqual(die["pump_lvs"]["nets"], {"Match": 56})
+        self.assertEqual(die["pump_lvs"]["devices"], {"Match": 549})
+        self.assertEqual(len(_reference_elements()), 549)
+        self.assertEqual(die["pump_lvs"]["nets"], {"Match": 57})
         self.assertEqual(die["pump_lvs"]["pins"], {"Match": 5})
         self.assertEqual(die["top_level"]["status"], "nomatch")
         self.assertEqual(die["top_level"]["circuit_pair_statuses"], {"Match": 1, "NoMatch": 1})
@@ -660,7 +660,7 @@ class PrecheckReplay(unittest.TestCase):
     def test_placement_is_projected_from_the_composer_record(self):
         shifted = {
             "dx_um": 570.0,
-            "dy_um": 758.0,
+            "dy_um": 748.0,
             "rotation_deg": 0,
             "mirror": False,
             "scale": 1.0,
@@ -852,7 +852,7 @@ class ReadmeLayoutSection(unittest.TestCase):
         self.assertIn("layout/hv/charge_pump_hv.gds", section)
         self.assertIn("layout/hv/README.md", section)
         self.assertIn("layout/hv/precheck/README.md", section)
-        self.assertIn("831.31 × 1014.03 µm", section)
+        self.assertIn("831.31 × 1034.25 µm", section)
         self.assertIn("slot_0p5x0p5", section)
 
     def test_hv_readme_links_full_die_precheck(self):

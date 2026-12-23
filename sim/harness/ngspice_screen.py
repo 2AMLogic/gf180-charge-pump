@@ -408,9 +408,13 @@ def fleet_environment(report, model_sha, *, pdk_revision, variant=PDK_VARIANT, p
     ``pdk_revision`` is the pinned revision spelled as the record spells it. A
     partial re-run passes the prior record's ``environment`` as ``prior``: the
     new run's jobs and instance types join the prior fleet and the prior engine
-    stands, since most rows are still its runs.
+    and packing stand, since most rows are still its runs.
     """
     fleet = fleet_provenance(report)
+    # The run's own packing; the requests ask for 4 when a report does not list its units and jobs.
+    units, jobs = len(report.get("units", ())), len(fleet["job_ids"])
+    decks_per_job = -(-units // jobs) if units and jobs else 4
+    backend = f"klt sim deck list on the batch fleet (--wait-for-capacity 600, {decks_per_job} decks per job)"
     engine = f"ngspice-{report.get('environment', {}).get('engine_version')}"
     if prior is not None:
         job_ids = list(prior["fleet"].get("job_ids", []))
@@ -420,12 +424,12 @@ def fleet_environment(report, model_sha, *, pdk_revision, variant=PDK_VARIANT, p
         fleet = {**prior["fleet"], "job_ids": job_ids,
                  "instance_types": sorted(set(prior["fleet"].get("instance_types", []))
                                           | set(fleet["instance_types"]))}
-        engine = prior["engine"]
+        engine, backend = prior["engine"], prior.get("backend", backend)
     return {
         "engine": engine,
         "pdk": {"variant": variant, "revision": pdk_revision, "model_sha256": model_sha,
                 "note": "model hashes verified on the submitting host; the fleet image is selected by "
                         "models.pdk and the runner did not report its model hashes"},
-        "backend": "klt sim deck list on the batch fleet (--wait-for-capacity 600, 4 decks per job)",
+        "backend": backend,
         "fleet": fleet,
     }

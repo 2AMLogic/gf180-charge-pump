@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 REPAIR = ROOT / "layout/hv/probes/shunt-repair"
 DRIVE = ROOT / "layout/hv/probes/shunt-drive"
 sys.path.insert(0, str(ROOT))
-from sim.tests.support import load
-from sim.tests.test_hv_screen_corners import altered_engine, fleet_run
+from sim.tests.support import hv_netlist_of, load, patch_former_design
+from sim.tests.test_hv_screen_corners import altered_engine, fleet_run, report_as, units_of
 from sim.tests.test_hv_shunt_drive import bench as drive_bench
 
 PLATE_CLASS_V = 6.0
@@ -281,6 +281,36 @@ class ShuntRepair(unittest.TestCase):
                     module.main([*command, str(output)])
                 self.assertEqual((output / "measurements.json").read_bytes(), (archive / "measurements.json").read_bytes())
 
+    def test_the_fleet_run_may_report_any_screened_corner_but_the_record_needs_the_four_recorded_ones(self):
+        """`read_run` accepts the nine screened corners' unit IDs, so a run that also lost a screened corner outside
+        `FLEET_CORNERS` still publishes the committed record; a unit of the other circuit is refused by name even
+        when it failed, a local run is refused, and neither publishes anything."""
+        module = bench()
+        for name, folder in module.FLEET_RECORDS.items():
+            other = next(circuit for circuit in module.FLEET_RECORDS if circuit != name)
+            with self.subTest(circuit=name), tempfile.TemporaryDirectory() as temp:
+                archive = REPAIR / folder
+                corners = {module.fleet_id(c, name): c for c in module.FLEET_CORNERS}
+                run = fleet_run(Path(temp) / "run", corners, module.circuit_text(name),
+                                lambda uid: module.fleet_deck(corners[uid], name),
+                                lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                units = units_of(run)
+                self.assertNotIn("high_hot", module.FLEET_CORNERS)
+                self.assertIn("high_hot", module.screen.SCREENED)
+                lost = {"id": module.fleet_id("high_hot", name), "status": "error", "diagnostics": "batch_shard_unfinished"}
+                with report_as(run, units=[*units, lost]), contextlib.redirect_stdout(io.StringIO()):
+                    module.collect_fleet(run, name, Path(temp) / "collected")
+                self.assertEqual((Path(temp) / "collected/measurements.json").read_bytes(),
+                                 (archive / "measurements.json").read_bytes())
+                for n, (changes, message) in enumerate((
+                        ({"units": [*units, {"id": module.fleet_id("high_hot", other), "status": "error"}]},
+                         f"^unknown unit load-high_hot-{other}$"),
+                        ({"backend": "local"}, "^a batch fleet report is required$"))):
+                    output = Path(temp) / f"refused-{n}"
+                    with self.subTest(refused=n), report_as(run, **changes), self.assertRaisesRegex(ValueError, message):
+                        module.collect_fleet(run, name, output)
+                    self.assertFalse(output.exists(), "a refused collection published its directory")
+
     def test_readme_tables_carry_the_measured_figures(self):
         module = bench()
         readme = (REPAIR / "README.md").read_text().replace("**", "")
@@ -309,16 +339,10 @@ class ShuntRepair(unittest.TestCase):
             m = figures(f"{name}-ff_125c")
             self.assertIn(f"{m['clka_max'] - m['clka_min']:.5f} V", readme)
 
-    def test_the_patch_reproduces_the_archived_netlist_and_is_not_applied_to_the_design(self):
-        """The patch turns the committed generator into one that writes `repair.spice`; the design is unpatched."""
+    def test_the_patch_reproduces_the_archived_netlist_which_is_the_landed_design(self):
+        """The patch turns the former generator into one that writes `repair.spice`, the netlist the design now commits."""
         with tempfile.TemporaryDirectory() as temp:
-            (Path(temp) / "design").mkdir()
-            shutil.copyfile(ROOT / "design/generate_netlist.py", Path(temp) / "design/generate_netlist.py")
-            subprocess.run(["git", "init", "--quiet"], cwd=temp, check=True)
-            subprocess.run(["git", "apply", str(REPAIR / "repair.patch")], cwd=temp, check=True)
-            netlist = Path(temp) / "charge_pump_hv.spice"
-            subprocess.run([sys.executable, str(Path(temp) / "design/generate_netlist.py"), "--hv", "--output",
-                            str(netlist)], check=True)
+            netlist = hv_netlist_of(patch_former_design(temp, REPAIR / "repair.patch"))
             self.assertEqual(netlist.read_bytes(), (REPAIR / "repair.spice").read_bytes())
             # Compare each side of the routed midpoint, including its orientation.
             from layout import generate_layout
@@ -340,7 +364,7 @@ class ShuntRepair(unittest.TestCase):
             result = subprocess.run([sys.executable, str(ROOT / "design/generate_netlist.py"), *flag, "--check"],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("xdiode", (ROOT / "design/charge_pump_hv.spice").read_text())
+        self.assertEqual((ROOT / "design/charge_pump_hv.spice").read_bytes(), (REPAIR / "repair.spice").read_bytes())
 
 
 if __name__ == "__main__":

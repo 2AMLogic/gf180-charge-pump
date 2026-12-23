@@ -62,14 +62,14 @@ VARIANTS: dict[str, VariantSpec] = {
         key="hv",
         default_macro_name="charge_pump_hv_macro",
         source_gds=HERE / "charge_pump_hv.gds",
-        expected_source_sha256="38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
+        expected_source_sha256="9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
         source_spice=ROOT / "design" / "charge_pump_hv.spice",
         top_subckt="charge_pump_hv",
         allow_ldmos=True,
         rotate_90_ccw=False,
         patch_5v_drc=False,
         respace_pad_vias=False,
-        expected_size_um=(831.310, 1014.030),
+        expected_size_um=(831.310, 1034.250),
     ),
     "5v_compact": VariantSpec(
         # Physically routed 5V compact pump (layout/charge_pump.gds is label-connected only).

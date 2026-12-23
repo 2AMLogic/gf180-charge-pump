@@ -22,7 +22,7 @@ library (charge_pump_hv_macro) {
   voltage_map (vss, 0.0) ;
 
   cell (charge_pump_hv_macro) {
-    area : 842973.279 ;
+    area : 859782.367 ;
     dont_touch : true ;
     dont_use : true ;
     pg_pin (vdd) {

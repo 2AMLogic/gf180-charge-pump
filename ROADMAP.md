@@ -26,15 +26,16 @@ a generated snapshot of the tracker, not direction.
   and extracted-parasitic verification are pending
   ([README §Status](README.md#status), [layout records](layout/README.md)).
 - **High-voltage pump.** The routed `CHARGE_PUMP_HV` macro is on `main`:
-  831.31 × 1014.03 µm including five pads, foundry and project LVS matching
-  455 devices, 56 nets and five pins. Precheck 1.8.2 reports six PFET markers
+  831.31 × 1034.25 µm including five pads, foundry and project LVS matching
+  549 devices, 57 nets and five pins. It carries the stage-1 repair of #271 and
+  is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Precheck 1.8.2 reports six PFET markers
   (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
   ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
 - **HV electrical results, with routed capacitance and ideal conductors.**
-  Four of five corners hold 8.0–9.0 V at 250 µA; low line reaches 7.96753 V.
-  The forward body junction reaches 0.98514 V against 0.30 V. The loaded
+  Nine corners hold 8.09258–8.75048 V at 250 µA with no reverse exceedance.
+  The forward body junction reaches 1.00287 V against 0.30 V. The loaded
   voltage with physical wire resistance is unverified
-  ([layout/hv §Five corners](layout/hv/README.md#five-corners-with-routed-capacitance)).
+  ([layout/hv §Nine corners](layout/hv/README.md#nine-corners-with-routed-capacitance)).
 - **Spec.** Every record in [`spec/`](spec/README.md) is `Status: proposed`;
   nothing is ratified. The operator ruled on 2026-12-05 that the Run 3 limits
   stay in the rows and the measured misses are recorded as disclosed FAILs
@@ -47,35 +48,23 @@ a generated snapshot of the tracker, not direction.
 
 ## Now
 
-- **#271 — repair the stage-1 shunt so HV2 holds at `ff`, 125 °C, 3.63 V.**
-  Nothing is landed. Three records stand behind the repair, and they say
-  different things:
-  - **The single-change trials miss.** The series diodes alone break the
-    6.0 V plate class at cold start (6.09455 V at `fs`, −40 °C), and added
-    clock drive alone leaves the `ff`, 125 °C, 3.63 V hold at
-    7.93072–8.19094 V at 250 µA, under the 8.0 V floor
-    ([shunt-drive probes](layout/hv/probes/shunt-drive/README.md)).
-  - **The combined `repair` circuit clears the corner on the edited landed
-    extraction.** As netlist edits on the landed macro's routed capacitance,
-    with ideal conductors, it holds 8.14209–8.40386 V at 250 µA over the
-    whole 10–20 µs hold at `ff`, 125 °C, 3.63 V on the 24 µs deck, with zero
-    reverse exceedances in that run
-    ([shunt-repair probes](layout/hv/probes/shunt-repair/README.md#the-24-µs-deck)).
-  - **The staged repair macro has no fast-hot result on its own extraction.**
-    The circuit is generated, laid out, LVS-matched and extracted, but its
-    nine-corner screen returned nine of fourteen cases and published no
-    record: `load-ff_125c`, `load-high_cold`, `load-sf_m40c`,
-    `shutdown-low_line` and `shutdown-high_cold` are missing. Three of its 42
-    schematic units, the quarter-slot precheck on its composed die and the
-    HV5 loads at the four added corners are missing too
-    ([staged macro](layout/hv/experiments/shunt-repair/README.md#what-this-record-does-not-show)).
-
-  Those missing cases are the qualification work to pick up, and it can
-  proceed while the EE choice stays open. The operator ruling of 2026-12-21 is
-  to build to the current spec and record the open knee-versus-diode EE call
-  instead of choosing it; the repair's 62:10 output divider is recorded for
-  the same review. Landing a circuit means generator, layout, DRC, LVS,
-  precheck, re-extraction and the nine-corner output and stress screens.
+- **#271 — finish the record of the repaired stage-1 shunt.** The repair landed
+  on 2026-12-23: the operator chose this circuit, the `diode` option, on
+  2026-12-22 ([ruling](design/topology-selection-hv.md#the-operator-chooses-diode-2026-12-22)),
+  and the netlist, the macro and every record bound to them moved in one PR.
+  On its own extraction, with routed capacitance and ideal conductors, the
+  macro holds 8.09258–8.75048 V at 250 µA over the whole 10–20 µs hold at the
+  nine corners, `ff`, 125 °C, 3.63 V among them at 8.14748–8.40656 V, with zero
+  reverse exceedances ([record](layout/hv/README.md#nine-corners-with-routed-capacitance)).
+  The macro before it held 7.79803 V at that corner and 7.96753 V at `low_line`
+  ([former macro](layout/hv/probes/former-macro/README.md)). What is left:
+  - the HV5 loads, 0.1, 0.5 and 1.0 mA, at the four corners outside the
+    sentinel set. They run once D3 of
+    [`spec/0004`](spec/0004-hv-stress-screen-corners.md) is ratified; the
+    five sentinels are
+    [measured](layout/hv/README.md#load-line-at-the-five-sentinels).
+  - the review and ratification of the 62:10 output divider,
+    [`spec/0006`](spec/0006-hv-output-divider.md).
 - **#147 / PR #262 — ratify the Run 3 HV rows.** `spec/hv-variant.md` (HV1–HV9)
   and `spec/0004-hv-stress-screen-corners.md` (D1–D3), with disclosed FAILs on
   HV2, HV6 and D2. Approved by Judge; it waits on the reviews and ratification
@@ -103,7 +92,7 @@ Whichever pump is selected, the layout, the extraction and the final
 characterization refer to one design revision, the one #57 verifies.
 
 - **If the HV pump is selected**, that revision includes the layout changes
-  still owed. The stage-1 repair (#271) changes the macro, and so does D2: the
+  still owed. The stage-1 repair (#271) is in the macro; D2 is not: the
   spec sizes the reference bypass at 64 units and the landed macro has eight,
   and design signoff needs the 100 mV margin verified at all nine corners on a
   re-extracted 64-unit layout (PR #262). The HV stream at that revision is
@@ -127,7 +116,7 @@ characterization refer to one design revision, the one #57 verifies.
    run with a resistance model was measured on the macro before the reference
    bypass landed and was not re-extracted for the current macro, and the
    resistance-graph extraction recorded with it fell back on all 56 nets
-   ([layout/hv §Routed interconnect](layout/hv/README.md#routed-interconnect-at-250-µa)).
+   ([former macro §Routed interconnect](layout/hv/probes/former-macro/README.md#routed-interconnect-at-250-µa)).
 4. **#60 — item 8.** The regenerable per-row characterization report, from
    the #57 and #59 records of that same revision.
 5. **#3.** Request the operator's Bronze decision once the above are on `main`
@@ -139,9 +128,10 @@ characterization refer to one design revision, the one #57 verifies.
   0.030 mm² when the VPP pad is removed. It is recorded as a later-run
   integration target, not a Run 3 row, and needs a new design decision (#147,
   [`spec/hv-variant.md` §2](spec/hv-variant.md)). The landed macro is
-  0.842973 mm².
-- **Sharing an external VPP pin.** The disabled pump sinks 34.82 mA at 10 V
-  against a 50 µA budget, so sharing needs isolation
+  0.859782 mm².
+- **Sharing an external VPP pin.** The disabled pump, measured on the macro
+  before #271, sinks 34.82 mA at 10 V against a 50 µA budget, so sharing needs
+  isolation
   ([external-vpp probe](layout/hv/probes/external-vpp)).
 - **HV gated standby** (record [`0005`](spec/0005-hv-standby.md)): the EN-low
   cut exists as a generator patch beside the netlist and is not landed.
@@ -160,7 +150,7 @@ characterization refer to one design revision, the one #57 verifies.
   schematic while the stream item 2 binds is the 5 V one, and #59 and #60
   need one design revision across all of them. #59 also waits on #57, and #60
   on #57 and #59. If the HV pump is selected, #59 and #60 further wait on the
-  layout changes of #271 and D2, which move that revision.
+  layout change of D2, which moves that revision.
 - **#210** waits on no decision about which pump Run 3 carries or about the
   stress limits. Both are made. It waits on execution and ratification:
   - **The record of the December 10 precheck checkpoint.** The operator ruled
@@ -187,7 +177,7 @@ characterization refer to one design revision, the one #57 verifies.
   (#147): the limits stay and the measured misses are disclosed FAILs. It did
   not waive the verification. Full qualification is still required before
   design signoff (#147), and the work toward it is under Now and Next: the
-  #271 repair with its nine-corner output and stress screens, the D2 margin on
+  HV5 loads of #271 at the four added corners, the D2 margin on
   a re-extracted 64-unit layout, and the loaded result with physical wire
   resistance. The `VOUT` pad path also waits on the HV pad decision
   ([README §High-voltage pump](README.md#high-voltage-pump-10-v-devices-run-3)).

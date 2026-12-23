@@ -15,12 +15,13 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout/hv"
 DIODE = HV / "probes/output-diode"
-#: The landed pump: the control decks are its decks and its rows are what the control reproduces.
+#: The pump before the stage-1 shunt repair of issue #271: the control decks are its decks and its rows are what the control reproduces.
 ROUTED = HV / "probes/routed-corners"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "sim"))
 from harness import simgate  # noqa: E402
-from sim.tests.support import load  # noqa: E402
+from sim.tests.support import FORMER, load  # noqa: E402
+from sim.tests.test_hv_screen_corners import OTHER_CIRCUIT_UNIT, report_as, units_of  # noqa: E402
 
 CORNERS = ("nominal", "low_line", "release", "high_cold", "high_hot")
 MODES = ("load", "shutdown")
@@ -437,9 +438,9 @@ class Readme(unittest.TestCase):
         self.assertIn("`low_line` is below the floor", text)
 
     def test_the_layout_readme_states_both_verdicts(self):
-        text = (HV / "README.md").read_text()
+        text = (FORMER / "README.md").read_text()
         for statement in ("**`not compatible` at both sizes**", "50 × 50 µm", "1.7 × 1.9 µm",
-                          "probes/output-diode/README.md", "0.00049728 % of the load"):
+                          "../output-diode/README.md", "0.00049728 % of the load"):
             self.assertIn(statement, text)
 
 
@@ -539,6 +540,22 @@ class Collection(unittest.TestCase):
         self.assertEqual((output / "measurements.json").read_bytes(), (DIODE / "results/measurements.json").read_bytes())
         self.assertEqual({p.name: gzip.decompress(p.read_bytes()) for p in output.glob("*.log.gz")},
                          {p.name: gzip.decompress(p.read_bytes()) for p in (DIODE / "results").glob("*.log.gz")})
+
+    def test_a_unit_of_another_arm_or_circuit_is_refused_however_it_ran_and_a_local_run_too(self):
+        """Each arm's runs accept only that arm's ten case IDs: a unit of another arm, or of another circuit, is
+        refused by name even when it failed, and a local run is refused; nothing is published (issue #354)."""
+        runs = self.runs("refused")
+        control = runs["control"][0]
+        units = units_of(control)
+        for n, (changes, message) in enumerate((
+                ({"units": [*units, {"id": "pad-load-nominal", "status": "error"}]}, "^unknown unit pad-load-nominal$"),
+                ({"units": [*units, {"id": OTHER_CIRCUIT_UNIT, "status": "pass"}]},
+                 f"^unknown unit {OTHER_CIRCUIT_UNIT}$"),
+                ({"backend": "local"}, "^a batch fleet report is required$"))):
+            output = self.root / "refused" / f"refused-{n}"
+            with self.subTest(refused=n), report_as(control, **changes), self.assertRaisesRegex(ValueError, message):
+                self.bench.collect(runs, output)
+            self.assertFalse(output.exists(), "a refused collection published its directory")
 
 
 if __name__ == "__main__":

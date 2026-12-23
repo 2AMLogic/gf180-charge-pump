@@ -23,7 +23,7 @@ AS_ROUTED = BYPASS / "as-routed"
 ROUTED = HV / "probes/routed-corners"
 INTERCONNECT = HV / "probes/interconnect"
 sys.path.insert(0, str(ROOT))
-from sim.tests.support import load  # noqa: E402
+from sim.tests.support import FORMER, load  # noqa: E402
 
 BOUND_V = 6.0
 MARGIN_V = 0.1
@@ -124,7 +124,7 @@ class SameBench(unittest.TestCase):
 
 
 class LandedChange(unittest.TestCase):
-    """`reference-bypass.patch` is the committed change, and the committed macro is the one it proposed."""
+    """`reference-bypass.patch` is the change that landed, and the macro it landed on is the one it proposed."""
 
     def setUp(self):
         self.macro = load("reference_macro", BYPASS / "macro.py")
@@ -133,7 +133,7 @@ class LandedChange(unittest.TestCase):
     def test_the_patch_is_exactly_the_landed_change(self):
         with tempfile.TemporaryDirectory() as temp:
             former = self.macro.unpatched_netlist(Path(temp) / "scratch", sys.executable)
-        landed = (ROOT / "design/charge_pump_hv.spice").read_text()
+        landed = (FORMER / "charge_pump_hv.spice").read_text()
         self.assertEqual([line for line in former.splitlines() if line.startswith("xdec ref vss")],
                          [self.macro.FORMER])
         self.assertEqual(landed.replace(self.macro.BYPASS, self.macro.FORMER), former)
@@ -143,10 +143,11 @@ class LandedChange(unittest.TestCase):
 
     def test_the_landed_macro_is_the_proposed_one(self):
         receipt, macro = self.receipt, self.macro
+        self.assertIn(macro.BYPASS, (ROOT / "design/charge_pump_hv.spice").read_text().splitlines())
         self.assertEqual(receipt["patch_sha256"], sha256((BYPASS / "reference-bypass.patch").read_bytes()).hexdigest())
         record, verification = receipt["record"], receipt["verification"]
-        self.assertEqual(json.loads((HV / "record.json").read_text()), record)
-        self.assertEqual(json.loads((HV / "verification.json").read_text()), verification)
+        self.assertEqual(json.loads((FORMER / "record.json").read_text()), record)
+        self.assertEqual(json.loads((FORMER / "verification.json").read_text()), verification)
         self.assertEqual((record["instances"], record["instances_by_model"]["cap_mim_2f0_m4m5_noshield"]), (455, 151))
         self.assertEqual((verification["gds_sha256"], record["netlist_sha256"]),
                          (record["gds_sha256"], receipt["design_netlist_sha256"]))
@@ -164,7 +165,7 @@ class LandedChange(unittest.TestCase):
                          ["gds_sha256", "klt_lvs", "native_lvs", "native_vout_open"])
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.macro.main(["--check"])
-        self.assertIn("binds the landed macro to the patch", out.getvalue())
+        self.assertIn("binds the macro that landed the bypass to the patch", out.getvalue())
         with tempfile.TemporaryDirectory() as temp:
             altered = Path(temp) / "macro.json"
             altered.write_text(json.dumps({**self.receipt, "design_netlist_sha256": "0" * 64}))

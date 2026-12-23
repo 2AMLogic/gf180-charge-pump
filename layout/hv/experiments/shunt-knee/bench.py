@@ -22,6 +22,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HV = HERE.parents[1]
+#: The macro the control ran on, frozen when the stage-1 shunt repair replaced it.
+FORMER = HV / "probes/former-macro"
 
 _SPEC = importlib.util.spec_from_file_location(
     "shunt_knee_bench", HERE.parents[1] / "probes" / "shunt-knee" / "bench.py")
@@ -36,7 +38,7 @@ screen, routed, compare = knee.screen, knee.routed, knee.compare
 #: fingers on the candidate.
 CIRCUITS = {
     "candidate": (HERE / "extracted.spice", HERE, (307, 151, 10)),
-    "landed": (HV / "extracted.spice", HV, (267, 151, 10)),
+    "landed": (FORMER / "extracted.spice", FORMER, (267, 151, 10)),
 }
 #: Where each circuit's record lives, and the prefix of its unit ids.
 RESULTS = {"candidate": HERE / "corners", "landed": HERE / "control"}
@@ -119,17 +121,10 @@ def render(destination, name="candidate"):
 
 def read_run(run, name):
     """Yield the unit id, verified deck bytes and raw log for each passed unit of the batch."""
-    report = compare.load_deck_report(run)
-    if report["backend"] != "batch":
-        raise ValueError("a batch fleet report is required")
     model = circuit_text(name)
     sha = sha256(model).hexdigest()
-    for unit in report["units"]:
+    for unit in routed.read_report(run, cases(name)):
         corner = unit["id"].removeprefix(f"{PREFIX[name]}-")
-        if unit["id"] != unit_id(corner, name) or corner not in SCREENED:
-            raise ValueError(f"unknown unit {unit['id']}")
-        if unit["status"] != "pass":
-            continue
         spec = deck(corner, name).encode()
         raw = routed.read_unit(run, unit, spec, model, sha)
         yield unit["id"], spec, raw

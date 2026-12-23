@@ -16,13 +16,18 @@ The bypass study uses the earlier routed macro's 448 foundry device cards and it
 capacitance matrix, ideal conductors and ngspice 47 on the batch fleet, at
 open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 
+**Which macro.** The macro in `layout/hv/` changed on 2026-12-23 to the one with the stage-1 repair of #271
+(GDS `9d74d6ae…`). Its nine-corner results open §8. Elsewhere in this record "the landed macro" and "the landed
+extraction" are the macro those measurements were made on (GDS `38102cdc…`), frozen in
+[`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
+
 ## 1. Decisions
 
 | # | Decision | Status |
 | --- | --- | --- |
 | D1 | The four 3.63 V corners outside the sentinel set — `ff` at 25 °C, `ff` at 125 °C, `fs` at −40 °C and `sf` at −40 °C — join the corners HV6 screens. No HV6 claim covers fewer than these nine corners. | RATIFIED |
 | D2 | The reference bypass carries the count that #263's sizing rule gives on all nine corners: **64 40 × 40 µm units**, the fewest swept count that keeps every screened corner at least 100 mV under the 6.0 V class. Its thinnest margin is **104.0 mV at `fs`, −40 °C**. | RATIFIED |
-| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the landed 24 µs HV2 failures at `low_line` and at `ff`, 125 °C, 3.63 V, the four added corners' full-window measurements on the landed extraction, and the HV5 load points still unrun there. Carry each measured miss into the 2026-12-16 Run 3 record as a disclosed HV2 FAIL. | RATIFIED |
+| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the nine-corner pass of the repaired macro, the HV2 failures of the macro before it at `low_line` and at `ff`, 125 °C, 3.63 V, and the HV5 load points still unrun at the four added corners. Carry each measured miss into the 2026-12-16 Run 3 record as a disclosed HV2 FAIL. | RATIFIED |
 
 D3 records the 2026-12-06 selection on #271. The bypass study in §§2–5 used
 the earlier 448-device routing. The eight-unit bypass landed in #273 on a
@@ -165,7 +170,7 @@ D1 sets the HV6 corner column to nine corners. D2 sets the bypass count to
 64 units. Section 5 discloses the eight-unit implementation and the
 verification due on the 64-unit layout. D3 sets the HV2, HV3, HV5 and HV7
 columns to nine corners. Section 8 records the landed 24 µs measurements at all
-four added corners. The low-line and fast-hot HV2 failures remain disclosed.
+four added corners. The low-line and fast-hot HV2 failures of the macro before the repair remain disclosed.
 The other HV5 load points at the added corners remain open.
 
 The ratifying PR updates its status line or the individual rows before
@@ -178,6 +183,22 @@ Issue #271. The four added corners are inside the HV1 input range and on the
 S9 grid, the spec row HV2 is sized for is the output under load at the worst
 corner, and a screen that leaves out a supported corner does not screen the
 worst case. The output rows therefore take the same nine corners as HV6.
+
+**The repaired macro passes HV2 and HV3 at all nine corners at 250 µA.** On its own
+549 foundry device cards and routed capacitance (GDS `9d74d6ae…`, circuit `020c1b9a…`),
+with ideal conductors, it holds **8.09258–8.75048 V** over the whole 10–20 µs hold: the
+lowest at `low_line`, the highest at `release`. `ff`, 125 °C and 3.63 V holds
+8.14748–8.40656 V. The largest output anywhere is 9.05304 V at `sf`, −40 °C, under the 9.5 V
+ceiling. No reverse bound is exceeded; the stage-1 plates peak at 5.92328 V at `sf`, −40 °C,
+76.7 mV under the 6.0 V class with eight bypass units, less than the 100 mV D2's rule
+asks for. The forward body junctions still fail 0.30 V at every corner, the worst
+1.00287 V. HV5's 0.1, 0.5 and 1.0 mA points ran on this extraction at the five sentinels only:
+at 0.5 mA the hold crosses 8.0 V at `low_line` (7.82118 V), and at 1.0 mA at `low_line`
+(7.21042 V) and `release` (7.84401 V). Its points at the four added corners are still unrun.
+[HV5 record](../layout/hv/experiments/shunt-repair/loads/measurements.json) ·
+[Nine-corner record](../layout/hv/experiments/shunt-repair/corners/measurements.json)
+
+Everything below describes the macros before the repair.
 
 The four rows below come from the **earlier eight-unit bypass study**. It
 substituted the bypass on GDS `b5079f7f…` (study netlist `e734718a…`). Each
@@ -236,7 +257,7 @@ batch fleet in ngspice 47, four jobs of one case at 805–1293 s:
   run at the added corners, and the settled ripple there, 111–141 mV peak to
   peak, is reported from the same case. The remaining HV5 points still need
   measurement under D3's nine-corner scope.
-- **The fast-hot miss is traced, and its repair is not on the GDS.**
+- **The fast-hot miss is traced, and its repair is not on that GDS.**
   In the landed 4 µs probe the stage-1 shunt draws 1.3 mA at that corner
   while the tap is 0.2 V below its regulation level. The clamp draws 2.9 times
   the current delivered to the upper stages. A diode-connected `nfet_06v0` under each of its 40 clamp fingers,
@@ -250,10 +271,10 @@ batch fleet in ngspice 47, four jobs of one case at 805–1293 s:
   earlier eight-unit study peaked at 5.29511 V on its own extraction, and the
   landed macro peaks at 5.27439 V on its own.
   [The trace and the two circuits](../layout/hv/probes/shunt-knee/README.md)
-  record both. Neither is in the routed macro, so this record claims no
-  repaired figure, and qualification still requires
-  measuring a re-extracted macro.
-- **The `knee` circuit is staged outside the committed macro, and it fails the 6.0 V class.**
+  record both. Neither is in a routed macro of `layout/hv/`; the circuit that is
+  adds clock drive and wider switches to the 35:10 diodes, and is measured at the
+  top of this section on its own extraction.
+- **The `knee` circuit stayed outside the committed macro, and it fails the 6.0 V class.**
   It is generated from a patch to the netlist generator and laid out by the unchanged layout
   generator: 495 devices and 57 nets match in the foundry and project LVS, the foundry deck
   reports the six disclosed 10 V PCell markers and no new one, and the supply ERC is clean. On
@@ -266,5 +287,6 @@ batch fleet in ngspice 47, four jobs of one case at 805–1293 s:
   has none in either scope. On the candidate's device cards the 24 µs load deck puts the
   switches at 6.12360 V at `fs`, −40 °C, because the 36:10 divider holds the tap 0.12 V higher.
   [The candidate, its receipts and its screens](../layout/hv/experiments/shunt-knee/README.md)
-  are bound to that stream by hash. The EE choice stays open, the committed netlist and macro
-  are unchanged, and the figures above stand.
+  are bound to that stream by hash. The operator chose the other direction, `diode`, on
+  2026-12-22 ([ruling](../design/topology-selection-hv.md#the-operator-chooses-diode-2026-12-22);
+  its divider is [`0006`](0006-hv-output-divider.md)), and that circuit landed on 2026-12-23.

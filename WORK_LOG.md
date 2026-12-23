@@ -8,8 +8,20 @@ _None yet._
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #359**: feat(hv): land the repaired stage-1 shunt in the netlist, macro and records
+- **PR #358**: feat: qualify the operator's diode repair macro at nine corners
+
+### 2026-12-22
+
+- **PR #355**: refactor: share one batch-report filter across HV fleet collectors
+- **Issue #354** (closed): Centralize batch report filtering in HV fleet collectors
+
 ### 2026-12-21
 
+- **PR #352**: refactor: pass terminal pairs explicitly to HV routed deck screens
+- **Issue #350** (closed): Pass validated terminal pairs directly to HV variant screens
 - **PR #349**: fix(hv): validate wire-model metadata during routed archive replay
 - **PR #346**: fix: prefer the pinned PDK install in the search-root fallback
 - **PR #345**: fix(hv): verify staged shunt-knee records before publishing

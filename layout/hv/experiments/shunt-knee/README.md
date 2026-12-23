@@ -1,5 +1,7 @@
 # The stage-1 shunt repair candidate: `knee`, generated and laid out
 
+> **Which macro.** “Landed”, “committed” and “this macro” on this page mean the macro before the stage-1 repair (GDS `38102cdc…`), now frozen in [`../../probes/former-macro`](../../probes/former-macro/README.md). The macro in `layout/hv/` since 2026-12-23 is the `repair` circuit (GDS `9d74d6ae…`).
+
 **`knee` was the circuit to start with, and the stress check it was staged for does not pass.** It clears the fast-hot hold: on its own 495 foundry device cards it holds **8.15983–8.36486 V** at 250 µA over the whole 10–20 µs at `ff`, 125 °C and 3.63 V, against 7.88003–8.14679 V on the landed circuit beside it.
 
 Foundry LVS matches 495 devices, 57 nets and five pins, and supply ERC passes. The candidate and landed composed dies both fail the quarter-slot precheck (exit 1) with six disclosed KLayout DRC errors each. The unfilled candidate die has 120 density errors and the landed die has 122.
@@ -144,16 +146,16 @@ Across all 42 cases the candidate has 14 reverse exceedances and the landed netl
 
 ## Reuse
 
-Start at the repository root on the revision containing this experiment. Use the pinned generation, DRC, LVS and ERC tools for each step, the shuttle Docker image, and the batch fleet for the simulations. [Layout tool versions and setup](../../README.md#reproduce)
+Start at the repository root at `e43dc4d`, the last revision whose `design/` and `layout/hv/` carry the macro this experiment patches and compares against. Use the pinned generation, DRC, LVS and ERC tools for each step, the shuttle Docker image, and the batch fleet for the simulations. [Layout tool versions and setup](../../README.md#reproduce)
 
-Create two scratch checkouts at the same revision. Apply the patch only in the candidate checkout. The comparison checkout supplies the landed macro and its extraction. The patch also returns `compose_die.py` and the compose record to the composer without the whole-chip fill and pad hookup of #258, because the candidate's precheck record predates them.
+Create two scratch checkouts at that revision. Apply the patch only in the candidate checkout. The comparison checkout supplies the landed macro and its extraction. The patch also returns `compose_die.py` and the compose record to the composer without the whole-chip fill and pad hookup of #258, because the candidate's precheck record predates them.
 
 ```sh
 set -e
 run=$(mktemp -d)
 experiment=layout/hv/experiments/shunt-knee
-git worktree add --detach "$run/candidate" HEAD
-git worktree add --detach "$run/comparison" HEAD
+git worktree add --detach "$run/candidate" e43dc4d
+git worktree add --detach "$run/comparison" e43dc4d
 cd "$run/candidate"
 git apply "$experiment/repair.patch"
 python3 design/generate_netlist.py --hv

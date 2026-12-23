@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-from sim.tests.support import load, sha256_hex  # noqa: E402
+from sim.tests.support import FORMER, load, sha256_hex  # noqa: E402
 
 compare = load("hv_compare", SIM / "hv-variant/compare.py", register=True)
 from harness import pdk
@@ -31,6 +31,12 @@ NETLIST_5V = DESIGN / "charge_pump.spice"
 RECORD = SIM / "hv-variant/records/hv-variant.json"
 SELECTION = DESIGN / "topology-selection-hv.md"
 RECORD_SPEC = ROOT / "spec/hv-variant.md"
+
+
+def former_record():
+    """The 42-case sweep of the macro before the stage-1 shunt repair, which the Run 3 rows quote."""
+    text = gzip.decompress((FORMER / "hv-variant.json.gz").read_bytes()).decode()
+    return json.loads(text, object_pairs_hook=no_duplicate_keys)
 
 
 def record():
@@ -91,11 +97,11 @@ class Regeneration(unittest.TestCase):
             self.assertEqual(module["netlist"](), NETLIST_5V.read_text())
 
     def test_target_sets_the_physical_output_divider(self):
-        for target, hi in ((8.5, 60), (8.0, 56)):
+        for target, hi in ((8.7, 62), (8.5, 60), (8.0, 56)):
             with self.subTest(target=target), patch.dict(compare.HV, target_v=target):
                 text = compare.generate_netlist.hv_netlist()
                 shunt = text.split(".subckt regshunt2 ", 1)[1].split(".ends", 1)[0]
-                self.assertIn(f"xhi vout fb vss hpoly2 units={hi}\n", shunt)
+                self.assertRegex(shunt, rf"(?m)^xhi vout fb vss hpoly2 units={hi} ")
                 self.assertIn("xlo fb vss vss hpoly units=10\n", shunt)
 
     def test_netlist_has_no_timestamp_or_host_path(self):
@@ -187,7 +193,7 @@ class NetlistInterface(unittest.TestCase):
         self.assertNotIn('.include "charge_pump_hv.spice"', deck)  # the edited design is inlined
         self.assertEqual([name for name in pairs.devices if ".xsh2." in name], [])
         self.assertEqual(sorted(name for name in pairs.devices if ".xsh1." in name),
-                         ["xdut.xsh1.xclamp.xt", "xdut.xsh1.xerr.xn1.xt", "xdut.xsh1.xerr.xn2.xt",
+                         ["xdut.xsh1.xclamp.xt", "xdut.xsh1.xdiode.xt", "xdut.xsh1.xerr.xn1.xt", "xdut.xsh1.xerr.xn2.xt",
                           "xdut.xsh1.xerr.xp1.xt", "xdut.xsh1.xerr.xp2.xt"])
         self.assertIn('.include "charge_pump_hv.spice"', compare.build_deck("high_cold", "load", 0.25e-3)[0])
         self.assertIn(compare.SHUNT2_LINE, NETLIST.read_text())
@@ -234,7 +240,7 @@ class SentinelSimulation(unittest.TestCase):
     @requires_sim(_can_simulate)
     def test_forced_nominal_output_engages_the_shunt(self):
         row, _ = compare.run_unit("clamp_dc-nominal")
-        self.assertAlmostEqual(row["derived"]["divider_ratio"], 7.0, delta=0.15)
+        self.assertAlmostEqual(row["derived"]["divider_ratio"], 7.2, delta=0.15)
         self.assertAlmostEqual(row["measurements"]["clamp_sink_v"], compare.TARGET_V, delta=0.25)
         self.assertEqual(row["exceedances"], [])
 
@@ -359,7 +365,7 @@ class Record(unittest.TestCase):
         for sentinel, row in rows.items():
             with self.subTest(sentinel=sentinel):
                 m = row["measurements"]
-                self.assertAlmostEqual(row["derived"]["divider_ratio"], 7.0, delta=0.15)
+                self.assertAlmostEqual(row["derived"]["divider_ratio"], 7.2, delta=0.15)
                 self.assertTrue(compare.BAND[0] < m["clamp_sink_v"] < compare.CEILING_V)
                 self.assertLess(abs(m["clamp_balance_v"] - m["clamp_sink_v"]), 0.25)
 
@@ -405,14 +411,16 @@ class Record(unittest.TestCase):
     def test_nominal_charged_disable_probe_replays(self):
         probe = RECORD.parent / "probes" / "b1df672-hv-nominal-disable"
         unit = "hv-nominal-disable"
-        deck, *_ = compare.build_deck(*compare.parse_unit(unit))
-        with gzip.open(probe.with_suffix(".cir.gz"), "rt") as saved:
-            self.assertEqual(saved.read(), deck)
-        with gzip.open(probe.with_suffix(".log.gz"), "rt") as saved:
-            row = compare.record_from_log(unit, saved.read())
+        # the probe ran on the netlist before the stage-1 shunt repair
+        with patch.object(compare, "DESIGN_NETLIST", FORMER / "charge_pump_hv.spice"):
+            deck, *_ = compare.build_deck(*compare.parse_unit(unit))
+            with gzip.open(probe.with_suffix(".cir.gz"), "rt") as saved:
+                self.assertEqual(saved.read(), deck)
+            with gzip.open(probe.with_suffix(".log.gz"), "rt") as saved:
+                row = compare.record_from_log(unit, saved.read())
         self.assertTrue(row["derived"]["discharged"], row["measurements"])
         self.assertAlmostEqual(row["derived"]["discharge_us"], 21.683, places=3)
-        self.assertEqual(sha256_hex(NETLIST.read_bytes()),
+        self.assertEqual(sha256_hex((FORMER / "charge_pump_hv.spice").read_bytes()),
                          "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312")
 
     def test_hv8_charged_disable_at_every_sentinel(self):
@@ -459,11 +467,16 @@ class Record(unittest.TestCase):
             self.assertGreaterEqual(line[1], compare.BAND[0], sentinel)
             self.assertAlmostEqual(summary["output_impedance_kohm"][sentinel], (line[0] - line[3]) / 0.9, places=3)
             self.assertLess(summary["output_impedance_kohm"][sentinel], 2.0)
-        # The nominal 1 mA midpoint is above 8 V, but the whole hold crosses below it.
+        # HV5 is reported, not gated: the selection record names each hold that crosses 8 V, and every one at 1 mA.
         full_load = [r for r in data["records"] if r["variant"] == "load" and r["load_a"] == 1e-3]
         self.assertEqual({r["sentinel"] for r in full_load}, set(compare.SENTINELS))
-        for row in full_load:
-            self.assertLess(row["measurements"]["hold_min"], compare.BAND[0], row["id"])
+        below = {r["id"] for r in data["records"]
+                 if r["variant"] == "load" and r["measurements"]["hold_min"] < compare.BAND[0]}
+        self.assertEqual(below, {"hv-low_line-i0p5", "hv-low_line-i1", "hv-release-i1"})
+        named = SELECTION.read_text().split("Settled load line,", 1)[1].split("### ", 1)[0]
+        for row in data["records"]:
+            if row in full_load or row["id"] in below:
+                self.assertIn(f"{row['measurements']['hold_min']:.5f} V", named, row["id"])
         self.assertLess(summary["pgood_dc"]["fall_v"][0], compare.BAND[0])
         self.assertGreater(summary["pgood_dc"]["fall_v"][0], compare.BAND[0] - 1.0)
         self.assertEqual(summary["open_clamp_reverse_exceedances"],
@@ -491,16 +504,17 @@ class Record(unittest.TestCase):
         self.assertEqual(area["mim_units_by_bank"]["ref.xdec"], compare.HV["ref_bypass_units"])
         self.assertIn(f"{area['pump_total_mm2']:.6f} mm²", SELECTION.read_text())
 
-    def test_pgood_start_up_assertion_is_recorded_against_the_floor(self):
-        """The reference bypass moved the start-up trip under the 8.0 V floor at one sentinel; the record says so."""
+    def test_pgood_asserts_above_the_floor_during_start_up(self):
+        """PGOOD stays low until VOUT is over 8.0 V in every load case, and the selection record says at which level it
+        trips. On the netlist before the stage-1 shunt repair it tripped under the floor at `high_hot`."""
         load_rows = [r for r in record()["records"] if r["variant"] == "load"]
-        early = {r["id"] for r in load_rows if not r["derived"]["checks"]["pgood_low_until_8v"]}
-        self.assertEqual(early, {f"hv-high_hot-{suffix}" for suffix in ("i0p1", "i0p25", "i0p5", "i1")})
-        for uid in sorted(early):
-            self.assertIn(f"`{uid}`", SELECTION.read_text())
+        self.assertEqual([r["id"] for r in load_rows if not r["derived"]["checks"]["pgood_low_until_8v"]], [])
+        trip, sentinel = min((r["measurements"]["vout_at_pgood"], r["sentinel"]) for r in load_rows)
+        self.assertGreater(trip, compare.BAND[0])
         text = SELECTION.read_text()
-        self.assertIn("**PGOOD asserts below the 8.0 V floor during start-up at `high_hot`.**", text)
-        self.assertNotIn("PGOOD never asserts below 8.0 V during startup (", text)
+        self.assertIn("**PGOOD asserts above the 8.0 V floor during start-up at every sentinel.** "
+                      f"The lowest trip is {trip:.3f} V, at `{sentinel}`", text)
+        self.assertNotIn("**PGOOD asserts below the 8.0 V floor during start-up at `high_hot`.**", text)
 
     def test_spec_preserves_the_pre_bypass_measurements_as_historical(self):
         spec = RECORD_SPEC.read_text()
@@ -658,7 +672,7 @@ class Record(unittest.TestCase):
                 per_unit[key] = max(per_unit.get(key, 0.0), e["value_v"])
             for key, v in per_unit.items():
                 by_switch.setdefault(key, []).append(v)
-        self.assertEqual(sum(check_totals.values()), 1744)
+        self.assertEqual(sum(check_totals.values()), 2012)
         parsed_sw = {
             (r[0].strip("`"), r[1].strip("`"), r[2].strip("`")): (r[3], int(r[4]), r[5])
             for r in tables[2][1:]
@@ -736,7 +750,7 @@ class Record(unittest.TestCase):
 
     def test_landed_hold_table_matches_both_five_corner_records(self):
         (table,) = self._tables_under(RECORD_SPEC.read_text(), "### Loaded hold on the landed pump")
-        schematic = {r["sentinel"]: r["measurements"] for r in record()["records"]
+        schematic = {r["sentinel"]: r["measurements"] for r in former_record()["records"]
                      if r["variant"] == "load" and r["load_a"] == 0.00025}
         path = ROOT / "layout/hv/probes/routed-corners/results/measurements.json"
         routed = json.loads(path.read_text(), object_pairs_hook=no_duplicate_keys)["results"]
@@ -779,19 +793,19 @@ class Record(unittest.TestCase):
         reverse = by_row["HV6 reverse stress"]
         bypass = by_row["D2 reference bypass"]
         self.assertIn("**64 units**", bypass[1])
-        extracted = (ROOT / "layout/hv/extracted.spice").read_text()
+        extracted = (FORMER / "extracted.spice").read_text()
         bypass_pattern = r"^XC\d+ ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u$"
         landed_units = len(re.findall(bypass_pattern, extracted, re.MULTILINE))
         self.assertIn(f"**FAIL**, {landed_units} of the required 64 bypass units", bypass[2])
         self.assertIn("verify the 100 mV sizing margin across all nine corners", bypass[3])
-        data = record()
+        data = former_record()
         summary = data["summary"]
         self.assertIn(data["inputs"]["design_netlist_sha256"][:12], section)
         self.assertIn(f"{summary['hold_min_v']:.5f}–{summary['hold_max_v']:.5f} V", hold[1])
         self.assertIn(f"{summary['forward_exceedances']:,} exceedances", forward[1])
         self.assertIn(f"{summary['forward_junction_max_v']:.5f} V", forward[1])
         self.assertIn(f"{summary['all_max_v']:.5f} V", rows["HV3"][4])
-        self.assertIn(f"{compare.area()['pump_total_mm2']:.6f} mm²", rows["HV9"][4])
+        self.assertIn(f"{compare.area((FORMER / 'charge_pump_hv.spice').read_text())['pump_total_mm2']:.6f} mm²", rows["HV9"][4])
 
         probes = ROOT / "layout/hv/probes"
         routed = json.loads((probes / "routed-corners/results/measurements.json").read_text(),

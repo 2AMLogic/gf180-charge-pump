@@ -51,7 +51,7 @@ def check():
     landed = gzip.decompress(LANDED.read_bytes())
     if sha256(landed).hexdigest() != record["landed_circuit_sha256"]:
         raise ValueError("landed circuit differs from the one the probe started from")
-    gds = HERE.parents[1] / "charge_pump_hv.gds"
+    gds = bench.FORMER / "charge_pump_hv.gds"
     extraction = json.loads(LANDED.with_name("measurements.json").read_text())
     if (sha256(gds.read_bytes()).hexdigest() != record["gds_sha256"]
             or extraction["gds_sha256"] != record["gds_sha256"]

@@ -1,5 +1,7 @@
 # A deep n-well diode on the output pad: does the pump notice?
 
+> **Which macro.** “Landed”, “committed” and “this macro” on this page mean the macro before the stage-1 repair (GDS `38102cdc…`), now frozen in [`../former-macro`](../former-macro/README.md). The macro in `layout/hv/` since 2026-12-23 is the `repair` circuit (GDS `9d74d6ae…`).
+
 **The 50 × 50 µm pad junction is `not compatible`.** Criterion (b) fails at three corners. The largest forward excursion on `xdut.xm258` increases by 0.817 µV at `nominal`, 3.319 µV at `low_line`, and 4.155 µV at `high_hot`. Under the decision rule for this study, drop the proposed diode from `PUMP_OUT`.
 
 **The 1.7 × 1.9 µm PCell junction is `not compatible`.** Its largest reverse excursion rises by 42.321 µV on `xdut.xm256` at `low_line`. Its largest forward excursion also rises at `nominal`, `low_line`, `high_cold`, and `high_hot`. Criterion (b) alone decides both verdicts. [Measurements and verdicts](results/measurements.json)

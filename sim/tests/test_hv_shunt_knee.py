@@ -7,7 +7,6 @@ import json
 import re
 import runpy
 import shutil
-import subprocess
 import sys
 import tempfile
 import threading
@@ -26,12 +25,29 @@ CANDIDATE = HV / "experiments/shunt-knee"
 DESIGN = ROOT / "design"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 sys.path.insert(0, str(ROOT))
-from sim.tests.support import load
-from sim.tests.test_hv_screen_corners import fleet_run
+from sim.tests.support import FORMER, hv_netlist_of, load, patch_former_design
+from sim.tests.test_hv_screen_corners import fleet_run, report_as, units_of
 
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
 #: The corner whose hold misses the HV2 floor on the landed macro.
 MISSING = "ff_125c"
+
+
+def assert_reads_through_filter(case, read, run, other):
+    """`read(run)` skips a known unit its run reports failed, and refuses, only after the valid unit before it, a
+    unit of another circuit however it ran, and a local run: the routed bench's one acceptance rule (issue #354)."""
+    unit = units_of(run)[0]
+    with report_as(run, units=[{**unit, "status": "error"}]):
+        case.assertEqual(list(read(run)), [])
+    for status in ("error", "pass"):
+        with case.subTest(status=status), report_as(run, units=[unit, {**other, "status": status}]), \
+                case.assertRaisesRegex(ValueError, f"^unknown unit {other['id']}$"):
+            reader = read(run)
+            next(reader)
+            next(reader)
+    with case.subTest(backend="local"), report_as(run, backend="local"), \
+            case.assertRaisesRegex(ValueError, "^a batch fleet report is required$"):
+        list(read(run))
 
 
 def bench():
@@ -67,29 +83,14 @@ def candidate():
         return load("candidate_bench", CANDIDATE / "bench.py")
 
 
-#: The committed files the candidate's patch changes: the netlist generator, the ERC's well boxes, the composer's
-#: stream pin, and the quarter-slot compose record's placement.
-PATCHED = ("design/generate_netlist.py", "layout/hv/erc/supply-spec.json",
-           "layout/hv/precheck/compose_die.py", "layout/hv/precheck/charge_pump_hv_quarter.compose.json")
-
-
 def patched(temp):
-    """The committed files the candidate's patch changes, with the patch applied, under `temp`."""
-    for name in PATCHED:
-        (Path(temp) / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / name, Path(temp) / name)
-    # Keep git apply rooted at the scratch tree even when TMPDIR is inside the checkout.
-    subprocess.run(["git", "init", "--quiet"], cwd=temp, check=True)
-    subprocess.run(["git", "apply", str(CANDIDATE / "repair.patch")], cwd=temp, check=True)
-    return Path(temp)
+    """The former design's files with the candidate's patch applied, under `temp`."""
+    return patch_former_design(temp, CANDIDATE / "repair.patch")
 
 
 def candidate_netlist(temp):
     """The netlist the patched generator writes."""
-    tree = patched(temp)
-    netlist = tree / "charge_pump_hv.spice"
-    subprocess.run([sys.executable, str(tree / PATCHED[0]), "--hv", "--output", str(netlist)], check=True)
-    return netlist
+    return hv_netlist_of(patched(temp))
 
 
 def stage_1_shunt(lines):
@@ -220,35 +221,30 @@ class Candidate(unittest.TestCase):
     def test_the_patch_reproduces_the_candidate_and_is_not_applied_to_the_design(self):
         with tempfile.TemporaryDirectory() as temp:
             self.assertEqual(candidate_netlist(temp).read_bytes(), (CANDIDATE / "charge_pump_hv.spice").read_bytes())
-        for name, flag in (("charge_pump.spice", ()), ("charge_pump_hv.spice", ("--hv",))):
-            result = subprocess.run([sys.executable, str(DESIGN / "generate_netlist.py"), *flag, "--check"],
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-        landed = (DESIGN / "charge_pump_hv.spice").read_text()
+        landed = (FORMER / "charge_pump_hv.spice").read_text()
         self.assertNotIn("xdiode", landed)
-        # the candidate differs from the committed netlist only inside the stage-1 shunt
+        self.assertNotIn("xhi vout fb vss hpoly units=36", (DESIGN / "charge_pump_hv.spice").read_text())
+        # the candidate differs from the netlist it was proposed against only inside the stage-1 shunt
         self.assertEqual(outside_stage_1_shunt(landed.splitlines()), outside_stage_1_shunt(self.text.splitlines()))
 
     def test_the_patch_reproduces_the_erc_well_boxes_and_the_precheck_pin_and_placement(self):
         digest = sha256(self.stream).hexdigest()
         with tempfile.TemporaryDirectory() as temp:
             tree = patched(temp)
-            self.assertEqual((tree / PATCHED[1]).read_bytes(), (CANDIDATE / "erc/supply-spec.json").read_bytes())
-            compose = (tree / PATCHED[2]).read_text()
-            self.assertIn(f'PUMP_GDS_SHA256 = "{digest}"', compose)
-            self.assertIn("PLACEMENT_DY_UM = 757.0", compose)
-            record = json.loads((tree / PATCHED[3]).read_text())
+            self.assertEqual((tree / "layout/hv/erc/supply-spec.json").read_bytes(),
+                             (CANDIDATE / "erc/supply-spec.json").read_bytes())
+            record = json.loads((tree / "layout/hv/precheck/charge_pump_hv_quarter.compose.json").read_text())
             self.assertEqual(record["pump_gds_sha256"], digest)
             self.assertEqual(record["placement_transform"]["dy_um"], 757.0)
             self.assertEqual(record["placed_macro_extent_um"], [551.4, 757.0, 1382.71, 1773.01])
             self.assertEqual(record["core_clearances_um"], {"left": 109.4, "right": 111.29, "bottom": 315.0, "top": 315.99})
             self.assertEqual(record, json.loads((CANDIDATE / "precheck/compose.json").read_text()))
-        landed = (HV / "precheck/compose_die.py").read_text()
-        self.assertIn("PLACEMENT_DY_UM = 758.0", landed)
-        self.assertIn(f'PUMP_GDS_SHA256 = "{sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest()}"', landed)
+        added = [line[1:] for line in (CANDIDATE / "repair.patch").read_text().splitlines() if line.startswith("+")]
+        self.assertIn(f'PUMP_GDS_SHA256 = "{digest}"', added)
+        self.assertIn("PLACEMENT_DY_UM = 757.0", added)
 
     def test_the_supply_spec_moves_only_the_sixteen_vout_wells(self):
-        former = json.loads((HV / "erc/supply-spec.json").read_text())
+        former = json.loads((FORMER / "erc/supply-spec.json").read_text())
         fresh = json.loads((CANDIDATE / "erc/supply-spec.json").read_text())
         for key in ("stackup", "vias", "nets", "ties_disclosure"):
             self.assertEqual(former[key], fresh[key], key)
@@ -279,7 +275,7 @@ class Candidate(unittest.TestCase):
 
     def test_the_stage_1_keys_move_no_other_block(self):
         with tempfile.TemporaryDirectory() as temp:
-            generator = runpy.run_path(str(patched(temp) / PATCHED[0]))
+            generator = runpy.run_path(str(patched(temp) / "design/generate_netlist.py"))
         design = {**generator["DESIGN"], **generator["HV"]}
         fresh = generator["_hv_regulators"](design)
         former = generator["_hv_regulators"]({**design, "shunt1_hi_squares": 35})
@@ -289,7 +285,7 @@ class Candidate(unittest.TestCase):
 
     def test_the_macro_is_generated_from_the_candidate(self):
         record = json.loads((CANDIDATE / "record.json").read_text())
-        landed = json.loads((HV / "record.json").read_text())
+        landed = json.loads((FORMER / "record.json").read_text())
         self.assertEqual(record["gds_sha256"], sha256(self.stream).hexdigest())
         self.assertEqual(record["netlist_sha256"], sha256(self.text.encode()).hexdigest())
         self.assertEqual((record["instances"], record["instances_by_model"]["nfet_06v0"]), (495, 88))
@@ -302,7 +298,7 @@ class Candidate(unittest.TestCase):
 
     def test_the_foundry_and_project_checks_bind_the_stream(self):
         verification = json.loads((CANDIDATE / "verification.json").read_text())
-        landed = json.loads((HV / "verification.json").read_text())
+        landed = json.loads((FORMER / "verification.json").read_text())
         self.assertEqual(verification["gds_sha256"], sha256(self.stream).hexdigest())
         self.assertEqual(verification["native_lvs"], {"devices": {"Match": 495}, "nets": {"Match": 57},
                                                      "pins": {"Match": 5}, "status": "match"})
@@ -348,7 +344,7 @@ class Candidate(unittest.TestCase):
 
     def test_the_supply_erc_binds_the_stream(self):
         report = json.loads((CANDIDATE / "erc/report.json").read_text())
-        landed = json.loads((HV / "erc/report.json").read_text())
+        landed = json.loads((FORMER / "erc/report.json").read_text())
         self.assertEqual(report["provenance"]["input"]["content_hash"], "sha256:" + sha256(self.stream).hexdigest())
         self.assertEqual(report["provenance"]["spec"]["content_hash"],
                          "sha256:" + sha256((CANDIDATE / "erc/supply-spec.json").read_bytes()).hexdigest())
@@ -370,7 +366,7 @@ class CandidateRecords(unittest.TestCase):
         cls.stream = (CANDIDATE / "charge_pump_hv.gds").read_bytes()
         cls.text = (CANDIDATE / "charge_pump_hv.spice").read_text()
         cls.sweep = json.loads((CANDIDATE / "schematic/hv-variant.json").read_text())
-        landed = json.loads((HV.parents[1] / "sim/hv-variant/records/hv-variant.json").read_text())
+        landed = json.loads(gzip.decompress((FORMER / "hv-variant.json.gz").read_bytes()))
         cls.landed_sizing = {row["sentinel"]: row["measurements"] for row in landed["records"]
                              if row["variant"] == "load" and row["load_a"] == 0.25e-3}
         cls.corners = {name: json.loads((CANDIDATE / f"{name}/measurements.json").read_text())["results"]
@@ -378,7 +374,7 @@ class CandidateRecords(unittest.TestCase):
 
     def test_the_quarter_slot_precheck_binds_the_stream_and_reads_as_the_landed_macro(self):
         results = json.loads((CANDIDATE / "precheck/results.json").read_text())
-        landed = json.loads((HV / "precheck/results.json").read_text())
+        landed = json.loads((FORMER / "precheck/results.json").read_text())
         self.assertEqual(results["placement"]["pump_gds_sha256"], sha256(self.stream).hexdigest())
         self.assertEqual(results["placement"]["placement_transform"]["dy_um"], 757.0)
         self.assertEqual(results["placement"]["placed_macro_extent_um"], [551.4, 757.0, 1382.71, 1773.01])
@@ -500,6 +496,18 @@ class CandidateRecords(unittest.TestCase):
                 self.assertEqual({uid: row["deck_sha256"] for uid, row in rows.items()},
                                  {unit["id"]: unit["deck_sha256"] for unit in report["units"]})
 
+    def test_the_collector_reads_its_run_through_the_routed_bench_s_filter(self):
+        """On either circuit `read_run` skips a known unit that did not pass, and refuses a unit of the other
+        circuit however it ran, and a local run (issue #354)."""
+        bench = self.bench
+        for name, archive in bench.RESULTS.items():
+            other = bench.unit_id("nominal", next(c for c in bench.RESULTS if c != name))
+            with self.subTest(circuit=name), tempfile.TemporaryDirectory() as tmp:
+                run = fleet_run(Path(tmp) / "run", sorted(bench.cases(name)), bench.circuit_text(name),
+                                lambda uid: bench.deck(uid.split("-", 1)[1], name),
+                                lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                assert_reads_through_filter(self, lambda run: bench.read_run(run, name), run, {"id": other})
+
     def test_the_schematic_sweep_replays_bound_to_the_candidate_netlist(self):
         compare = self.bench.compare
         with patch.object(compare, "DESIGN_NETLIST", CANDIDATE / "charge_pump_hv.spice"):
@@ -583,7 +591,7 @@ class CandidateRecords(unittest.TestCase):
         heading = "## Stage-1 shunt repair: the EE choice (issue #271)"
         self.assertEqual(selection.count(heading), 1)
         section = " ".join(selection.split(heading, 1)[1].split())
-        for phrase in ("**measured, not adopted as staged.**", "it fails the stress check it was staged for",
+        for phrase in ("**`diode` landed on 2026-12-23.**", "it was measured, not adopted as staged.** It fails the stress check",
                        "A topology that meets the output by exceeding a rating is a failing result",
                        "What follows for the choice", "What remains before any repair lands"):
             self.assertIn(phrase, section)
@@ -593,9 +601,9 @@ class CandidateRecords(unittest.TestCase):
             self.assertIn(missing, text)
             self.assertIn(f"{self.sweep['summary']['six_v_max_v']:.5f}", text)
         spec = " ".join(SPEC.read_text().split())
-        self.assertIn("its repair is not on the GDS", spec)
+        self.assertIn("its repair is not on that GDS", spec)
         self.assertIn("(../layout/hv/experiments/shunt-knee/README.md)", spec)
-        self.assertIn("staged outside the committed macro", spec)
+        self.assertIn("stayed outside the committed macro", spec)
         readme = (CANDIDATE / "README.md").read_text()
         for name in ("corners", "control"):
             for uid, row in self.corners[name].items():
@@ -613,7 +621,7 @@ class CandidateRecords(unittest.TestCase):
         selection = (ROOT / "design/topology-selection-hv.md").read_text()
         heading = "### The call stays open: `knee` against `diode` (2026-12-21)"
         self.assertEqual(selection.count(heading), 1)
-        call = " ".join(selection.split(heading, 1)[1].split())
+        call = " ".join(selection.split(heading, 1)[1].split("\n### ", 1)[0].split())
         for phrase in ("records the call and chooses nothing", "build to the current spec",
                        "rather than choosing it", "PR #328", "issues/271#issuecomment-7915963187",
                        "the intermediate shunt at 35:10 and the output divider at 60:10",
@@ -631,7 +639,56 @@ class CandidateRecords(unittest.TestCase):
         for verdict in ("is the one to land", "Landing-ready"):
             self.assertNotIn(verdict, stage1)
         (pinned,) = re.findall(r"netlist \(`([0-9a-f]{12})…`\)", call)
-        self.assertTrue(sha256((DESIGN / "charge_pump_hv.spice").read_bytes()).hexdigest().startswith(pinned))
+        self.assertTrue(sha256((FORMER / "charge_pump_hv.spice").read_bytes()).hexdigest().startswith(pinned))
+
+    def test_the_ruling_for_the_diode_circuit_is_recorded_after_the_open_call_and_moves_no_bound(self):
+        """The operator ruling of 2026-12-22 answers the open call. It chooses the circuit and sets a condition; the
+        committed design carries its 62:10 divider, the three cells the spec change names give it as proposed beside
+        the 60:10 the Run 3 rows (#147) were measured at, and no bound moves."""
+        selection = (ROOT / "design/topology-selection-hv.md").read_text()
+        heading = "### The operator chooses `diode` (2026-12-22)"
+        self.assertEqual(selection.count(heading), 1)
+        self.assertLess(selection.index("### The call stays open: `knee` against `diode` (2026-12-21)"),
+                        selection.index(heading))
+        ruling = " ".join(selection.split(heading, 1)[1].split())
+        record = json.loads((HV / "record.json").read_text())
+        for phrase in ("issues/271#issuecomment-7983358050", "must still show the fast-hot corner on its own extraction",
+                       "The swap was made in one step on 2026-12-23", f"`{record['netlist_sha256'][:12]}…`",
+                       f"`{record['gds_sha256'][:12]}…`", "(../spec/0006-hv-output-divider.md)"):
+            self.assertIn(phrase, ruling)
+        divider = " ".join((ROOT / "spec/0006-hv-output-divider.md").read_text().split())
+        for phrase in ("Status: proposed", "issues/271#issuecomment-7983358050", "**no bound**",
+                       "both the EE review and the market review apply", "It does not ratify this record",
+                       "62:10 divider, ideal balance at 7.2 × `ref`", "The three cells changed with the circuit"):
+            self.assertIn(phrase, divider)
+        self.assertIn("| [0006 — HV output divider](0006-hv-output-divider.md) | proposed |",
+                      (ROOT / "spec/README.md").read_text())
+        # the three cells it names, and the netlist, say what it proposes; the former netlist says what it replaced
+        cells = (ROOT / "spec/hv-variant.md").read_text()
+        cells = " ".join(cells.split())
+        for phrase in ("([`0006`](0006-hv-output-divider.md) proposes 62:10, ideal balance at 7.2 × `ref`) |",
+                       "8.7 V in the committed netlist under", "the committed netlist uses 62:10"):
+            self.assertIn(phrase, cells)
+        self.assertIn("62:10 squares", (DESIGN / "charge_pump_hv.spice").read_text())
+        self.assertIn("60:10 squares", (FORMER / "charge_pump_hv.spice").read_text())
+        self.assertIn("62:10 squares", (HV / "probes/shunt-repair/repair.spice").read_text())
+
+    def test_the_divider_record_quotes_the_archived_measurements(self):
+        """Each hold and maximum of the 0006 table is the archived 24 us figure at 60:10 (`candidate`) and 62:10."""
+        divider = (ROOT / "spec/0006-hv-output-divider.md").read_text().replace("**", "")
+        probe = HV / "probes/shunt-repair"
+        former, moved = (json.loads((probe / name / "measurements.json").read_text())["results"]
+                         for name in ("results-candidate", "results"))
+        for corner, label in (("ff_125c", "`ff`, 125 °C, 3.63 V"), ("low_line", "`low_line`"),
+                              ("high_cold", "`high_cold`"), ("fs_m40c", "`fs`, −40 °C, 3.63 V")):
+            old, new = (results[f"load-{corner}-{name}"]["measurements"]
+                        for results, name in ((former, "candidate"), (moved, "repair")))
+            self.assertIn(f"| {label} | {old['hold_min']:.5f}–{old['hold_max']:.5f} "
+                          f"| {new['hold_min']:.5f}–{new['hold_max']:.5f} | {new['all_max']:.5f} |", divider)
+        probes = [row["measurements"] for row in json.loads((probe / "probes/measurements.json").read_text())["probes"]
+                  if row["circuit"] == "repair"]
+        self.assertIn(f"{max(row.get('hold_max', 0) for row in probes):.5f} V at `release`", divider)
+        self.assertAlmostEqual(max(row["outmax_all"] for row in probes), 9.0486, places=4)
 
 class DecisionRecord(unittest.TestCase):
     @classmethod
@@ -674,7 +731,7 @@ class DecisionRecord(unittest.TestCase):
         self.assertIn(provenance["gds_sha256"][:8], spec)
         self.assertIn(provenance["device_and_capacitance_netlist_sha256"]["bypass8"][:8], spec)
         self.assertIn("the stage-1 shunt draws 1.3 mA at that corner", spec)
-        self.assertIn("its repair is not on the GDS", spec)
+        self.assertIn("its repair is not on that GDS", spec)
 
 
 class Record(unittest.TestCase):
@@ -725,6 +782,14 @@ class Record(unittest.TestCase):
                     self.bench.collect(runs, output)
                 self.assertFalse(output.exists(), "a rejected collection published its directory")
 
+    def test_the_collector_reads_its_runs_through_the_routed_bench_s_filter(self):
+        """`read_run` skips a known unit that did not pass, and refuses a unit of the other repair circuit however
+        it ran, and a local run (issue #354)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.fleet_runs(Path(tmp))["knee"]
+            assert_reads_through_filter(self, lambda run: self.bench.read_run(run, "knee"), run,
+                                        {"id": f"load-{MISSING}-diode"})
+
     def test_each_repair_circuit_is_bound_to_the_land_circuit_and_the_gds(self):
         bench, rows = self.bench, self.rows
         self.landed = gzip.decompress(bench.LANDED.read_bytes())
@@ -766,7 +831,7 @@ class Record(unittest.TestCase):
         self.assertLess(diode["hold_min"], 8.0)
         self.assertIn(f"still misses it by {1000 * (8.0 - diode['hold_min']):.1f} mV", spec)
         self.assertGreaterEqual(self.rows[f"load-{MISSING}-knee"]["measurements"]["hold_min"], 8.0)
-        self.assertIn("this record claims no repaired figure", spec)
+        self.assertIn("Neither is in a routed macro of `layout/hv/`", spec)
         for uid, row in self.rows.items():
             self.assertEqual(row["reverse_exceedances"], 0, uid)
 
@@ -949,7 +1014,7 @@ class Probes(unittest.TestCase):
         bench = self.bench
         trace = self.rows[bench.probe_id(bench.point(MISSING), "landed", True)]["measurements"]
         hold = f"{trace['hold_min']:.5f}–{trace['hold_max']:.5f} V"
-        for path in (KNEE / "README.md", HV / "README.md", SPEC):
+        for path in (KNEE / "README.md", FORMER / "README.md", SPEC):
             self.assertIn(hold, path.read_text(), path)
         self.assertLess(trace["settled_min"], 8.0)
         self.assertGreater(trace["shunt1_avg"], 2 * abs(trace["stage2_avg"]))

@@ -144,6 +144,80 @@ class SharedReadCaps(unittest.TestCase):
                 self.read(**{key: REPORT[key] * (1 + 1e-6)})
 
 
+class SharedReadMatchedExtraction(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.work = self.root / "work"
+        self.work.mkdir()
+        (self.work / "devices.spice").write_bytes(SPICE)
+        self.gds = self.root / "charge_pump_hv.gds"
+        self.gds.write_bytes(b"gds")
+
+    def stream(self, count):
+        names = ["vss", "vdd", "en", "pgood", "vout", *(f"n{i:02d}" for i in range(5, count))]
+        content = "sha256:" + sha256_hex(b"gds")
+        rows = [
+            {"layout": name, "layout_id": i, "reference": name.upper()}
+            for i, name in enumerate(names)
+        ]
+        reports = {
+            "project-lvs.json": {
+                "provenance": {"input": {"content_hash": content}},
+                "status": "match",
+                "error_count": 0,
+                "net_correspondence": rows,
+            },
+            "extract.json": {
+                "provenance": {
+                    "input": {"content_hash": content},
+                    "deck": {"options": {"metal_top": "11K"}},
+                },
+                "status": "extracted",
+                "netlist_sha256": sha256_hex(SPICE),
+                "nets": [
+                    {"net_id": i, "name": name, "pin": i < 5}
+                    for i, name in enumerate(names)
+                ],
+                "devices": [],
+                "parasitics": REPORT,
+            },
+        }
+        for name, report in reports.items():
+            (self.work / name).write_text(json.dumps(report))
+        return [types.SimpleNamespace(nets=("vss", name)) for name in names]
+
+    def read(self, schematic):
+        return gate.read_matched_extraction(
+            self.work, self.gds, lambda devices, netmap: None, gate.schematic_nets(schematic)
+        )
+
+    def test_the_net_count_is_the_flattened_schematic_s_not_a_pinned_56(self):
+        for count in (56, 57):
+            with self.subTest(count):
+                spice, extract, netmap = self.read(self.stream(count))
+                self.assertEqual((spice, len(netmap)), (SPICE, count))
+                for other in (56, 57):
+                    if other != count:
+                        schematic = [
+                            types.SimpleNamespace(nets=("vss", name))
+                            for name in ("vss", "vdd", "en", "pgood", "vout", *(f"n{i:02d}" for i in range(5, other)))
+                        ]
+                        with self.assertRaisesRegex(
+                            ValueError, f"disagree on the {other} nets or five ports"
+                        ):
+                            self.read(schematic)
+
+    def test_the_former_and_landed_netlists_count_56_and_57_nets(self):
+        flatten = load("hv_generate_layout", HV.parent / "generate_layout.py", register=True).flatten
+        for label, path, count in (
+            ("former", HV / "probes/former-macro/charge_pump_hv.spice", 56),
+            ("landed", ROOT / "design/charge_pump_hv.spice", 57),
+        ):
+            with self.subTest(label):
+                devices = flatten(path.read_text(), "charge_pump_hv", allow_ldmos=True)[1]
+                self.assertEqual(len(gate.schematic_nets(devices)), count)
+
+
 class WellBiasJoin(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))

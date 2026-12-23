@@ -22,6 +22,8 @@ import compare
 
 DUT = "xdut vdd 0 en out pgood charge_pump_hv"
 NETLIST = HERE.parent / "interconnect/capacitance.spice.gz"
+#: The macro this circuit was extracted from, frozen when the stage-1 shunt repair replaced it (issue #271).
+FORMER = HERE.parent / "former-macro"
 RESULTS = HERE / "results"
 CASES = {f"{mode}-{corner}" for mode in ("load", "shutdown") for corner in compare.SENTINELS}
 #: The four 3.63 V corners outside the sentinel set, `mos/mim/res/bjt` with the temperature and input
@@ -169,7 +171,7 @@ def read_case(corner, mode, log, pairs=None):
 
 def input_hashes():
     extraction = json.loads(NETLIST.with_name("measurements.json").read_text())
-    stream = HERE.parents[1] / "charge_pump_hv.gds"
+    stream = FORMER / "charge_pump_hv.gds"
     gds_sha = sha256(stream.read_bytes()).hexdigest()
     model_sha = sha256(gzip.decompress(NETLIST.read_bytes())).hexdigest()
     if (extraction["gds_sha256"] != gds_sha
@@ -255,21 +257,32 @@ def read_unit(run, unit, spec, model, sha):
     return (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()
 
 
+def read_report(run, cases, backend="batch"):
+    """Yield the passed units of `run` whose IDs are in `cases`, in report order.
+
+    Anything but a deck-list report that ran on `backend` is refused: the batch fleet, unless a record of a
+    single unit asks for `local`, the submitting host. Each unit's ID is checked
+    against `cases` before its status, so a unit of another circuit is refused by name even when it
+    failed; a known unit that did not pass is skipped, for a later run of the same cases to report.
+    """
+    report = compare.load_deck_report(run)
+    if report["backend"] != backend:
+        raise ValueError(f"a {'batch fleet' if backend == 'batch' else backend} report is required")
+    for unit in report["units"]:
+        if unit["id"] not in cases:
+            raise ValueError(f"unknown unit {unit['id']}")
+        if unit["status"] == "pass":
+            yield unit
+
+
 def collect(runs, output, cases=CASES, environment=None, verify=None):
     model = gzip.decompress(NETLIST.read_bytes())
     sha = sha256(model).hexdigest()
     found = {}
     logs = {}
     for run, modes in runs:
-        report = compare.load_deck_report(run)
-        if report["backend"] != "batch":
-            raise ValueError("a batch fleet report is required")
-        for unit in report["units"]:
+        for unit in read_report(run, cases):
             uid = unit["id"]
-            if uid not in cases:
-                raise ValueError(f"unknown unit {uid}")
-            if unit["status"] != "pass":
-                continue
             mode, corner = uid.split("-", 1)
             if mode not in modes:
                 continue

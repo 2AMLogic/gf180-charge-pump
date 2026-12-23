@@ -18,7 +18,22 @@ target** rather than a Run 3 row. Design evidence:
 macro and extracted-capacitance five-corner evidence:
 [`layout/hv/README.md`](../layout/hv/README.md) ·
 [`layout/hv/probes/routed-corners/results/measurements.json`](../layout/hv/probes/routed-corners/results/measurements.json).
-The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. The intermediate shunt uses a 35:10 divider and the output shunt uses 60:10. The eight-unit reference bypass landed in #273 brings the total to 151 MIM devices. Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The first-order area estimate uses the model in `run3-demo-variant.md`; the routed macro outline is measured from `layout/hv/charge_pump_hv.gds`.
+The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. The intermediate shunt uses a 35:10 divider. The output shunt of the circuit measured in §4 uses 60:10; the committed netlist uses 62:10 ([`0006`](0006-hv-output-divider.md), proposed). The eight-unit reference bypass landed in #273 brings the total to 151 MIM devices. Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The first-order area estimate uses the model in `run3-demo-variant.md`; the routed macro outline of §7 is measured from the [frozen GDS](../layout/hv/probes/former-macro/charge_pump_hv.gds).
+
+<a id="which-macro"></a>
+**Which macro.** The macro in `layout/hv/` changed on 2026-12-23 to the one with
+the stage-1 shunt repair of #271 (GDS `9d74d6ae…`). This record's rows were
+written against the macro before it (GDS `38102cdc…`, netlist `b1df6722412c…`),
+frozen in [`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
+Elsewhere in this record, "landed" and "committed" figures are that frozen
+macro's. The repair changes
+no limit. On its own extraction at 250 µA the repaired macro holds
+**8.09258–8.75048 V** over nine corners (HV2 passes), with a largest output of
+9.05304 V (HV3 passes) and no reverse exceedance. The forward body junction still
+fails (worst 1.00287 V), the bypass is still eight units against D2's 64, and the
+stage-1 plates peak 76.7 mV under the 6.0 V class.
+[`0004` §8](0004-hv-stress-screen-corners.md#8-d3-the-output-rows-at-the-added-corners)
+records these figures and the HV5 load points on that macro.
 
 ## 1. Run 3 scope
 
@@ -40,8 +55,9 @@ sized. The figures in circulation disagreed: issue #147 quotes 10 V from
 gf180-antifuse#599's plate-line-driven estimate; #599's body assumes
 `V_bd = 8.0 V` and programs at 1.0–1.1 times that, 8.0–8.8 V. This record
 **sizes to the 8 V figure with margin and parametrises the target**
-(`HV['target_v']`, 8.5 V, used to size the output divider at the nominal
-reference): a changed figure is a re-run of the matrix, not a redesign, inside
+(`HV['target_v']`, used to size the output divider at the nominal reference:
+8.5 V for the circuit measured in §4, 8.7 V in the committed netlist under
+[`0006`](0006-hv-output-divider.md), proposed): a changed figure is a re-run of the matrix, not a redesign, inside
 8.0–9.0 V. The 10 V figure at line needs a fourth stage (design record, "What
 must be redone if the target moves"). The Run 3 standalone demonstrator keeps
 the output ceiling at 9.5 V (HV3); any later antifuse integration must check
@@ -103,7 +119,7 @@ design signoff), every limit in HV1–HV9 stays intact with no relaxation and no
 waiver. **HV2** is the Run 3 standalone demonstrator row (8.0–9.0 V at
 0.25 mA). **HV6** retains both **forward body junction ≤ 0.30 V, zero
 exceedances** and the **6.0 V** device limit (zero exceedances); measured
-misses are recorded below. The [42-case schematic sweep](../sim/hv-variant/records/hv-variant.json)
+misses are recorded below. The [42-case schematic sweep](../layout/hv/probes/former-macro/hv-variant.json.gz)
 uses netlist `b1df6722412c`. The [landed routed-capacitance record](../layout/hv/probes/routed-corners/results/measurements.json)
 uses GDS `38102cdc` and the eight-unit reference bypass from #273. Both cover
 the five sentinels (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`).
@@ -121,7 +137,7 @@ HV4 and HV8 retain the five sentinels.
 |---|---|---|---|---|
 | HV1 | Input range | 2.97–3.63 V (the 5 V S1 range) | — | Shared input and periphery with the 5 V design |
 | HV2 | Output voltage band | **8.0–9.0 V** throughout the 10–20 µs loaded hold, including the 1 ns edge (**Run 3 standalone demonstrator**) | **0.25 mA**, nine corners | The five schematic sentinels pass. The landed 24 µs runs miss the floor at `low_line` and `ff_125c`. The other seven corners hold the band. |
-| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, including zero load before breakdown | 0 A to 0.25 mA, nine corners | Five-sentinel schematic release peak 8.69110 V across all four loads, peak including startup **8.69393 V**. At 250 µA the landed maximum is 8.68731 V at `release` among the five sentinels and 8.76164 V at `sf_m40c` across all nine. The earlier eight-unit study reached 8.79450 V at `sf_m40c`. |
+| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, including zero load before breakdown | 0 A to 0.25 mA, nine corners; figures read at the 60:10 divider ([`0006`](0006-hv-output-divider.md) proposes 62:10, ideal balance at 7.2 × `ref`) | Five-sentinel schematic release peak 8.69110 V across all four loads, peak including startup **8.69393 V**. At 250 µA the landed maximum is 8.68731 V at `release` among the five sentinels and 8.76164 V at `sf_m40c` across all nine. The earlier eight-unit study reached 8.79450 V at `sf_m40c`. |
 | HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | Zero load, five sentinels | Worst measured schematic sentinel 0.487 µs at `low_line`. |
 | HV5 | Load line | Report settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per corner | Nine corners | Schematic five-sentinel load lines give output impedance 0.141–1.416 kΩ. |
 | HV6 | Device stress | **Zero exceedances** on every instance, transients included. Reverse terminal limits are **3.63 V** for 3.3 V MOS, **6.0 V** for 6 V MOS and 10 V gate/`sb`, **10.0 V** for 10 V drain. MIM plates ≤ 6.0 V, well-to-substrate ≤ 3.63 / 6.0 / 10.0 V by class, PNP reverse ≤ 3.63 V and **forward body junction ≤ 0.30 V, zero exceedances**. | Four loads, nine corners (D1) | Forward junction **FAIL** on schematic and routed capacitance. Reverse stress passes on all nine landed 250 µA transients. The 6 V, 10 V and MIM ratings remain unconfirmed name-plates. |
@@ -310,7 +326,7 @@ the specific on-resistance of the 6 V devices; a sourced MIM rating above 7 V
 and a smaller program current are the levers. Producer:
 `python3 sim/hv-variant/compare.py area`.
 
-The routed macro (`layout/hv/charge_pump_hv.gds`, #210) measures **831.31 ×
+The routed macro of §4 ([frozen GDS](../layout/hv/probes/former-macro/charge_pump_hv.gds), #210) measures **831.31 ×
 1014.03 µm** (**0.842973 mm²**) including its five interface pads, which fits
 inside the 1052 × 1647 µm core of the smallest standalone shuttle slot
 (`slot_0p5x0p5`). The antifuse C1 0.030 mm² pad-removal budget is deferred to

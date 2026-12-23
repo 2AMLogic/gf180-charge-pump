@@ -1,5 +1,7 @@
 # Low-line hold of the landed pump: routing or bypass?
 
+> **Which macro.** “Landed”, “committed” and “this macro” on this page mean the macro before the stage-1 repair (GDS `38102cdc…`), now frozen in [`../former-macro`](../former-macro/README.md). The macro in `layout/hv/` since 2026-12-23 is the `repair` circuit (GDS `9d74d6ae…`).
+
 **The routing.** The landed pump reads 7.96753 V at `hold_min` at `low_line`, 30.6 mV below the 7.99816 V of the macro before the reference bypass. Simulating the landed circuit once more with the eight bypass units replaced by the single 26 × 26 µm unit they superseded, and nothing else, reads **7.96757 V**: the bypass moves `hold_min` by 0.04 mV, and the drop comes with the regenerated, re-extracted macro. The reference node’s operating point is the same 1.23387 V in both runs, so the regulation level did not move.
 
 | Circuit, `low_line` at 250 µA | Hold, 10–20 µs (V) | Settled, 18–20 µs (V) |

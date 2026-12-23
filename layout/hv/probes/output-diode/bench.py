@@ -461,18 +461,12 @@ def collect(runs, output):
         if arm not in ARMS:
             raise ValueError(f"unknown arm {arm}")
         for run in directories:
-            report = compare.load_deck_report(run)
-            if report["backend"] != "batch":
-                raise ValueError("a batch fleet report is required")
-            for unit in report["units"]:
+            for unit in routed.read_report(run, {uid for uid in CASES if uid.startswith(f"{arm}-")}):
                 uid = unit["id"]
-                if not uid.startswith(f"{arm}-") or uid not in CASES:
-                    raise ValueError(f"unknown unit {uid}")
-                if unit["status"] == "pass":
-                    mode, corner = uid.split("-", 2)[1:]
-                    raw = routed.read_unit(run, unit, deck(arm, corner, mode).encode(), model, sha)
-                    cases[uid] = read(uid, raw)
-                    logs[uid] = raw
+                mode, corner = uid.split("-", 2)[1:]
+                raw = routed.read_unit(run, unit, deck(arm, corner, mode).encode(), model, sha)
+                cases[uid] = read(uid, raw)
+                logs[uid] = raw
     if cases.keys() != CASES:
         raise ValueError(f"incomplete cases: {sorted(CASES - cases.keys())}")
     document = {**routed.input_hashes(), **environment(), "diode": diode(),
