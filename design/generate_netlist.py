@@ -300,7 +300,12 @@ HV = {
     "switch_fingers": 2,
     # At fs, -40 C, doubling the PMOS switch width from diode_drive16 to
     # diode_drive16_p6x2 reduced the gap between the stage-1 plate and tap
-    # peaks from 0.344 V to 0.196 V in the unloaded start-up probe.
+    # peaks from 0.344 V to 0.196 V in the unloaded start-up probe. The
+    # landed six fingers are three times the diode_drive16 width: the
+    # `candidate` row of layout/hv/probes/shunt-repair/README.md reads
+    # 5.82694 V on the plate and 5.68509 V on the tap, a 0.142 V gap, but
+    # that circuit also has 24 driver copies and no compensation capacitor,
+    # so the smaller gap is not the switch width's alone.
     "switch_p_fingers": 6,
     "flying_units": 8,
     "stage1_reservoir_units": 6,
@@ -341,10 +346,11 @@ HV = {
     "pgood_hi_squares": 520,
     "pgood_lo_squares": 100,
     # Oscillator and clock drivers: the same ring as the 5 V design, with the
-    # landed driver taper ending at 12 copies: each clock drives about 71 pF of
+    # driver taper ending at 24 copies: each clock drives about 71 pF of
     # plates (stage 1 + stage 2 + half the stage-3 stack) against the 5 V
-    # design's 180 pF on 30 copies. At 8 copies the 344 MHz high_cold clock
-    # did not swing the plates fully and the 0.25 mA output sat at 7.92 V.
+    # design's 180 pF on 30 copies. The former taper ended at 12 copies; at
+    # 8 copies the 344 MHz high_cold clock did not swing the plates fully and
+    # the 0.25 mA output sat at 7.92 V.
     # At ff, 125 C the 24-copy candidate with the diode shunt, wider switches
     # and no compensation capacitor swings CLKA 2.93634 V peak-to-peak and
     # holds at least 8.12199 V at 250 uA on the 4 us deck (issue #271).

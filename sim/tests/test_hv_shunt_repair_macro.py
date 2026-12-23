@@ -1,5 +1,6 @@
 """The stage-1 shunt repair of issue #271: the landed macro, its receipts and the records measured on its extraction."""
 
+import ast
 import contextlib
 import gzip
 import io
@@ -40,6 +41,11 @@ def bench():
         return load("shunt_repair_macro", MACRO / "bench.py")
 
 
+def parsed(source):
+    """The generator's code and values, without its comments."""
+    return ast.dump(ast.parse(source))
+
+
 class Macro(unittest.TestCase):
     """The stream, its receipts and its routed circuit: the repair circuit PR #320 measured, drawn and checked."""
 
@@ -52,12 +58,15 @@ class Macro(unittest.TestCase):
 
     def test_the_landed_design_is_the_patch_on_the_former_one_and_the_measured_netlist(self):
         """The change that landed is `repair.patch` and nothing else: on the former generator, well boxes and
-        placement it gives the committed ones, and the netlist is byte for byte the one the 24 us deck measured."""
+        placement it gives the committed ones, and the netlist is byte for byte the one the 24 us deck measured.
+        The generator is compared as parsed code, so a comment-only correction does not fail it."""
         with tempfile.TemporaryDirectory() as temp:
             tree = patch_former_design(temp, MACRO / "repair.patch")
-            for name in ("design/generate_netlist.py", "layout/hv/erc/supply-spec.json",
+            for name in ("layout/hv/erc/supply-spec.json",
                          "layout/hv/precheck/charge_pump_hv_quarter.compose.json"):
                 self.assertEqual((tree / name).read_bytes(), (ROOT / name).read_bytes(), name)
+            self.assertEqual(parsed((tree / "design/generate_netlist.py").read_text()),
+                             parsed((DESIGN / "generate_netlist.py").read_text()), "design/generate_netlist.py")
             self.assertEqual(hv_netlist_of(tree).read_bytes(), (REPAIR / "repair.spice").read_bytes())
         self.assertEqual((DESIGN / "charge_pump_hv.spice").read_bytes(), (REPAIR / "repair.spice").read_bytes())
         for flag in ((), ("--hv",)):
