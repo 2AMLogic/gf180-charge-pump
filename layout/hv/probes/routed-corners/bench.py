@@ -22,6 +22,8 @@ import compare
 
 DUT = "xdut vdd 0 en out pgood charge_pump_hv"
 NETLIST = HERE.parent / "interconnect/capacitance.spice.gz"
+#: The macro this circuit was extracted from, frozen when the stage-1 shunt repair replaced it (issue #271).
+FORMER = HERE.parent / "former-macro"
 RESULTS = HERE / "results"
 CASES = {f"{mode}-{corner}" for mode in ("load", "shutdown") for corner in compare.SENTINELS}
 #: The four 3.63 V corners outside the sentinel set, `mos/mim/res/bjt` with the temperature and input
@@ -169,7 +171,7 @@ def read_case(corner, mode, log, pairs=None):
 
 def input_hashes():
     extraction = json.loads(NETLIST.with_name("measurements.json").read_text())
-    stream = HERE.parents[1] / "charge_pump_hv.gds"
+    stream = FORMER / "charge_pump_hv.gds"
     gds_sha = sha256(stream.read_bytes()).hexdigest()
     model_sha = sha256(gzip.decompress(NETLIST.read_bytes())).hexdigest()
     if (extraction["gds_sha256"] != gds_sha

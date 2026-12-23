@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout/hv"
+FORMER = HV / "probes/former-macro"
 ROUTED = HV / "probes/routed-corners"
 BYPASS = HV / "probes/reference-decap"
 SCREEN = HV / "probes/screen-corners"
@@ -181,7 +182,7 @@ class Record(unittest.TestCase):
         """The same GDS and circuit as the five sentinels' record, read back from the extraction record."""
         bench, document = self.bench, self.document
         sentinels = json.loads((ROUTED / "results/measurements.json").read_text())
-        self.assertEqual(document["gds_sha256"], sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        self.assertEqual(document["gds_sha256"], sha256((FORMER / "charge_pump_hv.gds").read_bytes()).hexdigest())
         self.assertEqual(document["device_and_capacitance_netlist_sha256"],
                          sha256(gzip.decompress(bench.NETLIST.read_bytes())).hexdigest())
         self.assertEqual({key: document[key] for key in ("gds_sha256", "device_and_capacitance_netlist_sha256")},
@@ -236,7 +237,7 @@ class Record(unittest.TestCase):
         forwards = [self.row(corner)["forward_exceedances"] for corner in ADDED]
         self.assertEqual((min(forwards), max(forwards), sum(forwards)), (88, 104, 368))
         spec = " ".join(SPEC.read_text().split())
-        readme = " ".join((HV / "README.md").read_text().split())
+        readme = " ".join((FORMER / "README.md").read_text().split())
         self.assertIn(f"88–104 exceedances per case, the worst {self.row(worst)['worst_forward']['value_v']:.5f} V "
                      f"on `XM258` against 0.30 V", spec)
         self.assertIn(f"counts {sum(forwards)} forward and 0 reverse-bound exceedances, the largest forward "
@@ -427,7 +428,7 @@ class Documents(unittest.TestCase):
         for corner in ADDED:
             with self.subTest(corner=corner):
                 self.assertIn(self.table_row(corner), spec)
-        self.assertIn(sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest()[:8], spec)
+        self.assertIn(sha256((FORMER / "charge_pump_hv.gds").read_bytes()).hexdigest()[:8], spec)
         landed = gzip.decompress((HV / "probes/interconnect/capacitance.spice.gz").read_bytes())
         self.assertIn(sha256(landed).hexdigest()[:8], spec)
         self.assertIn("probes/routed-corners/added/measurements.json", spec)
@@ -435,7 +436,7 @@ class Documents(unittest.TestCase):
         self.assertNotIn("still due on the landed extraction", spec)
 
     def test_the_layout_readme_quotes_the_landed_baselines(self):
-        readme = " ".join((HV / "README.md").read_text().split())
+        readme = " ".join((FORMER / "README.md").read_text().split())
         for corner in ADDED:
             with self.subTest(corner=corner):
                 self.assertIn(self.table_row(corner), readme)
@@ -464,7 +465,7 @@ class Documents(unittest.TestCase):
         self.assertGreater(plates[highest], 6.0 - 0.07)
         self.assertEqual(max(taps, key=taps.get), "sf_m40c")
         spec = " ".join(SPEC.read_text().split())
-        readme = " ".join((HV / "README.md").read_text().split())
+        readme = " ".join((FORMER / "README.md").read_text().split())
         for phrase in (f"{plates[highest]:.5f} V at {label(highest)}", f"{taps['sf_m40c']:.5f} V at {label('sf_m40c')}",
                        f"the landed macro peaks at {taps[MISSING]:.5f} V on its own"):
             self.assertIn(phrase, spec)

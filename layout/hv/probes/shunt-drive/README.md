@@ -1,5 +1,7 @@
 # Stage-1 shunt and clock-drive probes
 
+> **Which macro.** “Landed”, “committed” and “this macro” on this page mean the macro before the stage-1 repair (GDS `38102cdc…`), now frozen in [`../former-macro`](../former-macro/README.md). The macro in `layout/hv/` since 2026-12-23 is the `repair` circuit (GDS `9d74d6ae…`).
+
 **Sixteen inverter copies per clock clear the 8.0 V output floor at `low_line` and miss it at fast-hot.** With the landed shunt and a 250 µA load, the fast-hot minimum improves by 129.80 mV to **7.93072 V**. The remaining shortfall is 69.28 mV. Pairing the 16-copy driver with the 35:10 diode shunt exceeds the stage-1 plate limit at cold start-up. The circuit choice remains open on #271. [Measurements](probes/measurements.json) · [Bench](bench.py)
 
 These simulations use netlist edits of the landed macro (GDS `38102cdc…`). This archive supersedes the first probe record in this PR. That record's `drive` circuit had 60 inverter copies per clock and its stress measurements omitted required vectors. [Earlier record](https://github.com/2AMLogic/gf180-charge-pump/tree/3934155a529ad0c398896aa66d88c99411d6f8df/layout/hv/probes/shunt-drive)

@@ -1,5 +1,7 @@
 # The stage-1 shunt repair: a circuit with both margins
 
+> **Which macro.** “Landed”, “committed” and “this macro” on this page mean the macro before the stage-1 repair (GDS `38102cdc…`), now frozen in [`../former-macro`](../former-macro/README.md). The macro in `layout/hv/` since 2026-12-23 is the `repair` circuit (GDS `9d74d6ae…`).
+
 **One circuit clears the fast-hot hold and keeps the stage-1 plates inside the 6.0 V class.** The `repair` circuit — the series diodes under the stage-1 clamp, twenty-four inverter copies per clock, no compensation capacitor on the stage-1 amplifier, three times the width of each stage-1 PMOS switch, and the output shunt's divider at 62:10 squares — holds **8.146–8.397 V at `ff`, 125 °C and 3.63 V at 250 µA** in its 4 µs probe, against 7.80092–8.05624 V on the landed macro, and its highest start-up plate over the nine corners is **5.93841 V at `sf`, −40 °C**, 62 mV under the class. On the batch fleet's 24 µs deck it holds 8.08213–8.52439 V at `low_line` and 8.14209–8.40386 V at `ff`, 125 °C, with no reverse exceedance at either corner. Nothing is landed: the committed netlist, macro and every record bound to them are unchanged. [Local probes](probes/measurements.json) · [24 µs deck](results/measurements.json) · [Bench](bench.py) · [Generator patch](repair.patch)
 
 Issue #271. The record extends the two before it: the diodes ([`../shunt-knee`](../shunt-knee/README.md)) and the added drive ([`../shunt-drive`](../shunt-drive/README.md)).

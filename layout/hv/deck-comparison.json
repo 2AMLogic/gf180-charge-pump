@@ -1,7 +1,7 @@
 {
-  "gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
+  "gds_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
   "engine": "KLayout 0.30.13, linux/amd64",
-  "repeated": "2026-12-05 on the macro with the eight-unit reference bypass (issue #260), same image, decks=all,-antenna,-density,-cup, threads=2; the earlier run was on b5079f7fb4b04bfe64cb4ffe0c42ceaefce45fc6139ec9c49104eea8f0191525",
+  "repeated": "2026-12-23 on the macro with the stage-1 shunt repair (issue #271), same image, decks=all,-antenna,-density,-cup, threads=2; the earlier run was on 38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8 (probes/former-macro/deck-comparison.json)",
   "published_marker_cells": [
     "PFET_10V0_ASYM_PAIR_W40_L0P6"
   ],
