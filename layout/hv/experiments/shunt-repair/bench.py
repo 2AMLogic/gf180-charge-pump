@@ -11,8 +11,8 @@ HV5 reports the load line beside it: the same load deck with 0.1, 0.5 and 1.0 mA
 the nine-corner screen holds, at the five sentinels HV5 names. The added corners join it once spec/0004 D3
 is ratified.
 
-The fast-hot corner alone, `load-ff_125c`, is also a set of its own, `fast-hot`: the one case the landed macro
-misses and the operator's ruling asks for. A single unit may run on the submitting host, so this set takes a
+The fast-hot corner alone, `load-ff_125c`, is also a set of its own, `fast-hot`: a corner the macro before
+the repair misses, and the one the operator's ruling asks for. A single unit may run on the submitting host, so this set takes a
 `klt sim --backend local` run and records that it did. Its deck and circuit are the nine-corner screen's.
 
 `render` writes the fleet request; `collect` binds one or more fleet runs to the GDS, the circuit, the decks
@@ -41,11 +41,11 @@ routed, compare = screen.routed, screen.compare
 
 #: The macro's stream, its routed-capacitance circuit, the netlist it was generated from and the receipts that
 #: verified them.
-STREAM = HERE / "charge_pump_hv.gds"
-CIRCUIT = HERE / "capacitance.spice.gz"
+STREAM = HV / "charge_pump_hv.gds"
+CIRCUIT = HV / "capacitance.spice.gz"
 NETLIST = HV / "probes/shunt-repair/repair.spice"
 RESULTS = HERE / "corners"
-#: Foundry MOS, MIM and PNP cards the circuit must carry: 267 landed, 40 diode fingers, 48 inverter copies
+#: Foundry MOS, MIM and PNP cards the circuit must carry: the former macro's 267, 40 diode fingers, 48 inverter copies
 #: and 8 PMOS switch fingers added, 2 MIM units dropped.
 INVENTORY = (363, 149, 10)
 #: The nine corners spec/0004 D3 screens, and the five sentinels its HV4 and HV8 keep.
@@ -110,7 +110,7 @@ def deck(uid):
 
 def input_hashes():
     """The macro's stream and routed circuit, bound to the receipts that verified them."""
-    record = json.loads((HERE / "record.json").read_text())
+    record = json.loads((HV / "record.json").read_text())
     gds_sha = sha256(STREAM.read_bytes()).hexdigest()
     if record["gds_sha256"] != gds_sha or record["netlist_sha256"] != sha256(NETLIST.read_bytes()).hexdigest():
         raise ValueError("stream or source netlist differs from the record")

@@ -9,7 +9,7 @@
 .temp 25
 .options method=gear maxord=2
 .lib "$PDK_ROOT/gf180mcuD/libs.tech/ngspice/smbb000149.ngspice" typical
-.include "../extracted.spice"
+.include "former-macro/extracted.spice"
 xdut vdd 0 en out pgood charge_pump_hv
 vinput vdd 0 3.3
 ven en 0 pwl(0 0 1e-07 0 1.02e-07 3.3)

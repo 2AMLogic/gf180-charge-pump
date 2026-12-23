@@ -50,14 +50,14 @@ xxosc.xsense.xn xosc.buf xosc.r0 vss vss nfet_03v3 w=10u l=0.28u m=1
 xxosc.xsense.xp xosc.buf xosc.r0 vr vr pfet_03v3 w=20u l=0.28u m=1
 xxosc.xtrue.xn xosc.a1 xosc.buf vss vss nfet_03v3 w=10u l=0.28u m=5
 xxosc.xtrue.xp xosc.a1 xosc.buf vr vr pfet_03v3 w=20u l=0.28u m=5
-xxosc.xtrueout.xn clka xosc.a1 vss vss nfet_03v3 w=10u l=0.28u m=12
-xxosc.xtrueout.xp clka xosc.a1 vr vr pfet_03v3 w=20u l=0.28u m=12
+xxosc.xtrueout.xn clka xosc.a1 vss vss nfet_03v3 w=10u l=0.28u m=24
+xxosc.xtrueout.xp clka xosc.a1 vr vr pfet_03v3 w=20u l=0.28u m=24
 xxosc.xcomp.xn xosc.ib xosc.buf vss vss nfet_03v3 w=10u l=0.28u m=1
 xxosc.xcomp.xp xosc.ib xosc.buf vr vr pfet_03v3 w=20u l=0.28u m=1
 xxosc.xcomp2.xn xosc.b1 xosc.ib vss vss nfet_03v3 w=10u l=0.28u m=5
 xxosc.xcomp2.xp xosc.b1 xosc.ib vr vr pfet_03v3 w=20u l=0.28u m=5
-xxosc.xcompout.xn clkb xosc.b1 vss vss nfet_03v3 w=10u l=0.28u m=12
-xxosc.xcompout.xp clkb xosc.b1 vr vr pfet_03v3 w=20u l=0.28u m=12
+xxosc.xcompout.xn clkb xosc.b1 vss vss nfet_03v3 w=10u l=0.28u m=24
+xxosc.xcompout.xp clkb xosc.b1 vr vr pfet_03v3 w=20u l=0.28u m=24
 xxsh1.xhi.xr v1 xsh1.fb vss ppolyf_u_1k_6p0 r_width=1u r_length=35u
 xxsh1.xlo.xr xsh1.fb vss vss ppolyf_u_1k_6p0 r_width=1u r_length=10u
 xxsh1.xerr.xtail.xr xsh1.xerr.s vss vss ppolyf_u_1k r_width=1u r_length=0.8u
@@ -65,9 +65,9 @@ xxsh1.xerr.xn1.xt xsh1.xerr.m xsh1.fb xsh1.xerr.s vss nfet_03v3 w=36u l=1u m=1
 xxsh1.xerr.xn2.xt xsh1.gate ref xsh1.xerr.s vss nfet_03v3 w=36u l=1u m=1
 xxsh1.xerr.xp1.xt xsh1.xerr.m xsh1.xerr.m vr vr pfet_03v3 w=60u l=1u m=1
 xxsh1.xerr.xp2.xt xsh1.gate xsh1.xerr.m vr vr pfet_03v3 w=60u l=1u m=1
-xxsh1.xclamp.xt v1 xsh1.gate vss vss nfet_06v0 w=30u l=0.7u m=40
-xxsh1.xcomp xsh1.gate v1 cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=2
-xxsh2.xhi.xr1 vout xsh2.xhi.m vss ppolyf_u_1k_6p0 r_width=1u r_length=30u
+xxsh1.xclamp.xt v1 xsh1.gate xsh1.cs vss nfet_06v0 w=30u l=0.7u m=40
+xxsh1.xdiode.xt xsh1.cs xsh1.cs vss vss nfet_06v0 w=30u l=0.7u m=40
+xxsh2.xhi.xr1 vout xsh2.xhi.m vss ppolyf_u_1k_6p0 r_width=1u r_length=32u
 xxsh2.xhi.xr2 xsh2.xhi.m xsh2.fb vss ppolyf_u_1k_6p0 r_width=1u r_length=30u
 xxsh2.xlo.xr xsh2.fb vss vss ppolyf_u_1k_6p0 r_width=1u r_length=10u
 xxsh2.xerr.xtail.xr xsh2.xerr.s vss vss ppolyf_u_1k r_width=1u r_length=0.8u
@@ -97,8 +97,8 @@ xxpg.xinv.xn pgood xpg.pd vss vss nfet_03v3 w=10u l=0.28u m=1
 xxpg.xinv.xp pgood xpg.pd vr vr pfet_03v3 w=20u l=0.28u m=1
 xxn1.xm c1a c1b vdd vss nfet_06v0 w=40u l=0.7u m=2
 xxn2.xm c1b c1a vdd vss nfet_06v0 w=40u l=0.7u m=2
-xxp1.xm c1a c1b v1 v1 pfet_06v0 w=80u l=0.7u m=2
-xxp2.xm c1b c1a v1 v1 pfet_06v0 w=80u l=0.7u m=2
+xxp1.xm c1a c1b v1 v1 pfet_06v0 w=80u l=0.7u m=6
+xxp2.xm c1b c1a v1 v1 pfet_06v0 w=80u l=0.7u m=6
 xxc1a c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxc1b c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8
 xxv1 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=6

@@ -22,6 +22,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HV = HERE.parents[1]
+#: The macro the control ran on, frozen when the stage-1 shunt repair replaced it.
+FORMER = HV / "probes/former-macro"
 
 _SPEC = importlib.util.spec_from_file_location(
     "shunt_knee_bench", HERE.parents[1] / "probes" / "shunt-knee" / "bench.py")
@@ -36,7 +38,7 @@ screen, routed, compare = knee.screen, knee.routed, knee.compare
 #: fingers on the candidate.
 CIRCUITS = {
     "candidate": (HERE / "extracted.spice", HERE, (307, 151, 10)),
-    "landed": (HV / "extracted.spice", HV, (267, 151, 10)),
+    "landed": (FORMER / "extracted.spice", FORMER, (267, 151, 10)),
 }
 #: Where each circuit's record lives, and the prefix of its unit ids.
 RESULTS = {"candidate": HERE / "corners", "landed": HERE / "control"}

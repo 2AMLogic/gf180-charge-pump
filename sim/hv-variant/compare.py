@@ -30,7 +30,7 @@ list on the batch fleet, never as a local loop:
 
     python3 sim/hv-variant/compare.py render /tmp/pump-hv
     klt sim /tmp/pump-hv/request.json --backend batch \\
-        --wait-for-capacity 600 --max-units-per-job 4 \\
+        --wait-for-capacity 600 --capacity-retries 3 \\
         -o /tmp/pump-hv/run --report-out /tmp/pump-hv/run/report.json
     python3 sim/hv-variant/compare.py collect /tmp/pump-hv/run
 
@@ -649,8 +649,9 @@ def render(destination, only=None, timeline=None):
         # klt stages the local .include closure beside the deck on each worker.
         decks.append({"id": unit, "text": deck, "inputs": [],
                       "outputs": [], "timeout_s": 3000})
-    return render_deck_request(destination, decks, model_sha=ALL_MODEL_SHA,
-                               timeout_s=3000, job_timeout_s=3400, max_concurrent_jobs=3)
+    # One round per job, eight decks at a time: two high_cold load decks ran into the job limit twice on 2026-12-23.
+    return render_deck_request(destination, decks, model_sha=ALL_MODEL_SHA, timeout_s=3000, job_timeout_s=3400,
+                               max_concurrent_jobs=6, max_workers=8, max_units_per_job=8)
 
 
 def record_from_log(unit_id, log, timeline=None):

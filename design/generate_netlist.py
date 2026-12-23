@@ -285,16 +285,23 @@ def _top_level(d: dict) -> list[str]:
 
 #: The high-voltage variant (issue #147). The target is a parameter because the
 #: requirement it serves (gf180-antifuse#637) had not landed when this was
-#: sized: 8.5 V is the nominal clamp target and covers the
-#: 8 V figure gf180-antifuse#599 assumes at its 1.0-1.1 x program ratio.
+#: sized: the nominal clamp target covers the 8 V figure gf180-antifuse#599
+#: assumes at its 1.0-1.1 x program ratio. It was 8.5 V; the output shunt's
+#: one-stage amplifier holds the output 0.1-0.35 V under its level where the
+#: pump has excess, so at high_cold the 250 uA hold cleared the 8.0 V floor by
+#: 17 mV (issue #271). 8.7 V (62:10 squares) keeps that corner 0.2 V over it.
 #: Every other number here is the stage count, the capacitor budget and the
 #: divider squares; a changed target is a re-run, not a redesign.
 HV = {
-    "target_v": "8.5",
+    "target_v": "8.7",
     # Stage 1: the 5 V core's cross-coupled doubler, 6 V devices, smaller banks.
     "switch_n_w": "40u",
     "switch_p_w": "80u",
     "switch_fingers": 2,
+    # At fs, -40 C, doubling the PMOS switch width from diode_drive16 to
+    # diode_drive16_p6x2 reduced the gap between the stage-1 plate and tap
+    # peaks from 0.344 V to 0.196 V in the unloaded start-up probe.
+    "switch_p_fingers": 6,
     "flying_units": 8,
     "stage1_reservoir_units": 6,
     # The intermediate 35:10 divider regulates the stage-1 tap at 4.5 x ref.
@@ -334,14 +341,17 @@ HV = {
     "pgood_hi_squares": 520,
     "pgood_lo_squares": 100,
     # Oscillator and clock drivers: the same ring as the 5 V design, with the
-    # driver taper ending at 12 copies: each clock drives about 71 pF of
+    # landed driver taper ending at 12 copies: each clock drives about 71 pF of
     # plates (stage 1 + stage 2 + half the stage-3 stack) against the 5 V
     # design's 180 pF on 30 copies. At 8 copies the 344 MHz high_cold clock
     # did not swing the plates fully and the 0.25 mA output sat at 7.92 V.
+    # At ff, 125 C the 24-copy candidate with the diode shunt, wider switches
+    # and no compensation capacitor swings CLKA 2.93634 V peak-to-peak and
+    # holds at least 8.12199 V at 250 uA on the 4 us deck (issue #271).
     "delay_side": "8u",
     "wire_c": "5f",
     "driver_taper": 5,
-    "driver_copies": 12,
+    "driver_copies": 24,
     # Stage-1 plate parasitic, 1% of eight nominal 3.22 pF units.
     "plate_parasitic": "0.2576p",
     # Bandgap reference bypass. The routed `ref` node couples to v1, pgood,
@@ -381,11 +391,11 @@ def _hv_device_wrappers() -> list[str]:
         "* The smbb000149 m parameter scales the channel alone.",
         *_ldmos_bank("p10", "pfet_10v0_asym", HV["hv_fingers"]),
         *_ldmos_bank("n10", "nfet_10v0_asym", HV["clamp_fingers"]),
-        "* Two 1 kOhm/square poly resistors in series; each sees at most half of",
-        "* the divider so no resistor holds more than the 6 V class.",
-        ".subckt hpoly2 a b vss params: units=10 wid=1u",
-        "xr1 a m vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}",
-        "xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units/2*wid}",
+        "* Split the high side across two 1 kOhm/square poly resistors.",
+        "* The output shunt uses 32 squares above the midpoint and 30 below.",
+        ".subckt hpoly2 a b vss params: units=10 wid=1u first_fraction=0.5",
+        "xr1 a m vss ppolyf_u_1k_6p0 r_width={wid} r_length={units*first_fraction*wid}",
+        "xr2 m b vss ppolyf_u_1k_6p0 r_width={wid} r_length={units*(1-first_fraction)*wid}",
         ".ends",
     ]
 
@@ -410,12 +420,18 @@ def _hv_regulators(d: dict) -> list[str]:
         "* ---- HV shunts and PGOOD --------------------------------------------",
         "* Intermediate-node shunt: low-side 6 V NMOS, divider",
         f"* {d['shunt1_hi_squares']}:{d['shunt_lo_squares']} squares regulate v1, the intermediate tap.",
+        "* The clamp returns through a diode-connected copy of itself (issue",
+        "* #271): at ff, 125 C the one-stage amplifier's output rests at 0.49 V,",
+        "* which turned 1.2 mm of NMOS on while the tap sat under its level.",
+        "* At fs, -40 C, removing the 6.44 pF gate-to-tap capacitor from",
+        "* diode_drive16_p6x2 lowered the start-up tap peak from 5.83829 V to",
+        "* 5.62862 V and the stage-1 plate peak from 6.03457 V to 5.87164 V.",
         ".subckt regshunt1 ref vr vout vss",
         f"xhi vout fb vss hpoly units={d['shunt1_hi_squares']}",
         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
         "xerr fb ref gate vr vss otan tail=.8",
-        "xclamp vout gate vss vss n6reg width=30u len=.7u copies=40",
-        f"xcomp gate vout {_mim(d['cap_unit_side'], 2)}",
+        "xclamp vout gate cs vss n6reg width=30u len=.7u copies=40",
+        "xdiode cs cs vss vss n6reg width=30u len=.7u copies=40",
         ".ends",
         "* Output shunt: two nfet_10v0_asym in cascode, divider",
         f"* {hi}:{lo} squares ({ratio:g} x ref, {d['target_v']} V target).",
@@ -424,7 +440,7 @@ def _hv_regulators(d: dict) -> list[str]:
         "* gate-drain pair exceeds the 6 V oxide class. The compensation",
         "* capacitor returns to vss so no MIM sees vout.",
         ".subckt regshunt2 ref vr v1 vout vss",
-        f"xhi vout fb vss hpoly2 units={hi}",
+        f"xhi vout fb vss hpoly2 units={hi} first_fraction={{32/62}}",
         f"xlo fb vss vss hpoly units={d['shunt_lo_squares']}",
         "xerr fb ref gate vr vss otan tail=.8",
         f"xclamp_lo cas gate vss vss n10 w={d['clamp_w']}",
@@ -469,6 +485,7 @@ def _hv_bandgap(d: dict) -> list[str]:
 
 def _hv_top_level(d: dict) -> list[str]:
     fingers, units = d["switch_fingers"], d["flying_units"]
+    p_fingers = d.get("switch_p_fingers", fingers)
     hw = d["hv_switch_w"]
     hu, su, bleed = d["hv_flying_units"], d["stage3_flying_units"], d["stack_bleed_squares"]
     return [
@@ -491,8 +508,8 @@ def _hv_top_level(d: dict) -> list[str]:
         "xpg ref vr vout pgood vss pgood_hv",
         f"xn1 c1a c1b vdd vss n6 w={d['switch_n_w']} fingers={fingers}",
         f"xn2 c1b c1a vdd vss n6 w={d['switch_n_w']} fingers={fingers}",
-        f"xp1 c1a c1b v1 v1 p6 w={d['switch_p_w']} fingers={fingers}",
-        f"xp2 c1b c1a v1 v1 p6 w={d['switch_p_w']} fingers={fingers}",
+        f"xp1 c1a c1b v1 v1 p6 w={d['switch_p_w']} fingers={p_fingers}",
+        f"xp2 c1b c1a v1 v1 p6 w={d['switch_p_w']} fingers={p_fingers}",
         f"xc1a c1a clka {_mim(d['cap_unit_side'], units)}",
         f"xc1b c1b clkb {_mim(d['cap_unit_side'], units)}",
         f"xv1 v1 vss {_mim(d['cap_unit_side'], d['stage1_reservoir_units'])}",

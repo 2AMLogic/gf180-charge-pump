@@ -8,7 +8,7 @@ changes none of the 5 V rows of
 (PR #6 head `97586f4`) or of `run3-demo-variant.md`; both the EE review and
 the market review apply (CLAUDE.md, Ratification). Design evidence:
 [`design/topology-selection-hv.md`](../design/topology-selection-hv.md).
-The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. Moving eight of the existing plates upstream and changing the intermediate shunt from 33:10 to 35:10 keeps all 144 MIM devices and the 60:10 output divider. Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The area estimate uses the
+The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. Moving eight of the existing plates upstream and changing the intermediate shunt from 33:10 to 35:10 keeps all 144 MIM devices. The output divider is 62:10 squares ([`0006`](0006-hv-output-divider.md), proposed). Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The area estimate uses the
 first-order model in `run3-demo-variant.md`.
 
 ## 1. What this record proposes
@@ -24,7 +24,7 @@ The requirement (gf180-antifuse#637) had not landed when this was sized. The
 figures in circulation disagree: issue #147 quotes 10 V from gf180-antifuse#599's
 plate-line-driven estimate; #599's body assumes `V_bd = 8.0 V` and programs at
 1.0–1.1 times that, 8.0–8.8 V. This record **sizes to the 8 V figure with
-margin and parametrises the target** (`HV['target_v']`, 8.5 V, used to size the output divider at the nominal reference): a changed figure is a re-run of the matrix,
+margin and parametrises the target** (`HV['target_v']`, 8.7 V, used to size the output divider at the nominal reference): a changed figure is a re-run of the matrix,
 not a redesign, inside 8.0–9.0 V. The 10 V figure at line needs a fourth stage
 (design record, "What must be redone if the target moves"). The antifuse access
 device's rating is an input this record does not guess: the clamp ceiling is
@@ -60,13 +60,13 @@ and the gate bound (6.0 V, from the oxide) are **name-plates, unconfirmed**, and
 
 ## 4. Proposed rows
 
-HV2–HV8 below use the explicit-finger five-corner sweep. The separate historical sections retain the earlier grouped-model measurements. HV9 uses the current 18-unit reservoir halves. Issue #147 requires zero terminal-stress exceedances. The proposed reporting treatment in HV6 has no waiver or ratification.
+HV2–HV8 below use the explicit-finger five-corner sweep. The separate historical sections retain the earlier grouped-model measurements. HV9 uses the current 18-unit reservoir halves. Issue #147 requires zero terminal-stress exceedances. The proposed reporting treatment in HV6 has no waiver or ratification. The divider in HV3's cell is the one the stage-1 repair of issue #271 landed with ([`0006`](0006-hv-output-divider.md)); the figures these rows and the sections below quote are still those of the sweep on `61f53006ee4c`, with the 60:10 divider and the original stage-1 shunt. The current sweep is in the [design record](../design/topology-selection-hv.md#five-corner-schematic-results-with-the-repaired-stage-1-shunt).
 
 | # | Parameter | Proposed target | Load / corner | Basis |
 |---|---|---|---|---|
 | HV1 | Input range | 2.97–3.63 V (the 5 V S1 range) | — | shared input, shared periphery with the 5 V design |
 | HV2 | Output voltage band | **8.0–9.0 V** over the loaded hold, 1 ns edges included | **0.25 mA**; five sentinel corners (`nominal`, `low_line`, `release`, `high_cold`, `high_hot`) | gf180-antifuse#599 `V_bd = 8.0 V` at 1.0–1.1 ×; 18-unit reservoir. High-cold measures 8.01166–8.20801 V over 10–20 µs. All five corners meet HV2 |
-| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 60:10 divider, ideal balance at 7 × ref | Maximum over 20–21 µs across all loads 8.70916 V, maximum anywhere 8.715 V. The access-device rating comes from #637 |
+| HV3 | Output ceiling | **VOUT ≤ 9.5 V** anywhere in the transient, zero load before breakdown included | 0 A to 0.25 mA, all five sentinels; 62:10 divider, ideal balance at 7.2 × `ref` | Maximum over 20–21 µs across all loads 8.70916 V, maximum anywhere 8.715 V. The access-device rating comes from #637 |
 | HV4 | Enable time | **≤ 10 µs** from the EN half-supply crossing to VOUT entering the band, reservoirs discharged | zero load, five sentinels | the 5 V S4 row; worst measured 0.487 µs |
 | HV5 | Load line | **reported**: settled VOUT at 0.1, 0.25, 0.5 and 1.0 mA per sentinel; output impedance 0.141–1.416 kΩ | five sentinels | current 42-case sweep and load-line table in the design record |
 | HV6 | Device stress | Zero exceedances of the reverse terminal, MIM-plate, well and PNP bounds on **every** instance, transients included; forward body junction **reported** (fails the 5 V 0.30 V bound, as the 5 V design does) | four loads × five sentinels | current five-corner screen below and device bounds in the design record. The forward limit remains open under #147 |

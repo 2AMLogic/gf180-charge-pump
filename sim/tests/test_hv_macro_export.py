@@ -21,9 +21,9 @@ class HVMacroExportTests(unittest.TestCase):
         expected = {
             "hv": (
                 "charge_pump_hv_macro",
-                [0.0, 0.0, 831.31, 1014.03],
+                [0.0, 0.0, 831.31, 1034.25],
                 [17.6, 0.0],
-                455,
+                549,
             ),
             "5v_compact": (
                 "charge_pump_5v_compact_macro",
@@ -61,7 +61,7 @@ class HVMacroExportTests(unittest.TestCase):
         top = macro.top_cell()
         self.assertEqual(top.name, "charge_pump_hv_macro")
         self.assertAlmostEqual(macro.dbu, 0.001, places=9)
-        self.assertEqual(top.bbox(), db.Box(0, 0, 831310, 1014030))
+        self.assertEqual(top.bbox(), db.Box(0, 0, 831310, 1034250))
         self.assertIsNone(macro.find_layer(37, 0))
         self.assertEqual(g.off_grid_vertices(macro), 0)
         self.assertEqual(g.off_grid_placements(macro), 0)
@@ -71,7 +71,7 @@ class HVMacroExportTests(unittest.TestCase):
         self.assertIsNotNone(li_pr)
         pr_reg = db.Region(top.begin_shapes_rec(li_pr)).merged()
         self.assertEqual(pr_reg.count(), 1)
-        self.assertEqual(pr_reg.bbox(), db.Box(0, 0, 831310, 1014030))
+        self.assertEqual(pr_reg.bbox(), db.Box(0, 0, 831310, 1034250))
 
         # Every physical layer matches charge_pump_hv.gds shifted by (+17.600, 0.000) um.
         shift = db.Trans(17600, 0)
@@ -89,11 +89,11 @@ class HVMacroExportTests(unittest.TestCase):
             )
 
         expected_pins = {
-            "vdd": ([27.6, 1004.03], [17.6, 994.03, 37.6, 1014.03]),
-            "vss": ([67.6, 1004.03], [57.6, 994.03, 77.6, 1014.03]),
-            "en": ([107.6, 1004.03], [97.6, 994.03, 117.6, 1014.03]),
-            "vout": ([147.6, 1004.03], [137.6, 994.03, 157.6, 1014.03]),
-            "pgood": ([187.6, 1004.03], [177.6, 994.03, 197.6, 1014.03]),
+            "vdd": ([27.6, 1024.25], [17.6, 1014.25, 37.6, 1034.25]),
+            "vss": ([67.6, 1024.25], [57.6, 1014.25, 77.6, 1034.25]),
+            "en": ([107.6, 1024.25], [97.6, 1014.25, 117.6, 1034.25]),
+            "vout": ([147.6, 1024.25], [137.6, 1014.25, 157.6, 1034.25]),
+            "pgood": ([187.6, 1024.25], [177.6, 1014.25, 197.6, 1034.25]),
         }
         pins = em._extract_boundary_pins(macro, top)
         self.assertEqual([p["name"] for p in pins], list(em.PORTS))
@@ -107,7 +107,7 @@ class HVMacroExportTests(unittest.TestCase):
         lef_text = (HV_DIR / "charge_pump_hv_macro.lef").read_text()
         self.assertIn("MACRO charge_pump_hv_macro", lef_text)
         self.assertIn("  CLASS BLOCK ;", lef_text)
-        self.assertIn("  SIZE 831.310 BY 1014.030 ;", lef_text)
+        self.assertIn("  SIZE 831.310 BY 1034.250 ;", lef_text)
         self.assertIn("    ANTENNAGATEAREA 11.200000 ;", lef_text)
         self.assertIn("LAYER Metal5 ;", lef_text)
 
@@ -118,7 +118,10 @@ class HVMacroExportTests(unittest.TestCase):
         self.assertEqual(lef_top.name, "charge_pump_hv_macro")
         lef_bb = lef_top.bbox().to_dtype(lef_ly.dbu)
         self.assertAlmostEqual(lef_bb.width(), 831.31, places=3)
-        self.assertAlmostEqual(lef_bb.height(), 1014.03, places=3)
+        self.assertAlmostEqual(lef_bb.height(), 1034.25, places=3)
+        # The Run 3 bay is 850 x 1034 um: the stage-1 shunt repair left this macro 0.25 um too tall for it (issue #271).
+        self.assertLessEqual(lef_bb.width(), 850.0)
+        self.assertAlmostEqual(lef_bb.height() - 1034.0, 0.25, places=3)
 
         v_text = (HV_DIR / "charge_pump_hv_macro.v").read_text()
         self.assertIn("(* blackbox *)", v_text)

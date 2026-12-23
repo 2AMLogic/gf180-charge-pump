@@ -15,12 +15,12 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout/hv"
 DIODE = HV / "probes/output-diode"
-#: The landed pump: the control decks are its decks and its rows are what the control reproduces.
+#: The pump before the stage-1 shunt repair of issue #271: the control decks are its decks and its rows are what the control reproduces.
 ROUTED = HV / "probes/routed-corners"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "sim"))
 from harness import simgate  # noqa: E402
-from sim.tests.support import load  # noqa: E402
+from sim.tests.support import FORMER, load  # noqa: E402
 from sim.tests.test_hv_screen_corners import OTHER_CIRCUIT_UNIT, report_as, units_of  # noqa: E402
 
 CORNERS = ("nominal", "low_line", "release", "high_cold", "high_hot")
@@ -438,9 +438,9 @@ class Readme(unittest.TestCase):
         self.assertIn("`low_line` is below the floor", text)
 
     def test_the_layout_readme_states_both_verdicts(self):
-        text = (HV / "README.md").read_text()
+        text = (FORMER / "README.md").read_text()
         for statement in ("**`not compatible` at both sizes**", "50 × 50 µm", "1.7 × 1.9 µm",
-                          "probes/output-diode/README.md", "0.00049728 % of the load"):
+                          "../output-diode/README.md", "0.00049728 % of the load"):
             self.assertIn(statement, text)
 
 
