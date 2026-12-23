@@ -191,6 +191,26 @@ class Macro(unittest.TestCase):
         self.assertIn("PLACEMENT_DY_UM = 758.0", landed_source)
         self.assertIn(f'PUMP_GDS_SHA256 = "{landed["pump_gds_sha256"]}"', landed_source)
 
+    def test_the_quarter_slot_precheck_binds_the_filled_die_and_reads_as_the_landed_one(self):
+        """The shuttle precheck on the composed, filled die fails on the landed die's six disclosed markers alone."""
+        results = json.loads((MACRO / "precheck/results.json").read_text())
+        landed = json.loads((HV / "precheck/results.json").read_text())
+        compose = json.loads((MACRO / "precheck/compose.json").read_text())
+        for key, value in results["placement"].items():
+            self.assertEqual(value, compose[key], key)
+        self.assertEqual(results["placement"]["pump_gds_sha256"], self.digest)
+        for key in ("shuttle_image", "shuttle_pdk", "precheck_commit", "precheck_py_sha256", "rule_file_sha256",
+                    "tools", "template", "options", "stages_run", "attribution"):
+            self.assertEqual(results[key], landed[key], key)
+        die, landed_die = (run["runs"]["charge_pump_hv_quarter.oas"] for run in (results, landed))
+        self.assertEqual(die["input_sha256"],
+                         sha256((MACRO / "precheck/charge_pump_hv_quarter.oas").read_bytes()).hexdigest())
+        self.assertEqual((die["exit_code"], landed_die["exit_code"]), (1, 1))
+        for key in ("metrics", "rule_counts", "errors"):
+            self.assertEqual(die[key], landed_die[key], key)
+        self.assertEqual(die["rule_counts"]["klayout_drc"], {"DF.13_MV": 3, "MDN.17": 3})
+        self.assertEqual(results["runs"]["frame_only.oas"], landed["runs"]["frame_only.oas"])
+
     def test_the_routed_circuit_is_this_stream_s_extraction_and_carries_the_repair(self):
         calls = [line.split() for line in self.circuit.decode().splitlines() if line.startswith("X")]
         models = Counter(next(arg for arg in row if arg in REPAIR_MODELS) for row in calls)
