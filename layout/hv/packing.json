@@ -101,6 +101,127 @@
         "open_um2": 449173.6404,
         "open_fraction": 0.555070446634656
       }
+    },
+    {
+      "mode": "abut",
+      "columns_per_packet": null,
+      "core_halo_nm": null,
+      "source_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+      "gds_sha256": "72689b15915c74e8ffcdcadcdfac041d979941245887c03d2a7460225bd44bc8",
+      "device_count": 513,
+      "packing_rectangles": 513,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 9,
+      "winning_trial": 26,
+      "bounds_um": [
+        0.0,
+        0.0,
+        372.94,
+        1036.82
+      ],
+      "rectangle_open_fraction": 0.009747736593054626,
+      "placement_only_lower_bound": 0.11746908587643423,
+      "polygons": {
+        "open_um2": 48748.3774,
+        "open_fraction": 0.12607176476253842
+      },
+      "conductors": {
+        "open_um2": 83799.973,
+        "open_fraction": 0.21672127456621912
+      },
+      "source_device_bounds": {
+        "open_um2": 435277.9066,
+        "open_fraction": 0.5338493452940306
+      }
+    },
+    {
+      "mode": "spaced",
+      "columns_per_packet": 3,
+      "core_halo_nm": 1000,
+      "source_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+      "gds_sha256": "5d362a33016021605d6194781622838c438f98aee75805adf3c0b983ca31b24f",
+      "device_count": 513,
+      "packing_rectangles": 513,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 7,
+      "winning_trial": 194,
+      "bounds_um": [
+        0.6,
+        1.0,
+        535.24,
+        806.76
+      ],
+      "rectangle_open_fraction": 0.11326212873833993,
+      "placement_only_lower_bound": 0.19351496570598026,
+      "polygons": {
+        "open_um2": 93886.949,
+        "open_fraction": 0.21742641588746234
+      },
+      "conductors": {
+        "open_um2": 128938.5446,
+        "open_fraction": 0.2986000282331436
+      },
+      "source_device_bounds": {
+        "open_um2": 435277.9066,
+        "open_fraction": 0.5338493452940306
+      }
+    },
+    {
+      "mode": "guarded",
+      "columns_per_packet": 3,
+      "core_halo_nm": null,
+      "source_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+      "gds_sha256": "15c369411f3eaf8e4b73a11da53c2b0e434716d446bcaf56f2a5059929abe60d",
+      "device_count": 513,
+      "packing_rectangles": 122,
+      "seeds": 12,
+      "trials_per_seed": 1024,
+      "max_width_um": null,
+      "winning_seed": 3,
+      "winning_trial": 445,
+      "bounds_um": [
+        3.6,
+        1.0,
+        267.74,
+        1913.58
+      ],
+      "rectangle_open_fraction": 0.25264267762540477,
+      "placement_only_lower_bound": 0.2334305307604707,
+      "polygons": {
+        "open_um2": 151109.54809999999,
+        "open_fraction": 0.2949388784843916
+      },
+      "conductors": {
+        "open_um2": 185707.995,
+        "open_fraction": 0.3624688741351944
+      },
+      "source_device_bounds": {
+        "open_um2": 435277.9066,
+        "open_fraction": 0.5338493452940306
+      }
     }
-  ]
+  ],
+  "area_floor_mm2": {
+    "source_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+    "method": "drawn_um2 / (1 - placement_only_lower_bound) / 1e6: the smallest device rectangle that holds the disjoint reserved rectangles at any aspect ratio, before inter-block metal. drawn_um2 is the functional-polygon area inside the piece boxes of the winning placement. with_pads adds five 20 x 20 um pads as area (0.002 mm2).",
+    "abut": {
+      "drawn_um2": 337923.2734,
+      "without_pads": 0.382902,
+      "with_pads": 0.384902
+    },
+    "spaced": {
+      "drawn_um2": 337923.2734,
+      "without_pads": 0.419007,
+      "with_pads": 0.421007
+    },
+    "guarded": {
+      "drawn_um2": 363002.7199,
+      "without_pads": 0.473542,
+      "with_pads": 0.475542
+    }
+  }
 }
