@@ -41,6 +41,10 @@ The lowest hold is 8.09258 V at `low_line`, 93 mV over the 8.0 V floor; the high
 
 No screened pair exceeds its reverse bound at any corner. The stage-1 plates come closest, at 5.92328 V at `sf`, −40 °C against 6.00 V. **The forward body-junction screen still fails at all nine corners**: 1017 exceedances, the worst 1.00287 V on `xdut.xm148` at `sf`, −40 °C against 0.30 V. That miss is disclosed and open under #147.
 
+### Forward junction current and charge
+
+The current behind that miss is measured in [`probes/junction-charge`](probes/junction-charge/README.md): the same decks with the junction current of every 6 V and 10 V MOSFET saved, at six of the eighteen corner-and-load cases, the rest refused by the batch fleet. Each enable carries **46.4–88.1 pC** through those junctions within its first microsecond, peaking at **47.5–57.3 mA**, mostly through the two diode-connected stage-1 clamps' drain junctions into the substrate. Afterwards the forward current settles to **1.4 pA–5.35 nA**: a pump enabled for eight hours injects **0.04–154 nC**, one enabled once per pulse **0.52–0.99 nC**. No foundry limit on forward current or charge exists, so harmlessness is not shown; the 0.30 V bound stands. Replay with `python3 layout/hv/probes/junction-charge/bench.py check`.
+
 ### Load line at the five sentinels
 
 HV5 is reported, not gated. The same 24 µs deck ran at 0.1, 0.5 and 1.0 mA on the same extraction, with the 0.25 mA column from the table above.
