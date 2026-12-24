@@ -32,6 +32,10 @@ local loop; one unit may run locally as a probe:
     python3 sim/hv-variant/experiments/set-point-9v5/bench.py window  # the clamp's first-order ratio window
     python3 sim/hv-variant/experiments/set-point-9v5/bench.py probe [KEEP_DIR] --unit s4-high_cold-i10u [--short]
 
+``probe`` runs one unit locally: the 9 us timeline at a chosen step with ``--short``, or otherwise the
+fleet deck itself (the committed 24 us timeline at the 0.2 ns step). ``archive-probe`` keeps a probe's
+deck, log and replayed row in ``results/probes`` (``short``) or ``results/probes-full`` (the fleet deck).
+
 ``collect`` takes several run directories, one per family; a planned unit no run
 passed is replayed from ``results/logs`` once its row still names the current
 renderer's deck and its archived log still hashes to the row.
@@ -80,9 +84,10 @@ _SPEC.loader.exec_module(compare)
 GENERATOR = ROOT / "design" / "generate_netlist.py"
 RECORD = HERE / "results" / "record.json"
 LOGS = HERE / "results" / "logs"
-#: The local single-corner probes: their deck and log archives and the manifest ``check`` replays them from.
-PROBES = HERE / "results" / "probes.json"
-PROBE_LOGS = HERE / "results" / "probes"
+#: The local single-corner probes by timeline: the manifest ``check`` replays each set from and the
+#: folder of its archived decks and logs. ``short`` is the 9 us timeline; ``full`` is the fleet decks' own.
+PROBES = {"short": HERE / "results" / "probes.json", "full": HERE / "results" / "probes-full.json"}
+PROBE_LOGS = {"short": HERE / "results" / "probes", "full": HERE / "results" / "probes-full"}
 PROBE_KEYS = ("step_ns", "deck_sha256", "log_sha256", "engine", "row")
 #: The two candidates: the patch to the committed generator and the netlist that patch writes with ``--hv``.
 PATCHES = {"ratio": HERE / "ratio.patch", "s4": HERE / "stage4.patch"}
@@ -521,28 +526,33 @@ def replayed_row(row, log, timeline, step_ns):
 
 
 def check_probes():
-    """Every archived local probe against its manifest: the deck still renders byte for byte and the row replays."""
-    if not PROBES.exists():
-        return {}
-    manifest = json.loads(PROBES.read_text(), object_pairs_hook=no_duplicate_keys)
-    for uid, entry in manifest.items():
-        family, corner, load_a = parse_unit(uid)
-        short = entry["timeline"] == "short"
-        timeline = SHORT_TIMELINE if short else compare.FULL_TIMELINE
-        deck, *_ = build_deck(family, corner, load_a, timeline, entry["step_ns"])
-        if read_archive(PROBE_LOGS / f"{uid}.cir.gz") != deck.encode():
-            raise ValueError(f"{uid}: the archived probe deck differs from the current renderer")
-        log = read_archive(PROBE_LOGS / f"{uid}.log.gz").decode()
-        if hashlib.sha256(log.encode()).hexdigest() != entry["log_sha256"]:
-            raise ValueError(f"{uid}: the archived probe log differs from the manifest")
-        if replayed_row(entry["row"], log, timeline, entry["step_ns"]) != entry["row"]:
-            raise ValueError(f"{uid}: the probe row does not replay from its log")
-    return manifest
+    """Every archived local probe of each set against its manifest: the deck still renders byte for byte
+    and the row replays."""
+    checked = {}
+    for kind, path in PROBES.items():
+        if not path.exists():
+            continue
+        manifest = json.loads(path.read_text(), object_pairs_hook=no_duplicate_keys)
+        for uid, entry in manifest.items():
+            family, corner, load_a = parse_unit(uid)
+            timeline = SHORT_TIMELINE if entry["timeline"] == "short" else compare.FULL_TIMELINE
+            deck, *_ = build_deck(family, corner, load_a, timeline, entry["step_ns"])
+            if read_archive(PROBE_LOGS[kind] / f"{uid}.cir.gz") != deck.encode():
+                raise ValueError(f"{uid}: the archived {kind} probe deck differs from the current renderer")
+            log = read_archive(PROBE_LOGS[kind] / f"{uid}.log.gz").decode()
+            if hashlib.sha256(log.encode()).hexdigest() != entry["log_sha256"]:
+                raise ValueError(f"{uid}: the archived {kind} probe log differs from the manifest")
+            if replayed_row(entry["row"], log, timeline, entry["step_ns"]) != entry["row"]:
+                raise ValueError(f"{uid}: the {kind} probe row does not replay from its log")
+            checked[f"{uid}@{kind}"] = entry
+    return checked
 
 
 def archive_probe(unit_id, folder, short=False, step_ns=STEP_NS):
-    """Keep one local probe's deck and log under ``results/probes`` and its replayed row in the manifest."""
+    """Keep one local probe's deck and log under its set's ``results/probes`` folder and its replayed row in
+    that set's manifest."""
     family, corner, load_a = parse_unit(unit_id)
+    kind = "short" if short else "full"
     timeline = SHORT_TIMELINE if short else compare.FULL_TIMELINE
     deck, *_ = build_deck(family, corner, load_a, timeline, step_ns)
     folder = Path(folder)
@@ -550,17 +560,18 @@ def archive_probe(unit_id, folder, short=False, step_ns=STEP_NS):
         raise SystemExit(f"{unit_id}: {folder / 'bench.cir'} is not the deck the current renderer writes")
     log = (folder / "ngspice.log").read_text()
     row = json.loads(json.dumps(record_from_log(unit_id, log, timeline, step_ns), allow_nan=False))
-    PROBE_LOGS.mkdir(parents=True, exist_ok=True)
-    archived(PROBE_LOGS / f"{unit_id}.cir.gz", deck)
-    archived(PROBE_LOGS / f"{unit_id}.log.gz", log)
-    manifest = json.loads(PROBES.read_text(), object_pairs_hook=no_duplicate_keys) if PROBES.exists() else {}
+    PROBE_LOGS[kind].mkdir(parents=True, exist_ok=True)
+    archived(PROBE_LOGS[kind] / f"{unit_id}.cir.gz", deck)
+    archived(PROBE_LOGS[kind] / f"{unit_id}.log.gz", log)
+    manifest = (json.loads(PROBES[kind].read_text(), object_pairs_hook=no_duplicate_keys)
+                if PROBES[kind].exists() else {})
     engine = subprocess.run(["ngspice", "--version"], capture_output=True, text=True, check=True).stdout
-    manifest[unit_id] = {"timeline": "short" if short else "full", "step_ns": step_ns,
+    manifest[unit_id] = {"timeline": kind, "step_ns": step_ns,
                          "deck_sha256": hashlib.sha256(deck.encode()).hexdigest(),
                          "log_sha256": hashlib.sha256(log.encode()).hexdigest(),
                          "engine": re.search(r"ngspice-\d+", engine).group(0) + " (local probe)",
                          "row": row}
-    PROBES.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n")
+    PROBES[kind].write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n")
     return manifest[unit_id]
 
 

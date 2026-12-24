@@ -1,10 +1,12 @@
 # Study: a 9.5 V set point at 10 µA (issue #369)
 
-Status: **partial, 2026-12-24.** The first-order figures and four single-corner
-probes below are recorded. The nine-corner fleet screen (`results/record.json`)
-is planned and rendered but **has not run**: the batch fleet refused every
-launch that day (`batch_no_capacity`; 288–576 vCPU reserved against a 224 vCPU
-budget, the oldest reservation 22 h old). Nothing here lands in the macro. The
+Status: **partial, 2026-12-24, second pass.** The first-order figures, four
+short single-corner probes and four full-deck single-corner probes below are
+recorded. The nine-corner fleet screen (`results/record.json`) is planned and
+rendered but **has not run**: the batch fleet refused every launch on both
+passes (`batch_no_capacity`, limit `shared_vcpu_budget`: 512–960 vCPU reserved
+against a 224 vCPU budget with no instance running, the oldest reservation
+27 h old). Nothing here lands in the macro. The
 committed generator, `design/charge_pump_hv.spice` (SHA-256
 `9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36`) and every
 record bound to them are unchanged.
@@ -93,8 +95,10 @@ is not this limit: a fourth stage supplies it.
 Single corners on this host, ngspice 47 on the pinned models, as a debug probe
 and never as the matrix: the 9 µs short timeline (EN at 100 ns, load at 4 µs,
 settled 7–8 µs) at a 0.4 ns step. They are not the nine-corner record, and the
-0.4 ns step reads the switching peaks low. Each deck and log is archived under
-`results/probes` and replays from `results/probes.json` (`bench.py check`).
+0.4 ns step reads the switching peaks low; the full-deck probes below repeat
+`nominal` at the fleet's own settings and add three corners. Each deck and log
+is archived under `results/probes` and replays from `results/probes.json`
+(`bench.py check`).
 
 | Unit | Settled VOUT (V) | Zero-load VOUT (V) | Largest anywhere (V) | Over 9.50 V floor / under 10.0 V drain (V) | Reverse exceedances | Forward body-junction peak (V) |
 | --- | --- | ---: | ---: | --- | ---: | ---: |
@@ -138,13 +142,90 @@ settled 7–8 µs) at a 0.4 ns step. They are not the nine-corner record, and th
 - The candidate draws 28.57–43.00 mA from VIN to deliver 10 µA: the shunt
   burns the fourth stage's excess.
 
+## Full-deck probes
+
+The fleet deck itself, one corner at a time on this host: the committed 24 µs
+timeline at the 0.2 ns step, so each deck is byte for byte the unit the fleet
+would run (`deck_sha256` in `results/probes-full.json`). They are still not the
+nine-corner record. Every required measurement resolved in each, and each took
+15–24 min of one core here (two at a time) against the 3400 s unit timeout.
+Each deck and log is archived under `results/probes-full` (`bench.py check`).
+
+| Unit | Settled VOUT (V) | Zero-load VOUT (V) | Largest anywhere (V) | Over 9.50 V floor / under 10.0 V drain (V) | Reverse exceedances | Forward body-junction peak (V) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `s4-nominal-i10u` | 9.46568–9.62185 | 9.46578–9.63008 | 9.90525 | −0.03432 / +0.09475 | 0 | 1.04945 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-low_line-i10u` | 9.58208–9.76349 | 9.59699–9.77839 | 9.77841 | +0.08208 / +0.22159 | 0 | 0.79826 (`xdut.xn2.xm`, `db_forward`) |
+| `s4-release-i10u` | 9.59081–9.74226 | 9.59098–9.74920 | 9.97801 | +0.09081 / +0.02199 | 0 | 1.05237 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-ff_125c-i10u` | 9.38008–9.54167 | 9.38177–9.54917 | 9.58406 | −0.11992 / +0.41594 | 0 | 0.82531 (`xdut.xp11.xm`, `db_forward`) |
+
+| Unit | v1 (V) | v2 (V) | v3 (V) | ref (V) | Ripple (V) | Clock (MHz) | VIN current (mA) | 10 V drain peak (V) | 6 V MOS peak (V) | MIM plate peak (V) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `s4-nominal-i10u` | 5.23017–5.50820 | 6.67615–7.26450 | 8.15109–8.65761 | 1.20830 | 0.15617 | 214.3 | 28.56 | 9.90525 | 5.73704 | 5.63155 |
+| `s4-low_line-i10u` | 5.10592–5.40727 | 6.61764–7.25198 | 8.14888–8.70771 | 1.23403 | 0.18141 | 141.2 | 17.22 | 9.77841 | 5.47119 | 5.41051 |
+| `s4-release-i10u` | 5.13282–5.40755 | 6.65569–7.22470 | 8.21851–8.71160 | 1.22164 | 0.15144 | 147.8 | 19.52 | 9.97801 | 5.50627 | 5.43346 |
+| `s4-ff_125c-i10u` | 5.21366–5.47946 | 6.60877–7.19946 | 7.99838–8.52295 | 1.20440 | 0.16159 | 249.1 | 33.42 | 9.58406 | 5.72935 | 5.60270 |
+
+- **The full deck reproduces the short probe at `nominal`.** Settled
+  9.46568–9.62185 V against 9.46585–9.62199 V and largest output 9.90525 V
+  against 9.90498 V: at this corner the 0.4 ns step did not read the start-up
+  peak low, and the 34 mV miss under the floor at the settled minimum stands.
+- **The fourth stage holds 9.5 V at two sentinels and misses it at three
+  corners.** At `low_line` and `release` it settles at 9.58208–9.76349 V and
+  9.59081–9.74226 V at 10 µA, over zero-load windows of 9.59699–9.77839 V and
+  9.59098–9.74920 V, with 0 reverse exceedances in each. It misses the floor at
+  the settled minimum by 0.03432 V at `nominal`, 0.11992 V at `ff_125c` and
+  0.30934 V at `high_cold`. `ff_125c` is the one added corner probed; its
+  reference, 1.20440 V, is below `nominal`'s.
+- **`release`, not `low_line`, sets the drain margin: 22 mV.** The start-up
+  peak is 9.97801 V there, on `xdut.xsh2.xclamp_hi.xm` and the `xdut.xp11`
+  well, against 9.90525 V at `nominal`, 9.77841 V at `low_line` and 9.58406 V
+  at `ff_125c`. The peak sits 0.11–0.41 V above the settled output and does
+  not follow the reference: the sentinel with the highest reference is not the
+  one nearest the name-plate, which supersedes the short probes' expectation
+  that a higher-reference corner starts higher. At 8.0 × ref the next ratio up
+  has less peak room at `release` (22 mV) than the shortfall it would have to
+  close at `nominal` (34 mV), let alone at `ff_125c` (120 mV) or `high_cold`
+  (309 mV).
+- **The first-order window is within 0.15 V of the settled output but mis-ranks
+  the peaks.** It carries 9.82138 V held at `low_line`, 9.69957 V at `release`
+  and 9.57980 V at `nominal`; the decks measure 9.67278 V, 9.66653 V and
+  9.54377 V at the settled mid. Its largest outputs (10.11598 V, 9.99417 V and
+  9.87440 V) differ from the measured 9.77841 V, 9.97801 V and 9.90525 V by up
+  to 0.34 V, and it puts `low_line` nearest the name-plate where the decks put
+  `release`.
+- **No reverse exceedance in any full deck.** The 6 V MOS peaks
+  (5.47119–5.73704 V) and MIM plate peaks (5.41051–5.63155 V) stay under
+  6.0 V. Every deck exceeds the forward body-junction bound (0.79826–1.05237 V
+  against 0.30 V, 116–133 exceedances each), on `xdut.xp11.xm` except at
+  `low_line` (`xdut.xn2.xm`).
+- The candidate draws 17.22–33.42 mA from VIN to deliver 10 µA at these
+  corners.
+
+**Verdict on this evidence: no at 8.0 × ref, and a higher ratio is not shown
+to fit.** The baseline and the divider-only candidate do not reach 9.50 V. The
+fourth-stage candidate holds it at `low_line` and `release` and misses it at
+`nominal`, `ff_125c` and `high_cold`, while its start-up peak at `release`
+leaves 22 mV to the 10.0 V drain name-plate, less than the shortfall a higher
+ratio has to close. Every probed corner of every netlist exceeds the 0.30 V
+forward body-junction bound, so an unqualified yes is not available whichever
+ratio holds. The candidate's four unprobed corners and its zero-load decks,
+the other eight corners of the baseline and of the divider-only candidate, and
+any other ratio await the nine-corner screen.
+
 ## Fleet screen: not run
 
 `render` writes one deck list per family (9, 9 and 18 decks). On 2026-12-24
 each `klt sim --backend batch --submit-only --wait-for-capacity 600` ended with
-`batch_no_capacity`: "N vCPU in flight … exceeds BATCH_MAX_VCPU=224". The
-shards were left submitted and not launched, and were cancelled when this
-record was written. Run the screen when the fleet has capacity:
+`batch_no_capacity`, limit `shared_vcpu_budget`: "N vCPU in flight … exceeds
+BATCH_MAX_VCPU=224". The shards were left submitted and not launched, and were
+cancelled when each pass ended. The second pass (09:19–09:52Z) submitted the
+`base` list only: its three shards were refused at all six of their attempts,
+`klt sim --list-jobs` showed no instance running at any listing and 512–960 vCPU
+reserved by launch reservations, the oldest 27 h old, and `ratio` and `s4` were
+not submitted. A waiting budget cannot drain a ledger held past its limit. A
+shard left submitted and not launched is cancelled by id (`klt sim --cancel
+<job id>`), the recovery that works for a job that never launched. Run the
+screen when the fleet has capacity:
 
 ```sh
 python3 sim/hv-variant/experiments/set-point-9v5/bench.py render /tmp/sp95/base --family base
@@ -170,4 +251,6 @@ python3 "$study/bench.py" check     # both patches, the committed design, every 
 python3 "$study/bench.py" area      # the area table
 python3 "$study/bench.py" window    # the clamp's ratio window
 python3 "$study/bench.py" probe --unit s4-high_cold-i10u --short --step-ns 0.4
+python3 "$study/bench.py" probe --unit s4-low_line-i10u     # the fleet deck at one corner
+python3 "$study/bench.py" archive-probe KEEP_DIR --unit s4-low_line-i10u --step-ns 0.2
 ```

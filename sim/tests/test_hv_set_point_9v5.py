@@ -57,6 +57,11 @@ def committed():
     return COMMITTED.read_text().splitlines()
 
 
+def probe_manifests():
+    """Every archived local probe set: its timeline kind and the manifest ``check`` replays it from."""
+    return {kind: json.loads(path.read_text()) for kind, path in bench.PROBES.items() if path.exists()}
+
+
 class SetPointStudy(unittest.TestCase):
     def test_the_patches_reproduce_the_candidate_netlists_and_the_design_is_unpatched(self):
         bench.check_patches()
@@ -158,15 +163,20 @@ class SetPointStudy(unittest.TestCase):
 
     def test_archived_probes_and_fleet_logs_replay(self):
         data = bench.check()
-        manifest = json.loads(bench.PROBES.read_text()) if bench.PROBES.exists() else {}
-        self.assertEqual(sorted(data["probes"]), sorted(manifest))
-        for uid, entry in manifest.items():
-            row = entry["row"]
-            self.assertEqual((row["id"], row["deck_sha256"]), (uid, entry["deck_sha256"]))
-            self.assertIn(entry["timeline"], ("short", "full"))
-            self.assertIn(row["family"], ("base", "ratio", "s4"))
-            self.assertEqual(row["derived"]["holds_9v5"], row["measurements"]["settled_min"] >= 9.5)
-            self.assertTrue(gzip.decompress((bench.PROBE_LOGS / f"{uid}.log.gz").read_bytes()))
+        manifests = probe_manifests()
+        self.assertEqual(sorted(data["probes"]),
+                         sorted(f"{uid}@{kind}" for kind, manifest in manifests.items() for uid in manifest))
+        for kind, manifest in manifests.items():
+            for uid, entry in manifest.items():
+                row = entry["row"]
+                self.assertEqual((row["id"], row["deck_sha256"]), (uid, entry["deck_sha256"]))
+                self.assertEqual(entry["timeline"], kind)
+                self.assertIn(row["family"], ("base", "ratio", "s4"))
+                self.assertEqual(row["derived"]["holds_9v5"], row["measurements"]["settled_min"] >= 9.5)
+                self.assertTrue(gzip.decompress((bench.PROBE_LOGS[kind] / f"{uid}.log.gz").read_bytes()))
+                if kind == "full":
+                    self.assertEqual(entry["deck_sha256"],
+                                     sha256_hex(bench.build_deck(*bench.parse_unit(uid))[0].encode()))
         if bench.RECORD.exists():
             record = json.loads(bench.RECORD.read_text())
             self.assertEqual(record["inputs"], bench.collect_inputs())
@@ -174,18 +184,17 @@ class SetPointStudy(unittest.TestCase):
             self.assertEqual(len(data["records"]), 36)
 
     def test_a_tampered_probe_log_or_deck_is_refused(self):
-        if not bench.PROBES.exists():
-            self.assertFalse(bench.PROBE_LOGS.exists())
-            return
-        manifest_text = bench.PROBES.read_text()
-        uid = next(iter(json.loads(manifest_text)))
-        with tempfile.TemporaryDirectory() as temp, patch.object(bench, "PROBES", Path(temp) / "probes.json"), \
-                patch.object(bench, "PROBE_LOGS", Path(temp)):
-            (Path(temp) / "probes.json").write_text(manifest_text)
-            for name in (f"{uid}.log.gz", f"{uid}.cir.gz"):
-                bench.archived(Path(temp) / name, "tampered\n")
-            with self.assertRaises(ValueError):
-                bench.check_probes()
+        for kind, manifest in probe_manifests().items():
+            manifest_text = bench.PROBES[kind].read_text()
+            uid = next(iter(json.loads(manifest_text)))
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temp, \
+                    patch.object(bench, "PROBES", {kind: Path(temp) / "probes.json"}), \
+                    patch.object(bench, "PROBE_LOGS", {kind: Path(temp)}):
+                (Path(temp) / "probes.json").write_text(manifest_text)
+                for name in (f"{uid}.log.gz", f"{uid}.cir.gz"):
+                    bench.archived(Path(temp) / name, "tampered\n")
+                with self.assertRaises(ValueError):
+                    bench.check_probes()
 
     def test_collect_archives_a_complete_fleet_run_and_replays_a_partial_one(self):
         def fake_row(unit_id, log, timeline=None, step_ns=bench.STEP_NS):
@@ -272,10 +281,11 @@ class SetPointStudy(unittest.TestCase):
         readme = (STUDY / "README.md").read_text()
         for family in ("committed", "base", "ratio", "s4"):
             self.assertIn(f"{table[family]['pump_total_mm2']:.6f}", readme)
-        for uid, entry in (json.loads(bench.PROBES.read_text()) if bench.PROBES.exists() else {}).items():
-            m = entry["row"]["measurements"]
-            self.assertIn(f"{m['settled_min']:.5f}", readme, uid)
-            self.assertIn(f"{m['all_max']:.5f}", readme, uid)
+        for kind, manifest in probe_manifests().items():
+            for uid, entry in manifest.items():
+                m = entry["row"]["measurements"]
+                self.assertIn(f"{m['settled_min']:.5f}", readme, f"{uid}@{kind}")
+                self.assertIn(f"{m['all_max']:.5f}", readme, f"{uid}@{kind}")
 
 
 if __name__ == "__main__":
