@@ -481,10 +481,12 @@ block. None of these is assumed here.
 Can the circuit hold 9.50 V at 10 µA and below inside every device limit, and
 at what area? The study is
 [`sim/hv-variant/experiments/set-point-9v5`](../sim/hv-variant/experiments/set-point-9v5/README.md);
-it changes no netlist and no row. **Status: partial (2026-12-24):** the
-first-order figures and four single-corner probes are recorded, and the
-nine-corner fleet screen is rendered but has not run, because the batch fleet
-refused every launch that day (`batch_no_capacity`).
+it changes no netlist and no row. **Status: partial (2026-12-24, second
+pass):** the first-order figures, four short single-corner probes and four
+full-deck single-corner probes are recorded, and the nine-corner fleet screen
+is rendered but has not run, because the batch fleet refused every launch on
+both passes (`batch_no_capacity`: the shared vCPU budget held past its limit
+by launch reservations, no instance running).
 
 **Set point alone does not reach 9.5 V.** With its output shunt removed, the
 committed circuit settles at 8.38160–8.58157 V at 10 µA at `high_cold` (a 9 µs
@@ -514,14 +516,46 @@ committed 1.00951 V). It draws 28.57–43.00 mA from VIN to deliver 10 µA. By
 the first-order model it is **0.660043 mm²**, 0.149358 mm² (29.2 %) over the
 present 0.510685 mm² estimate; divider squares alone cost 0.000043 mm².
 
-**Verdict on this evidence: no.** Neither the baseline nor the fourth-stage
-candidate holds 9.50 V at the settled minimum at the corners probed, the
-candidate's start-up peak leaves 95 mV to the 10.0 V drain name-plate at
-`nominal`, and both exceed the 0.30 V forward body-junction bound. Which of the
-last two is a rating failure depends on the unconfirmed name-plates (gap 2) and
-on the junction limit's disposition (#147). The nine-corner screen, the four
-added corners' references and the full stress tables are pending fleet
-capacity.
+**Verdict on the four short probes (first pass): no.** Neither the baseline
+nor the fourth-stage candidate holds 9.50 V at the settled minimum at the
+corners probed, the candidate's start-up peak leaves 95 mV to the 10.0 V drain
+name-plate at `nominal`, and both exceed the 0.30 V forward body-junction
+bound. Which of the last two is a rating failure depends on the unconfirmed
+name-plates (gap 2) and on the junction limit's disposition (#147).
+
+**The full deck holds 9.5 V at two sentinels and comes within 22 mV of the
+drain name-plate at `release` (second pass).** Run as the fleet would run it,
+the 24 µs timeline at the 0.2 ns step, at one corner at a time, the
+fourth-stage candidate at 8.0 × ref settles at 9.58208–9.76349 V at `low_line`
+and 9.59081–9.74226 V at `release` at 10 µA, over zero-load windows of
+9.59699–9.77839 V and 9.59098–9.74920 V, with 0 reverse exceedances in each.
+It misses the floor at the settled minimum by 0.03432 V at `nominal` (where
+the full deck reproduces the short probe within 0.3 mV), by 0.11992 V at
+`ff_125c`, the one added corner probed (its reference, 1.20440 V, is below
+`nominal`'s), and by 0.30934 V at `high_cold`. Its start-up peak is 9.97801 V
+at `release`, 9.90525 V at `nominal`, 9.77841 V at `low_line` and 9.58406 V
+at `ff_125c`: the peak sits 0.11–0.41 V above the settled output and does not
+follow the reference, so the sentinel with the highest reference is not the
+one nearest the name-plate (superseding the first pass's expectation that a
+higher-reference corner starts higher), and the first-order window mis-ranks
+the peaks.
+At 8.0 × ref the next ratio up has less peak room at `release` (22 mV) than
+the shortfall it would have to close at `nominal` (34 mV), let alone at
+`ff_125c` (120 mV) or `high_cold` (309 mV). Every full deck exceeds the
+forward body-junction bound (0.79826–1.05237 V).
+
+**Verdict on all eight probes (second pass): no at 8.0 × ref, and a higher
+ratio is not shown to fit.** What the first pass could not see is that the
+candidate does hold 9.50 V at `low_line` and `release`; what it confirms is
+that no netlist probed holds it at every corner, that every probed corner
+exceeds the 0.30 V forward body-junction bound, so an unqualified yes is not
+available whichever ratio holds, and that the `release` start-up peak leaves
+22 mV to the 10.0 V drain name-plate, less than the shortfall a higher ratio
+has to close. Which of these is a rating failure depends on the unconfirmed
+name-plates (gap 2) and on the junction limit's disposition (#147). The
+candidate's four unprobed corners, its zero-load decks, the other eight
+corners of the baseline and of the divider-only candidate, and any other ratio
+are pending fleet capacity.
 
 ## Open gaps from the current 42-case screen
 
