@@ -15,8 +15,9 @@ every voltage figure it prints is the screen's own; a 10 uA deck is the same wit
 the load named in its title.
 
 `render` writes the fleet request; `collect` binds a fleet run, or one single-unit run per case from the
-submitting host, to the GDS, the circuit, the decks and the logs, and refuses a run whose voltage screen names
-a forward exceedance on a junction this bench does not measure; `check` replays the record against them.
+submitting host, to the GDS, the circuit, the decks and the logs, carries an earlier record's cases over
+unchanged when one is named, and refuses a run whose voltage screen names a forward exceedance on a junction
+this bench does not measure; `check` replays the record against them.
 `figures`, `session` and `report` read a case's classes: their peaks, charges and settled rates, the charge over
 the programming session of issue #366, and the record's tables.
 """
@@ -203,20 +204,30 @@ def read_run(run, cases, backend="batch"):
         yield unit["id"], routed.read_unit(run, unit, deck(unit["id"]).encode(), model, sha)
 
 
-def collect(runs, output, runs_by_case=()):
+def archived(directory):
+    """The archived logs and backends of the record in `directory`, once `check` has verified that record."""
+    document = json.loads((directory / "measurements.json").read_text())
+    check(directory, document)
+    return ({uid: gzip.decompress((directory / f"{uid}.log.gz").read_bytes()) for uid in document["results"]},
+            dict(document["backends"]))
+
+
+def collect(runs, output, runs_by_case=(), earlier=None):
     """Collect the `runs` into `output`, after every deck binding and measurement verifies.
 
     `runs` are fleet deck-list reports; `runs_by_case` are `(run, case)` pairs of single-unit runs of the
-    submitting host. A later run retries what an earlier one could not place. A case two runs both passed is
-    refused rather than chosen between, and so is a forward exceedance on a junction this bench does not measure.
+    submitting host; `earlier` is a record whose verified cases and archived logs are carried over unchanged,
+    so the runs add to it. A later run retries what an earlier one could not place. A case two runs both
+    passed is refused rather than chosen between, and so is a forward exceedance on a junction this bench does
+    not measure.
     """
-    logs = {}
+    logs, backends = archived(earlier) if earlier is not None else ({}, {})
     for run in runs:
         for uid, raw in read_run(run, CASES):
             if uid in logs:
                 raise ValueError(f"{uid}: passed in more than one run")
             logs[uid] = raw
-    backends = dict.fromkeys(logs, "batch")
+            backends[uid] = "batch"
     for run, uid in runs_by_case:
         for found, raw in read_run(run, {uid}, "local"):
             if found in logs:
@@ -347,6 +358,8 @@ def main(argv=None):
     reader = commands.add_parser("collect")
     reader.add_argument("runs", type=Path, nargs="*")
     reader.add_argument("--local", action="append", default=[], metavar="CASE=RUN")
+    reader.add_argument("--earlier", type=Path, metavar="DIR",
+                        help="a record whose verified cases are carried over unchanged, so the runs add to it")
     reader.add_argument("--output", type=Path, required=True)
     replay = commands.add_parser("check")
     replay.add_argument("directory", type=Path, nargs="?", default=RESULTS)
@@ -356,7 +369,7 @@ def main(argv=None):
         render(args.directory, args.case or None)
     elif args.command == "collect":
         local = [(Path(run), case) for case, run in (item.split("=", 1) for item in args.local)]
-        collect(args.runs, args.output, local)
+        collect(args.runs, args.output, local, args.earlier)
     elif args.command == "check":
         check(args.directory)
     else:
