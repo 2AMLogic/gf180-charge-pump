@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 import tempfile
 import unittest
@@ -16,13 +17,22 @@ ROOT = Path(__file__).resolve().parents[2]
 HV_DIR = ROOT / "layout" / "hv"
 
 
+def vout_clearances():
+    """`VOUT_CLEAR` and `VOUT_SOUTH` of layout/hv/generate.py, read as code: the module needs the PCell build of klt."""
+    for node in ast.parse((HV_DIR / "generate.py").read_text()).body:
+        target = node.targets[0] if isinstance(node, ast.Assign) else None
+        if isinstance(target, ast.Tuple) and [elt.id for elt in target.elts] == ["VOUT_CLEAR", "VOUT_SOUTH"]:
+            return ast.literal_eval(node.value)
+    raise AssertionError("generate.py no longer sets VOUT_CLEAR and VOUT_SOUTH")
+
+
 class HVMacroExportTests(unittest.TestCase):
     def test_committed_hv_and_5v_compact_macro_views_reproduce_byte_for_byte(self):
         expected = {
             "hv": (
                 "charge_pump_hv_macro",
-                [0.0, 0.0, 831.31, 1034.25],
-                [17.6, 0.0],
+                [0.0, 0.0, 838.71, 1034.25],
+                [25.0, 0.0],
                 549,
             ),
             "5v_compact": (
@@ -61,7 +71,7 @@ class HVMacroExportTests(unittest.TestCase):
         top = macro.top_cell()
         self.assertEqual(top.name, "charge_pump_hv_macro")
         self.assertAlmostEqual(macro.dbu, 0.001, places=9)
-        self.assertEqual(top.bbox(), db.Box(0, 0, 831310, 1034250))
+        self.assertEqual(top.bbox(), db.Box(0, 0, 838710, 1034250))
         self.assertIsNone(macro.find_layer(37, 0))
         self.assertEqual(g.off_grid_vertices(macro), 0)
         self.assertEqual(g.off_grid_placements(macro), 0)
@@ -71,10 +81,10 @@ class HVMacroExportTests(unittest.TestCase):
         self.assertIsNotNone(li_pr)
         pr_reg = db.Region(top.begin_shapes_rec(li_pr)).merged()
         self.assertEqual(pr_reg.count(), 1)
-        self.assertEqual(pr_reg.bbox(), db.Box(0, 0, 831310, 1034250))
+        self.assertEqual(pr_reg.bbox(), db.Box(0, 0, 838710, 1034250))
 
-        # Every physical layer matches charge_pump_hv.gds shifted by (+17.600, 0.000) um.
-        shift = db.Trans(17600, 0)
+        # Every physical layer matches charge_pump_hv.gds shifted by (+25.000, 0.000) um.
+        shift = db.Trans(25000, 0)
         orig_top = orig.top_cell()
         for li in orig.layer_indices():
             info = orig.get_info(li)
@@ -88,12 +98,13 @@ class HVMacroExportTests(unittest.TestCase):
                 f"XOR mismatch on {info.layer}/{info.datatype}",
             )
 
+        # vout is alone on the west edge; the four 3.3 V ports share the north edge (issue #374).
         expected_pins = {
-            "vdd": ([27.6, 1024.25], [17.6, 1014.25, 37.6, 1034.25]),
-            "vss": ([67.6, 1024.25], [57.6, 1014.25, 77.6, 1034.25]),
-            "en": ([107.6, 1024.25], [97.6, 1014.25, 117.6, 1034.25]),
-            "vout": ([147.6, 1024.25], [137.6, 1014.25, 157.6, 1034.25]),
-            "pgood": ([187.6, 1024.25], [177.6, 1014.25, 197.6, 1034.25]),
+            "vdd": ([35.0, 1024.25], [25.0, 1014.25, 45.0, 1034.25]),
+            "vss": ([75.0, 1024.25], [65.0, 1014.25, 85.0, 1034.25]),
+            "en": ([115.0, 1024.25], [105.0, 1014.25, 125.0, 1034.25]),
+            "vout": ([10.0, 30.0], [0.0, 20.0, 20.0, 40.0]),
+            "pgood": ([155.0, 1024.25], [145.0, 1014.25, 165.0, 1034.25]),
         }
         pins = em._extract_boundary_pins(macro, top)
         self.assertEqual([p["name"] for p in pins], list(em.PORTS))
@@ -101,13 +112,13 @@ class HVMacroExportTests(unittest.TestCase):
             exp_lbl, exp_rect = expected_pins[pin["name"]]
             self.assertEqual(pin["label_xy_um"], exp_lbl)
             self.assertEqual(pin["rect_um"], exp_rect)
-            self.assertEqual(pin["boundary_edges"], ["north"])
+            self.assertEqual(pin["boundary_edges"], ["west" if pin["name"] == "vout" else "north"])
 
     def test_hv_lef_verilog_liberty_and_spice_contract(self):
         lef_text = (HV_DIR / "charge_pump_hv_macro.lef").read_text()
         self.assertIn("MACRO charge_pump_hv_macro", lef_text)
         self.assertIn("  CLASS BLOCK ;", lef_text)
-        self.assertIn("  SIZE 831.310 BY 1034.250 ;", lef_text)
+        self.assertIn("  SIZE 838.710 BY 1034.250 ;", lef_text)
         self.assertIn("    ANTENNAGATEAREA 11.200000 ;", lef_text)
         self.assertIn("LAYER Metal5 ;", lef_text)
 
@@ -117,7 +128,7 @@ class HVMacroExportTests(unittest.TestCase):
         lef_top = lef_ly.top_cell()
         self.assertEqual(lef_top.name, "charge_pump_hv_macro")
         lef_bb = lef_top.bbox().to_dtype(lef_ly.dbu)
-        self.assertAlmostEqual(lef_bb.width(), 831.31, places=3)
+        self.assertAlmostEqual(lef_bb.width(), 838.71, places=3)
         self.assertAlmostEqual(lef_bb.height(), 1034.25, places=3)
         # The Run 3 bay is 850 x 1034 um: the stage-1 shunt repair left this macro 0.25 um too tall for it (issue #271).
         self.assertLessEqual(lef_bb.width(), 850.0)
@@ -242,6 +253,93 @@ class HVMacroExportTests(unittest.TestCase):
             ):
                 sab_area = db.Region(cell.shapes(li_sab)).merged().area()
                 self.assertGreaterEqual(sab_area, 2_000_000)
+
+    def test_vout_leaves_alone_and_the_exporter_measures_its_distance_to_the_3v3_ports(self):
+        """The port edges, the port-to-port gap, and the least lateral space from the vout net's metal to the
+        3.3 V ports' nets on every metal, internal routing included (issue #374)."""
+        macro = db.Layout()
+        macro.read(str(HV_DIR / "charge_pump_hv_macro.gds"))
+        top = macro.top_cell()
+        pins = em._extract_boundary_pins(macro, top)
+        edges = {}
+        for pin in pins:
+            for edge in pin["boundary_edges"]:
+                edges.setdefault(edge, []).append(pin["name"])
+        self.assertEqual(edges, {"north": list(em.LOW_VOLTAGE), "west": ["vout"]})
+        with tempfile.TemporaryDirectory() as tmp:
+            summary = em.export_macro(Path(tmp), variant="hv")
+        self.assertIsNone(em.VARIANTS["5v_compact"].vout_port_gap_um)
+        separation = summary["vout_separation"]
+        self.assertEqual((separation["port_gap_um"], separation["nearest_port"]), (974.25, "vdd"))
+        self.assertGreaterEqual(separation["port_gap_um"], em.VARIANTS["hv"].vout_port_gap_um)
+        self.assertEqual(separation["same_layer_gap_um"], {
+            "Metal1": {"to_ports": 0.3, "to_any_net": 0.3},
+            "Metal2": {"to_ports": 0.3, "to_any_net": 0.3},
+            "Metal3": {"to_ports": 0.4, "to_any_net": 0.4},
+            "Metal4": {"to_ports": 103.74, "to_any_net": 4.7},
+            "Metal5": {"to_ports": 5.3, "to_any_net": 1.26},
+        })
+        # no bound is looser than its partner: to_any_net is a floor and to_ports a ceiling
+        for metal, gaps in separation["same_layer_gap_um"].items():
+            self.assertLessEqual(gaps["to_any_net"], gaps["to_ports"], metal)
+        self.assertEqual(separation["plan_overlap_um2"],
+                         {"Metal1|Metal2": 0.288, "Metal2|Metal3": 5.92, "Metal3|Metal4": 0.0, "Metal4|Metal5": 0.0})
+        self.assertEqual(separation["dielectric_um"], {"Metal2": 0.6, "Metal3": 0.6, "Metal4": 0.6, "Metal5": 0.9})
+
+        # the layout README states these figures: the port table, the outline and the spacing
+        readme = (HV_DIR / "README.md").read_text()
+        views = readme.split("## LibreLane macro views")[1].split("## Reproduce")[0]
+        ports, spacing = views.split("## Ports and the `vout` spacing")
+        for pin in summary["pins"]:
+            x0, y0, x1, y1 = pin["rect_um"]
+            lx, ly = pin["label_xy_um"]
+            self.assertIn(f"| `charge_pump_hv_macro` | `{pin['name']}` | `{pin['direction']}` | `{pin['use']}` | "
+                          f"`({x0:.3f}, {y0:.3f}) – ({x1:.3f}, {y1:.3f})` | `({lx:.3f}, {ly:.3f})` | "
+                          f"{pin['boundary_edges'][0]} |", ports)
+        gap = separation["same_layer_gap_um"]
+        clear, south = vout_clearances()
+        self.assertEqual((clear, south), (5.0, 20.0))
+        self.assertIn(f"| `vout` port to the 3.3 V ports | {separation['port_gap_um']} µm |",
+                      spacing)
+        self.assertIn(f"| `vout` port to the south edge | {south:g} µm | `VOUT_SOUTH` in `generate.py` |",
+                      spacing)
+        self.assertIn(f"| `vout` port to the core's west edge, on every layer | {clear:g} µm | "
+                      "`VOUT_CLEAR` in `generate.py`", spacing)
+        self.assertIn("| `vout` metal to the net of a 3.3 V port, same layer, inside the macro | "
+                      f"{gap['Metal1']['to_ports']:.2f} µm on Metal1 and Metal2, "
+                      f"{gap['Metal3']['to_ports']:.2f} µm on Metal3 |", spacing)
+        self.assertIn("| The same on Metal4 and Metal5 | at least "
+                      f"{gap['Metal4']['to_any_net']} µm and {gap['Metal5']['to_any_net']} µm "
+                      "to any other net's metal |", spacing)
+        self.assertIn("cannot be determined from the available data", spacing)
+        self.assertIn(f"Outside the macro keep **{em.VARIANTS['hv'].vout_port_gap_um:g} µm**",
+                      spacing)
+        self.assertIn("**design choice**, not a foundry rating", spacing)
+        size = summary["size_um"]
+        self.assertIn(f"**{size['width']:.2f} × {size['height']:.2f} µm, "
+                      f"{round(size['width'] * size['height'] / 1e6, 6):.6f} mm²**",
+                      spacing)
+
+    def test_exporter_refuses_a_vout_port_on_a_3v3_edge_or_inside_the_kept_gap(self):
+        macro = db.Layout()
+        macro.read(str(HV_DIR / "charge_pump_hv_macro.gds"))
+        top = macro.top_cell()
+        pins = em._extract_boundary_pins(macro, top)
+        l2n, _circuit, layers = em._flat_netlist(macro, top)
+
+        def moved(name, edges):
+            return [{**pin, "boundary_edges": edges} if pin["name"] == name else pin for pin in pins]
+
+        with self.assertRaisesRegex(g.DesignError, "vout shares its north edge"):
+            em._extract_vout_separation(l2n, top.name, layers, moved("vout", ["north"]), 20.0, macro.dbu)
+        with self.assertRaisesRegex(g.DesignError, "span several edges"):
+            em._extract_vout_separation(l2n, top.name, layers, moved("vss", ["north", "east"]), 20.0, macro.dbu)
+        with self.assertRaisesRegex(g.DesignError, "flush with 2 edges"):
+            em._extract_vout_separation(l2n, top.name, layers, moved("vout", ["west", "south"]), 20.0, macro.dbu)
+        tight = em.VariantSpec(**{**em.VARIANTS["hv"].__dict__, "vout_port_gap_um": 974.26})
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(em.VARIANTS, {"hv": tight}):
+            with self.assertRaisesRegex(g.DesignError, "under the 974.26 um kept between them"):
+                em.export_macro(Path(tmp), variant="hv")
 
     def test_rejects_unexpected_source_digest(self):
         bad_spec = em.VariantSpec(
