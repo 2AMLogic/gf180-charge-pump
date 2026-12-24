@@ -908,6 +908,24 @@ class LightLoad(unittest.TestCase):
         self.assertEqual((out.getvalue().count("| `low_line` | 10–16 |"), out.getvalue().count("| `nominal` | 10–16 |"),
                           out.getvalue().count("10 µA external load")), (1, 1, 1))
 
+    def test_report_refuses_a_set_it_has_no_table_for_and_its_command_offers_only_the_others(self):
+        bench = self.bench
+        for name in sorted(set(bench.SETS) - set(bench.REPORTED)):
+            with self.subTest(name=name), contextlib.redirect_stdout(io.StringIO()) as out:
+                with self.assertRaisesRegex(ValueError, f"^no report table for set '{name}'"):
+                    bench.report(name=name)
+                self.assertEqual(out.getvalue(), "")
+        command = [sys.executable, bench.__file__, "report"]
+        for name in ("corners", "loads", "added-loads", "fast-hot"):
+            refused = subprocess.run([*command, "--set", name], capture_output=True, text=True)
+            self.assertEqual((refused.returncode, refused.stdout), (2, ""))
+            self.assertIn("invalid choice", refused.stderr)
+        # With no `--set` it reads `light`, which has no record yet, and not the `corners` of the other commands.
+        with tempfile.TemporaryDirectory() as empty:
+            bare = subprocess.run([*command, empty], capture_output=True, text=True)
+        self.assertNotEqual(bare.returncode, 0)
+        self.assertIn("all 18 cases bind", bare.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

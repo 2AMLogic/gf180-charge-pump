@@ -320,7 +320,8 @@ def slowest_rc():
     port reads, so that no transistor or source sets their impedance: each sits between two resistors. A node's
     capacitance is the sum of the MIM units and routed capacitors on it at the typical corner; the MOSFET
     junction and gate capacitances are inside the models and not in it. Its resistance is the one the resistor
-    network shows it with every other node taken as driven.
+    network shows it with every other node taken as driven. Each MIM model's leakage resistor is left out; it
+    could only shorten a time constant, so these are on the long side.
     """
     text = circuit_text().decode()
     units = [(a, b, MIM_AREA_F_PER_M2 * float(length) * 1e-6 * float(width) * 1e-6
@@ -466,8 +467,14 @@ def check(directory=None, expected=None, name="corners"):
     print(f"Verified {len(cases)} routed simulations against the GDS, model, decks and logs.")
 
 
+# The sets `report` has a table for.
+REPORTED = ("light", "nominal-light", "shunt", "long-hold")
+
+
 def report(directory=None, name="light"):
     """Replay the record of set `name` in `directory`, then print it as the README's rows."""
+    if name not in REPORTED:
+        raise ValueError(f"no report table for set {name!r}; `report` formats {', '.join(REPORTED)}")
     cases, home = SETS[name]
     directory = home if directory is None else directory
     check(directory, name=name)
@@ -495,7 +502,7 @@ def report(directory=None, name="light"):
                 m, c = row["measurements"], row["currents"]
                 print(f"| `{corner}` | {float(load.rstrip('u')):g} | {m['settled_min']:.5f}–{m['settled_max']:.5f} | "
                       f"{1e6 * c['shunt1_avg']:.3f} | {1e6 * c['shunt2_avg']:.3f} | {1e3 * c['input_a']:.4f} |")
-    else:
+    elif name == "long-hold":
         print("\n| Corner | Window (µs) | VOUT min–max (V) | VOUT average (V) | Drift from the prior window (µV) | ref (V) | vr (V) "
               "| v1 (V) | v2 (V) | Stage-1 shunt (µA) | Output shunt (µA) | VIN current (mA) |")
         for uid in sorted(cases):
@@ -534,8 +541,9 @@ if __name__ == "__main__":
     replay.add_argument("directory", type=Path, nargs="?")
     printer = commands.add_parser("report", help="replay a record and print it as the README's rows")
     printer.add_argument("directory", type=Path, nargs="?")
-    for command in (maker, collector, replay, printer):
+    for command in (maker, collector, replay):
         command.add_argument("--set", dest="name", choices=sorted(SETS), default="corners")
+    printer.add_argument("--set", dest="name", choices=REPORTED, default="light")
     args = parser.parse_args()
     if args.command == "render":
         render(args.directory, args.name)
