@@ -7,7 +7,7 @@ request for ninety minutes in the first increment (`batch_no_capacity`, limit
 `shared_vcpu_budget`: 512–896 vCPU reserved by launch reservations against a 224 vCPU budget
 with no instance running; three passes of `--wait-for-capacity 600`), then launched one of
 its three jobs, and in the second increment it refused every launch of the nine remaining
-cases (the same limit, 384–512 vCPU reserved; see [below](#what-this-record-does-not-show)).
+cases (the same limit, 288–512 vCPU reserved; see [below](#what-this-record-does-not-show)).
 Nothing here changes the circuit, the screening bound or a spec row; the junction repair
 stays under #147. [Bench](bench.py) · [Record](results/measurements.json)
 
@@ -195,10 +195,10 @@ is not shown.** The 0.30 V bound is not relaxed and the miss stays disclosed und
   `fs_m40c` and `sf_m40c`, and 250 µA at `ff_25c` and `fs_m40c`. The recorded ten bound
   nothing that is not measured: at 10 µA the two hot corners and `nominal` are here, and at
   250 µA `ff`, 25 °C and `fs`, −40 °C are not. The fleet refused every launch of the nine
-  (`batch_no_capacity`, limit `shared_vcpu_budget`: 0 vCPU running and 384–512 vCPU held by
-  launch reservations admitted but not in the inventory, the oldest 32 h old, against the
-  224 vCPU budget, with 17 other launches waiting; every `--wait-for-capacity 600` pass
-  ended in a refusal). Run the request when the fleet has capacity (below).
+  (`batch_no_capacity`, limit `shared_vcpu_budget`: 0 vCPU running and 288–512 vCPU held by
+  launch reservations admitted but not in the inventory, the oldest more than 32 h old,
+  against the 224 vCPU budget, with 16–17 other launches waiting; every
+  `--wait-for-capacity 600` pass ended in a refusal). Run the request when the fleet has capacity (below).
 - **Self-heating, ageing and silicon effects** are not simulated; the currents are the
   foundry cards' at the corner's temperature.
 
