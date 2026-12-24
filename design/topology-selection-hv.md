@@ -1029,3 +1029,11 @@ extraction, with routed capacitance and ideal conductors: the whole 10–20 µs 
 HV5 run; they wait on D3 of [`0004`](../spec/0004-hv-stress-screen-corners.md). The macro before it, the probes made
 on it, and its `low_line` and fast-hot HV2 failures stay on record against its GDS in
 [`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
+
+**The ports moved on 2026-12-24 (issue #374).** `vout` leaves the landed macro alone on the west edge and the four
+3.3 V ports share the north edge, so the committed stream is `f80a1a6afe1e…`. Its devices, wells and every other
+wire are those of `9d74d6aeea82…`, which stays in
+[`probes/north-vout`](../layout/hv/probes/north-vout/README.md). The block checks, the supply ERC and the nominal
+record were repeated and did not change. The fast-hot condition and the nine corners above were measured before
+the move and not repeated: they stand on that stream's extraction
+([which stream](../layout/hv/README.md#nine-corners-with-routed-capacitance)).

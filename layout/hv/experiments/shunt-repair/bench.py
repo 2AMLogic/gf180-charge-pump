@@ -16,6 +16,9 @@ The fast-hot corner alone, `load-ff_125c`, is also a set of its own, `fast-hot`:
 the repair misses, and the one the operator's ruling asks for. A single unit may run on the submitting host, so this set takes a
 `klt sim --backend local` run and records that it did. Its deck and circuit are the nine-corner screen's.
 
+The records here were measured on the stream before issue #374 moved `vout` to the west edge, which stays in
+`layout/hv/probes/north-vout`; the landed stream differs from it in the metal of two ports alone.
+
 `render` writes the fleet request; `collect` binds one or more fleet runs to the GDS, the circuit, the decks
 and the logs; `check` replays the record against them. `--set loads` selects the HV5 cases and `loads/`,
 `--set added-loads` their twelve at the four added corners and `added-loads/`, and `--set fast-hot` the single
@@ -41,9 +44,10 @@ _SPEC.loader.exec_module(screen)
 
 routed, compare = screen.routed, screen.compare
 
-#: The macro's stream, its routed-capacitance circuit, the netlist it was generated from and the receipts that
-#: verified them.
-STREAM = HV / "charge_pump_hv.gds"
+#: The stream the macro's routed capacitance was extracted from, that circuit and the netlist the stream was
+#: generated from. The stream is the one before issue #374 moved `vout` to the west edge, frozen in probes/north-vout:
+#: the archived runs were simulated against it and were not repeated on the landed one.
+STREAM = HV / "probes/north-vout/charge_pump_hv.gds"
 CIRCUIT = HV / "capacitance.spice.gz"
 NETLIST = HV / "probes/shunt-repair/repair.spice"
 RESULTS = HERE / "corners"
@@ -114,8 +118,8 @@ def deck(uid):
 
 
 def input_hashes():
-    """The macro's stream and routed circuit, bound to the receipts that verified them."""
-    record = json.loads((HV / "record.json").read_text())
+    """The stream and routed circuit the archived runs were simulated against, bound to the record of that stream."""
+    record = json.loads(STREAM.with_name("record.json").read_text())
     gds_sha = sha256(STREAM.read_bytes()).hexdigest()
     if record["gds_sha256"] != gds_sha or record["netlist_sha256"] != sha256(NETLIST.read_bytes()).hexdigest():
         raise ValueError("stream or source netlist differs from the record")

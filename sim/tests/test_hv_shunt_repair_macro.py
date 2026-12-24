@@ -15,6 +15,8 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
+from klayout import db
+
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout/hv"
 REPAIR = HV / "probes/shunt-repair"
@@ -29,6 +31,8 @@ FORMER_MODELS = {"cap_mim_2f0_m4m5_noshield": 151, "nfet_03v3": 48, "nfet_06v0":
                  "ppolyf_u_1k": 8, "ppolyf_u_1k_6p0": 19}
 REPAIR_MODELS = {**FORMER_MODELS, "cap_mim_2f0_m4m5_noshield": 149, "nfet_03v3": 72, "nfet_06v0": 88,
                  "pfet_03v3": 115, "pfet_06v0": 16}
+EARLIER = HV / "probes/north-vout"
+EARLIER_DIGEST = "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae"
 
 
 def bench():
@@ -55,6 +59,43 @@ class Macro(unittest.TestCase):
         cls.digest = sha256(cls.stream).hexdigest()
         cls.record = json.loads((HV / "record.json").read_text())
         cls.circuit = gzip.decompress((HV / "capacitance.spice.gz").read_bytes())
+
+    def test_the_earlier_stream_is_frozen_and_differs_in_port_metal_alone(self):
+        """The nine-corner, load-line, fast-hot, precheck, packing and paired-deck records were measured on
+        probes/north-vout, the stream before issue #374 moved vout to the west edge. It is the landed netlist with
+        the same devices and wells: outside the north pad row and the west tap, every layer of the landed stream is
+        its copy, so only two ports' metal moved."""
+        stream = (EARLIER / "charge_pump_hv.gds").read_bytes()
+        earlier = json.loads((EARLIER / "record.json").read_text())
+        self.assertEqual(sha256(stream).hexdigest(), EARLIER_DIGEST)
+        self.assertNotEqual(EARLIER_DIGEST, self.digest)
+        self.assertEqual(earlier["gds_sha256"], EARLIER_DIGEST)
+        for key in ("cell", "ports", "netlist_sha256", "instances", "instances_by_model", "unit_pcells",
+                    "layout_pdk", "ldmos_source_sha256", "device_rectangle_xywh_um", "device_rectangle_um2",
+                    "functional_projection", "conducting_projection", "omitted_parasitics"):
+            self.assertEqual(earlier[key], self.record[key], key)
+        self.assertEqual(earlier["outline_xywh_um"], [-17.6, 0.0, 831.31, 1034.25])
+        self.assertEqual(self.record["outline_xywh_um"], [-25.0, 0.0, 838.71, 1034.25])
+        readme = (HV / "README.md").read_text()
+        self.assertIn("`9d74d6ae…`", readme.split("## Nine corners with routed capacitance")[1].split("\n## ")[0])
+        self.assertIn("(probes/north-vout/README.md)", readme)
+        old, new = db.Layout(), db.Layout()
+        old.read(str(EARLIER / "charge_pump_hv.gds"))
+        new.read(str(HV / "charge_pump_hv.gds"))
+        old_top, new_top = old.top_cell(), new.top_cell()
+        self.assertEqual({c.name for c in old.each_cell()}, {c.name for c in new.each_cell()})
+        windows = db.Region(db.Box(-10**8, 1014250, 10**8, 10**8)) + db.Region(db.Box(-10**8, -10**8, 0, 199340))
+        moved = 0
+        for li in old.layer_indexes():
+            info = old.get_info(li)
+            before = db.Region(old_top.begin_shapes_rec(li)).merged()
+            after = db.Region(new_top.begin_shapes_rec(new.find_layer(info.layer, info.datatype))).merged()
+            diff = before ^ after
+            self.assertTrue((diff - windows).is_empty(), f"{info.layer}/{info.datatype} changed outside the ports")
+            moved += diff.count()
+        self.assertEqual({(new.get_info(i).layer, new.get_info(i).datatype) for i in new.layer_indexes()},
+                         {(old.get_info(i).layer, old.get_info(i).datatype) for i in old.layer_indexes()})
+        self.assertGreater(moved, 0)
 
     def test_the_landed_design_is_the_patch_on_the_former_one_and_the_measured_netlist(self):
         """The change that landed is `repair.patch` and nothing else: on the former generator, well boxes and
@@ -104,9 +145,12 @@ class Macro(unittest.TestCase):
         self.assertEqual(record["ldmos_source_sha256"], former["ldmos_source_sha256"])
         for key in ("cell", "ports", "layout_pdk"):
             self.assertEqual(record[key], former[key], key)
-        # the 40 diode fingers, 24 inverter copies and 8 PMOS fingers cost 20.22 um of height and no width
-        self.assertEqual(record["outline_xywh_um"][:3], former["outline_xywh_um"][:3])
+        # the 40 diode fingers, 24 inverter copies and 8 PMOS fingers cost 20.22 um of height and no width;
+        # the west port of issue #374 then adds 7.40 um of width and moves the west edge by the same
+        earlier = json.loads((EARLIER / "record.json").read_text())
+        self.assertEqual(earlier["outline_xywh_um"][:3], former["outline_xywh_um"][:3])
         self.assertAlmostEqual(record["outline_xywh_um"][3] - former["outline_xywh_um"][3], 20.22, places=2)
+        self.assertEqual((record["outline_xywh_um"][0], record["outline_xywh_um"][2]), (-25.0, 838.71))
         self.assertAlmostEqual(record["functional_projection"]["open_fraction"], 0.5338, places=3)
 
     def test_the_foundry_and_project_checks_bind_the_stream(self):
@@ -178,10 +222,10 @@ class Macro(unittest.TestCase):
         self.assertNotEqual(vout_wells(former)["well_requires_boxes"], vout_wells(fresh)["well_requires_boxes"])
 
     def test_the_composed_die_places_the_macro_and_the_composer_pins_it(self):
-        # the quarter-slot die of the compose flow on main (pad routing and dummy fill), on this stream
+        # the quarter-slot die of the compose flow on main (pad routing and dummy fill), on the earlier stream
         compose = json.loads((HV / "precheck/charge_pump_hv_quarter.compose.json").read_text())
         former = json.loads((FORMER / "precheck/charge_pump_hv_quarter.compose.json").read_text())
-        self.assertEqual(compose["pump_gds_sha256"], self.digest)
+        self.assertEqual(compose["pump_gds_sha256"], EARLIER_DIGEST)
         self.assertEqual(sha256((HV / "precheck/charge_pump_hv_quarter.oas").read_bytes()).hexdigest(),
                          compose["output_sha256"])
         self.assertEqual(compose["placement_transform"], {"dx_um": 569.0, "dy_um": 748.0, "rotation_deg": 0,
@@ -198,17 +242,17 @@ class Macro(unittest.TestCase):
         for key in ("pad_routing", "dummy_fill"):
             self.assertEqual(list(compose[key]), list(former[key]), key)
         source = (HV / "precheck/compose_die.py").read_text()
-        self.assertIn(f'PUMP_GDS_SHA256 = "{self.digest}"', source)
+        self.assertIn(f'PUMP_GDS_SHA256 = "{EARLIER_DIGEST}"', source)
         self.assertIn("PLACEMENT_DY_UM = 748.0", source)
 
     def test_the_quarter_slot_precheck_binds_the_filled_die_and_reads_as_the_landed_one(self):
-        """The shuttle precheck on the composed, filled die fails on the landed die's six disclosed markers alone."""
+        """The shuttle precheck on the composed, filled die of the earlier stream fails on its six disclosed markers alone."""
         results = json.loads((HV / "precheck/results.json").read_text())
         former = json.loads((FORMER / "precheck/results.json").read_text())
         compose = json.loads((HV / "precheck/charge_pump_hv_quarter.compose.json").read_text())
         for key, value in results["placement"].items():
             self.assertEqual(value, compose[key], key)
-        self.assertEqual(results["placement"]["pump_gds_sha256"], self.digest)
+        self.assertEqual(results["placement"]["pump_gds_sha256"], EARLIER_DIGEST)
         for key in ("shuttle_image", "shuttle_pdk", "precheck_commit", "precheck_py_sha256", "rule_file_sha256",
                     "tools", "template", "options", "stages_run", "attribution"):
             self.assertEqual(results[key], former[key], key)
@@ -221,7 +265,7 @@ class Macro(unittest.TestCase):
         self.assertEqual(die["rule_counts"]["klayout_drc"], {"DF.13_MV": 3, "MDN.17": 3})
         self.assertEqual(results["runs"]["frame_only.oas"], former["runs"]["frame_only.oas"])
 
-    def test_the_routed_circuit_is_this_stream_s_extraction_and_carries_the_repair(self):
+    def test_the_routed_circuit_is_the_earlier_stream_s_extraction_and_carries_the_repair(self):
         calls = [line.split() for line in self.circuit.decode().splitlines() if line.startswith("X")]
         models = Counter(next(arg for arg in row if arg in REPAIR_MODELS) for row in calls)
         self.assertEqual(len(calls), 549)
@@ -247,18 +291,20 @@ class Macro(unittest.TestCase):
 
 
 class MacroRecords(unittest.TestCase):
-    """The macro's nine-corner bench: the decks it renders on this extraction."""
+    """The macro's nine-corner bench: the decks it renders on the earlier stream's extraction."""
 
     @classmethod
     def setUpClass(cls):
         cls.bench = bench()
         cls.directory = MACRO / "corners"
 
-    def test_the_bench_reads_the_landed_bench_s_decks_on_this_extraction(self):
+    def test_the_bench_reads_the_landed_bench_s_decks_on_the_earlier_stream_s_extraction(self):
         bench = self.bench
         self.assertEqual(bench.INVENTORY, (363, 149, 10))
+        self.assertEqual((bench.STREAM, bench.CIRCUIT),
+                         (EARLIER / "charge_pump_hv.gds", HV / "capacitance.spice.gz"))
         self.assertEqual(bench.input_hashes(), {
-            "gds_sha256": sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest(),
+            "gds_sha256": sha256((EARLIER / "charge_pump_hv.gds").read_bytes()).hexdigest(),
             "device_and_capacitance_netlist_sha256": sha256(bench.circuit_text()).hexdigest()})
         self.assertEqual(sorted(bench.CASES), sorted(
             [f"load-{corner}" for corner in bench.SCREENED] + [f"shutdown-{corner}" for corner in bench.SENTINELS]))
@@ -480,8 +526,8 @@ class MacroRecords(unittest.TestCase):
             self.assertFalse((root / "out").exists())
 
     def test_the_nine_corner_screen_replays_and_the_readme_quotes_it(self):
-        """HV2, HV3 and the reverse classes at the nine corners, and HV8's discharge at the five sentinels, on this
-        stream's extraction; the rows of the bench's README and of the layout's are the archived logs'."""
+        """HV2, HV3 and the reverse classes at the nine corners, and HV8's discharge at the five sentinels, on the
+        earlier stream's extraction; the rows of the bench's README and of the layout's are the archived logs'."""
         bench = self.bench
         with contextlib.redirect_stdout(io.StringIO()):
             bench.check()
@@ -515,7 +561,7 @@ class MacroRecords(unittest.TestCase):
                               f"| {row['measurements']['end_hold_max']:.5f} |", layout)
 
     def test_the_hv5_loads_replay_and_the_readmes_quote_them(self):
-        """HV5's 0.1, 0.5 and 1.0 mA points at the five sentinels, on this stream's extraction: no reverse exceedance,
+        """HV5's 0.1, 0.5 and 1.0 mA points at the five sentinels, on the earlier stream's extraction: no reverse exceedance,
         and the whole holds, settled midpoints and output impedances both READMEs print are the archived logs'."""
         bench = self.bench
         with contextlib.redirect_stdout(io.StringIO()):
@@ -538,14 +584,14 @@ class MacroRecords(unittest.TestCase):
                     self.assertIn(f"| `{corner}` | {hold} |", text)
                     self.assertIn(f"| `{corner}` | {line} | {(settled[0] - settled[3]) / 0.9:.3f} |", text)
 
-    def test_the_fast_hot_corner_holds_the_band_on_the_macro_s_own_extraction(self):
-        """The condition of the 2026-12-22 ruling: HV2 at `ff`, 125 C, 3.63 V and 250 uA over the whole hold, on this
-        stream's extraction, with no reverse exceedance; and the documents quote the archived log."""
+    def test_the_fast_hot_corner_holds_the_band_on_the_earlier_stream_s_extraction(self):
+        """The condition of the 2026-12-22 ruling: HV2 at `ff`, 125 C, 3.63 V and 250 uA over the whole hold, on the
+        earlier stream's extraction, with no reverse exceedance; and the documents quote the archived log."""
         bench = self.bench
         with contextlib.redirect_stdout(io.StringIO()):
             bench.check(name="fast-hot")
         record = json.loads((MACRO / "fast-hot/measurements.json").read_text())
-        self.assertEqual(record["gds_sha256"], sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        self.assertEqual(record["gds_sha256"], EARLIER_DIGEST)
         self.assertEqual(record["corners"]["ff_125c"], ["ff", "ff", "ff", "ff", 125, 3.63])
         row = record["results"]["load-ff_125c"]
         hold = row["measurements"]

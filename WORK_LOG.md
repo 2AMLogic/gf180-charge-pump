@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-24
 
+- **PR #376**: feat(hv): move the vout port alone to the west edge of the macro
+- **Issue #374** (closed): charge_pump_hv_macro: put vout on an edge of its own, away from the 3.3 V pins
 - **PR #373**: docs(hv): record the placement floor of the 549-device macro
 - **Issue #370** (closed): HV pump area floor: re-run the placement search on the current 549-device macro
 

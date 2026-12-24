@@ -26,8 +26,9 @@ a generated snapshot of the tracker, not direction.
   and extracted-parasitic verification are pending
   ([README §Status](README.md#status), [layout records](layout/README.md)).
 - **High-voltage pump.** The routed `CHARGE_PUMP_HV` macro is on `main`:
-  831.31 × 1034.25 µm including five pads, foundry and project LVS matching
-  549 devices, 57 nets and five pins. It carries the stage-1 repair of #271 and
+  838.71 × 1034.25 µm including five ports, foundry and project LVS matching
+  549 devices, 57 nets and five pins. `vout` leaves alone on the west edge (#374); the
+  routed-capacitance and precheck records were measured on the stream before that move. It carries the stage-1 repair of #271 and
   is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Precheck 1.8.2 reports six PFET markers
   (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
   ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
@@ -128,7 +129,7 @@ characterization refer to one design revision, the one #57 verifies.
   0.030 mm² when the VPP pad is removed. It is recorded as a later-run
   integration target, not a Run 3 row, and needs a new design decision (#147,
   [`spec/hv-variant.md` §2](spec/hv-variant.md)). The landed macro is
-  0.859782 mm².
+  0.867436 mm².
 - **Sharing an external VPP pin.** The disabled pump, measured on the macro
   before #271, sinks 34.82 mA at 10 V against a 50 µA budget, so sharing needs
   isolation
