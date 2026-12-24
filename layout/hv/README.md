@@ -111,7 +111,27 @@ The macro draws 70 well islands. The 38 Nwell (21/0) islands are nine `vdd` well
 
 ## Fixed-orientation placement
 
-Each randomized MaxRects search used 12 seeds and 1,024 trials per seed, translating the 412 source PCells with all dimensions and orientations fixed. Each 10 V PCell contains a mirrored finger pair. GDS readback verified the device inventory. The percentages measure projected functional polygons inside the device rectangle, before interconnect and without density fill. [Packing measurements](packing.json)
+Each randomized MaxRects search uses 12 seeds and 1,024 trials per seed, translating the source PCells with all dimensions and orientations fixed. Each 10 V PCell contains a mirrored finger pair. GDS readback verifies the device inventory. The percentages measure projected functional polygons inside the device rectangle, before interconnect and without density fill. [Packing measurements](packing.json)
+
+### The 549-device macro
+
+On 2026-12-24 the search ran on the committed `charge_pump_hv.gds` (SHA-256 `9d74d6ae…`) and moved its 513 PCells; the 36 `*_ASYM_PAIR` cells hold two fingers each. Every figure here is **placement only**: the placements are unrouted, have not been checked by DRC or LVS, and are not the committed macro. The search minimizes area at any aspect ratio; the guarded placement is 1 : 7.1.
+
+| Placement constraint | Device rectangle | Without pads | Five pads on the outline | Best open area | Between PCells |
+| --- | --- | ---: | ---: | ---: | ---: |
+| PCells may abut | 372.94 × 1036.82 µm | 0.386672 mm² | 0.394130 mm² | 12.61% | 0.97% |
+| 0.6 µm capacitor clearance and 1 µm core clearance per side | 535.24 × 806.76 µm | 0.431810 mm² | 0.442515 mm² | 21.74% | 11.33% |
+| Devices grouped with their routed guard rings | 267.74 × 1913.58 µm | 0.512342 mm² | 0.517697 mm² | 29.49% | 25.26% |
+
+**Floor.** A placement cannot be smaller than the rectangles it reserves. Each PCell or group reserves its box plus its clearance. The reserved rectangles never overlap, and each overhangs the device rectangle by no more than the largest overhang at its edge. That bounds the device rectangle's area from below, at any aspect ratio and before any inter-block metal, at **0.382902 mm²** abutting, **0.419007 mm²** spaced and **0.473542 mm²** guarded. `search.py` records this bound as an open fraction, 11.75%, 19.35% and 23.34%; the area is the functional-polygon area inside the pieces' boxes divided by one minus the fraction. That polygon area is 0.337923 mm² for single PCells and 0.363003 mm² with the routed groups, whose metal extends past their PCells' rectangle. The 149 MIM plates are 0.231392 mm² of it. The best placements lie 1.0%, 3.1% and 8.2% above their floors.
+
+The search places PCells only. Counted as area, the five 20 × 20 µm interface pads add **0.002 mm²**, which puts the floors at 0.384902, 0.421007 and 0.475542 mm². The floor holds at any aspect ratio, so it takes no more than that. The exported macro views below keep their ports on the outline, in a strip along one edge: 20 µm wide for the pads alone, 27.4 µm in the routed macro above. Along the shorter side of each best placement a 20 µm strip adds 0.007459, 0.010705 and 0.005355 mm², the with-pads figures in the table.
+
+**What placement does not show.** Only a routed layout demonstrates an area. The routed macro above measures **0.859782 mm²** with its pads, 0.815357 mm² without, and **53.38%** open. No routed layout of these 549 devices exists between that and the floors. The 5 V pump's routed packing, **7.35%** open, is a method check only. It is the same measurement on another device set: there the search abutted to 1.37% open, its closest DRC-clean placement before routing is 4.93%, and the routed layout is 7.35%. Here the devices hold more space inside their own PCells, so the 11.75% abutting floor is above that routed figure. The floor comes from the devices, not from the search budget. [5 V packing](../packing/README.md)
+
+### The earlier 412-PCell macro
+
+Before the reference bypass and the stage-1 repair, the same search ran on the macro whose outline was 966.29 × 882.73 µm, on 412 source PCells.
 
 | Placement constraint | Best open area |
 | --- | ---: |
@@ -119,7 +139,7 @@ Each randomized MaxRects search used 12 seeds and 1,024 trials per seed, transla
 | 0.6 µm capacitor clearance and 1 µm core clearance per side | 20.75% |
 | Devices grouped with their routed guard rings | 30.09% |
 
-Only 1.10% of the best abutting placement lies between PCell rectangles. Empty space inside those PCells sets a **12.00%** lower bound for placement alone. The routed GDS shown above measures **53.38%** open (53.385 %; the macro before the stage-1 repair 53.383 %); the search itself ran on an earlier macro, before the reference bypass and the stage-1 repair, whose outline was 966.29 × 882.73 µm.
+Only 1.10% of its best abutting placement lies between PCell rectangles. Empty space inside those PCells sets a **12.00%** lower bound for placement alone. The routed GDS shown above measures **53.38%** open (53.385 %; the macro before the stage-1 repair 53.383 %).
 
 ## LibreLane macro views
 
@@ -158,10 +178,11 @@ python layout/hv/verify.py --work /tmp/gf180-hv-verify --lvs-klt /tmp/gf180-hv-l
 python layout/hv/simulate_extracted.py /tmp/gf180-hv-verify
 ```
 
-The verification command writes its databases before returning a failure for the remaining signoff findings. `python layout/hv/erc/run_erc.py --check` reruns the supply and well-tie ERC, the VDD pad open and the well-tie controls and compares them with the committed evidence. It needs the pinned release from `signoff/requirements.txt` on `PATH`. For the packing search, use `abut`, `spaced` or `guarded` as the mode.
+The verification command writes its databases before returning a failure for the remaining signoff findings. `python layout/hv/erc/run_erc.py --check` reruns the supply and well-tie ERC, the VDD pad open and the well-tie controls and compares them with the committed evidence. It needs the pinned release from `signoff/requirements.txt` on `PATH`. The packing search needs a C++17 compiler and repeats the 549-device entries of `packing.json`; use `abut`, `spaced` or `guarded` as the mode.
 
 ```sh
 mode=abut
-python layout/packing/search.py --stream layout/hv/charge_pump_hv.gds --record layout/hv/record.json \
-    --mode "$mode" --seeds 12 --trials 1024 --jobs 4 --output "/tmp/pump-hv-pack-$mode"
+uv run --no-project --with klayout==0.30.14 python layout/packing/search.py \
+    --stream layout/hv/charge_pump_hv.gds --record layout/hv/record.json \
+    --mode "$mode" --seeds 12 --trials 1024 --jobs 2 --output "/tmp/pump-hv-pack-$mode"
 ```
