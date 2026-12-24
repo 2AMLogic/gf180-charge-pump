@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #373**: docs(hv): record the placement floor of the 549-device macro
+- **Issue #370** (closed): HV pump area floor: re-run the placement search on the current 549-device macro
+
 ### 2026-12-23
 
 - **PR #362**: feat(hv): add the HV5 added-corner load set to the shunt-repair bench
