@@ -1,12 +1,15 @@
 # Forward body-junction current and charge (issue #368)
 
-Status: **partial, 2026-12-24.** Nine of the eighteen cases are recorded: seven of the nine
-corners at 250 µA and two at 10 µA. Six come from one batch-fleet job and three from
+Status: **partial, 2026-12-24.** Ten of the eighteen cases are recorded: seven of the nine
+corners at 250 µA and three at 10 µA. Six come from one batch-fleet job and four from
 single-unit runs on the submitting host. The fleet refused every launch of the eighteen-case
-request for ninety minutes (`batch_no_capacity`, limit `shared_vcpu_budget`: 512–896 vCPU
-reserved by launch reservations against a 224 vCPU budget with no instance running; three
-passes of `--wait-for-capacity 600`), then launched one of its three jobs. Nothing here changes the circuit, the screening bound or a spec
-row; the junction repair stays under #147. [Bench](bench.py) · [Record](results/measurements.json)
+request for ninety minutes in the first increment (`batch_no_capacity`, limit
+`shared_vcpu_budget`: 512–896 vCPU reserved by launch reservations against a 224 vCPU budget
+with no instance running; three passes of `--wait-for-capacity 600`), then launched one of
+its three jobs, and in the second increment it refused every launch of the nine remaining
+cases (the same limit, 288–512 vCPU reserved; see [below](#what-this-record-does-not-show)).
+Nothing here changes the circuit, the screening bound or a spec row; the junction repair
+stays under #147. [Bench](bench.py) · [Record](results/measurements.json)
 
 ## What was measured
 
@@ -33,7 +36,7 @@ junction's capacitive current stays in the terminal currents and in no figure he
 current is the sum of its junctions' forward currents, its charge their running total
 `∫i dt` on the simulator's own output points, 0.2 ns apart at the coarsest.
 
-## The nine cases
+## The cases
 
 `i250u-<corner>` is the screen's 250 µA; `i10u-<corner>` is 10 µA. "Peak at enable" and
 "charge per enable" are the first microsecond after EN rises, until the load edge at 10 µs;
@@ -56,6 +59,12 @@ says the last two microseconds of each phase agree within 5 %, or within a picoa
 | `i10u-high_hot` | local | `nfet_06v0_db` | 34.6 | `xdut.xm355` | 62.2 | 0.000364 | 1.94e-05 | 1.92e-05 | 1.93e-05 | 1.93e-05 | yes |
 | `i10u-high_hot` | local | `pfet_06v0_sb` | 5.6e-05 | `xdut.xm117` | 4.39e-05 | 0.0249 | 0.00102 | 0.00102 | 0.00102 | 0.00102 | yes |
 | `i10u-high_hot` | local | `all` | 53.7 | all | 88.1 | 17.9 | 1.8 | 1.81 | 1.8 | 1.8 | yes |
+| `i10u-nominal` | local | `pfet_10v0_asym_db` | 15.1 | `xdut.xm139` | 5.29 | 0.00365 | 0.000875 | 0.000875 | 0.000874 | 0.000874 | yes |
+| `i10u-nominal` | local | `pfet_10v0_asym_sb` | 0.0103 | `xdut.xm147` | 0.00215 | 6.82e-22 | 6.82e-22 | 6.82e-22 | 6.82e-22 | 6.82e-22 | yes |
+| `i10u-nominal` | local | `pfet_06v0_db` | 35.6 | `xdut.xm130` | 4.82 | 0.00102 | 0.000556 | 0.000556 | 0.000556 | 0.000556 | yes |
+| `i10u-nominal` | local | `nfet_06v0_db` | 47.8 | `xdut.xm355` | 30.2 | 2.96e-05 | 2.18e-06 | 2.18e-06 | 2.19e-06 | 2.18e-06 | yes |
+| `i10u-nominal` | local | `pfet_06v0_sb` | 6.77e-09 | `xdut.xm117` | 7.96e-08 | 0.000129 | 7.75e-06 | 7.75e-06 | 7.75e-06 | 7.75e-06 | yes |
+| `i10u-nominal` | local | `all` | 58 | all | 40.3 | 0.00464 | 0.00144 | 0.00144 | 0.00144 | 0.00144 | yes |
 | `i250u-ff_125c` | local | `pfet_10v0_asym_db` | 17.1 | `xdut.xm139` | 11.1 | 20.5 | 0.791 | 1.4 | 0.793 | 0.791 | yes |
 | `i250u-ff_125c` | local | `pfet_10v0_asym_sb` | 0.221 | `xdut.xm147` | 0.227 | 2.09e-16 | 2.09e-16 | 2.09e-16 | 2.09e-16 | 2.09e-16 | yes |
 | `i250u-ff_125c` | local | `pfet_06v0_db` | 36.5 | `xdut.xm130` | 10.8 | 29.1 | 4.56 | 4.44 | 4.54 | 4.56 | yes |
@@ -101,20 +110,20 @@ says the last two microseconds of each phase agree within 5 %, or within a picoa
 
 Charge through every measured junction over a session, in µC:
 
-| Pulse per cell | Pumping time | Enables | Session | Duty | `i10u-ff_125c` (local) | `i10u-high_hot` (local) | `i250u-ff_125c` (local) | `i250u-high_cold` (batch) | `i250u-high_hot` (batch) | `i250u-low_line` (batch) | `i250u-nominal` (batch) | `i250u-release` (batch) | `i250u-sf_m40c` (batch) |
-| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 µs | 11.3 ms | once per session | 8 h | 3.9e-07 | 154 | 51.9 | 154 | 0.0423 | 51.9 | 48.5 | 0.0415 | 0.035 | 0.0404 |
-| 1 µs | 11.3 ms | once per session | 168 h | 1.9e-08 | 3.24e+03 | 1.09e+03 | 3.24e+03 | 0.887 | 1.09e+03 | 1.02e+03 | 0.871 | 0.734 | 0.848 |
-| 1 µs | 11.3 ms | once per pulse | 8 h | 3.9e-07 | 0.555 | 0.993 | 0.555 | 0.309 | 0.993 | 0.793 | 0.454 | 0.603 | 0.523 |
-| 1 µs | 11.3 ms | once per pulse | 168 h | 1.9e-08 | 0.555 | 0.993 | 0.555 | 0.309 | 0.993 | 0.793 | 0.454 | 0.603 | 0.523 |
-| 1 ms | 11.3 s | once per session | 8 h | 3.9e-04 | 154 | 51.9 | 154 | 0.0423 | 51.9 | 48.6 | 0.0415 | 0.035 | 0.0404 |
-| 1 ms | 11.3 s | once per session | 168 h | 1.9e-05 | 3.24e+03 | 1.09e+03 | 3.24e+03 | 0.887 | 1.09e+03 | 1.02e+03 | 0.871 | 0.734 | 0.848 |
-| 1 ms | 11.3 s | once per pulse | 8 h | 3.9e-04 | 0.615 | 1.01 | 0.621 | 0.309 | 1.02 | 0.847 | 0.454 | 0.603 | 0.523 |
-| 1 ms | 11.3 s | once per pulse | 168 h | 1.9e-05 | 0.615 | 1.01 | 0.621 | 0.309 | 1.02 | 0.847 | 0.454 | 0.603 | 0.523 |
-| 1 s | 3.13 h | once per session | 8 h | 3.9e-01 | 154 | 52 | 160 | 0.0431 | 59.8 | 84.1 | 0.0428 | 0.0383 | 0.0405 |
-| 1 s | 3.13 h | once per session | 168 h | 1.9e-02 | 3.24e+03 | 1.09e+03 | 3.24e+03 | 0.888 | 1.1e+03 | 1.05e+03 | 0.873 | 0.737 | 0.848 |
-| 1 s | 3.13 h | once per pulse | 8 h | 3.9e-01 | 60.9 | 21.4 | 66.4 | 0.326 | 29.2 | 55.3 | 0.471 | 0.62 | 0.538 |
-| 1 s | 3.13 h | once per pulse | 168 h | 1.9e-02 | 60.9 | 21.4 | 66.4 | 0.326 | 29.2 | 55.3 | 0.471 | 0.62 | 0.538 |
+| Pulse per cell | Pumping time | Enables | Session | Duty | `i10u-ff_125c` (local) | `i10u-high_hot` (local) | `i10u-nominal` (local) | `i250u-ff_125c` (local) | `i250u-high_cold` (batch) | `i250u-high_hot` (batch) | `i250u-low_line` (batch) | `i250u-nominal` (batch) | `i250u-release` (batch) | `i250u-sf_m40c` (batch) |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 µs | 11.3 ms | once per session | 8 h | 3.9e-07 | 154 | 51.9 | 0.0415 | 154 | 0.0423 | 51.9 | 48.5 | 0.0415 | 0.035 | 0.0404 |
+| 1 µs | 11.3 ms | once per session | 168 h | 1.9e-08 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 0.887 | 1.09e+03 | 1.02e+03 | 0.871 | 0.734 | 0.848 |
+| 1 µs | 11.3 ms | once per pulse | 8 h | 3.9e-07 | 0.555 | 0.993 | 0.454 | 0.555 | 0.309 | 0.993 | 0.793 | 0.454 | 0.603 | 0.523 |
+| 1 µs | 11.3 ms | once per pulse | 168 h | 1.9e-08 | 0.555 | 0.993 | 0.454 | 0.555 | 0.309 | 0.993 | 0.793 | 0.454 | 0.603 | 0.523 |
+| 1 ms | 11.3 s | once per session | 8 h | 3.9e-04 | 154 | 51.9 | 0.0415 | 154 | 0.0423 | 51.9 | 48.6 | 0.0415 | 0.035 | 0.0404 |
+| 1 ms | 11.3 s | once per session | 168 h | 1.9e-05 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 0.887 | 1.09e+03 | 1.02e+03 | 0.871 | 0.734 | 0.848 |
+| 1 ms | 11.3 s | once per pulse | 8 h | 3.9e-04 | 0.615 | 1.01 | 0.454 | 0.621 | 0.309 | 1.02 | 0.847 | 0.454 | 0.603 | 0.523 |
+| 1 ms | 11.3 s | once per pulse | 168 h | 1.9e-05 | 0.615 | 1.01 | 0.454 | 0.621 | 0.309 | 1.02 | 0.847 | 0.454 | 0.603 | 0.523 |
+| 1 s | 3.13 h | once per session | 8 h | 3.9e-01 | 154 | 52 | 0.0415 | 160 | 0.0431 | 59.8 | 84.1 | 0.0428 | 0.0383 | 0.0405 |
+| 1 s | 3.13 h | once per session | 168 h | 1.9e-02 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 0.888 | 1.1e+03 | 1.05e+03 | 0.873 | 0.737 | 0.848 |
+| 1 s | 3.13 h | once per pulse | 8 h | 3.9e-01 | 60.9 | 21.4 | 0.47 | 66.4 | 0.326 | 29.2 | 55.3 | 0.471 | 0.62 | 0.538 |
+| 1 s | 3.13 h | once per pulse | 168 h | 1.9e-02 | 60.9 | 21.4 | 0.47 | 66.4 | 0.326 | 29.2 | 55.3 | 0.471 | 0.62 | 0.538 |
 
 ## Reading
 
@@ -129,9 +138,11 @@ Charge through every measured junction over a session, in µC:
 - **After start-up the current settles to picoamperes and nanoamperes.** With the pump enabled
   and no load the total is **1.2 pA** at `nominal`, `release` and `sf`, −40 °C, 1.7–1.8 nA at
   `low_line` and `high_hot` and **5.35 nA** at `ff`, 125 °C. Under 250 µA it is 1.4 pA–5.84 nA,
-  and under 10 µA it is the zero-load rate to within 1 %.
+  and under 10 µA 1.44 pA–5.36 nA: the zero-load rate to within 1 % at each of the three
+  10 µA corners recorded.
 - **The load does not change the start-up.** The 10 µA and 250 µA decks agree to every printed
-  digit until the load edge, as the same circuit state must.
+  digit until the load edge at `nominal`, `ff`, 125 °C and `high_hot`, as the same circuit
+  state must.
 - **The worst-voltage corner is not the worst-current corner.** `sf`, −40 °C holds the
   screen's worst forward voltage, 1.00287 V on `xdut.xm148`, and the smallest currents: at
   −40 °C the junction conducts 4000 times less for the same bias than at 125 °C. The hot
@@ -140,7 +151,9 @@ Charge through every measured junction over a session, in µC:
   exceedances in every case, with the screen's own worst figure at each 250 µA corner: 0.80033 V
   on `xdut.xm353` at `ff`, 125 °C, 0.84916 V on `xdut.xm156` at `high_hot`, 0.85261 V at
   `low_line`, 0.92744 V at `nominal`, 0.97888 V at `release`, 1.00081 V at `high_cold` and
-  1.00287 V at `sf`, −40 °C. No exceedance is on a junction this bench does not measure.
+  1.00287 V at `sf`, −40 °C. Each 10 µA case reads its own corner's figure (0.80033 V, 0.84916 V
+  and 0.92744 V): the worst excursion is at start-up, before the load edge. No exceedance is on
+  a junction this bench does not measure.
 - **Release.** The microsecond that follows the 1 ns load release at 20 µs carries
   **0.0012–5.33 fC**, the same as one microsecond of the zero-load rate carries (0.0012–5.35 fC),
   and the rate afterwards is that rate: the release adds no forward charge of its own.
@@ -178,12 +191,29 @@ is not shown.** The 0.30 V bound is not relaxed and the miss stays disclosed und
 
 ## What this record does not show
 
-- **Nine cases are not run:** 10 µA at `nominal`, `low_line`, `release`, `high_cold`,
-  `ff_25c`, `fs_m40c` and `sf_m40c`, and 250 µA at `ff_25c` and `fs_m40c`. The recorded nine
-  bound nothing that is not measured: at 10 µA the two hot corners alone are here. Run the
-  request when the fleet has capacity (below).
+- **Eight cases are not run:** 10 µA at `low_line`, `release`, `high_cold`, `ff_25c`,
+  `fs_m40c` and `sf_m40c`, and 250 µA at `ff_25c` and `fs_m40c`. The recorded ten bound
+  nothing that is not measured: at 10 µA the two hot corners and `nominal` are here, and at
+  250 µA `ff`, 25 °C and `fs`, −40 °C are not. The fleet refused every launch of the nine
+  (`batch_no_capacity`, limit `shared_vcpu_budget`: 0 vCPU running and 288–512 vCPU held by
+  launch reservations admitted but not in the inventory, the oldest more than 32 h old,
+  against the 224 vCPU budget, with 16–17 other launches waiting; every
+  `--wait-for-capacity 600` pass ended in a refusal). Run the request when the fleet has capacity (below).
 - **Self-heating, ageing and silicon effects** are not simulated; the currents are the
   foundry cards' at the corner's temperature.
+
+## How the record grew
+
+The first increment (pull request #382) recorded nine cases: six from one fleet job and
+three single-unit runs, and said that at 10 µA the two hot corners alone were recorded. This
+one adds `i10u-nominal`, a single-unit run on the submitting host (`klt sim --backend local`,
+1156 s), run once and never as the matrix, and extends `collect` with `--earlier`, so a later
+run adds its cases to a verified record instead of replacing it. The nine logs recorded first
+are unchanged to the byte and so are their readings; the new case sits inside every range the
+first increment stated, and adds the first picoampere case at 10 µA: at `nominal` the loaded
+rate at 10 µA is 1.44 pA, the zero-load rate to within 0.03 %, where 250 µA reads 1.56 pA.
+The text that said nine cases, and that the two hot corners alone were at 10 µA, is
+superseded by that measurement and by nothing else.
 
 ## Replay
 
@@ -197,21 +227,36 @@ python3 layout/hv/probes/junction-charge/bench.py check
 python3 layout/hv/probes/junction-charge/bench.py report
 ```
 
-The eighteen cases on the fleet, which `collect` joins to the single-unit runs already
-recorded, and refuses a case two runs both passed:
+Every case on the fleet, collected into a record of its own:
 
 ```sh
 python3 layout/hv/probes/junction-charge/bench.py render "$work/fleet"
 klt sim "$work/fleet/request.json" --backend batch --wait-for-capacity 600 \
     --capacity-retries 3 -o "$work/fleet/run" --report-out "$work/fleet/run/report.json"
+python3 layout/hv/probes/junction-charge/bench.py collect "$work/fleet/run" --output "$work/results"
+```
+
+Adding cases to a record, which is how the ten were collected. `render` takes repeated
+`--case`, so only the missing cases need submitting. `collect --earlier` verifies the record
+it is named, carries its cases and their archived logs over to the byte with their `batch` or
+`local` tag, and refuses a case the new runs repeat; the directory it publishes replaces the
+record once `check` accepts it:
+
+```sh
+python3 layout/hv/probes/junction-charge/bench.py render "$work/fleet" \
+    --case i10u-low_line --case i10u-release --case i10u-high_cold --case i10u-ff_25c \
+    --case i10u-fs_m40c --case i10u-sf_m40c --case i250u-ff_25c --case i250u-fs_m40c
+klt sim "$work/fleet/request.json" --backend batch --wait-for-capacity 600 \
+    --capacity-retries 3 -o "$work/fleet/run" --report-out "$work/fleet/run/report.json"
 python3 layout/hv/probes/junction-charge/bench.py collect "$work/fleet/run" \
-    --local i10u-high_hot="$work/probe/i10u-high_hot/run" --output "$work/results"
+    --local i10u-nominal="$work/probe/i10u-nominal/run" \
+    --earlier layout/hv/probes/junction-charge/results --output "$work/results"
 ```
 
 One case on the submitting host, as a probe and never as the matrix:
 
 ```sh
-python3 layout/hv/probes/junction-charge/bench.py render "$work/probe/i250u-high_hot" --case i250u-high_hot
-klt sim "$work/probe/i250u-high_hot/request/request.json" --backend local \
-    -o "$work/probe/i250u-high_hot/run" --report-out "$work/probe/i250u-high_hot/run/report.json"
+python3 layout/hv/probes/junction-charge/bench.py render "$work/probe/i10u-nominal" --case i10u-nominal
+klt sim "$work/probe/i10u-nominal/request.json" --backend local \
+    -o "$work/probe/i10u-nominal/run" --report-out "$work/probe/i10u-nominal/run/report.json"
 ```
