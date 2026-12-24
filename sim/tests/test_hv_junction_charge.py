@@ -208,6 +208,31 @@ class JunctionCharge(unittest.TestCase):
         largest = max(f["rate_idle_a"] for f in figures.values())
         self.assertGreater(largest * 8 * 3600, 1e-6)
 
+    def test_the_readmes_quote_the_session_ranges_for_the_pulse_widths_they_name(self):
+        results = record()["results"]
+        once, pulse = bench.SESSION["schemes"]
+
+        def span(scheme, *pulses, duration_s=8 * 3600):
+            totals = [bench.session(bench.figures(row["junctions"], "all"), scheme, pulse_s, duration_s)["total_c"]
+                      for pulse_s in pulses for row in results.values()]
+            return min(totals), max(totals)
+
+        low, high = span(once, 1e-6, 1e-3)
+        enabled = f"**{low * 1e9:.0f} nC–{high * 1e6:.0f} µC"
+        longest = f"**{span(once, 1.0)[1] * 1e6:.0f} µC**"
+        short, millis, seconds = (span(pulse, pulse_s) for pulse_s in bench.SESSION["pulse_s"])
+        micro = f"**{short[0] * 1e6:.2f}–{short[1] * 1e6:.2f} µC** with 1 µs"
+        milli = f"{millis[0] * 1e6:.2f}–{millis[1] * 1e6:.2f} µC with 1 ms"
+        second = f"**{seconds[0] * 1e6:.2f}–{seconds[1] * 1e6:.1f} µC**"
+        week = span(once, *bench.SESSION["pulse_s"][:2], duration_s=7 * 86400)
+        readme = " ".join((CHARGE / "README.md").read_text().split())
+        for figure in (enabled, longest, micro, milli, second, f"{week[0] * 1e6:.2f} µC–{week[1] * 1e3:.2f} mC"):
+            self.assertIn(figure, readme)
+        macro = (CHARGE.parents[1] / "README.md").read_text()
+        both = f"**{short[0] * 1e6:.2f}–{millis[1] * 1e6:.2f} µC**"
+        for figure in (enabled, longest, both, second):
+            self.assertIn(figure, macro)
+
     def test_the_readme_quotes_the_record(self):
         readme = (CHARGE / "README.md").read_text()
         lines = [line for line in bench.report(record()) if line.startswith("|")]

@@ -152,15 +152,19 @@ cells, one at a time, a pulse of 1 µs, 1 ms or 1 s each, so **11.3 ms to 3.13 h
 in a session of eight hours or a week. Each enable repeats the start-up charge, each pulse the
 release charge; the pumping time runs at the loaded rate and the rest of the session, for a
 pump enabled throughout, at the zero-load rate. Duty is pumping time over session time. The
-table gives the total in nC for each recorded case.
+table gives the total in µC for each recorded case.
 
-- **A pump enabled throughout injects most while idle.** The zero-load rate runs for the
-  whole session: **35 nC–154 µC in eight hours**, about 40 nC of it where the rate is a
-  picoampere (`nominal`, `high_cold`, `sf`, −40 °C), 52 µC at `high_hot` and 154 µC at
-  `ff`, 125 °C, against under 0.1 µC from the single enable and the pulses. A week reads
-  0.73 µC–3.24 mC.
+- **With 1 µs or 1 ms pulses, a pump enabled throughout injects almost all of it while idle.**
+  The zero-load rate runs for nearly the whole session: **35 nC–154 µC in eight hours**, about
+  40 nC of it where the rate is a picoampere (`nominal`, `release`, `high_cold`, `sf`, −40 °C),
+  52 µC at `high_hot` and 154 µC at `ff`, 125 °C, against under 0.1 µC from the single enable
+  and the pulses. A week reads 0.73 µC–3.24 mC.
+- **With 1 s pulses the pumping time counts too:** 3.13 h at the loaded rate raises the largest
+  eight-hour total to **160 µC**.
 - **A pump enabled once per pulse injects the start-up charge 11,264 times:**
-  **0.31–0.99 µC**, of which the pulses themselves carry under 1 %.
+  **0.31–0.99 µC** with 1 µs pulses, of which the pulses themselves carry under 1 %, and
+  0.31–1.02 µC with 1 ms pulses. With 1 s pulses the pumping time can carry most of the total,
+  which is **0.33–66.4 µC**.
 
 ## The limit
 
