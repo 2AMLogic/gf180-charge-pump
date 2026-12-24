@@ -17,6 +17,8 @@ the load named in its title.
 `render` writes the fleet request; `collect` binds a fleet run, or one single-unit run per case from the
 submitting host, to the GDS, the circuit, the decks and the logs, and refuses a run whose voltage screen names
 a forward exceedance on a junction this bench does not measure; `check` replays the record against them.
+`figures`, `session` and `report` read a case's classes: their peaks, charges and settled rates, the charge over
+the programming session of issue #366, and the record's tables.
 """
 
 import argparse
@@ -39,7 +41,6 @@ routed, compare = repair.routed, repair.compare
 SCREEN = repair.RESULTS
 
 RESULTS = HERE / "results"
-PROBES = HERE / "probes"
 #: The MOSFET families whose junctions are measured: the 6 V and 10 V classes, the ones the screen finds forward.
 FAMILIES = ("nfet_06v0", "nfet_10v0_asym", "pfet_06v0", "pfet_10v0_asym")
 #: The ngspice instance current of each junction: the drain-body and the source-body diode.
@@ -88,9 +89,8 @@ def classes():
 
 
 def case(uid):
-    """The load and the corner of case `uid`; the load is the screen's own 250 uA source or a replacement."""
-    tag, corner = uid.split("-", 1)
-    return tag, corner
+    """The load tag and the corner of case `uid`: `i250u` or `i10u`, then the corner's name."""
+    return uid.split("-", 1)
 
 
 def junction_lines():
@@ -147,9 +147,9 @@ def input_hashes():
     return repair.input_hashes()
 
 
-def environment(backend="batch"):
-    """The engine, conductor and model settings, and where the runs came from."""
-    return {"backend": backend, "wire_resistance": "ideal", "wire_capacitance_corner": "nominal", "engine": "ngspice 47",
+def environment():
+    """The engine, conductor and model settings every case ran under; where each came from is `backends`."""
+    return {"wire_resistance": "ideal", "wire_capacitance_corner": "nominal", "engine": "ngspice 47",
             "pdk_model_hashes_on_submit_host": MODEL_SHA,
             "corners": {corner: list(values) for corner, values in repair.SCREENED.items()}, "loads_a": LOADS}
 

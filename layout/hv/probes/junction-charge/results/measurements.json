@@ -1,7 +1,6 @@
 {
   "gds_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
   "device_and_capacitance_netlist_sha256": "020c1b9aefe2e6a757b53ba12d3f472dcf9e427a10882f14b0e55ea39eebf02d",
-  "backend": "batch",
   "wire_resistance": "ideal",
   "wire_capacitance_corner": "nominal",
   "engine": "ngspice 47",
