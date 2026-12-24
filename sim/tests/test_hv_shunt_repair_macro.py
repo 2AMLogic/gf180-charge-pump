@@ -502,10 +502,11 @@ class MacroRecords(unittest.TestCase):
                     list(bench.read_run(run))
 
     def test_only_the_fast_hot_set_takes_a_run_of_the_submitting_host(self):
-        """One unit may run locally, so the single fast-hot corner may; its record says it did, and a local run is
-        never read as the fleet's nor the fleet's as a local one."""
+        """One unit may run locally, so the single fast-hot corner may (and, later, the two single-unit sets of
+        issue #367); its record says it did, and a local run is never read as the fleet's nor the fleet's as a
+        local one."""
         bench = self.bench
-        self.assertEqual(bench.LOCAL_SETS, {"fast-hot"})
+        self.assertEqual(bench.LOCAL_SETS - {"nominal-light", "long-hold"}, {"fast-hot"})
         self.assertEqual(bench.SETS["fast-hot"][0], {"load-ff_125c"})
         self.assertLess(bench.SETS["fast-hot"][0], bench.CASES)
         self.assertEqual(bench.environment("fast-hot"), {"backend": "local", **bench.environment()})
@@ -612,6 +613,300 @@ class MacroRecords(unittest.TestCase):
             self.assertIn(figure, ruling)
         self.assertIn(f"{hold['hold_min']:.5f}–{hold['hold_max']:.5f} V",
                       (ROOT / "spec/0004-hv-stress-screen-corners.md").read_text().replace("\n", " "))
+
+
+class LightLoad(unittest.TestCase):
+    """The light load of issue #367: 10 uA and no external load at the nine corners, the shunt currents over 0-10 uA
+    on a metered circuit, and a longer settled run read window by window, on the earlier stream's extraction."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bench = bench()
+
+    def test_the_light_decks_are_the_sizing_deck_with_another_load(self):
+        """10 uA and no external load at the nine corners change the load source and the title of the screen's own
+        decks, and nothing else, so a log cannot be read as another load's; the set is three jobs of six."""
+        bench = self.bench
+        self.assertEqual(sorted(bench.LIGHT_CASES),
+                         sorted(f"{tag}-{corner}" for tag in ("i0", "i10u") for corner in bench.SCREENED))
+        self.assertFalse(bench.LIGHT_CASES & (bench.CASES | bench.LOAD_CASES | bench.ADDED_LOAD_CASES))
+        self.assertEqual(bench.SETS["light"], (bench.LIGHT_CASES, MACRO / "light"))
+        self.assertNotIn("light", bench.LOCAL_SETS)
+        self.assertEqual(bench.SETS["nominal-light"], ({"i10u-nominal", "i0-nominal"}, MACRO / "nominal-light"))
+        self.assertEqual(bench.environment("nominal-light"), {"backend": "local", **bench.environment("light")})
+        screen = json.loads((MACRO / "corners/measurements.json").read_text())["results"]
+        for uid in sorted(bench.LIGHT_CASES):
+            tag, corner = uid.split("-", 1)
+            load = bench.LIGHT_LOADS[tag]
+            with self.subTest(case=uid):
+                self.assertEqual(bench.case(uid), ("load", corner, load))
+                self.assertEqual(screen[f"load-{corner}"]["deck_sha256"],
+                                 sha256(bench.deck(f"load-{corner}").encode()).hexdigest())
+                plain, deck = bench.deck(f"load-{corner}").splitlines(), bench.deck(uid).splitlines()
+                self.assertEqual(len(plain), len(deck))
+                self.assertEqual([(a, b) for a, b in zip(plain, deck) if a != b], [
+                    (plain[0], f"{plain[0]} | light load {load}A"),
+                    (bench.SIZING_SOURCE, f"iload out 0 pwl(0 0 10u 0 10.001u {load} 20u {load} 20.001u 0)")])
+        self.assertEqual({tag: int(load.removesuffix("u")) for tag, load in bench.LIGHT_LOADS.items()},
+                         {"i0": 0, "i10u": 10})
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bench.render(root / "fleet", "light")
+            request = json.loads((root / "fleet/request.json").read_text())
+            self.assertEqual([deck["id"] for deck in request["decks"]], sorted(bench.LIGHT_CASES))
+            self.assertEqual((root / "fleet/decks/charge_pump_hv.spice").read_bytes(), bench.circuit_text())
+            for deck in request["decks"]:
+                self.assertEqual(sha256((root / "fleet" / deck["deck"]).read_bytes()).hexdigest(),
+                                 sha256(bench.deck(deck["id"]).encode()).hexdigest())
+            self.assertEqual((request["batch"]["max_units_per_job"], request["batch"]["max_concurrent_jobs"],
+                              request["options"]["max_workers"]), (6, 3, 6))
+            for name, limit, jobs, workers, circuit in (("shunt", 5, 2, 5, bench.metered_text()),
+                                                        ("long-hold", 15, 1, 8, bench.metered_text())):
+                bench.render(root / name, name)
+                request = json.loads((root / name / "request.json").read_text())
+                self.assertEqual((root / name / "decks/charge_pump_hv.spice").read_bytes(), circuit, name)
+                self.assertEqual((request["batch"]["max_units_per_job"], request["batch"]["max_concurrent_jobs"],
+                                  request["options"]["max_workers"]), (limit, jobs, workers), name)
+
+    def test_the_metered_circuit_moves_each_shunt_s_return_onto_a_zero_volt_source(self):
+        """The output shunt's four fingers return through `xsh2_cs` and the stage-1 shunt's forty clamp fingers
+        through forty diode fingers, which the meter moves onto `xsh1_ret`: 44 cards change, two sources join
+        before the subcircuit's end, and the inventory is the routed circuit's."""
+        bench = self.bench
+        plain, metered = bench.circuit_text().decode().splitlines(), bench.metered_text().decode().splitlines()
+        self.assertEqual(metered[-3:], ["VSH2 xsh2_cs vss 0", "VSH1 xsh1_ret vss 0", plain[-1]])
+        body, metered = plain[:-1], metered[:-3]
+        self.assertEqual(len(metered), len(body))
+        changed = [(a, b) for a, b in zip(body, metered) if a != b]
+        self.assertEqual(sum("nfet_10v0_asym" in a for a, _ in changed), 4)
+        self.assertEqual(sum("nfet_06v0" in a for a, _ in changed), 40)
+        for model, node in (("nfet_10v0_asym", "xsh2_cs"), ("nfet_06v0", "xsh1_ret")):
+            rows = [(a, b) for a, b in changed if model in a]
+            self.assertEqual(len(rows), 4 if node == "xsh2_cs" else 40)
+            self.assertTrue(all(a.split()[1:4] == ["xsh2_cas", "xsh2_gate", "vss"] for a, _ in rows) if node == "xsh2_cs"
+                            else all(a.split()[1:4] == ["xsh1_cs", "xsh1_cs", "vss"] for a, _ in rows))
+            self.assertTrue(all(a.replace(" vss vss ", f" {node} vss ") == b for a, b in rows), node)
+        screened = bench.metered_pairs()
+        self.assertEqual((len(screened.devices), len(screened.caps), len(screened.bipolar)), bench.INVENTORY)
+        added = set(screened.pairs) - set(bench.pairs().pairs)
+        self.assertEqual(len(added), 5)
+        self.assertTrue(all({"xdut.xsh2_cs", "xdut.xsh1_ret"} & set(pair) for pair in added), added)
+        self.assertEqual((bench.metered("s10u-nominal"), bench.metered("long-low_line"), bench.metered("i10u-nominal")),
+                         (True, True, False))
+
+    def test_the_shunt_sweep_decks_save_and_measure_the_two_returns(self):
+        """The shunt sweep is the light deck of the same load with the meters' currents saved and its seven
+        measurements added, and nothing else, at the corner with the lowest hold and at the typical one."""
+        bench = self.bench
+        self.assertEqual(sorted(bench.SHUNT_CASES), sorted(
+            f"{tag}-{corner}" for tag in ("s0", "s2p5u", "s5u", "s7p5u", "s10u") for corner in ("low_line", "nominal")))
+        self.assertEqual((bench.SHUNT_CORNERS, bench.LONG_CORNERS, bench.LONG_LOAD),
+                         (("low_line", "nominal"), ("low_line", "nominal"), "10u"))
+        self.assertEqual(bench.SETS["shunt"], (bench.SHUNT_CASES, MACRO / "shunt"))
+        self.assertNotIn("shunt", bench.LOCAL_SETS)
+        for tag, light in (("s0", "i0"), ("s10u", "i10u")):
+            for corner in bench.SHUNT_CORNERS:
+                with self.subTest(case=f"{tag}-{corner}"):
+                    load = bench.SHUNT_LOADS[tag]
+                    self.assertEqual(bench.case(f"{tag}-{corner}"), ("load", corner, load))
+                    base, deck = bench.deck(f"{light}-{corner}").splitlines(), bench.deck(f"{tag}-{corner}").splitlines()
+                    save = next(line for line in deck if line.startswith("save "))
+                    self.assertTrue(save.endswith(" " + " ".join(bench.CURRENTS.values())))
+                    stripped = [line.replace(" " + " ".join(bench.CURRENTS.values()), "") if line.startswith("save ") else line
+                                for line in deck if not line.startswith(("meas tran shunt", "meas tran input_a"))]
+                    self.assertEqual(len(deck) - len(stripped), 7)
+                    self.assertEqual([line for line in deck if line.startswith(("meas tran shunt", "meas tran input_a"))],
+                                     bench.shunt_measures())
+                    self.assertEqual(stripped[1:], base[1:])
+                    self.assertEqual((deck[0], base[0]), (f"{base[0].replace('light load', 'shunt sweep')}", base[0]))
+        self.assertEqual(bench.shunt_measures()[:2], [
+            "meas tran shunt1_avg AVG i(v.xdut.vsh1) from=18u to=20u", "meas tran shunt1_min MIN i(v.xdut.vsh1) from=10u to=20u"])
+        for text in ("v(1)\ntran 1 2", "save v(1)\nsave v(2)\ntran 1 2", "save v(1)\ntran 1 2\ntran 3 4"):
+            with self.subTest(deck=text), self.assertRaisesRegex(ValueError, "one save line and one tran line"):
+                bench.meter(text, [])
+
+    def test_the_long_hold_is_the_load_deck_s_start_up_with_the_load_held_on(self):
+        """The long hold keeps the routed load deck's start-up and holds 10 uA from 10 us to 40 us without a
+        release, on the metered circuit, reading five 6 us windows and every screened pair over the whole run."""
+        bench = self.bench
+        self.assertEqual(bench.SETS["long-hold"], ({"long-low_line", "long-nominal"}, MACRO / "long-hold"))
+        self.assertEqual(bench.case("long-low_line"), ("long", "low_line", None))
+        self.assertEqual(bench.LONG_WINDOWS, tuple((10e-6 + 6e-6 * i, 16e-6 + 6e-6 * i) for i in range(5)))
+        deck = bench.deck("long-low_line").splitlines()
+        base = bench.deck("s10u-low_line").splitlines()
+        self.assertEqual(deck[0], bench.deck("load-low_line").splitlines()[0].replace("* HV variant: load", "* HV variant: long"))
+        self.assertEqual(deck[1:13], [line for line in base[1:13]])
+        self.assertIn("iload out 0 pwl(0 0 10u 0 10.001u 10u)", deck)
+        self.assertIn("tran 0.2n 40u 0 0.2n", deck)
+        self.assertIn("meas tran all_max MAX v(out) from=0 to=40u", deck)
+        self.assertNotIn("release_peak", deck)
+        self.assertEqual(sum(line.startswith("meas tran w") for line in deck), 5 * len(bench.LONG_READINGS))
+        self.assertEqual(deck[deck.index("tran 0.2n 40u 0 0.2n") + 2:][:4], [
+            "meas tran w0_min MIN v(out) from=10u to=16u", "meas tran w0_max MAX v(out) from=10u to=16u",
+            "meas tran w0_avg AVG v(out) from=10u to=16u", "meas tran w0_input_a AVG i(vinput) from=10u to=16u"])
+        save = next(line for line in deck if line.startswith("save "))
+        screened = bench.metered_pairs()
+        self.assertEqual(set(save.split()[1:]), {f"v({n})" for p in screened.pairs for n in p if n != "0"}
+                         | {f"v({n})" for n in bench.LONG_NODES.values()} | set(bench.CURRENTS.values()))
+        self.assertEqual(deck[deck.index("print pair213_max") + 1:],
+                         ["let end_time=vecmax(time)", "print end_time", "quit", ".endc", ".end"])
+        self.assertEqual([line for line in bench.deck("long-nominal").splitlines() if "pwl(" in line], [
+            "ven en 0 pwl(0 0 100n 0 102n 3.3)", "iload out 0 pwl(0 0 10u 0 10.001u 10u)"])
+        self.assertEqual((len(bench.pairs().pairs), len(screened.pairs)), (209, 214))
+
+    def test_the_readers_state_the_input_current_as_vin_delivers_it_and_refuse_a_short_run(self):
+        """The shunt sweep's currents are read as sunk to ground and its input current as VIN delivers it; the long
+        hold's windows carry the same convention, and a transient that stopped short is refused."""
+        bench = self.bench
+        log = "".join(f"{key} = -1e-3\n" for key in bench.SHUNT_KEYS)
+        currents = bench.read_shunt(log)
+        self.assertEqual(list(currents), list(bench.SHUNT_KEYS))
+        self.assertEqual({key: -1e-3 if key != "input_a" else 1e-3 for key in currents}, currents)
+        pairs = bench.metered_pairs()
+        windows = "".join(f"w{i}_{key} = -1e-3\n" for i in range(5) for key in bench.LONG_READINGS)
+        row = bench.read_long("end_time = 4.0000000000e-05\nall_max = 9\n" + windows
+                              + "".join(f"{key} = 0.5\n" for key in pairs.keys))
+        self.assertEqual(row["measurements"]["all_max"], 9)
+        self.assertEqual([(w["from_s"], w["to_s"]) for w in row["measurements"]["windows"]], list(bench.LONG_WINDOWS))
+        self.assertEqual({**{key: 1e-3 if key == "input_a" else -1e-3 for key in row["measurements"]["windows"][2]},
+                          "from_s": 2.2e-05, "to_s": 2.8e-05}, row["measurements"]["windows"][2])
+        self.assertEqual(set(row), {"measurements", "forward_exceedances", "reverse_exceedances", "reverse_failures",
+                                    "worst_forward"})
+        self.assertEqual((row["reverse_exceedances"], row["reverse_failures"]), (0, []))
+        self.assertEqual((row["worst_forward"]["value_v"], row["worst_forward"]["bound_v"]), (0.5, 0.3))
+        for end in ("end_time = 2.4000000000e-05\n", ""):
+            with self.subTest(end=end), self.assertRaisesRegex(ValueError, "incomplete transient|Missing or non-finite"):
+                bench.read_long(end + "all_max = 9\n" + windows + "".join(f"{key} = 0.5\n" for key in pairs.keys))
+
+    def test_the_slowest_time_constants_the_cards_determine_belong_to_the_split_capacitor_midpoints(self):
+        """Four nodes carry MIM units and are read by no device: the midpoints of the split capacitors, each between
+        two 2.2 MOhm resistors. The output reservoir's is the slowest at 128.6 us, and its neighbours follow."""
+        bench = self.bench
+        rows = bench.slowest_rc()
+        self.assertEqual([node for _, node in rows], ["com", "c3am", "c3bm", "v2m"])
+        unit = 1.99e-3 * 1.6e-9 + 2.383e-10 * 160e-6
+        # the routed capacitance adds a few percent to each midpoint's MIM units
+        for (tau, _), units in zip(rows, (36, 16, 16, 8)):
+            self.assertAlmostEqual(tau / (1.1e6 * units * unit), 1, delta=0.02)
+        self.assertAlmostEqual(rows[1][0], rows[2][0], delta=0.5e-6)
+
+    def test_the_new_sets_publish_only_a_complete_run(self):
+        """The collectors of the three sets join a run and its retry, publish nothing short of every case, and
+        refuse two passes of one; the metered sets' records name their circuit beside the routed one."""
+        bench = self.bench
+        for name in ("light", "shunt", "long-hold", "nominal-light"):
+            uids = sorted(bench.SETS[name][0])
+            half = len(uids) // 2
+            runs = {"first": uids[:half], "retry": uids[half:], "again": uids[:1]}
+            with self.subTest(set=name):
+                def read_run(run, cases, backend, cases_of=bench.SETS[name][0], runs=runs,
+                             origin="local" if name in bench.LOCAL_SETS else "batch"):
+                    self.assertEqual((cases, backend), (cases_of, origin))
+                    return [(uid, f"{uid} log".encode()) for uid in runs[run]]
+
+                published = {}
+
+                def publish(out, logs, text, verify, published=published):
+                    published.update({out: (logs, text)})
+
+                with (patch.object(bench, "read_run", read_run), patch.object(bench, "score", lambda uid, raw: raw.decode()),
+                      patch.object(bench.routed, "publish", publish)):
+                    with self.assertRaisesRegex(ValueError, "^incomplete cases: "):
+                        bench.collect(["first"], "short", name)
+                    if len(uids) > 1:
+                        with self.assertRaisesRegex(ValueError, f"^{uids[0]}: passed in more than one run$"):
+                            bench.collect(["first", "again"], "twice", name)
+                    self.assertEqual(published, {})
+                    bench.collect(["first", "retry"], "whole", name)
+                logs, document = published.pop("whole")
+                self.assertEqual(sorted(logs), uids)
+                document = json.loads(document)
+                self.assertEqual(document["results"], {uid: f"{uid} log" for uid in uids})
+                self.assertEqual((document["gds_sha256"], document["device_and_capacitance_netlist_sha256"]),
+                                 (EARLIER_DIGEST, sha256(bench.circuit_text()).hexdigest()))
+                self.assertEqual("metered_device_and_capacitance_netlist_sha256" in document, name in ("shunt", "long-hold"))
+                self.assertEqual(bench.environment(name).get("loads"),
+                                 {"i10u": "10u", "i0": "0"} if name in ("light", "nominal-light")
+                                 else bench.SHUNT_LOADS if name == "shunt" else None)
+                self.assertEqual(document.get("backend"), "local" if name in bench.LOCAL_SETS else None)
+                with self.assertRaisesRegex(ValueError, "^recorded inputs or case list differ"):
+                    bench.check(expected={**document, "results": {}}, name=name)
+        self.assertEqual(bench.input_hashes("shunt")["metered_device_and_capacitance_netlist_sha256"],
+                         sha256(bench.metered_text()).hexdigest())
+        self.assertNotIn("metered_device_and_capacitance_netlist_sha256", bench.input_hashes())
+        self.assertEqual(bench.environment("long-hold")["long_hold"],
+                         {"corners": ["low_line", "nominal"], "load": "10u", "stop_s": 40e-6, "window_s": 6e-6})
+
+
+    def test_the_nominal_pair_and_the_long_hold_replay_and_the_readmes_quote_them(self):
+        """The two single-unit sets of the submitting host replay from their archived logs; the nominal pair clears
+        the band with no reverse exceedance and is tabulated beside the schematic estimates it is stated against;
+        the long hold's windows repeat after the first drift, and both READMEs quote the archived figures."""
+        bench = self.bench
+        with contextlib.redirect_stdout(io.StringIO()):
+            for name in ("nominal-light", "long-hold"):
+                bench.check(name=name)
+        readme, layout = (MACRO / "README.md").read_text(), (HV / "README.md").read_text()
+        estimates = {case["load_a"]: case for case in json.loads((HV / "electrical.json").read_text())["cases"]}
+        record = json.loads((MACRO / "nominal-light/measurements.json").read_text())
+        self.assertEqual((record["backend"], sorted(record["results"])), ("local", ["i0-nominal", "i10u-nominal"]))
+        self.assertEqual(record["loads"], {"i10u": "10u", "i0": "0"})
+        figures = {}
+        for tag, amps in (("i10u", 1e-5), ("i0", 0.0)):
+            row = record["results"][f"{tag}-nominal"]
+            m = row["measurements"]
+            self.assertGreater(m["hold_min"], 8.0)
+            self.assertLess(m["hold_max"], 9.0)
+            self.assertLess(m["all_max"], 9.5)
+            self.assertEqual((row["reverse_exceedances"], row["reverse_failures"]), (0, []))
+            self.assertGreater(row["worst_forward"]["value_v"], 0.3)
+            figures[tag] = (f"{m['hold_min']:.5f}–{m['hold_max']:.5f} V", f"{m['settled_min']:.5f}–{m['settled_max']:.5f} V",
+                            f"{1e3 * (m['settled_max'] - m['settled_min']):.2f} mV", f"{m['release_peak']:.5f} V",
+                            f"{m['all_max']:.5f} V")
+            self.assertIn(f"| {int(amps * 1e6)} µA | routed, this record | " + " | ".join(figures[tag]) + " | 0 | ", readme)
+        light, sizing = record["results"]["i10u-nominal"]["measurements"], estimates[1e-5]
+        self.assertEqual(sizing["hold_v"][0], 8.49157)
+        low = 1e3 * (light["hold_min"] - sizing["hold_v"][0])
+        high = 1e3 * (light["hold_max"] - sizing["hold_v"][1])
+        self.assertIn(f"**{figures['i10u'][0]} at 10 µA**", layout)
+        self.assertIn(f"the minimum agrees to {low:.2f} mV and the maximum is {-high:.2f} mV lower", readme)
+        self.assertIn(f"the minimum agrees to {low:.2f} mV and the maximum is {-high:.2f} mV lower", layout)
+        self.assertLess(abs(low), 0.5)
+        self.assertLess(high, -10)
+        for text in (readme, layout):
+            self.assertIn("--set nominal-light", text)
+            self.assertIn("--set long-hold", text)
+        hold = json.loads((MACRO / "long-hold/measurements.json").read_text())
+        self.assertEqual((hold["backend"], sorted(hold["results"])), ("local", ["long-low_line", "long-nominal"]))
+        self.assertEqual(hold["metered_device_and_capacitance_netlist_sha256"], sha256(bench.metered_text()).hexdigest())
+        self.assertEqual(hold["long_hold"], {"corners": ["low_line", "nominal"], "load": "10u", "stop_s": 4e-05, "window_s": 6e-06})
+        for uid, row in hold["results"].items():
+            with self.subTest(case=uid):
+                windows = row["measurements"]["windows"]
+                self.assertEqual(len(windows), 5)
+                self.assertLess(windows[-1]["avg_v"] - windows[1]["avg_v"], 1e-5)
+                self.assertGreater(windows[-1]["avg_v"] - windows[1]["avg_v"], -1e-5)
+                self.assertEqual((row["reverse_exceedances"], row["reverse_failures"]), (0, []))
+                self.assertGreater(windows[0]["input_a"], 0)
+                if uid == "long-low_line":
+                    self.assertLess(max(w["shunt1_a"] for w in windows), 1e-7)
+                    self.assertLess(max(w["shunt2_a"] for w in windows), 1e-7)
+                else:
+                    self.assertGreater(min(w["shunt2_a"] for w in windows), 1e-4)
+                self.assertIn(f"| `{uid.split('-', 1)[1]}` | {row['measurements']['all_max']:.5f} V | 0 | "
+                              f"{row['forward_exceedances']}, {row['worst_forward']['value_v']:.5f} V on "
+                              f"`{row['worst_forward']['instance']}` |", readme)
+                for n, w in enumerate(windows):
+                    drift = "" if n == 0 else f"{1e6 * (w['avg_v'] - windows[n - 1]['avg_v']):+.1f}".replace("-", "−")
+                    self.assertIn(f"| `{uid.split('-', 1)[1]}` | {w['from_s'] * 1e6:g}–{w['to_s'] * 1e6:g} | "
+                                  f"{w['min_v']:.5f}–{w['max_v']:.5f} | {w['avg_v']:.7f} | {drift} | {w['ref_v']:.6f} | "
+                                  f"{w['vr_v']:.6f} | {w['v1_v']:.6f} | {w['v2_v']:.6f} | {1e6 * w['shunt1_a']:.3f} | "
+                                  f"{1e6 * w['shunt2_a']:.3f} | {1e3 * w['input_a']:.4f} |", readme)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            bench.report(name="long-hold")
+            bench.report(name="nominal-light")
+        self.assertEqual((out.getvalue().count("| `low_line` | 10–16 |"), out.getvalue().count("| `nominal` | 10–16 |"),
+                          out.getvalue().count("10 µA external load")), (1, 1, 1))
 
 
 if __name__ == "__main__":
