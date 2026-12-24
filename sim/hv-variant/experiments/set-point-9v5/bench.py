@@ -29,6 +29,7 @@ local loop; one unit may run locally as a probe:
     python3 sim/hv-variant/experiments/set-point-9v5/bench.py collect RUN_DIR [MORE_RUN_DIRS]
     python3 sim/hv-variant/experiments/set-point-9v5/bench.py check   # patches, inputs and logs replay
     python3 sim/hv-variant/experiments/set-point-9v5/bench.py area    # the first-order area table
+    python3 sim/hv-variant/experiments/set-point-9v5/bench.py window  # the clamp's first-order ratio window
     python3 sim/hv-variant/experiments/set-point-9v5/bench.py probe [KEEP_DIR] --unit s4-high_cold-i10u [--short]
 
 ``collect`` takes several run directories, one per family; a planned unit no run
@@ -332,7 +333,51 @@ def archived(path, text):
         handle.write(text.encode())
 
 
+def read_archive(path):
+    """Decompress ``path``; a missing or damaged archive ends the command naming it."""
+    try:
+        return gzip.decompress(Path(path).read_bytes())
+    except (OSError, EOFError) as exc:
+        raise SystemExit(f"{path}: unreadable archive ({exc})") from exc
+
+
 # --------------------------------------------------------------------- results
+
+
+def clamp_window():
+    """First-order, from the committed 42-case record: the output-clamp ratio the committed reference-tracked
+    shunt needs to hold ``FLOOR_V`` at every sentinel, and the largest ratio that keeps the largest output
+    under ``DRAIN_V`` at every sentinel.
+
+    The divider sets the balance at ``ratio x ref``, so the output inherits the bandgap's spread. Each
+    sentinel's offset is the committed 62:10 balance minus the balance the forced-output clamp bench measured
+    there, carried to the new ratio unchanged; the allowance is the largest VOUT anywhere above that measured
+    balance over the committed load transients, so the drain sees ``ratio x ref + allowance`` at most.
+    """
+    data = json.loads(compare.RECORD.read_text(), object_pairs_hook=no_duplicate_keys)
+    dc = {row["sentinel"]: row["measurements"] for row in data["records"] if row["variant"] == "clamp_dc"}
+    loads = [row for row in data["records"] if row["variant"] == "load"]
+    lo = compare.HV["shunt_lo_squares"]
+    committed_ratio = (round(lo * (compare.TARGET_V / compare.HV["nominal_ref_v"] - 1)) + lo) / lo
+    allowance = max(row["measurements"]["all_max"] - dc[row["sentinel"]]["clamp_balance_v"] for row in loads)
+    sentinels = {}
+    for sentinel, m in dc.items():
+        offset = committed_ratio * m["ref_v"] - m["clamp_balance_v"]
+        sentinels[sentinel] = {"ref_v": m["ref_v"], "committed_balance_v": m["clamp_balance_v"], "offset_v": offset,
+                               "ratio_to_hold_floor": (FLOOR_V + offset) / m["ref_v"],
+                               "ratio_under_drain": (DRAIN_V - allowance) / m["ref_v"]}
+    worst = lambda pick: max(sentinels, key=lambda s: pick(sentinels[s]))
+    return {"committed_ratio": committed_ratio, "allowance_v": allowance, "sentinels": sentinels,
+            "ratio_needed_min": sentinels[worst(lambda r: r["ratio_to_hold_floor"])]["ratio_to_hold_floor"],
+            "ratio_needed_sentinel": worst(lambda r: r["ratio_to_hold_floor"]),
+            "ratio_allowed_max": sentinels[worst(lambda r: -r["ratio_under_drain"])]["ratio_under_drain"],
+            "ratio_allowed_sentinel": worst(lambda r: -r["ratio_under_drain"])}
+
+
+def held_output(ratio, sentinel):
+    """The first-order held output of a reference-tracked clamp at ``ratio`` at one sentinel of ``clamp_window``."""
+    row = clamp_window()["sentinels"][sentinel]
+    return ratio * row["ref_v"] - row["offset_v"]
 
 
 def area_table():
@@ -423,7 +468,7 @@ def collect(run_dirs):
         row = prior_rows.get(uid)
         if row is None or row["deck_sha256"] != hashlib.sha256(build_deck(*parse_unit(uid))[0].encode()).hexdigest():
             missing.append(uid)
-        elif hashlib.sha256(gzip.decompress((LOGS / row["log_file"]).read_bytes())).hexdigest() != row["log_sha256"]:
+        elif hashlib.sha256(read_archive(LOGS / row["log_file"])).hexdigest() != row["log_sha256"]:
             raise SystemExit(f"{uid}: the archived log differs from the previous record")
     if missing:
         raise SystemExit(f"no passed fleet run for {missing}")
@@ -437,7 +482,7 @@ def collect(run_dirs):
                        log_file=f"{uid}.log.gz")
         else:
             row = dict(prior_rows[uid])
-            if hashlib.sha256(gzip.decompress((LOGS / row["log_file"]).read_bytes())).hexdigest() != row["log_sha256"]:
+            if hashlib.sha256(read_archive(LOGS / row["log_file"])).hexdigest() != row["log_sha256"]:
                 raise SystemExit(f"{uid}: the archived log differs from the record")
         engines.add(row["fleet_engine_version"])
         rows.append(row)
@@ -485,9 +530,9 @@ def check_probes():
         short = entry["timeline"] == "short"
         timeline = SHORT_TIMELINE if short else compare.FULL_TIMELINE
         deck, *_ = build_deck(family, corner, load_a, timeline, entry["step_ns"])
-        if gzip.decompress((PROBE_LOGS / f"{uid}.cir.gz").read_bytes()) != deck.encode():
+        if read_archive(PROBE_LOGS / f"{uid}.cir.gz") != deck.encode():
             raise ValueError(f"{uid}: the archived probe deck differs from the current renderer")
-        log = gzip.decompress((PROBE_LOGS / f"{uid}.log.gz").read_bytes()).decode()
+        log = read_archive(PROBE_LOGS / f"{uid}.log.gz").decode()
         if hashlib.sha256(log.encode()).hexdigest() != entry["log_sha256"]:
             raise ValueError(f"{uid}: the archived probe log differs from the manifest")
         if replayed_row(entry["row"], log, timeline, entry["step_ns"]) != entry["row"]:
@@ -532,7 +577,7 @@ def check():
     if [row["id"] for row in data["records"]] != [uid for uid, *_ in unit_ids()]:
         raise ValueError("the record does not carry every unit in record order")
     for row in data["records"]:
-        raw = gzip.decompress((LOGS / row["log_file"]).read_bytes())
+        raw = read_archive(LOGS / row["log_file"])
         if hashlib.sha256(raw).hexdigest() != row["log_sha256"]:
             raise ValueError(f"{row['id']}: the archived log differs from the record")
         committed = {k: v for k, v in row.items() if k not in ("fleet_engine_version", "log_sha256", "log_file")}
@@ -577,7 +622,7 @@ def probe(unit_id, keep=None, short=False, step_ns=STEP_NS):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("render", "collect", "check", "area", "probe", "archive-probe"))
+    parser.add_argument("command", choices=("render", "collect", "check", "area", "window", "probe", "archive-probe"))
     parser.add_argument("paths", type=Path, nargs="*",
                         help="render: output directory; collect: the klt sim run directories; probe and archive-probe: "
                              "the probe's kept folder")
@@ -599,6 +644,11 @@ def main(argv=None):
               f"fleet logs against the record")
     elif args.command == "area":
         print(json.dumps(area_table(), indent=2))
+    elif args.command == "window":
+        window = clamp_window()
+        window["held_output_v"] = {f"{ratio:g}": {s: round(held_output(ratio, s), 6) for s in window["sentinels"]}
+                                   for ratio in (7.9, 8.0, 8.1, 8.2)}
+        print(json.dumps(window, indent=2))
     elif args.command == "archive-probe":
         entry = archive_probe(args.unit, args.paths[0], args.short, args.step_ns)
         print(f"{args.unit}: archived {entry['engine']} probe, settled "

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-from sim.tests.support import load  # noqa: E402
+from sim.tests.support import load, sha256_hex  # noqa: E402
 
 with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
     for stem in ("hv_compare", "set_point_bench"):
@@ -177,25 +177,105 @@ class SetPointStudy(unittest.TestCase):
         if not bench.PROBES.exists():
             self.assertFalse(bench.PROBE_LOGS.exists())
             return
-        manifest = json.loads(bench.PROBES.read_text())
-        uid = next(iter(manifest))
+        manifest_text = bench.PROBES.read_text()
+        uid = next(iter(json.loads(manifest_text)))
         with tempfile.TemporaryDirectory() as temp, patch.object(bench, "PROBES", Path(temp) / "probes.json"), \
                 patch.object(bench, "PROBE_LOGS", Path(temp)):
-            (Path(temp) / "probes.json").write_text(bench.PROBES.read_text())
+            (Path(temp) / "probes.json").write_text(manifest_text)
             for name in (f"{uid}.log.gz", f"{uid}.cir.gz"):
                 bench.archived(Path(temp) / name, "tampered\n")
             with self.assertRaises(ValueError):
                 bench.check_probes()
 
+    def test_collect_archives_a_complete_fleet_run_and_replays_a_partial_one(self):
+        def fake_row(unit_id, log, timeline=None, step_ns=bench.STEP_NS):
+            family, corner, load = bench.parse_unit(unit_id)
+            deck, pairs, required, optional = bench.build_deck(family, corner, load, timeline, step_ns)
+            measurements = {key: 0.5 for key in required}
+            measurements.update({key: None for key in optional})
+            measurements.update(end_time=2.4e-05, settled_min=9.6, settled_max=9.7, all_max=9.8, release_max=9.8,
+                                idle_min=9.6, idle_max=9.7, ref_v=1.2, idle_input_a=-0.02, loaded_input_a=-0.02,
+                                post_input_a=-0.02, twenty_clka=5e-08)
+            for key in ("settled_v1_min", "settled_v1_max", "settled_v2_min", "settled_v2_max", "settled_v3_min",
+                        "settled_v3_max"):
+                measurements[key] = 5.0
+            return bench.make_row(unit_id, measurements, pairs, timeline or bench.compare.FULL_TIMELINE, load,
+                                 sha256_hex(deck.encode()))
+
+        def fleet_run(directory, ids):
+            directory.mkdir(parents=True)
+            report = {"mode": "decks", "backend": "batch", "units": [],
+                      "environment": {"engine_version": 47, "remote": {"provider": "aws-batch-fleet",
+                                                                        "job_id": "klt-sim-test",
+                                                                        "instance_type": "c7i.4xlarge"}}}
+            for uid in ids:
+                unit = directory / uid
+                unit.mkdir()
+                deck = bench.build_deck(*bench.parse_unit(uid))[0]
+                (unit / f"{uid}.cir").write_text(deck)
+                (unit / "stdout.txt").write_text("log\n")
+                (unit / "stderr.txt").write_text("")
+                report["units"].append({"id": uid, "status": "pass", "stdout": f"{uid}/stdout.txt",
+                                        "stderr": f"{uid}/stderr.txt", "engine_version": "47",
+                                        "deck_sha256": sha256_hex(deck.encode())})
+            (directory / "report.json").write_text(json.dumps(report))
+            return directory
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(bench, "RECORD", Path(temp) / "results/record.json"), \
+                patch.object(bench, "LOGS", Path(temp) / "results/logs"), \
+                patch.object(bench, "record_from_log", fake_row):
+            temp = Path(temp)
+            first = fleet_run(temp / "run1", [uid for uid, *_ in bench.unit_ids()][:20])
+            with self.assertRaises(SystemExit):
+                bench.collect([first])
+            second = fleet_run(temp / "run2", [uid for uid, *_ in bench.unit_ids()][20:])
+            document = bench.collect([first, second])
+            self.assertEqual([row["id"] for row in document["records"]], [uid for uid, *_ in bench.unit_ids()])
+            self.assertTrue(all((bench.LOGS / f"{uid}.log.gz").exists() for uid, *_ in bench.unit_ids()))
+            self.assertEqual(document["environment"]["engine"], "ngspice-47")
+            self.assertEqual(set(document["summary"]["plans"]), {"base@i10u", "ratio@i10u", "s4@i10u", "s4@i0"})
+            for plan in document["summary"]["plans"].values():
+                self.assertEqual(len(plan["corners"]), 9)
+                self.assertEqual(plan["holds_9v5_corners"], list(bench.CORNERS))
+            # A retry of one deck replays the other 35 from the archive.
+            third = fleet_run(temp / "run3", ["s4-nominal-i10u"])
+            again = bench.collect([third])
+            self.assertEqual([row["id"] for row in again["records"]], [uid for uid, *_ in bench.unit_ids()])
+            with patch.object(bench, "record_from_log", fake_row), patch.object(bench, "check_probes", lambda: {}):
+                bench.check()
+            (bench.LOGS / "base-nominal-i10u.log.gz").write_bytes(b"tampered")
+            with self.assertRaises(SystemExit):
+                bench.collect([third])
+
+    def test_the_clamp_window_is_first_order_from_the_committed_record(self):
+        window = bench.clamp_window()
+        self.assertEqual(window["committed_ratio"], 7.2)
+        self.assertEqual(window["ratio_needed_sentinel"], "high_cold")
+        self.assertEqual(window["ratio_allowed_sentinel"], "low_line")
+        self.assertAlmostEqual(window["ratio_needed_min"], 8.150612, places=5)
+        self.assertAlmostEqual(window["ratio_allowed_max"], 7.865821, places=5)
+        self.assertGreater(window["ratio_needed_min"], window["ratio_allowed_max"])
+        self.assertAlmostEqual(window["allowance_v"], 0.2946, places=4)
+        self.assertAlmostEqual(bench.held_output(8.0, "high_cold"), 9.321448, places=5)
+        self.assertAlmostEqual(bench.held_output(8.2, "low_line"), 10.06815, places=5)
+        self.assertLess(bench.held_output(8.0, "high_cold"), 9.5)
+        self.assertGreater(bench.held_output(8.2, "low_line"), 10.0)
+
     def test_the_design_record_quotes_the_study_s_area(self):
         table = bench.area_table()
+        window = bench.clamp_window()
         text = RECORD.read_text()
         self.assertIn("issue #369", text)
-        for figure in (f"{table['s4']['pump_total_mm2']:.6f}", f"{table['committed']['pump_total_mm2']:.6f}"):
+        for figure in (f"{table['s4']['pump_total_mm2']:.6f}", f"{table['committed']['pump_total_mm2']:.6f}",
+                       f"{window['ratio_needed_min']:.3f}", f"{window['ratio_allowed_max']:.3f}"):
             self.assertIn(figure, text)
         readme = (STUDY / "README.md").read_text()
         for family in ("committed", "base", "ratio", "s4"):
             self.assertIn(f"{table[family]['pump_total_mm2']:.6f}", readme)
+        for uid, entry in (json.loads(bench.PROBES.read_text()) if bench.PROBES.exists() else {}).items():
+            m = entry["row"]["measurements"]
+            self.assertIn(f"{m['settled_min']:.5f}", readme, uid)
+            self.assertIn(f"{m['all_max']:.5f}", readme, uid)
 
 
 if __name__ == "__main__":
