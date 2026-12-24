@@ -9,7 +9,7 @@
     "pgood"
   ],
   "netlist_sha256": "9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36",
-  "gds_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+  "gds_sha256": "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
   "unit_pcells": [
     {
       "cell": "MIM_MIM_B_W20_L20",
@@ -188,9 +188,9 @@
   },
   "instances": 549,
   "outline_xywh_um": [
-    -17.6,
+    -25.0,
     0.0,
-    831.31,
+    838.71,
     1034.25
   ],
   "device_rectangle_xywh_um": [
