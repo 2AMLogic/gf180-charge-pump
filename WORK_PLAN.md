@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T04:50:23Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T09:17:17Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -33,6 +33,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
+- **#367**: HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement
 - **#368**: HV pump forward body junction: measure the current and the charge injected over a programming session
 
 ## Issues with Open PRs (Not Dispatchable)
@@ -47,7 +48,6 @@ Issues currently being built (`loom:building`).
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout
-- **#367**: HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement
 - **#369**: Study: can the HV pump hold 9.5 V at 10 µA and below within device limits, and at what area?
 
 ## PRs Awaiting Review
@@ -90,8 +90,8 @@ _None._
 | Operator merge-risk holds | 2 |
 | Very important | 0 |
 | Important | 3 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 4 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
