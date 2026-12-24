@@ -476,11 +476,92 @@ a smaller program current than 0.25 mA halves the banks; a thinner bleed poly
 (the 2.2 MΩ squares are 17,600 of the 20,187) cuts 0.076 mm² of active
 block. None of these is assumed here.
 
+## Study: a 9.5 V set point at 10 µA (issue #369)
+
+Can the circuit hold 9.50 V at 10 µA and below inside every device limit, and
+at what area? The study is
+[`sim/hv-variant/experiments/set-point-9v5`](../sim/hv-variant/experiments/set-point-9v5/README.md);
+it changes no netlist and no row. **Status: partial (2026-12-24, second
+pass):** the first-order figures, four short single-corner probes and four
+full-deck single-corner probes are recorded, and the nine-corner fleet screen
+is rendered but has not run, because the batch fleet refused every launch on
+both passes (`batch_no_capacity`: the shared vCPU budget held past its limit
+by launch reservations, no instance running).
+
+**Set point alone does not reach 9.5 V.** With its output shunt removed, the
+committed circuit settles at 8.38160–8.58157 V at 10 µA at `high_cold` (a 9 µs
+local probe at a 0.4 ns step), between its committed zero-load and 0.25 mA
+controls. Divider squares alone (output clamp 8.0 × ref, stage-1 tap
+4.6 × ref, clock rail 2.5 × ref) add 0.19 V there, 8.56999–8.77658 V, and
+their 6 V MOS peak rises to 5.88815 V at that corner.
+
+**The output clamp, not the pump's headroom, is the next limit.** The divider
+holds VOUT at `ratio × ref`, so a held output inherits the bandgap's spread.
+Carrying each sentinel's measured clamp offset to a new ratio: holding 9.50 V
+at `high_cold` needs a ratio of at least 8.151, and keeping the largest output
+under the 10.0 V drain name-plate at `low_line` allows at most 7.866. No
+single ratio does both: at 8.0 the first-order hold is 9.32145 V at `high_cold`
+and 9.82138 V at `low_line`; at 8.2 it is 9.55855 V and 10.06815 V.
+
+**A fourth stage supplies the headroom and the clamp spends it.** A second
+all-PMOS doubler on `v3 -> vout` behind a 70:10 clamp (8.0 × ref) holds
+9.19066–9.34784 V at `high_cold` and 9.46585–9.62199 V at `nominal`, both at
+10 µA: under the 9.50 V floor at the settled minimum, as the first-order window
+predicts. Its start-up peak is 9.90498 V at `nominal`, 95 mV under the 10.0 V
+name-plate on `xsh2.xclamp_hi` and the stage-4 wells; a higher-reference corner
+starts higher. It records 0 reverse exceedances at both corners, and its
+forward body-junction peak moves to the new stage-4 input switch
+(`xdut.xp11.xm`, 1.04866–1.17058 V against the 0.30 V bound, deeper than the
+committed 1.00951 V). It draws 28.57–43.00 mA from VIN to deliver 10 µA. By
+the first-order model it is **0.660043 mm²**, 0.149358 mm² (29.2 %) over the
+present 0.510685 mm² estimate; divider squares alone cost 0.000043 mm².
+
+**Verdict on the four short probes (first pass): no.** Neither the baseline
+nor the fourth-stage candidate holds 9.50 V at the settled minimum at the
+corners probed, the candidate's start-up peak leaves 95 mV to the 10.0 V drain
+name-plate at `nominal`, and both exceed the 0.30 V forward body-junction
+bound. Which of the last two is a rating failure depends on the unconfirmed
+name-plates (gap 2) and on the junction limit's disposition (#147).
+
+**The full deck holds 9.5 V at two sentinels and comes within 22 mV of the
+drain name-plate at `release` (second pass).** Run as the fleet would run it,
+the 24 µs timeline at the 0.2 ns step, at one corner at a time, the
+fourth-stage candidate at 8.0 × ref settles at 9.58208–9.76349 V at `low_line`
+and 9.59081–9.74226 V at `release` at 10 µA, over zero-load windows of
+9.59699–9.77839 V and 9.59098–9.74920 V, with 0 reverse exceedances in each.
+It misses the floor at the settled minimum by 0.03432 V at `nominal` (where
+the full deck reproduces the short probe within 0.3 mV), by 0.11992 V at
+`ff_125c`, the one added corner probed (its reference, 1.20440 V, is below
+`nominal`'s), and by 0.30934 V at `high_cold`. Its start-up peak is 9.97801 V
+at `release`, 9.90525 V at `nominal`, 9.77841 V at `low_line` and 9.58406 V
+at `ff_125c`: the peak sits 0.11–0.41 V above the settled output and does not
+follow the reference, so the sentinel with the highest reference is not the
+one nearest the name-plate (superseding the first pass's expectation that a
+higher-reference corner starts higher), and the first-order window mis-ranks
+the peaks.
+At 8.0 × ref the next ratio up has less peak room at `release` (22 mV) than
+the shortfall it would have to close at `nominal` (34 mV), let alone at
+`ff_125c` (120 mV) or `high_cold` (309 mV). Every full deck exceeds the
+forward body-junction bound (0.79826–1.05237 V).
+
+**Verdict on all eight probes (second pass): no at 8.0 × ref, and a higher
+ratio is not shown to fit.** What the first pass could not see is that the
+candidate does hold 9.50 V at `low_line` and `release`; what it confirms is
+that no netlist probed holds it at every corner, that every probed corner
+exceeds the 0.30 V forward body-junction bound, so an unqualified yes is not
+available whichever ratio holds, and that the `release` start-up peak leaves
+22 mV to the 10.0 V drain name-plate, less than the shortfall a higher ratio
+has to close. Which of these is a rating failure depends on the unconfirmed
+name-plates (gap 2) and on the junction limit's disposition (#147). The
+candidate's four unprobed corners, its zero-load decks, the other eight
+corners of the baseline and of the divider-only candidate, and any other ratio
+are pending fleet capacity.
+
 ## Open gaps from the current 42-case screen
 
 1. **All 20 load transients exceed the 0.30 V forward body-junction bound.** The 2,012 exceedances peak at 1.00951 V on `xdut.xn2.xm`. The auxiliary Schottky well-bias pump cleared the bound in five 250 µA schematic runs, but its pumped cathodes use NCOMP in DNWELL outside Dualgate/LVPWELL, which foundry rule DF.15b assigns to the 3.3 V supply. Three Schottky-free trials at nominal supply and 250 µA also exceeded the bound. The worst MOS forward junction reached 1.282 V with cross-coupled 10 V PMOS well switches, 0.696 V with vertical PNP well charging, and 0.877 V with a 6 V input doubler driving bipolar output stages. Both bipolar circuits tied the vertical PNP collectors to substrate. The December 5 operator ruling on #147 keeps the HV6 junction limit at 0.30 V with zero exceedances; qualifying a design against it remains open. [Archived circuits and measurements](https://github.com/2AMLogic/gf180-charge-pump/blob/4a3c2e11bdb88c4960ed167a46627bc2cae65696/sim/hv-variant/experiments/well-bias/README.md#schottky-free-circuit-trials)
 2. **The 10 V, 6 V and MIM screening bounds await foundry confirmation.** Across the 20 load transients on `9673ae94b829`, the 10 V drain-to-body peak is 8.91487 V (1.085 V below 10.0 V), the 10 V gate-to-body and MIM-plate peaks are 5.75005 V (250.0 mV below 6.0 V), and the 6 V MOS reverse peak is 5.84188 V (158.1 mV below 6.0 V). In the full-pump controls, drain-to-body reaches 8.91557 V in `hv-release-disable`, gate-to-body reaches 5.75065 V in `hv-high_hot-disable`, and the MIM plate differential reaches 5.75065 V in `hv-high_hot-disable`. The forced-output clamp bench drives VOUT to 9.5 V at every sentinel. Its upper clamp transistor (`xsh.xclamp_hi.xm`) reaches 9.50000 V drain-to-body, leaving 0.500 V to the 10.0 V screening bound.
-3. **Antifuse C1 target and area mismatch.** The consumer C1 working contract (`gf180-antifuse#639`) asks for 9.50–9.70 V at ≤10 µA within 0.030 mm² and ≤50 µA disabled external-VPP backfeed, whereas this three-stage circuit settles at 8.52901–8.68101 V at 10 µA even with its output shunt removed (a probe on `61f53006ee4c`, before the reference bypass) and occupies 0.510685 mm² first-order (`0.279180 mm²` in MIM pitch alone).
+3. **Antifuse C1 target and area mismatch.** The consumer C1 working contract (`gf180-antifuse#639`) asks for 9.50–9.70 V at ≤10 µA within 0.030 mm² and ≤50 µA disabled external-VPP backfeed, whereas this three-stage circuit settles at 8.52901–8.68101 V at 10 µA even with its output shunt removed (a probe on `61f53006ee4c`, before the reference bypass) and occupies 0.510685 mm² first-order (`0.279180 mm²` in MIM pitch alone). The set-point study of issue #369 (above) records the re-measured headroom, the output clamp's ratio window and the fourth stage's area.
 4. **Standby is the ungated 0.3955–0.8600 mA across corners** (`0.6086 mA` nominal), not `#144`'s gated figure; charged-output shutdown reaches ≤0.1 V within 13.654–30.521 µs and holds ≤0.04018 V over 100–150 µs.
 5. **Efficiency, idle current and ripple are reported, not gated** (`1.54–4.73 %`, `14.31–37.33 mA` zero-load input current, `174.89–229.41 mV` ripple at 0.25 mA and `240.40 mV` across all four loads).
 6. **Layout, DRC, LVS and precheck** for the 10 V Run 3 macro are tracked separately under `#210`.
@@ -982,6 +1063,14 @@ extraction, with routed capacitance and ideal conductors: the whole 10–20 µs 
 0.1 mA everywhere, crosses it at `low_line` at 0.5 mA (7.82118 V), and at 1.0 mA at `low_line`
 (7.21042 V) and `release` (7.84401 V)
 ([load line](../layout/hv/README.md#load-line-at-the-five-sentinels)). The four added corners have no
-HV5 run; they wait on D3 of [`0004`](../spec/0004-hv-stress-screen-corners.md). The macro before it, the probes made
+HV5 run; D3 of [`0004`](../spec/0004-hv-stress-screen-corners.md) puts them in scope and their points remain open. The macro before it, the probes made
 on it, and its `low_line` and fast-hot HV2 failures stay on record against its GDS in
 [`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
+
+**The ports moved on 2026-12-24 (issue #374).** `vout` leaves the landed macro alone on the west edge and the four
+3.3 V ports share the north edge, so the committed stream is `f80a1a6afe1e…`. Its devices, wells and every other
+wire are those of `9d74d6aeea82…`, which stays in
+[`probes/north-vout`](../layout/hv/probes/north-vout/README.md). The block checks, the supply ERC and the nominal
+record were repeated and did not change. The fast-hot condition and the nine corners above were measured before
+the move and not repeated: they stand on that stream's extraction
+([which stream](../layout/hv/README.md#nine-corners-with-routed-capacitance)).

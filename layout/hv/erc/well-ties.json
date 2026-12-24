@@ -5,7 +5,7 @@
   "deck_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
   "_comment": "report.json cannot grade vr, v1 and v2: the stream labels no internal net. Each run below adds one Metal1 text per class on a tap contact of that class's first well and declares the class at that net. A clean anchored run means every other well of the class is strapped to the same conductor as its anchor. It does not name the conductor; each net comes from the foundry reference's bulk terminals. anchored_tap_open deletes the tap contacts of each class's second well. anchored_wrong_anchor moves every label onto the next class's anchor.",
   "intact": {
-    "stream_sha256": "sha256:9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+    "stream_sha256": "sha256:f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
     "erc_status": "clean",
     "findings": 0,
     "classes": {
@@ -132,7 +132,7 @@
         914210
       ]
     },
-    "stream_sha256": "sha256:1aed2fd36779e5c5c58f829eeba16d83c64c6ae2ba3b71b5612bd4e36b4fd3a1",
+    "stream_sha256": "sha256:16ad0568182dbb80d6aade118b859d640810905928ebe09d1004597e842f3e3d",
     "spec_sha256": "sha256:c500bf8989ee9c2c8718218fe3523ee449f028328b6c122ffbdff90dd7d27040",
     "erc_status": "clean",
     "tied_wells": {
@@ -160,7 +160,7 @@
         914210
       ]
     },
-    "stream_sha256": "sha256:bd4eabd14d08be231c8434457728e7205e937d26e7dbf4e6ad770f99db6ed84a",
+    "stream_sha256": "sha256:526ebfb4f5d89e39f2be7e5fd1f59959b3dd6f00a999a4dd84dc3fe527712c7a",
     "spec_sha256": "sha256:c500bf8989ee9c2c8718218fe3523ee449f028328b6c122ffbdff90dd7d27040",
     "erc_status": "violations",
     "tied_wells": {
@@ -266,7 +266,7 @@
         600730
       ]
     },
-    "stream_sha256": "sha256:39214dadd69bc2ced32e8bce8dee01eb0c2f811da596c132b4579bb0734c94c2",
+    "stream_sha256": "sha256:f305701eb09d43cb8f66ca0deebae76bbecbf22b66e2c3811eba1fa252666a84",
     "spec_sha256": "sha256:c500bf8989ee9c2c8718218fe3523ee449f028328b6c122ffbdff90dd7d27040",
     "erc_status": "violations",
     "tied_wells": {

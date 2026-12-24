@@ -8,8 +8,19 @@ _None yet._
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #378**: feat(sim): add the 9.5 V set-point study bench, area and probes
+- **PR #376**: feat(hv): move the vout port alone to the west edge of the macro
+- **Issue #374** (closed): charge_pump_hv_macro: put vout on an edge of its own, away from the 3.3 V pins
+- **PR #373**: docs(hv): record the placement floor of the 549-device macro
+- **Issue #370** (closed): HV pump area floor: re-run the placement search on the current 549-device macro
+
 ### 2026-12-23
 
+- **PR #362**: feat(hv): add the HV5 added-corner load set to the shunt-repair bench
+- **PR #361**: docs(design): correct the driver-copy and switch-width comments
+- **Issue #360** (closed): generate_netlist.py: the clock-driver comment still says 12 copies above driver_copies = 24
 - **PR #359**: feat(hv): land the repaired stage-1 shunt in the netlist, macro and records
 - **PR #358**: feat: qualify the operator's diode repair macro at nine corners
 
