@@ -316,7 +316,7 @@ def report(document):
                          f" {f['q_enable_c'] * 1e12:.3g} | {f['peak_hold_a'] * 1e9:.3g} | {f['rate_idle_a'] * 1e9:.3g} |"
                          f" {f['rate_hold_a'] * 1e9:.3g} | {f['q_release_c'] * 1e15:.3g} | {f['rate_after_a'] * 1e9:.3g} |"
                          f" {'yes' if all(f['settled'].values()) else 'no'} |")
-    lines += ["", "Charge through every measured junction over a session, in nC:", "",
+    lines += ["", "Charge through every measured junction over a session, in µC:", "",
               "| Pulse per cell | Pumping time | Enables | Session | Duty | "
               + " | ".join(f"`{uid}` ({document['backends'][uid]})" for uid in results) + " |",
               "| --- | --- | --- | --- | ---: | " + " | ".join("---:" for _ in results) + " |"]
