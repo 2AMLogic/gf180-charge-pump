@@ -10,7 +10,7 @@ Full-die foundry LVS (`gf180mcu.lvs`, `run_mode=deep`) matches all **549 devices
 
 | Input | Revision or SHA-256 |
 | --- | --- |
-| Routed HV macro (`CHARGE_PUMP_HV`) of 2026-12-24, now at [`../probes/north-vout/charge_pump_hv.gds`](../probes/north-vout/README.md) | `9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae` |
+| Routed HV macro (`CHARGE_PUMP_HV`) of 2026-12-23, now at [`../probes/north-vout/charge_pump_hv.gds`](../probes/north-vout/README.md) | `9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae` |
 | [wafer.space template](https://github.com/wafer-space/gf180mcu-project-template/tree/01a69b1d2581e11bb1fa3cdd433ccd70d85929be), 5 V (`gf180mcu_fd_io`), `slot_0p5x0p5` | `01a69b1d2581e11bb1fa3cdd433ccd70d85929be` (CI artifact `15121984120` `0p5x0p5_5v_gds`, `chip_top.gds` `02e8be71bef73b4cd4beb5eeccb375a32bda9332e04c23e1f8fd0fb66c218c4a`) |
 | [Composed die](charge_pump_hv_quarter.oas), top `charge_pump_hv_quarter` (filled, 4-pin routed) | `0bd64b648d15318697e094a447844719ce007bd348bf0551adad2996d1e7e576` (177,127 bytes) |
 | [Frame-only control](frame_only.oas), top `charge_pump_hv_quarter` | `bc5ffc942b2a49320c36a3e9395181ba86a47da926d11008c1e3eedc28fe0307` (104,629 bytes) |
