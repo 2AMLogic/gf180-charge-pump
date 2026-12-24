@@ -296,7 +296,7 @@ def session(f, scheme, pulse_s, duration_s):
     cells = SESSION["cells"]
     pumping = cells * pulse_s
     enables = 1 if scheme == SESSION["schemes"][0] else cells
-    idle = duration_s - pumping - enables * SESSION["enable_delay_s"] if enables == 1 else 0.0
+    idle = max(0.0, duration_s - pumping - enables * SESSION["enable_delay_s"]) if enables == 1 else 0.0
     parts = {"enables_c": enables * f["q_enable_c"], "releases_c": cells * f["q_release_c"],
              "pumping_c": f["rate_hold_a"] * pumping, "idle_c": f["rate_idle_a"] * idle}
     return {**parts, "total_c": sum(parts.values()), "duty": pumping / duration_s}

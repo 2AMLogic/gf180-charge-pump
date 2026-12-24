@@ -27,7 +27,7 @@ the running charge in each microsecond of the transient.
 
 **Sign convention.** ngspice's `ibd` and `ibs` are the junction's conduction current, positive
 forward and negative reverse: a 5 V/ns ramp across a reverse-biased `nfet_06v0` test junction
-leaves `ibd` at its picoampere leakage while the drain terminal carries 64 µA of capacitive
+leaves `ibd` at its picoampere leakage while the drain terminal carries 92 µA of capacitive
 current, and a drain 0.8 V below the body reads +100 µA (`test_hv_junction_charge.py`). The
 junction's capacitive current stays in the terminal currents and in no figure here. A class's
 current is the sum of its junctions' forward currents, its charge their running total

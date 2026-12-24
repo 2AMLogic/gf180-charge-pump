@@ -7,6 +7,7 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -179,6 +180,33 @@ class JunctionCharge(unittest.TestCase):
                                        bench.session(f, "once per session", pulse_s, short)["total_c"])
                     self.assertEqual(bench.session(f, "once per pulse", pulse_s, week)["total_c"],
                                      bench.session(f, "once per pulse", pulse_s, short)["total_c"])
+
+    def test_a_rendered_session_figure_is_the_charge_in_the_unit_its_caption_names(self):
+        """Every session cell is its case's `total_c` scaled by the unit the table's caption names, read back from
+        the rendered row: a wrong scale cannot hide between the arithmetic and the page."""
+        document = record()
+        lines = bench.report(document)
+        caption = next(line for line in lines if line.startswith("Charge through every measured junction"))
+        scale = {"nC": 1e9, "µC": 1e6, "mC": 1e3}[re.search(r"in (\S+):$", caption).group(1)]
+        rows = [line for line in lines if f"| {bench.SESSION['schemes'][0]} |" in line
+                or f"| {bench.SESSION['schemes'][1]} |" in line]
+        self.assertEqual(len(rows), len(bench.SESSION["pulse_s"]) * len(bench.SESSION["schemes"])
+                         * len(bench.SESSION["duration_s"]))
+        figures = {uid: bench.figures(row["junctions"], "all") for uid, row in document["results"].items()}
+        n = 0
+        for pulse_s in bench.SESSION["pulse_s"]:
+            for scheme in bench.SESSION["schemes"]:
+                for duration_s in bench.SESSION["duration_s"]:
+                    columns = [cell.strip() for cell in rows[n].split("|")[1:-1]]
+                    self.assertEqual((columns[0], columns[2], columns[3]),
+                                     (bench.duration(pulse_s), scheme, bench.duration(duration_s)))
+                    for uid, cell in zip(figures, columns[5:]):
+                        total = bench.session(figures[uid], scheme, pulse_s, duration_s)["total_c"] * scale
+                        self.assertAlmostEqual(float(cell), total, delta=abs(total) * 5e-3, msg=(uid, pulse_s, scheme))
+                    n += 1
+        # a nanoampere over eight hours is microcoulombs, never nanocoulombs
+        largest = max(f["rate_idle_a"] for f in figures.values())
+        self.assertGreater(largest * 8 * 3600, 1e-6)
 
     def test_the_readme_quotes_the_record(self):
         readme = (CHARGE / "README.md").read_text()
