@@ -10,7 +10,7 @@ scope rule demands of every record --
   negative margin is a violation.
 
 :func:`evaluate` is called from ``report.analyze_results``, so both rules apply
-to every recorded run and a violation fails the record.
+to every analyzed result set and a violation is reported as a failure.
 """
 
 from __future__ import annotations

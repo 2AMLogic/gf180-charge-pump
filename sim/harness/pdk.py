@@ -195,9 +195,8 @@ def _is_valid_variant_dir(path: Path, model_lib_rel: str) -> bool:
 def _pinned_version(sim_dir: Path) -> str | None:
     """The ``pdk_version`` ``sim_dir``'s ``toolchain.json`` pins, or ``None`` when it pins none.
 
-    A pin file that cannot be read pins nothing here: the check that refuses
-    a drifted install (:func:`toolchain.check`, the CLI preflight) reports the
-    malformed file itself, so discovery raises nothing it did not already.
+    A pin file that cannot be read pins nothing here; reporting it is left to
+    the callers that load the pins themselves, so discovery does not raise.
     """
     try:
         return toolchain.load_pins(sim_dir).get("pdk_version")

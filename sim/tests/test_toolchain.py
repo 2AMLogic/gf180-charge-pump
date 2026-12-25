@@ -5,22 +5,17 @@ Pure Python: no simulator or PDK install is needed, so nothing here skips.
 
 from __future__ import annotations
 
-import contextlib
-import io
 import re
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
-from unittest import mock
 
 SIM = Path(__file__).resolve().parent.parent
 REPO_ROOT = SIM.parent
 sys.path.insert(0, str(SIM))
 
-from harness import cli, report, toolchain  # noqa: E402
-from tests import test_corners_mimcap  # noqa: E402
+from harness import toolchain  # noqa: E402
 
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "sim-tests.yml"
 
@@ -254,51 +249,6 @@ class RepoPins(unittest.TestCase):
             for python in ("3.12", sys.version.split()[0]):
                 with self.subTest(banner=banner, python=python):
                     self.assertEqual(toolchain.check(self.pinned_pdk, banner, python), [])
-
-
-class PreflightAndRecord(unittest.TestCase):
-    """The cli preflight and the record renderer act on the repo pins."""
-
-    def setUp(self):
-        self.pins = toolchain.load_pins(SIM)
-        self.pinned_pdk = self.pins.get("pdk_version", "unknown")
-
-    def preflight(self, pdk_version, allow_drift=False):
-        banner = f"** {NGSPICE_47}"
-        pdk = types.SimpleNamespace(version=pdk_version)
-        with mock.patch.object(cli, "ngspice_version", return_value=banner), \
-                contextlib.redirect_stderr(io.StringIO()):
-            return cli._toolchain_preflight(pdk, allow_drift)
-
-    def test_preflight_reports_the_repo_pins_as_satisfied(self):
-        ngspice, summary = self.preflight(self.pinned_pdk)
-        self.assertEqual(ngspice, f"** {NGSPICE_47}")
-        self.assertEqual(summary["pins"], self.pins)
-        self.assertEqual((summary["pinned"], summary["conforms"], summary["drift"]), (True, True, []))
-
-    def test_preflight_refuses_drift_with_exit_3(self):
-        self.assertEqual(self.preflight("open_pdks otherrev"), 3)
-
-    def test_allowed_drift_is_recorded_in_the_summary(self):
-        _, summary = self.preflight("open_pdks otherrev", allow_drift=True)
-        self.assertEqual((summary["pinned"], summary["conforms"], summary["drift_allowed"]),
-                         (True, False, True))
-        self.assertEqual([d["tool"] for d in summary["drift"]], ["pdk"])
-
-    def test_record_renders_the_pin_state(self):
-        helper = test_corners_mimcap.MimcapReporting("test_matrix_conformance_requires_all_mimcap_corners")
-        _, _, rec = helper._make_record(["mos_mimcap"])
-
-        def render(summary):
-            env = dict(rec["environment"], toolchain=summary)
-            return report.render_markdown(dict(rec, environment=env))
-
-        satisfied = toolchain.summary([], self.pins)
-        drifts = toolchain.check("open_pdks otherrev", NGSPICE_47, "3.12", self.pins)
-        drifted = toolchain.summary(drifts, self.pins, allowed=True)
-        self.assertIn("- Toolchain pins: **satisfied**", render(satisfied))
-        self.assertIn("- Toolchain pins: **DRIFTED**", render(drifted))
-        self.assertNotIn("Toolchain pins", render({}))
 
 
 if __name__ == "__main__":

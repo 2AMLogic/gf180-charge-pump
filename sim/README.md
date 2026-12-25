@@ -53,14 +53,12 @@ example `records/ngspice-sensitivity.md`), as distinct from
 ## Running
 
 ```
-python3 -m harness.cli list
 python3 benches/single_point.py device-stress      # ONE point, local debug probe
 python3 -m unittest tests.test_benches
 ```
 
 The full 135-point grid is a `klt sim` batch request (`--wait-for-capacity 600`),
-not a local loop. The harness `run` fans out locally, so do not use it on a
-shared worker for the whole grid.
+not a local loop.
 
 ## PDK finding
 

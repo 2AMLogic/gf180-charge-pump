@@ -38,7 +38,15 @@
     "",
     "Keep this comment APPEND-ONLY (same rule as layout/toolchain.json):",
     "record each pin bump as a new paragraph naming the issue, what changed",
-    "and why, rather than editing or deleting an earlier paragraph."
+    "and why, rather than editing or deleting an earlier paragraph.",
+    "",
+    "#371: the harness run command, the one caller that refused a drifted",
+    "toolchain before simulating, was removed. No pin value changed. The",
+    "header paragraph above describes behaviour that no longer exists, as do",
+    "the 'refused' and 'recorded' wording in the floor descriptions.",
+    "sim/harness/toolchain.py still loads and validates this file,",
+    "sim/harness/ngspice_screen.py reads pdk_version, and",
+    "sim/tests/test_toolchain.py checks the file against CI."
   ],
   "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
   "ngspice_min_major": 45,

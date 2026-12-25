@@ -246,8 +246,8 @@ def sabotage(corner_list: list[Corner]) -> list[Corner]:
     A self-test should run once normally and once sabotaged; the sabotaged
     run's per-axis sensitivity checks (see report.axis_sensitivity) MUST
     fail. If they pass, corner switching is not taking effect and every
-    downstream evidence record is worthless. Force ``--no-write`` whenever
-    this is used -- a sabotaged run must never enter the evidence tree.
+    downstream evidence record is worthless. A sabotaged run must never enter
+    the evidence tree.
     """
     typical = CORNERS["tt"].sections
     return [
