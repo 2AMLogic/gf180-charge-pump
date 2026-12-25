@@ -20,15 +20,16 @@ macro and extracted-capacitance five-corner evidence:
 [`layout/hv/probes/routed-corners/results/measurements.json`](../layout/hv/probes/routed-corners/results/measurements.json).
 The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. The intermediate shunt uses a 35:10 divider. The output shunt of the circuit measured in §4 uses 60:10; the committed netlist uses 62:10 ([`0006`](0006-hv-output-divider.md), proposed). The eight-unit reference bypass landed in #273 brings the total to 151 MIM devices on the netlist these rows quote (149 on the committed netlist, §7). Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The first-order area estimate uses the model in `run3-demo-variant.md`; the routed macro outline of §7 is measured from the [frozen GDS](../layout/hv/probes/former-macro/charge_pump_hv.gds).
 
-<a id="which-macro"></a>
-**Which macro.** The macro in `layout/hv/` changed on 2026-12-23 to the one with
-the stage-1 shunt repair of #271 (GDS `9d74d6ae…`). This record's rows were
-written against the macro before it (GDS `38102cdc…`, netlist `b1df6722412c…`),
-frozen in [`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
-Elsewhere in this record, "landed" and "committed" figures are that frozen
-macro's. The repair changes
-no limit. On its own extraction at 250 µA the repaired macro holds
-**8.09258–8.75048 V** over nine corners (HV2 passes), with a largest output of
+## Which macro
+
+| Layout revision | GDS SHA-256 | Outline with five ports | Area | Routed evidence |
+| --- | --- | --- | ---: | --- |
+| [December 16 Run 3 macro](../layout/hv/probes/former-macro/record.json) | `38102cdc…` | 831.31 × 1014.03 µm | 0.842973 mm² | §4 quotes this macro's [250 µA sentinel holds and stress results](../layout/hv/probes/routed-corners/results/measurements.json) alongside the schematic sweep on netlist `b1df6722412c…`. HV9 reports its outline. |
+| [Stage-1 repair, north-edge `vout`](../layout/hv/probes/north-vout/record.json) | `9d74d6ae…` | 831.31 × 1034.25 µm | 0.859782 mm² | The [nine-corner holds and stress results](../layout/hv/experiments/shunt-repair/corners/measurements.json) in 0004 §8 use this extraction. |
+| [Current macro, west-edge `vout`](../layout/hv/record.json) | `f80a1a6a…` | 838.71 × 1034.25 µm | 0.867436 mm² | The [block DRC and LVS checks](../layout/hv/verification.json) were repeated after #374 moved the port. The nine-corner routed screen predates the move. |
+
+In §4, “landed” refers to the December 16 macro. After the stage-1 repair
+(#271), the north-edge stream held **8.09258–8.75048 V** at 250 µA over nine corners (HV2 passes), with a largest output of
 9.05304 V (HV3 passes) and no reverse exceedance. The forward body junction still
 fails (worst 1.00287 V), the bypass is still eight units against D2's 64, and the
 stage-1 plates peak 76.7 mV under the 6.0 V class.
@@ -79,7 +80,7 @@ and is **not** a Run 3 specification row:
 - **Disabled external-VPP backfeed:** **≤ 50 µA at 10 V** on a shared VPP pin.
 
 At 3.30 V and 25 °C, the earlier open-shunt control on netlist `61f53006ee4c`
-settled at **8.52901–8.68101 V at 10 µA**. The landed macro occupies
+settled at **8.52901–8.68101 V at 10 µA**. The December 16 macro occupies
 **0.842973 mm²** with five pads (**0.481899 mm²** first-order) and its
 extracted circuit sinks **34.82 mA at 10 V** with EN low, sampled at 9.5 µs.
 These measurements leave the later-run voltage, area and isolation targets
@@ -143,11 +144,11 @@ HV4 and HV8 retain the five sentinels.
 | HV6 | Device stress | **Zero exceedances** on every instance, transients included. Reverse terminal limits are **3.63 V** for 3.3 V MOS, **6.0 V** for 6 V MOS and 10 V gate/`sb`, **10.0 V** for 10 V drain. MIM plates ≤ 6.0 V, well-to-substrate ≤ 3.63 / 6.0 / 10.0 V by class, PNP reverse ≤ 3.63 V and **forward body junction ≤ 0.30 V, zero exceedances**. | Four loads, nine corners (D1) | Forward junction **FAIL** on schematic and routed capacitance. Reverse stress passes on all nine landed 250 µA transients. The 6 V, 10 V and MIM ratings remain unconfirmed name-plates. |
 | HV7 | Ripple | Report settled peak-to-peak voltage | 0.25 mA, nine corners | Five schematic sentinels span 143.39–182.26 mV at 0.25 mA (199.98 mV maximum across 0.1–1.0 mA). |
 | HV8 | Off state | **VOUT ≤ 0.1 V** over 0.5–10 µs from cold start with EN low, and over 100–150 µs after EN reaches zero with VOUT initially charged to ≥8 V. Report the last falling 0.1 V crossing and standby current. | Zero load, five sentinels | Five schematic sentinels pass at cold start (≤0.03654 V, 0.3955–0.8600 mA standby) and charged shutdown (≤0.03944 V, last crossing 13.788–31.173 µs). Five landed routed shutdowns pass (peak 0.039034 V, last crossing 14.192–31.099 µs). Gated current remains under #144. |
-| HV9 | Area | Report standalone shuttle fit and later-run C1 budget | First-order model and routed GDS | **0.481899 mm²** first-order. The **0.842973 mm²** landed outline fits the 1052 × 1647 µm shuttle core and exceeds the later-run 0.030 mm² budget (§7). |
+| HV9 | Area | Report standalone shuttle fit and later-run C1 budget | First-order model and routed GDS | **0.481899 mm²** first-order. The **0.842973 mm²** outline of the December 16 macro fits the 1052 × 1647 µm shuttle core and exceeds the later-run 0.030 mm² budget (§7). |
 
 ### Disclosed FAILs and Run 3 disposition
 
-| Row | Schematic or earlier study | Landed macro | Disposition |
+| Row | Schematic or earlier study | December 16 macro (`38102cdc…`) | Disposition |
 |---|---|---|---|
 | HV2 loaded hold | **PASS** at 0.25 mA, 8.01188–8.54317 V across the five corners | **FAIL** at `low_line`, **7.96753–8.40744 V** (32.5 mV below the floor). The other four sentinel holds pass. | Keep the 8.0 V floor. Carry the measured failure into the 2026-12-16 GDS record until a re-extracted repair passes. |
 | HV2 fast-hot hold | Outside the five-sentinel sweep | **FAIL** at `ff_125c` (3.63 V, 125 °C, 250 µA). The 24 µs run on the unmodified extraction held **7.79803–8.04296 V** over 10–20 µs, 202.0 mV below the floor at its minimum. The earlier 4 µs ammeter probe held **7.80092–8.05627 V** over 2–4 µs, 199 mV below the floor at its minimum. | The December 21 full-window result confirms the shortfall on the December 16 GDS. Keep the failure open pending a re-extracted repair (#271). |
@@ -178,7 +179,7 @@ unchanged.
 ### Loaded hold on the landed pump
 
 Each range covers the full 10–20 µs hold at 250 µA, including the 1 ns
-load edge. The routed model includes extracted capacitance and ideal wires.
+load edge. The routed model uses the December 16 macro’s extracted capacitance and ideal wires.
 
 | Sentinel | Schematic VOUT (V) | Routed VOUT (V) | Routed HV2 |
 |---|---:|---:|---|

@@ -2,7 +2,7 @@
 
 The routed macro uses a 62:10 output divider and 18 MIM units in each half of the output reservoir. Each phase uses eight flying plates in stage one and ten in stage two. The intermediate shunt divider is 35:10, and the bandgap reference carries eight 40 × 40 µm bypass units (issue #260). It carries the stage-1 repair the operator chose on 2026-12-22 (issue #271): a diode-connected `nfet_06v0` under each of the 40 stage-1 clamp fingers, 24 inverter copies per clock, stage-1 PMOS switches of six 80 µm fingers and no compensation capacitor on the stage-1 amplifier. Its **838.71 × 1034.25 µm** outline includes the five interface ports: `vout` alone on the west edge and the four 3.3 V ports in a row on the north edge ([ports](#ports-and-the-vout-spacing)). Functional polygons leave **53.38%** of the device rectangle open.
 
-With routed capacitance and ideal conductors it holds **8.09258–8.75048 V at 250 µA over nine corners**, inside the 8.0–9.0 V band at every one. The macro before it fell to 7.79803 V at `ff`, 125 °C, 3.63 V. [GDS](charge_pump_hv.gds) · [Geometry and source hashes](record.json) · [Schematic](../../design/charge_pump_hv.spice) · [Repair record](experiments/shunt-repair/README.md) · [Former macro](probes/former-macro/README.md)
+Before the `vout` port moved to the west edge, the repaired macro held **8.09258–8.75048 V at 250 µA over nine corners**, with routed capacitance and ideal conductors, inside the 8.0–9.0 V band at every corner. Before the stage-1 repair the December 16 macro fell to 7.79803 V at `ff`, 125 °C, 3.63 V. [GDS](charge_pump_hv.gds) · [Geometry and source hashes](record.json) · [Schematic](../../design/charge_pump_hv.spice) · [Repair record](experiments/shunt-repair/README.md) · [Former macro](probes/former-macro/README.md)
 
 ![Routed charge pump with the repaired stage-1 shunt, rendered from its GDS](charge_pump_hv.png)
 
@@ -41,6 +41,10 @@ The lowest hold is 8.09258 V at `low_line`, 93 mV over the 8.0 V floor; the high
 
 No screened pair exceeds its reverse bound at any corner. The stage-1 plates come closest, at 5.92328 V at `sf`, −40 °C against 6.00 V. **The forward body-junction screen still fails at all nine corners**: 1017 exceedances, the worst 1.00287 V on `xdut.xm148` at `sf`, −40 °C against 0.30 V. That miss is disclosed and open under #147.
 
+### Forward junction current and charge
+
+The current behind that miss is measured in [`probes/junction-charge`](probes/junction-charge/README.md): the same decks with the junction current of every 6 V and 10 V MOSFET saved, at ten of the eighteen corner-and-load cases, the rest refused by the batch fleet. Each enable carries **27.4–88.1 pC** through those junctions within its first microsecond, peaking at **47.5–58.0 mA**, mostly through the two diode-connected stage-1 clamps' drain junctions into the substrate. Afterwards the forward current settles to **1.2 pA–5.35 nA**: a pump enabled for eight hours injects **35 nC–154 µC** with 1 µs or 1 ms pulses (up to **160 µC** with 1 s), one enabled once per pulse **0.31–1.02 µC** with 1 µs or 1 ms pulses (**0.33–66.4 µC** with 1 s). No foundry limit on forward current or charge exists, so harmlessness is not shown; the 0.30 V bound stands. Replay with `python3 layout/hv/probes/junction-charge/bench.py check`.
+
 ### Load line at the five sentinels
 
 HV5 is reported, not gated. The same 24 µs deck ran at 0.1, 0.5 and 1.0 mA on the same extraction, with the 0.25 mA column from the table above.
@@ -66,6 +70,10 @@ Settled output, the midpoint of the 18–20 µs range (V), and the output impeda
 | `high_hot` | 8.462 | 8.405 | 8.310 | 8.111 | 0.390 |
 
 At 0.1 mA every sentinel holds over 8.0 V. `low_line` falls under it at 0.5 mA, and `low_line` and `release` do at 1.0 mA. The sizing load of HV2 is 0.25 mA. The 15 added runs have no reverse exceedance: the stage-1 plates peak at 5.85791 V at `high_hot`, and the largest output anywhere is 8.91622 V at `nominal`. They list 1695 forward body-junction exceedances, the worst 1.00081 V on `xdut.xm353`, the disclosed miss. The four added corners have no HV5 run. D3 of the [ratified record](../../spec/0004-hv-stress-screen-corners.md) puts them in HV5's scope, so those points remain open. Replay with `python3 layout/hv/experiments/shunt-repair/bench.py check --set loads`. [Measurements and logs](experiments/shunt-repair/loads/measurements.json)
+
+### The light load
+
+The OTP array's load is 10 µA and below ([#366](https://github.com/2AMLogic/gf180-charge-pump/issues/366)); issue #367 measures it on this extraction. At `nominal`, 3.30 V, typical process and 25 °C, the same 24 µs deck holds **8.49166–8.65821 V at 10 µA** and 8.49358–8.65842 V at no external load over 10–20 µs, settled 8.49343–8.65751 V and 8.49358–8.65765 V at 18–20 µs, against the 8.49157–8.67116 V recorded on the schematic wiring estimates ([electrical.json](electrical.json)): the minimum agrees to 0.09 mV and the maximum is 12.95 mV lower. Neither run has a reverse exceedance; both carry the forward body-junction miss. Held from 10 to 40 µs at 10 µA, the output's window average moves by −110 µV between the first two windows at `low_line` and by −10 µV at `nominal`, then by less than the 10 µV print resolution. **Which part of a long pulse is simulated:** 30 µs of hold at two corners. **Which is argued:** the rest of a 1 s pulse and of an hours-long session, from the models' slowest time constants, 128.6 µs at the output reservoir's split midpoint and three below it, all on nodes no device reads; self-heating, ageing and silicon effects are not covered. The nine corners at these loads and the shunt sweep over 0–10 µA are rendered and wait on the batch fleet, which refused every launch on 2026-12-24. Replay with `python3 layout/hv/experiments/shunt-repair/bench.py check --set nominal-light` and `--set long-hold`. [Light load](experiments/shunt-repair/README.md#the-light-load-on-this-extraction) · [Measurements](experiments/shunt-repair/nominal-light/measurements.json)
 
 ### Charged shutdown
 

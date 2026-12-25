@@ -16,10 +16,13 @@ The bypass study uses the earlier routed macro's 448 foundry device cards and it
 capacitance matrix, ideal conductors and ngspice 47 on the batch fleet, at
 open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 
-**Which macro.** The macro in `layout/hv/` changed on 2026-12-23 to the one with the stage-1 repair of #271
-(GDS `9d74d6ae…`). Its nine-corner results open §8. Elsewhere in this record "the landed macro" and "the landed
-extraction" are the macro those measurements were made on (GDS `38102cdc…`), frozen in
-[`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
+**Which macro.** “The landed macro” and “the landed extraction” refer to the
+[December 16 macro](../layout/hv/probes/former-macro/README.md) (GDS `38102cdc…`,
+0.842973 mm²). The repaired macro's nine-corner results in §8 were measured on
+the [north-edge `vout` stream](../layout/hv/probes/north-vout/README.md) (GDS
+`9d74d6ae…`). The [current layout](../layout/hv/record.json) (GDS `f80a1a6a…`,
+0.867436 mm²) has `vout` on the west edge. The nine-corner screen predates
+that move. [Outline of each revision](hv-variant.md#which-macro)
 
 ## 1. Decisions
 

@@ -748,6 +748,32 @@ class Record(unittest.TestCase):
 
         self.assertIn("#210", RECORD_SPEC.read_text())
 
+    def test_spec_attributes_each_outline_and_measurement_record_to_its_gds(self):
+        spec = RECORD_SPEC.read_text()
+        (table,) = self._tables_under(spec, "## Which macro")
+        layouts = ROOT / "layout/hv"
+        streams = (
+            (FORMER, layouts / "probes/routed-corners/results/measurements.json"),
+            (layouts / "probes/north-vout", layouts / "experiments/shunt-repair/corners/measurements.json"),
+            (layouts, layouts / "verification.json"),
+        )
+        self.assertEqual(len(table) - 1, len(streams))
+        for row, (directory, evidence) in zip(table[1:], streams):
+            with self.subTest(stream=directory.name):
+                path = directory / "record.json"
+                geometry = json.loads(path.read_text())
+                width, height = geometry["outline_xywh_um"][2:]
+                self.assertIn(f"(../{path.relative_to(ROOT).as_posix()})", row[0])
+                self.assertEqual(row[1], f"`{geometry['gds_sha256'][:8]}…`")
+                self.assertEqual(row[2], f"{width:.2f} × {height:.2f} µm")
+                self.assertEqual(row[3], f"{width * height / 1e6:.6f} mm²")
+                self.assertIn(f"(../{evidence.relative_to(ROOT).as_posix()})", row[4])
+                self.assertEqual(json.loads(evidence.read_text())["gds_sha256"], geometry["gds_sha256"])
+
+        (rows,) = self._tables_under(spec, "## 4. Run 3 specification rows")
+        hv9 = next(row for row in rows if row[0] == "HV9")
+        self.assertIn(table[1][3], hv9[4])
+
     def test_landed_hold_table_matches_both_five_corner_records(self):
         (table,) = self._tables_under(RECORD_SPEC.read_text(), "### Loaded hold on the landed pump")
         schematic = {r["sentinel"]: r["measurements"] for r in former_record()["records"]
