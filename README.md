@@ -82,7 +82,7 @@ The routed `CHARGE_PUMP_HV` macro occupies **838.71 × 1034.25 µm** (**0.867436
 including its five ports, **53.38%** functional open area inside the device bounds)
 and matches all 549 devices, 57 nets, and five pins in both foundry and project LVS.
 It is 0.25 µm taller than the 850 × 1034 µm Run 3 bay its macro views were drawn for.
-By the [operator ruling of 2026-12-25](https://github.com/2AMLogic/gf180-charge-pump/issues/271), Run 3 stays as certified in release A.5,
+By the [operator ruling of 2026-12-25](https://github.com/2AMLogic/gf180-charge-pump/issues/271#issuecomment-8069628541), Run 3 stays as certified in release A.5,
 and on the next die the repaired macro needs a bay at least 1034.25 µm tall.
 Placed in the standalone wafer.space `slot_0p5x0p5` quarter-slot frame
 (`charge_pump_hv_quarter.oas`, `0` XOR differences across 29 layers), it passes
