@@ -10,6 +10,10 @@ _None yet._
 
 ### 2026-12-24
 
+- **PR #383**: feat(hv): add a 10 uA case to the junction-charge record and let collect extend it (part of #368)
+- **PR #382**: feat(hv): measure the forward body-junction current and charge (part of #368)
+- **PR #381**: feat(hv): add the light-load, shunt-sweep and long-hold sets to the shunt-repair bench
+- **PR #380**: docs(hv): record four full-deck 9.5 V probes and the second fleet refusal (issue #369)
 - **PR #378**: feat(sim): add the 9.5 V set-point study bench, area and probes
 - **PR #376**: feat(hv): move the vout port alone to the west edge of the macro
 - **Issue #374** (closed): charge_pump_hv_macro: put vout on an edge of its own, away from the 3.3 V pins
