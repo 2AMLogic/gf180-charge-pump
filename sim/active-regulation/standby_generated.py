@@ -1,8 +1,9 @@
 """EN-low standby and recovery of the generated design netlist (#152).
 
 ``standby.py`` (#144) measured the EN-low bias cut as a netlist-edit overlay on the
-committed candidate. The cut now lives in ``design/generate_netlist.py``, so this
-bench runs the same stimulus against ``design/charge_pump.spice`` itself: the
+committed candidate. The cut is now also available, opt-in, from
+``design/generate_netlist_en_low_cut.py``, so this bench runs the same stimulus against the netlist
+that option generates, built in memory (not the committed ``design/charge_pump.spice``): the
 ``charge_pump`` subcircuit with VIN on ``vdd``, no load, and EN driven through the
 same power-up / disable / re-enable sequence as ``standby.py`` (``ENABLE_A``,
 ``DISABLE``, ``ENABLE_B``, ``END``). It writes the same row shape (measurements,
@@ -31,6 +32,8 @@ SIM = HERE.parent
 ROOT = SIM.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM))
+sys.path.insert(0, str(ROOT / "design"))
+from generate_netlist_en_low_cut import netlist as generate
 from standby import (
     BAND, COLD, DISABLE, ENABLE_A, ENABLE_B, END, IDLE, MODELS, RECOVERY_PROBES_US, STEP_NS, STIMULUS,
     JOB_TIMEOUT_S, MAX_CONCURRENT_JOBS, UNIT_TIMEOUT_S, WARM, slug, stress, verdict,
@@ -41,7 +44,6 @@ from harness.ngspice_screen import (
 )
 from harness.terminal_stress import TerminalPairs, voltage
 
-NETLIST = ROOT / "design" / "charge_pump.spice"
 #: Nets of the DUT recorded beside the terminal pairs: the gated rail and the core's reference and driver rail.
 CORE = "xdut.xcore"
 INTERNAL = {"vbg": f"{CORE}.vbg", "ref": f"{CORE}.ref", "vr": f"{CORE}.vr"}
@@ -90,7 +92,7 @@ def measurements(point):
 
 def deck(point, models, step_ns=STEP_NS):
     """One self-contained deck: (deck text, terminal pairs, required keys, optional keys)."""
-    netlist = NETLIST.read_text()
+    netlist = generate()
     dut = "xdut vdd 0 en out pgood charge_pump"
     pairs = TerminalPairs.of(netlist, dut, reverse_pnp=True)
     required, optional, lines = measurements(point)
