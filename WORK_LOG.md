@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #387**: fix(layout): widen short-resistor SAB to the 2 um² minimum
+- **Issue #384** (closed): 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check
+
 ### 2026-12-24
 
 - **PR #383**: feat(hv): add a 10 uA case to the junction-charge record and let collect extend it (part of #368)
