@@ -302,6 +302,25 @@ class Record(unittest.TestCase):
         self.assertTrue(provenance["deck"]["released"])
         self.assertEqual(report["negative_control"]["status"], "passed")
 
+    def test_routed_variant_has_no_undersized_sab_and_binds_the_current_source_stream(self):
+        """#386: the routed MaxRects variant is replayed from the current source stream."""
+        from klayout import db  # noqa: PLC0415
+
+        routed = LAYOUT / "packing" / "routed"
+        stream = routed / "charge_pump.gds"
+        layout = db.Layout()
+        layout.read(str(stream))
+        self.assertEqual(undersized_sab(layout), [])
+        record_ = json.loads((routed / "record.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        self.assertEqual(record_["source_sha256"], sha256_hex(STREAM.read_bytes()))
+        self.assertEqual(record_["stream_sha256"], sha256_hex(stream.read_bytes()))
+        binding = json.loads((LAYOUT / "packing" / "replay-binding.json").read_text())
+        self.assertEqual(binding["source_sha256"], record_["source_sha256"])
+        report = json.loads((routed / "drc-sab.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        self.assertEqual((report["status"], report["violation_count"]), ("clean", 0))
+        self.assertIn("sab.area.1", report["coverage"]["rules_checked"])
+        self.assertEqual(report["provenance"]["input"]["content_hash"], "sha256:" + record_["stream_sha256"])
+
     def test_record_claims_routed_connectivity_and_projected_area(self):
         claims = record()["claims"]
         self.assertTrue(claims["area"].startswith("functional_occupancy"), claims["area"])

@@ -1,0 +1,6 @@
+{
+  "witness": "results/matched.json",
+  "witness_source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+  "source_sha256": "4dfbb2dd76f7b93fa7c3471cf3482362ddaf273b96502f8c2fb7a8038c75cf8d",
+  "reason": "#384 widened the salicide block of PPOLYF_U_1K_W1_L0P8, which also moved local Metal1 to Metal3 wiring, contacts, vias and labels by up to 0.2 um in XCORE_XSH_XERR_XTAIL and XCORE_XSH_XERR_XTAIL_XR. The placement was not searched or routed again; the saved translations and routed.def are replayed on the newer stream and verified there (#386)."
+}
