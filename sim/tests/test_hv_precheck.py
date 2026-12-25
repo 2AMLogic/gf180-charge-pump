@@ -68,8 +68,11 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         self.hv_record = json.loads((HV / "record.json").read_text())
         self.hv_verification = json.loads((HV / "verification.json").read_text())
         self.deck_cmp = json.loads((HV / "deck-comparison.json").read_text())
+        self.earlier_record = json.loads((HV / "probes/north-vout/record.json").read_text())
 
     def test_pinned_hashes_match_committed_streams_and_block_records(self):
+        """The precheck ran on the stream before issue #374 moved vout to the west edge, probes/north-vout; the
+        shuttle image and the published deck rules are the block records' own."""
         self.assertEqual(
             self.results["shuttle_image"], self.hv_verification["shuttle_image"]
         )
@@ -86,12 +89,13 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         self.assertEqual(
             self.results["placement"]["pump_gds_sha256"],
-            _file_sha256(HV / "charge_pump_hv.gds"),
+            _file_sha256(HV / "probes/north-vout/charge_pump_hv.gds"),
         )
         self.assertEqual(
             self.results["placement"]["pump_gds_sha256"],
-            self.hv_record["gds_sha256"],
+            json.loads((HV / "probes/north-vout/record.json").read_text())["gds_sha256"],
         )
+        self.assertNotEqual(self.results["placement"]["pump_gds_sha256"], self.hv_record["gds_sha256"])
         compose_record = json.loads((PRECHECK / run_precheck.COMPOSE_RECORD).read_text())
         die = PRECHECK / "charge_pump_hv_quarter.oas"
         self.assertEqual(compose_record["output"], die.name)
@@ -114,7 +118,7 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         self.assertEqual(p["die_extent_um"], [0.0, 0.0, 1936.0, 2531.0])
         self.assertEqual(p["core_area_um"], [442.0, 442.0, 1494.0, 2089.0])
 
-        ox, oy, ow, oh = self.hv_record["outline_xywh_um"]
+        ox, oy, ow, oh = self.earlier_record["outline_xywh_um"]
         dx = p["placement_transform"]["dx_um"]
         dy = p["placement_transform"]["dy_um"]
         expected_extent = [
@@ -349,9 +353,9 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         die = lvs["composed_die"]
         self.assertEqual(die["pump_lvs"]["status"], "match")
-        self.assertEqual(die["pump_lvs"]["devices"], {"Match": 455})
-        self.assertEqual(len(_reference_elements()), 455)
-        self.assertEqual(die["pump_lvs"]["nets"], {"Match": 56})
+        self.assertEqual(die["pump_lvs"]["devices"], {"Match": 549})
+        self.assertEqual(len(_reference_elements()), 549)
+        self.assertEqual(die["pump_lvs"]["nets"], {"Match": 57})
         self.assertEqual(die["pump_lvs"]["pins"], {"Match": 5})
         self.assertEqual(die["top_level"]["status"], "nomatch")
         self.assertEqual(die["top_level"]["circuit_pair_statuses"], {"Match": 1, "NoMatch": 1})
@@ -660,7 +664,7 @@ class PrecheckReplay(unittest.TestCase):
     def test_placement_is_projected_from_the_composer_record(self):
         shifted = {
             "dx_um": 570.0,
-            "dy_um": 758.0,
+            "dy_um": 748.0,
             "rotation_deg": 0,
             "mirror": False,
             "scale": 1.0,
@@ -852,7 +856,7 @@ class ReadmeLayoutSection(unittest.TestCase):
         self.assertIn("layout/hv/charge_pump_hv.gds", section)
         self.assertIn("layout/hv/README.md", section)
         self.assertIn("layout/hv/precheck/README.md", section)
-        self.assertIn("831.31 × 1014.03 µm", section)
+        self.assertIn("838.71 × 1034.25 µm", section)
         self.assertIn("slot_0p5x0p5", section)
 
     def test_hv_readme_links_full_die_precheck(self):

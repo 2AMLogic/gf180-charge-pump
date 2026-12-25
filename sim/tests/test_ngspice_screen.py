@@ -720,6 +720,18 @@ class DeckList(unittest.TestCase):
         })
         self.assertEqual(list(block), ["engine", "pdk", "backend", "fleet"])
 
+    def test_fleet_environment_states_how_the_run_packed_its_decks(self):
+        """The record names the packing that ran: the committed sweeps' 42 decks in 11 jobs, and a denser one."""
+        def packed(units, jobs):
+            report = {"units": [{"id": f"u{n}"} for n in range(units)], "environment": {"engine_version": "47", "remote": {
+                "provider": "aws-batch-fleet", "shards": [{"job_id": f"klt-sim-{n}"} for n in range(jobs)]}}}
+            return ngspice_screen.fleet_environment(report, MODEL_SHA, pdk_revision=PIN)["backend"]
+
+        for units, jobs, decks in ((42, 11, 4), (42, 3, 14), (14, 1, 14)):
+            with self.subTest(units=units, jobs=jobs):
+                self.assertEqual(packed(units, jobs), "klt sim deck list on the batch fleet "
+                                                      f"(--wait-for-capacity 600, {decks} decks per job)")
+
     def test_fleet_environment_merges_a_partial_rerun_into_the_prior_record(self):
         prior = ngspice_screen.fleet_environment({"environment": {"engine_version": "47", "remote": {
             "provider": "aws-batch-fleet", "image_profile": "sim", "runner_klt_version": "0.9.0",

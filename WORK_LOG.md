@@ -8,8 +8,79 @@ _None yet._
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #389**: fix(layout): replay routed MaxRects variant from the current source stream (#386)
+- **Issue #386** (closed): Routed MaxRects pump variant still has the 1.56 um² SAB shape and no longer replays against the current source stream
+- **PR #387**: fix(layout): widen short-resistor SAB to the 2 um² minimum
+- **Issue #384** (closed): 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check
+
+### 2026-12-24
+
+- **PR #383**: feat(hv): add a 10 uA case to the junction-charge record and let collect extend it (part of #368)
+- **PR #382**: feat(hv): measure the forward body-junction current and charge (part of #368)
+- **PR #381**: feat(hv): add the light-load, shunt-sweep and long-hold sets to the shunt-repair bench
+- **PR #380**: docs(hv): record four full-deck 9.5 V probes and the second fleet refusal (issue #369)
+- **PR #378**: feat(sim): add the 9.5 V set-point study bench, area and probes
+- **PR #376**: feat(hv): move the vout port alone to the west edge of the macro
+- **Issue #374** (closed): charge_pump_hv_macro: put vout on an edge of its own, away from the 3.3 V pins
+- **PR #373**: docs(hv): record the placement floor of the 549-device macro
+- **Issue #370** (closed): HV pump area floor: re-run the placement search on the current 549-device macro
+
+### 2026-12-23
+
+- **PR #362**: feat(hv): add the HV5 added-corner load set to the shunt-repair bench
+- **PR #361**: docs(design): correct the driver-copy and switch-width comments
+- **Issue #360** (closed): generate_netlist.py: the clock-driver comment still says 12 copies above driver_copies = 24
+- **PR #359**: feat(hv): land the repaired stage-1 shunt in the netlist, macro and records
+- **PR #358**: feat: qualify the operator's diode repair macro at nine corners
+
+### 2026-12-22
+
+- **PR #355**: refactor: share one batch-report filter across HV fleet collectors
+- **Issue #354** (closed): Centralize batch report filtering in HV fleet collectors
+
+### 2026-12-21
+
+- **PR #352**: refactor: pass terminal pairs explicitly to HV routed deck screens
+- **Issue #350** (closed): Pass validated terminal pairs directly to HV variant screens
+- **PR #349**: fix(hv): validate wire-model metadata during routed archive replay
+- **PR #346**: fix: prefer the pinned PDK install in the search-root fallback
+- **PR #345**: fix(hv): verify staged shunt-knee records before publishing
+- **PR #348**: docs: record the unratified 5 V target spec in README and spec index
+- **PR #342**: feat(hv): record landed 24 µs baselines at the four added corners
+- **PR #343**: fix(hv): verify shunt-repair fleet records from their staged files
+- **PR #336**: docs: write the roadmap
+- **PR #337**: docs(design): record the open knee-vs-diode EE call for the stage-1 shunt repair
+- **Issue #347** (closed): Validate wire-model metadata during routed-corner archive replay
+- **Issue #339** (closed): Resolve the pinned PDK install when a host holds more than one
+- **Issue #344** (closed): Replay staged measurements before publishing the shunt-knee archives
+- **Issue #340** (closed): State the closure of issue #1 in the README and the spec index
+- **Issue #338** (closed): Use the staged measurements file for shunt-repair fleet replay
+
+### 2026-12-17
+- **PR #334**: Bump Repo Skills 0.27.8 -> 0.29.20
+
+### 2026-12-08
+
+- **PR #330**: refactor(hv): share the shunt benches' local probe renderer and log verifier
+- **PR #326**: feat(hv): record the HV pump's charged-output disable and re-enable at the five sentinels with the bias cut
+- **PR #325**: feat(hv): gate the HV pump's EN-low bias as a generator patch and measure standby at the sentinels
+- **PR #322**: fix(sim): state the MIM capacitor voltages separately in the cap-model producer
+- **PR #324**: feat(hv): stage the stage-1 shunt repair macro, generated, verified and extracted
+- **Issue #327** (closed): Share the shunt benches’ local probe renderer and log verifier
+- **Issue #144** (closed): Implement an EN-low off state and gate standby current before the Run 3 GDS
+- **Issue #62** (closed): Correct the MIM voltage comparison in the capacitor-model producer
+
 ### 2026-12-07
 
+- **PR #323**: feat(hv): export pad-free HV and 5V LibreLane macro bundles
+- **PR #321**: feat(hv): derive quarter-slot pad routing from the placed macro and land whole-chip fill
+- **PR #320**: feat(hv): record the stage-1 shunt repair with both margins on the 24 µs deck
+- **PR #319**: refactor(hv): define the merged PDK model-hash map once as ALL_MODEL_SHA
+- **PR #317**: feat(hv): record the start-up probes of the shunt repairs and the added clock drive
+- **Issue #258** (closed): Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die
+- **Issue #315** (closed): Define the merged PDK model-hash map once instead of rebuilding it at 13 sites
 - **PR #316**: refactor(hv): share the wafer.space pin between both HV runners
 - **PR #305**: feat(hv): stage the knee shunt repair as a verified macro candidate and measure its stress
 - **PR #313**: fix(sim): run the device-stress negative controls on one ngspice thread

@@ -6,7 +6,7 @@ changes no row of the 5 V design (`design/topology-selection.md` is
 untouched, and `design/charge_pump.spice` is byte-identical to its last
 commit).
 
-The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. Moving eight of the existing plates upstream and changing the intermediate shunt from 33:10 to 35:10 keeps all 144 MIM devices and the 60:10 output divider. The bandgap's reference bypass, one 26 × 26 µm MIM, became eight 40 × 40 µm units (151 in all) to hold the stage-1 plates under the 6.0 V class of their switches during start-up (issue #260); the five-corner sweep below is rerun on that netlist. Each 10 V finger has its own PDK subcircuit.
+The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. Moving eight of the existing plates upstream and changing the intermediate shunt from 33:10 to 35:10 kept all 144 MIM devices. The bandgap's reference bypass, one 26 × 26 µm MIM, became eight 40 × 40 µm units (151 in all) to hold the stage-1 plates under the 6.0 V class of their switches during start-up (issue #260). The stage-1 repair of issue #271, chosen by the operator on 2026-12-22 and landed on 2026-12-23, adds a diode-connected `nfet_06v0` under each of the 40 stage-1 clamp fingers, 24 inverter copies per clock and three times the stage-1 PMOS switch width, drops the stage-1 amplifier's compensation capacitor (149 MIM units) and moves the output divider from 60:10 to 62:10 squares. The five-corner sweep below is rerun on that netlist. Each 10 V finger has its own PDK subcircuit.
 
 Decision: build the variant as a **three-stage cascade of cross-coupled
 doublers on one clock**: the 5 V core's doubler (6 V devices) feeding two
@@ -22,7 +22,7 @@ this was sized. The two figures in circulation disagree: issue #147 quotes
 10 V from gf180-antifuse#599's plate-line-driven estimate, and #599's own
 body assumes `V_bd = 8.0 V` for its Candidate 1 cell, programming at 1.0–1.1
 times that, so 8.0–8.8 V. This record treats the target as a **parameter**
-(`HV['target_v']`, 8.5 V nominal design target) and
+(`HV['target_v']`, 8.7 V nominal design target) and
 sizes the band as **8.0–9.0 V at 0.25 mA**, a quarter of the demo's estimated
 1 mA ballast current ("well under 1 mA", issue #147). The whole load line
 0.1–1.0 mA is recorded beside it to show how much voltage the stage count can supply under load. The nominal 10 µA unclamped run below tests the later C1 target directly.
@@ -58,7 +58,7 @@ clock transition. The device-stress screen measures the resulting forward bias.
 
 | Stage | Input | Switches | Wells | Flying banks | Historical 70:10 stage voltages |
 |---|---|---|---|---|---|
-| 1 | `vdd` 2.97–3.63 V | `xn1`/`xn2` `nfet_06v0` 40 µm × 2, `xp1`/`xp2` `pfet_06v0` 80 µm × 2 | `v1` / ground | 8 + 8 units, 6-unit reservoir, 1 % plate parasitic | `v1` 4.93–5.30 V (shunt-regulated, the 5 V tap) |
+| 1 | `vdd` 2.97–3.63 V | `xn1`/`xn2` `nfet_06v0` 40 µm × 2, `xp1`/`xp2` `pfet_06v0` 80 µm × 6 | `v1` / ground | 8 + 8 units, 6-unit reservoir, 1 % plate parasitic | `v1` 4.93–5.30 V (shunt-regulated, the 5 V tap) |
 | 2 | `v1` | `xp3`–`xp6` `pfet_10v0_asym` 40 µm × 8 | `v2` | 10 + 10 units, 8-unit stacked reservoir | `v2` 6.37–7.17 V |
 | 3 | `v2` | `xp7`–`xp10` `pfet_10v0_asym` 40 µm × 8 | `vout` | 8 + 8 units, each two MIM in series, 18 units per half of the stacked reservoir | `vout` 8.20–8.96 V in the historical 70:10 screen |
 
@@ -93,30 +93,31 @@ The output shunt is a low-side **cascode of two `nfet_10v0_asym`** (40 µm
 device's gate is the `v1` tap (a 6 V-class node already on the die), and a
 1 MΩ bleed holds the cascode node. With a single device the gate-drain pair
 held 8.41 V against the 6 V oxide class (a probe, not a record). The high-side divider length is
-`round(lo × (target / nominal_ref − 1))` squares. At the 8.5 V target and
-1.20812 V nominal reference this gives 60 squares above 10, for an ideal
-feedback balance at `(60 + 10) / 10 = 7` times the reference. The
+`round(lo × (target / nominal_ref − 1))` squares. At the 8.7 V target and
+1.20812 V nominal reference this gives 62 squares above 10, for an ideal
+feedback balance at `(62 + 10) / 10 = 7.2` times the reference
+([`0006`](../spec/0006-hv-output-divider.md), proposed; 60:10 and 7 times before issue #271). The
 compensation capacitor returns to `vss`.
 
-| Sentinel | Reference from the PGOOD bench (V) | Ideal 60:10 balance, 7 × reference (V) |
+| Sentinel | Reference from the PGOOD bench (V) | Ideal 62:10 balance, 7.2 × reference (V) |
 |---|---:|---:|
-| nominal | 1.20812 | 8.457 |
-| low_line | 1.23387 | 8.637 |
-| release | 1.22143 | 8.550 |
-| high_cold | 1.18551 | 8.299 |
-| high_hot | 1.20936 | 8.466 |
+| nominal | 1.20812 | 8.698 |
+| low_line | 1.23387 | 8.884 |
+| release | 1.22143 | 8.794 |
+| high_cold | 1.18551 | 8.536 |
+| high_hot | 1.20936 | 8.707 |
 
 The forced-output bench holds the cascode bias at 5.1 V and ramps VOUT to
 9.5 V independently of the pump. At nominal (typical, 25 °C, VIN 3.30 V),
-ngspice 47 measured feedback equal to the 1.20812 V reference at **8.376 V**
-and 0.5 mA drawn from VOUT at **8.350 V**, including divider current.
+ngspice 47 measured feedback equal to the 1.20812 V reference at **8.613 V**
+and 0.5 mA drawn from VOUT at **8.587 V**, including divider current.
 Reproduce with `python3 sim/hv-variant/compare.py probe --unit clamp_dc-nominal`.
-With the original 10-unit reservoir halves, the short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
+With the original 10-unit reservoir halves and the 60:10 divider, the short nominal pump probe (`probe --unit hv-nominal-i0p25 --short`)
 settled at **8.237–8.447 V at 0.25 mA** over 3–4 µs. The fleet measurements below cover the full timeline.
 
 ## Nominal 10 µA output with the 18-unit reservoir shunt removed
 
-At 3.30 V and 25 °C, removing the output shunt from the redistributed circuit yields **8.52901–8.68101 V** during the settled 18–20 µs interval at 10 µA. The maximum over the 24 µs transient is 8.77297 V. The nominal circuit falls short of the 9.50 V programming floor even with its output shunt removed. The test uses the pinned typical models, ngspice 47 and netlist `61f53006ee4c`, the circuit before the reference bypass of issue #260. [Simulator deck](../sim/hv-variant/records/probes/665c570-open-light-nominal-10uA.cir.gz) · [Simulator log](../sim/hv-variant/records/probes/665c570-open-light-nominal-10uA.log.gz)
+At 3.30 V and 25 °C, removing the output shunt from the redistributed circuit yields **8.52901–8.68101 V** during the settled 18–20 µs interval at 10 µA. The maximum over the 24 µs transient is 8.77297 V. The nominal circuit falls short of the 9.50 V programming floor even with its output shunt removed. The test uses the pinned typical models, ngspice 47 and netlist `61f53006ee4c`, the circuit before the reference bypass of issue #260 and the repair of issue #271. [Simulator deck](../sim/hv-variant/records/probes/665c570-open-light-nominal-10uA.cir.gz) · [Simulator log](../sim/hv-variant/records/probes/665c570-open-light-nominal-10uA.log.gz)
 
 ## Earlier 22-unit light-load test with the shunt removed
 
@@ -129,54 +130,54 @@ Can raising the shunt threshold alone reach the antifuse C1 floor of 9.50 V? Wit
 
 Reproduce either deck with `compare.build_deck(corner, "open_clamp", 10e-6)` from `sim/hv-variant/compare.py` and run its first return value as the ngspice batch deck. [Nominal log](../sim/hv-variant/records/probes/99dbb00-open-light-nominal-10uA.log.gz) · [Low-supply log](../sim/hv-variant/records/probes/99dbb00-open-light-low_line-10uA.log.gz)
 
-## Five-corner schematic results with redistributed flying capacitors
+## Five-corner schematic results with the repaired stage-1 shunt
 
-The 42 ngspice 47 cases use the pinned GF180D models and netlist SHA-256 `b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312`. The load steps from zero to 250 µA over 10.000–10.001 µs and releases over 20.000–20.001 µs. Both measurement windows start at the beginning of their respective ramps. The settled interval is 18–20 µs.
+The 42 ngspice 47 cases use the pinned GF180D models and netlist SHA-256 `9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36`. The load steps from zero to 250 µA over 10.000–10.001 µs and releases over 20.000–20.001 µs. Both measurement windows start at the beginning of their respective ramps. The settled interval is 18–20 µs.
 
 | Corner | 10–20 µs at 250 µA (V) | Settled (V) | 20–21 µs peak (V) | Clamp balance (V) | 0.5 mA shunt crossing (V) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| nominal | 8.23497–8.44177 | 8.27451–8.42916 | 8.47360 | 8.37573 | 8.35030 |
-| low_line | 8.01643–8.46632 | 8.01650–8.19876 | 8.48900 | 8.58987 | 8.56367 |
-| release | 8.32894–8.54317 | 8.38325–8.53125 | 8.60280 | 8.48157 | 8.46399 |
-| high_cold | 8.01188–8.20946 | 8.03987–8.20019 | 8.23034 | 8.14369 | 8.11699 |
-| high_hot | 8.21496–8.44045 | 8.22346–8.36686 | 8.47528 | 8.41008 | 8.37475 |
+| nominal | 8.44296–8.68502 | 8.48287–8.67906 | 8.72961 | 8.61330 | 8.58712 |
+| low_line | 8.18389–8.61761 | 8.18405–8.41347 | 8.65298 | 8.83428 | 8.80730 |
+| release | 8.54002–8.78572 | 8.58471–8.77742 | 8.89156 | 8.72243 | 8.70432 |
+| high_cold | 8.21387–8.44784 | 8.24080–8.44248 | 8.47395 | 8.37304 | 8.34557 |
+| high_hot | 8.40625–8.64371 | 8.40674–8.58163 | 8.67142 | 8.64917 | 8.61281 |
 
-At 250 µA, all five schematic corners hold 8.0–9.0 V throughout 10–20 µs. Across all four loads and five corners, the maximum over the release window is 8.69110 V and the maximum including startup is **8.69393 V**. Removing the output shunt gives 8.88864 V at release and 8.46726 V at high cold.
+At 250 µA, all five schematic corners hold 8.0–9.0 V throughout 10–20 µs. Across all four loads and five corners, the maximum over the release window is 8.91268 V and the maximum including startup is **8.91487 V**. Removing the output shunt gives 9.03185 V at release and 8.68933 V at high cold.
 
-The 20 load transients record 0 reverse-stress exceedances and 1,744 forward-junction exceedances. The worst forward excursion is **0.99521 V** at `xdut.xn2.xm` (`db_forward` in `hv-high_cold-i0p1`), against the 0.30 V limit. The largest 10 V-device drain and gate stresses are 8.69393 V and 5.54624 V respectively. Their ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [Simulator logs](../sim/hv-variant/records/logs) · [Earlier 37-case sweep](https://github.com/2AMLogic/gf180-charge-pump/tree/bd9849b7fe089ffc03b1f96566cd8f3b91b09015/sim/hv-variant/records)
+The 20 load transients record 0 reverse-stress exceedances and 2,012 forward-junction exceedances. The worst forward excursion is **1.00951 V** at `xdut.xn2.xm` (`db_forward` in `hv-high_cold-i0p1`), against the 0.30 V limit. The largest 10 V-device drain and gate stresses are 8.91487 V and 5.75005 V respectively. Their ratings remain unconfirmed. [Measurements and input hashes](../sim/hv-variant/records/hv-variant.json) · [Simulator logs](../sim/hv-variant/records/logs) · [Earlier 37-case sweep](https://github.com/2AMLogic/gf180-charge-pump/tree/bd9849b7fe089ffc03b1f96566cd8f3b91b09015/sim/hv-variant/records)
 
 The five cold-start EN-low controls hold the discharged pump disabled for 10 µs, then re-enable it for another 10 µs. The standby current is averaged over 1–10 µs, and peak VOUT is measured over 0.5–10 µs.
 
 | Corner | EN-low VOUT maximum (V) | Mean standby current (mA) | Supply power (mW) | Re-enabled output (V) |
 | --- | ---: | ---: | ---: | ---: |
-| nominal | 0.03260 | 0.6086 | 2.0084 | 8.2768–8.4313 |
-| low_line | 0.03654 | 0.4652 | 1.3815 | 8.3135–8.4890 |
-| release | 0.03233 | 0.3955 | 1.1746 | 8.3874–8.5355 |
-| high_cold | 0.03203 | 0.8600 | 3.1219 | 8.0412–8.2015 |
-| high_hot | 0.03379 | 0.7170 | 2.6027 | 8.2994–8.4419 |
+| nominal | 0.03338 | 0.6086 | 2.0084 | 8.4866–8.6826 |
+| low_line | 0.03744 | 0.4652 | 1.3815 | 8.4265–8.6530 |
+| release | 0.03313 | 0.3955 | 1.1746 | 8.5980–8.7902 |
+| high_cold | 0.03282 | 0.8600 | 3.1219 | 8.2432–8.4442 |
+| high_hot | 0.03433 | 0.7170 | 2.6028 | 8.4970–8.6710 |
 
 The unloaded pump enables at 0.100–0.102 µs and EN falls at 1.000–1.002 µs. The discharge interval starts when EN reaches zero. All five cases reach 0.1 V within the proposed 100 µs deadline and stay below it over the next 50 µs.
 
 | Corner | VOUT before disable (V) | Last falling 0.1 V crossing after EN reaches zero (µs) | Maximum 100–150 µs after disable (V) | HV8 |
 | --- | ---: | ---: | ---: | --- |
-| nominal | 8.30437 | 21.683 | 0.03411 | pass |
-| low_line | 8.42074 | 31.161 | 0.03944 | pass |
-| release | 8.41620 | 31.173 | 0.03325 | pass |
-| high_cold | 8.05497 | 13.788 | 0.03336 | pass |
-| high_hot | 8.39611 | 26.423 | 0.03740 | pass |
+| nominal | 8.61900 | 21.175 | 0.03496 | pass |
+| low_line | 8.49372 | 30.521 | 0.04018 | pass |
+| release | 8.71973 | 30.386 | 0.03407 | pass |
+| high_cold | 8.37526 | 13.654 | 0.03419 | pass |
+| high_hot | 8.61429 | 25.618 | 0.03803 | pass |
 
 
 Settled load line, using the midpoint of each settled voltage range.
 
 | Corner | 0.1 mA (V) | 0.25 mA (V) | 0.5 mA (V) | 1.0 mA (V) | Output impedance (kΩ) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| nominal | 8.353 | 8.352 | 8.343 | 8.061 | 0.325 |
-| low_line | 8.287 | 8.108 | 7.786 | 7.012 | 1.416 |
-| release | 8.460 | 8.457 | 8.263 | 7.704 | 0.840 |
-| high_cold | 8.121 | 8.120 | 8.118 | 7.994 | 0.141 |
-| high_hot | 8.356 | 8.295 | 8.190 | 7.897 | 0.511 |
+| nominal | 8.583 | 8.581 | 8.519 | 8.324 | 0.288 |
+| low_line | 8.445 | 8.299 | 8.040 | 7.468 | 1.086 |
+| release | 8.693 | 8.681 | 8.489 | 8.067 | 0.695 |
+| high_cold | 8.343 | 8.342 | 8.329 | 8.203 | 0.156 |
+| high_hot | 8.548 | 8.494 | 8.402 | 8.212 | 0.374 |
 
-At 1 mA, the nominal settled midpoint is 8.061 V. The nominal post-edge hold reaches 7.97933 V, and all five corners cross below 8 V at this load.
+At 1 mA, the nominal settled midpoint is 8.324 V. The whole post-edge hold stays over 8.0 V at `nominal` (8.22179 V at its lowest), `high_cold` (8.09925 V) and `high_hot` (8.11499 V), and crosses below it at `low_line` (7.34736 V) and `release` (7.96662 V). `low_line` also crosses it at 0.5 mA, at 7.92402 V. With the 60:10 divider all five corners crossed below 8.0 V at 1 mA.
 
 ### Current 0.25 mA operating point and PGOOD
 
@@ -184,24 +185,24 @@ Operating figures at the 0.25 mA sizing load (`hv-<sentinel>-i0p25`) together wi
 
 | Sentinel | ref (V) | zero load (V) | entry (µs) | ripple (mV) | clock (MHz) | η (%) | I_VIN idle (mA) | PGOOD rise / fall (V) | PGOOD startup (V) | PGOOD hold min (V) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `nominal` | 1.20828 | 8.27677–8.43800 | 0.300 | 154.64 | 214.6 | 3.34 | 18.96 | 7.502 / 7.500 | 8.072 | 2.761 |
-| `low_line` | 1.23401 | 8.31347–8.48910 | 0.487 | 182.26 | 142.9 | 5.47 | 12.12 | 7.665 / 7.663 | 8.107 | 2.833 |
-| `release` | 1.22162 | 8.38737–8.54092 | 0.424 | 148.00 | 149.1 | 5.24 | 13.57 | 7.584 / 7.581 | 8.155 | 2.832 |
-| `high_cold` | 1.18561 | 8.04124–8.20680 | 0.248 | 160.32 | 344.4 | 1.97 | 28.38 | 7.356 / 7.355 | 8.109 | 2.712 |
-| `high_hot` | 1.20952 | 8.29944–8.44793 | 0.430 | 143.39 | 165.6 | 3.30 | 17.27 | 7.514 / 7.512 | 7.984 | 2.778 |
+| `nominal` | 1.20830 | 8.48657–8.69003 | 0.207 | 196.19 | 214.4 | 2.68 | 24.29 | 7.502 / 7.500 | 8.306 | 2.707 |
+| `low_line` | 1.23401 | 8.42653–8.65307 | 0.357 | 229.41 | 142.1 | 4.73 | 14.31 | 7.665 / 7.663 | 8.188 | 2.767 |
+| `release` | 1.22163 | 8.59802–8.79584 | 0.304 | 192.71 | 148.6 | 4.57 | 15.95 | 7.584 / 7.581 | 8.306 | 2.780 |
+| `high_cold` | 1.18562 | 8.24323–8.44995 | 0.135 | 201.68 | 344.2 | 1.54 | 37.33 | 7.356 / 7.355 | 8.278 | 2.659 |
+| `high_hot` | 1.20953 | 8.49706–8.67732 | 0.304 | 174.89 | 165.5 | 2.62 | 22.20 | 7.514 / 7.512 | 8.101 | 2.730 |
 
-Band entry into 8.0–9.0 V is 0.248–0.487 µs after the EN half-supply crossing, inside HV4's 10 µs bound. PGOOD asserts at 7.984–8.155 V during startup and stays ≥ 2.712 V throughout the 10.000–20.000 µs loaded hold at every sentinel. Settled peak-to-peak ripple at 0.25 mA is 143.39–182.26 mV (199.98 mV maximum across all four loads).
+Band entry into 8.0–9.0 V is 0.135–0.357 µs after the EN half-supply crossing, inside HV4's 10 µs bound. PGOOD asserts at 8.101–8.306 V during startup and stays ≥ 2.659 V throughout the 10.000–20.000 µs loaded hold at every sentinel. Settled peak-to-peak ripple at 0.25 mA is 174.89–229.41 mV (240.40 mV maximum across all four loads).
 
-**PGOOD asserts below the 8.0 V floor during start-up at `high_hot`.** VOUT first crosses 8.0 V at 414.3 ns after EN crosses half supply, PGOOD rises at 421.0 ns with VOUT at 7.98417 V, 15.8 mV under the floor, and VOUT last crosses 8.0 V rising at 430.3 ns, before it settles in the band. The record's `pgood_low_until_8v` check therefore fails on `hv-high_hot-i0p1`, `hv-high_hot-i0p25`, `hv-high_hot-i0p5`, `hv-high_hot-i1`. The eight-unit reference bypass (issue #260) removes the start-up kick of `ref` that used to lift the trip: before it PGOOD asserted at 8.053–8.299 V at all five sentinels. The slow-ramp trips below are unchanged.
+**PGOOD asserts above the 8.0 V floor during start-up at every sentinel.** The lowest trip is 8.101 V, at `high_hot`, and the record's `pgood_low_until_8v` check passes in all 20 load cases. On the netlist before the repair (`b1df6722412c`) PGOOD rose at `high_hot` with VOUT at 7.98417 V, 15.8 mV under the floor, in the same start-up. The repair changes the clock drive, the stage-1 switches and the output divider together, and which of them moved the trip is not isolated. The slow-ramp trips did not move, and no HV row gates the start-up trip.
 
 ### Current open-clamp negative control
 
-Removing the 60:10 output shunt (`regshunt2`) on netlist `b1df6722412c` shows 348–358 mV of zero-load regulation authority at `release` and 217–222 mV at `high_cold`, while the chain's own output impedance still keeps the unclamped peak below the 9.5 V HV3 ceiling and 10.0 V drain name-plate with zero reverse exceedances:
+Removing the 62:10 output shunt (`regshunt2`) on netlist `9673ae94b829` shows 236–244 mV of zero-load regulation authority at `release` and 137–141 mV at `high_cold`, while the chain's own output impedance still keeps the unclamped peak below the 9.5 V HV3 ceiling and 10.0 V drain name-plate with zero reverse exceedances:
 
 | Unit | zero load, clamp (V) | zero load, clamp removed (V) | settled 0.25 mA, removed (V) | peak, removed (V) | reverse exceedances, removed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `hv-release-open_clamp` | 8.38737–8.54092 | 8.74501–8.88856 | 8.52579–8.67233 | 8.88864 | 0 |
-| `hv-high_cold-open_clamp` | 8.04124–8.20680 | 8.26307–8.42335 | 8.18928–8.34846 | 8.46726 | 0 |
+| `hv-release-open_clamp` | 8.59802–8.79584 | 8.84218–9.03185 | 8.66061–8.85157 | 9.03185 | 0 |
+| `hv-high_cold-open_clamp` | 8.24323–8.44995 | 8.38400–8.58683 | 8.32330–8.52395 | 8.68933 | 0 |
 
 ### Devices screened by deck
 
@@ -209,10 +210,10 @@ Each deck screens six terminal pairs per MOSFET, forward drain-body and source-b
 
 | Deck | Cases | MOSFETs | MIMs | PNPs | Forward junction exceedances | Reverse exceedances |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `load` | 20 | 125 | 22 | 10 | 1,744 | 0 |
-| `open_clamp` | 2 | 113 | 21 | 10 | 152 | 0 |
-| `en_low` | 5 | 125 | 22 | 10 | 436 | 0 |
-| `disable` | 5 | 125 | 22 | 10 | 500 | 0 |
+| `load` | 20 | 126 | 21 | 10 | 2,012 | 0 |
+| `open_clamp` | 2 | 114 | 20 | 10 | 185 | 0 |
+| `en_low` | 5 | 126 | 21 | 10 | 503 | 0 |
+| `disable` | 5 | 126 | 21 | 10 | 503 | 0 |
 | `dc` | 5 | 20 | 4 | 10 | 0 | 0 |
 | `clamp_dc` | 5 | 26 | 5 | 10 | 0 | 0 |
 
@@ -224,48 +225,49 @@ Peak magnitudes by MOSFET family and terminal metric across the 20 load transien
 
 | Family | `gs` (V) | `gd` (V) | `gb` (V) | `ds` (V) | `db` (V) | `sb` (V) | `db_forward` (V) | `sb_forward` (V) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `03v3` | 3.04911 | 3.02336 | 3.06957 | 3.06957 | 3.19619 | 1.48056 | 0.24056 | 0.00845 |
-| `06v0` | 4.62521 | 5.02783 | 5.87893 | 5.54624 | 5.87893 | 3.63000 | 0.99521 | 0.01545 |
-| `10v0_asym` | 2.69186 | 3.61281 | 5.54624 | 5.21468 | 8.69393 | 4.06861 | 0.87974 | 0.82929 |
+| `03v3` | 3.08568 | 3.05161 | 3.08568 | 3.09084 | 3.19618 | 1.48056 | 0.23492 | 0.02125 |
+| `06v0` | 4.63951 | 5.14930 | 5.84188 | 5.49711 | 5.84188 | 3.63000 | 1.00951 | 0.01353 |
+| `10v0_asym` | 2.78946 | 3.78227 | 5.75005 | 5.36883 | 8.91487 | 4.29250 | 0.98032 | 0.74789 |
 
 Per-class peaks against the screening bounds across the 20 load transients (where all four loads tie during the identical `0–10 µs` startup/idle interval, the first unit in record order is listed):
 
 | Class | Metric | Peak (V) | Bound (V) | Instance | Unit |
 | --- | --- | ---: | ---: | --- | --- |
-| 3.3 V MOS | all reverse pairs | 3.19619 | 3.63 | `xdut.xdrv.xerr.xn2.xt` | `hv-high_hot-i0p1` |
-| 6 V MOS | all reverse pairs | 5.87893 | 6.00 | `xdut.xn2.xm` | `hv-high_hot-i1` |
-| 10 V drain | `ds`, `db` | 8.69393 | 10.00 | `xdut.xsh2.xclamp_hi.xm` | `hv-release-i0p1` |
-| 10 V gate / sb | `gs`, `gd`, `gb`, `sb` | 5.54624 | 6.00 | `xdut.xsh2.xclamp_hi.xm` | `hv-high_hot-i1` |
+| 3.3 V MOS | all reverse pairs | 3.19618 | 3.63 | `xdut.xdrv.xerr.xn2.xt` | `hv-high_hot-i0p1` |
+| 6 V MOS | all reverse pairs | 5.84188 | 6.00 | `xdut.xn2.xm` | `hv-high_hot-i0p1` |
+| 10 V drain | `ds`, `db` | 8.91487 | 10.00 | `xdut.xsh2.xclamp_hi.xm` | `hv-release-i0p1` |
+| 10 V gate / sb | `gs`, `gd`, `gb`, `sb` | 5.75005 | 6.00 | `xdut.xsh2.xclamp_hi.xm` | `hv-high_hot-i0p1` |
 | 3.3 V well | to substrate | 3.63000 | 3.63 | `xdut.xdrv.xerr.xp1.xt` | `hv-high_cold-i0p1` |
-| 6 V well | to substrate | 5.54624 | 6.00 | `xdut.xp1.xm` | `hv-high_hot-i1` |
-| 10 V well | to substrate | 8.69393 | 10.00 | `xdut.xp10.xm` | `hv-release-i0p1` |
-| MIM plate | plate differential | 5.54624 | 6.00 | `xdut.xv1` | `hv-high_hot-i1` |
-| PNP forward | emitter-base forward | 0.82697 | — | `xdut.xref.xout` | `hv-high_cold-i0p1` |
+| 6 V well | to substrate | 5.75005 | 6.00 | `xdut.xp1.xm` | `hv-high_hot-i0p1` |
+| 10 V well | to substrate | 8.91487 | 10.00 | `xdut.xp10.xm` | `hv-release-i0p1` |
+| MIM plate | plate differential | 5.75005 | 6.00 | `xdut.xv1` | `hv-high_hot-i0p1` |
+| PNP forward | emitter-base forward | 0.82700 | — | `xdut.xref.xout` | `hv-high_cold-i0p1` |
 | PNP reverse | base-emitter reverse | -0.49152 | 3.63 | `xdut.xref.xlarge7` | `hv-high_hot-i0p1` |
-| body junction | forward `db_forward` / `sb_forward` | **0.99521** | 0.30 | `xdut.xn2.xm` | `hv-high_cold-i0p1` |
+| body junction | forward `db_forward` / `sb_forward` | **1.00951** | 0.30 | `xdut.xn2.xm` | `hv-high_cold-i0p1` |
 
-Both `xdut.xn1.xm` (`gb`) and `xdut.xn2.xm` (`db`) reach 5.87893 V at `high_hot`, leaving 121.1 mV to the unconfirmed 6.00 V name-plate. Across the 20 load transients, the largest `gs`, `gd`, `gb` or `sb` magnitude on the upper-stage PMOS switches (`xdut.xp3`–`xdut.xp10`) is 4.20656 V (`gb` on `xdut.xp4.xm` in `hv-release-i0p1`). Every PNP emitter remains forward-biased throughout the transient, so the signed base-emitter maximum is `-0.49152 V` (zero reverse bias).
+Both `xdut.xn1.xm` (`gb`) and `xdut.xn2.xm` (`db`) reach 5.84188 V at `high_hot`, leaving 158.1 mV to the unconfirmed 6.00 V name-plate. Across the 20 load transients, the largest `gs`, `gd`, `gb` or `sb` magnitude on the upper-stage PMOS switches (`xdut.xp3`–`xdut.xp10`) is 4.35240 V (`gb` on `xdut.xp4.xm` in `hv-release-i1`). Every PNP emitter remains forward-biased throughout the transient, so the signed base-emitter maximum is `-0.49152 V` (zero reverse bias).
 
-Per-switch breakdown of all 1,744 forward body-junction checks exceeding 0.30 V across the 20 load transients (each `p10` switch comprises eight explicit `40 µm` `pfet_10v0_asym` fingers):
+Per-switch breakdown of all 2,012 forward body-junction checks exceeding 0.30 V across the 20 load transients (each `p10` switch comprises eight explicit `40 µm` `pfet_10v0_asym` fingers):
 
 | Switch | Model | Metric | Load units | Finger checks | Span across exceeded units (V) |
 | --- | --- | --- | ---: | ---: | ---: |
-| `xdut.xn1` | `nfet_06v0` | `db_forward` | 20/20 | 20 | 0.46347–0.55456 |
-| `xdut.xn2` | `nfet_06v0` | `db_forward` | 20/20 | 20 | 0.78120–0.99521 |
-| `xdut.xp1` | `pfet_06v0` | `db_forward` | 20/20 | 20 | 0.73007–0.95988 |
-| `xdut.xp2` | `pfet_06v0` | `db_forward` | 20/20 | 20 | 0.69373–0.93574 |
-| `xdut.xp3` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.69284–0.87974 |
-| `xdut.xp3` | `pfet_10v0_asym` | `sb_forward` | 20/20 | 160 | 0.47989–0.82929 |
-| `xdut.xp4` | `pfet_10v0_asym` | `db_forward` | 4/20 | 32 | 0.32790–0.32790 |
-| `xdut.xp4` | `pfet_10v0_asym` | `sb_forward` | 20/20 | 160 | 0.47989–0.82929 |
-| `xdut.xp5` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.69284–0.87974 |
-| `xdut.xp6` | `pfet_10v0_asym` | `db_forward` | 4/20 | 32 | 0.32790–0.32790 |
-| `xdut.xp7` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.66529–0.87470 |
-| `xdut.xp7` | `pfet_10v0_asym` | `sb_forward` | 20/20 | 160 | 0.36757–0.44490 |
-| `xdut.xp8` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.64104–0.76463 |
-| `xdut.xp8` | `pfet_10v0_asym` | `sb_forward` | 20/20 | 160 | 0.36757–0.44490 |
-| `xdut.xp9` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.66529–0.87470 |
-| `xdut.xp10` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.64104–0.76463 |
+| `xdut.xn1` | `nfet_06v0` | `db_forward` | 20/20 | 20 | 0.69016–0.76080 |
+| `xdut.xn2` | `nfet_06v0` | `db_forward` | 20/20 | 20 | 0.80348–1.00951 |
+| `xdut.xosc.xring2.xp` | `pfet_06v0` | `db_forward` | 12/20 | 12 | 0.31592–0.34551 |
+| `xdut.xp1` | `pfet_06v0` | `db_forward` | 20/20 | 20 | 0.71094–0.95136 |
+| `xdut.xp2` | `pfet_06v0` | `db_forward` | 20/20 | 20 | 0.56501–0.60945 |
+| `xdut.xp3` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.79155–0.97788 |
+| `xdut.xp3` | `pfet_10v0_asym` | `sb_forward` | 20/20 | 160 | 0.40524–0.74789 |
+| `xdut.xp4` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.36585–0.46141 |
+| `xdut.xp4` | `pfet_10v0_asym` | `sb_forward` | 20/20 | 160 | 0.40524–0.74789 |
+| `xdut.xp5` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.79155–0.97788 |
+| `xdut.xp6` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.36585–0.46141 |
+| `xdut.xp7` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.75232–0.98032 |
+| `xdut.xp7` | `pfet_10v0_asym` | `sb_forward` | 20/20 | 160 | 0.37144–0.45902 |
+| `xdut.xp8` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.76856–0.93695 |
+| `xdut.xp8` | `pfet_10v0_asym` | `sb_forward` | 20/20 | 160 | 0.37144–0.45902 |
+| `xdut.xp9` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.75232–0.98032 |
+| `xdut.xp10` | `pfet_10v0_asym` | `db_forward` | 20/20 | 160 | 0.76856–0.93695 |
 
 ## Earlier explicit-finger circuit with 22-unit reservoir halves
 
@@ -450,39 +452,119 @@ row because their 1.48 µm drain and 0.48 µm source extensions dominate the
 
 | Block | Amount | Area |
 |---|---|---:|
-| MIM units | 118 in the pump stages (16 stage 1, 20 stage 2, 32 stacked stage 3, 8 stacked `v2`, 36 stacked output, 6 `v1`) + 33 periphery, the eight-unit reference bypass included | 0.279180 mm² at pitch |
+| MIM units | 118 in the pump stages (16 stage 1, 20 stage 2, 32 stacked stage 3, 8 stacked `v2`, 36 stacked output, 6 `v1`) + 31 periphery, the eight-unit reference bypass included | 0.279180 mm² at pitch |
 | `pfet_10v0_asym` | 2560 µm | 14,336 µm² |
 | `nfet_10v0_asym` | 320 µm | 1,792 µm² |
-| `pfet_03v3` / `nfet_03v3` | 2892 µm / 674 µm | 12,272 µm² |
-| `nfet_06v0` / `pfet_06v0` | 1384 µm / 352 µm | 7,465 µm² |
-| poly | 20,185 squares in 27 resistors | 31,087 µm² |
+| `pfet_03v3` / `nfet_03v3` | 3372 µm / 914 µm | 14,432 µm² |
+| `nfet_06v0` / `pfet_06v0` | 2584 µm / 992 µm | 15,377 µm² |
+| poly | 20,187 squares in 27 resistors | 31,090 µm² |
 | PNP | 10 devices | 4,000 µm² |
-| active devices | | 70,952 µm² → **0.202719 mm²** at 35 % |
-| **Pump total** | | **0.481899 mm²** |
+| active devices | | 81,027 µm² → **0.231505 mm²** at 35 % |
+| **Pump total** | | **0.510685 mm²** |
 
 **It does not fit inside the antifuse demo core.** The core is 308 × 304 µm
-= 0.093632 mm² (gf180-antifuse#599, as of 2026-11-30); the variant is 5.15
+= 0.093632 mm² (gf180-antifuse#599, as of 2026-11-30); the variant is 5.45
 cores. The operator's first-order estimate (issue #147 comment, 2026-11-30)
 was 0.09 mm² for about 45 units; this design carries 118 pump units because the
 6 V MIM bound forces the stage-3 and reservoir banks to be two units in
-series (4× the area for the same value), and 0.20 mm² of active area because
+series (4× the area for the same value), and 0.23 mm² of active area because
 the 10 V PMOS are about four times the specific on-resistance of the 6 V
 devices (2,560 µm of them) and the stacks need eight 2.2 MΩ bleeds. The two
 dedicated pads it would save are 0.0728 mm². The levers, in order: a sourced
 MIM voltage rating sufficient for the full plate differential would allow single banks and remove eight bleeds;
 a smaller program current than 0.25 mA halves the banks; a thinner bleed poly
-(the 2.2 MΩ squares are 17,600 of the 20,185) cuts 0.076 mm² of active
+(the 2.2 MΩ squares are 17,600 of the 20,187) cuts 0.076 mm² of active
 block. None of these is assumed here.
+
+## Study: a 9.5 V set point at 10 µA (issue #369)
+
+Can the circuit hold 9.50 V at 10 µA and below inside every device limit, and
+at what area? The study is
+[`sim/hv-variant/experiments/set-point-9v5`](../sim/hv-variant/experiments/set-point-9v5/README.md);
+it changes no netlist and no row. **Status: partial (2026-12-24, second
+pass):** the first-order figures, four short single-corner probes and four
+full-deck single-corner probes are recorded, and the nine-corner fleet screen
+is rendered but has not run, because the batch fleet refused every launch on
+both passes (`batch_no_capacity`: the shared vCPU budget held past its limit
+by launch reservations, no instance running).
+
+**Set point alone does not reach 9.5 V.** With its output shunt removed, the
+committed circuit settles at 8.38160–8.58157 V at 10 µA at `high_cold` (a 9 µs
+local probe at a 0.4 ns step), between its committed zero-load and 0.25 mA
+controls. Divider squares alone (output clamp 8.0 × ref, stage-1 tap
+4.6 × ref, clock rail 2.5 × ref) add 0.19 V there, 8.56999–8.77658 V, and
+their 6 V MOS peak rises to 5.88815 V at that corner.
+
+**The output clamp, not the pump's headroom, is the next limit.** The divider
+holds VOUT at `ratio × ref`, so a held output inherits the bandgap's spread.
+Carrying each sentinel's measured clamp offset to a new ratio: holding 9.50 V
+at `high_cold` needs a ratio of at least 8.151, and keeping the largest output
+under the 10.0 V drain name-plate at `low_line` allows at most 7.866. No
+single ratio does both: at 8.0 the first-order hold is 9.32145 V at `high_cold`
+and 9.82138 V at `low_line`; at 8.2 it is 9.55855 V and 10.06815 V.
+
+**A fourth stage supplies the headroom and the clamp spends it.** A second
+all-PMOS doubler on `v3 -> vout` behind a 70:10 clamp (8.0 × ref) holds
+9.19066–9.34784 V at `high_cold` and 9.46585–9.62199 V at `nominal`, both at
+10 µA: under the 9.50 V floor at the settled minimum, as the first-order window
+predicts. Its start-up peak is 9.90498 V at `nominal`, 95 mV under the 10.0 V
+name-plate on `xsh2.xclamp_hi` and the stage-4 wells; a higher-reference corner
+starts higher. It records 0 reverse exceedances at both corners, and its
+forward body-junction peak moves to the new stage-4 input switch
+(`xdut.xp11.xm`, 1.04866–1.17058 V against the 0.30 V bound, deeper than the
+committed 1.00951 V). It draws 28.57–43.00 mA from VIN to deliver 10 µA. By
+the first-order model it is **0.660043 mm²**, 0.149358 mm² (29.2 %) over the
+present 0.510685 mm² estimate; divider squares alone cost 0.000043 mm².
+
+**Verdict on the four short probes (first pass): no.** Neither the baseline
+nor the fourth-stage candidate holds 9.50 V at the settled minimum at the
+corners probed, the candidate's start-up peak leaves 95 mV to the 10.0 V drain
+name-plate at `nominal`, and both exceed the 0.30 V forward body-junction
+bound. Which of the last two is a rating failure depends on the unconfirmed
+name-plates (gap 2) and on the junction limit's disposition (#147).
+
+**The full deck holds 9.5 V at two sentinels and comes within 22 mV of the
+drain name-plate at `release` (second pass).** Run as the fleet would run it,
+the 24 µs timeline at the 0.2 ns step, at one corner at a time, the
+fourth-stage candidate at 8.0 × ref settles at 9.58208–9.76349 V at `low_line`
+and 9.59081–9.74226 V at `release` at 10 µA, over zero-load windows of
+9.59699–9.77839 V and 9.59098–9.74920 V, with 0 reverse exceedances in each.
+It misses the floor at the settled minimum by 0.03432 V at `nominal` (where
+the full deck reproduces the short probe within 0.3 mV), by 0.11992 V at
+`ff_125c`, the one added corner probed (its reference, 1.20440 V, is below
+`nominal`'s), and by 0.30934 V at `high_cold`. Its start-up peak is 9.97801 V
+at `release`, 9.90525 V at `nominal`, 9.77841 V at `low_line` and 9.58406 V
+at `ff_125c`: the peak sits 0.11–0.41 V above the settled output and does not
+follow the reference, so the sentinel with the highest reference is not the
+one nearest the name-plate (superseding the first pass's expectation that a
+higher-reference corner starts higher), and the first-order window mis-ranks
+the peaks.
+At 8.0 × ref the next ratio up has less peak room at `release` (22 mV) than
+the shortfall it would have to close at `nominal` (34 mV), let alone at
+`ff_125c` (120 mV) or `high_cold` (309 mV). Every full deck exceeds the
+forward body-junction bound (0.79826–1.05237 V).
+
+**Verdict on all eight probes (second pass): no at 8.0 × ref, and a higher
+ratio is not shown to fit.** What the first pass could not see is that the
+candidate does hold 9.50 V at `low_line` and `release`; what it confirms is
+that no netlist probed holds it at every corner, that every probed corner
+exceeds the 0.30 V forward body-junction bound, so an unqualified yes is not
+available whichever ratio holds, and that the `release` start-up peak leaves
+22 mV to the 10.0 V drain name-plate, less than the shortfall a higher ratio
+has to close. Which of these is a rating failure depends on the unconfirmed
+name-plates (gap 2) and on the junction limit's disposition (#147). The
+candidate's four unprobed corners, its zero-load decks, the other eight
+corners of the baseline and of the divider-only candidate, and any other ratio
+are pending fleet capacity.
 
 ## Open gaps from the current 42-case screen
 
-1. **All 20 load transients exceed the 0.30 V forward body-junction bound.** The 1,744 exceedances peak at 0.99521 V on `xdut.xn2.xm`. The auxiliary Schottky well-bias pump cleared the bound in five 250 µA schematic runs, but its pumped cathodes use NCOMP in DNWELL outside Dualgate/LVPWELL, which foundry rule DF.15b assigns to the 3.3 V supply. Three Schottky-free trials at nominal supply and 250 µA also exceeded the bound. The worst MOS forward junction reached 1.282 V with cross-coupled 10 V PMOS well switches, 0.696 V with vertical PNP well charging, and 0.877 V with a 6 V input doubler driving bipolar output stages. Both bipolar circuits tied the vertical PNP collectors to substrate. Issue #147 keeps the HV6 junction limit open for EE/operator disposition. [Archived circuits and measurements](https://github.com/2AMLogic/gf180-charge-pump/blob/4a3c2e11bdb88c4960ed167a46627bc2cae65696/sim/hv-variant/experiments/well-bias/README.md#schottky-free-circuit-trials)
-2. **The 10 V, 6 V and MIM screening bounds await foundry confirmation.** Across the 20 load transients on `b1df6722412c`, the 10 V drain-to-body peak is 8.69393 V (1.306 V below 10.0 V), the 10 V gate-to-body and MIM-plate peaks are 5.54624 V (453.8 mV below 6.0 V), and the 6 V MOS reverse peak is 5.87893 V (121.1 mV below 6.0 V). In the full-pump controls, drain-to-body reaches 8.69447 V in `hv-release-en_low`, gate-to-body reaches 5.53558 V in `hv-high_hot-en_low`, and the MIM plate differential reaches 5.53558 V in `hv-high_hot-en_low`. The forced-output clamp bench drives VOUT to 9.5 V at every sentinel. Its upper clamp transistor (`xsh.xclamp_hi.xm`) reaches 9.50000 V drain-to-body, leaving 0.500 V to the 10.0 V screening bound.
-3. **Antifuse C1 target and area mismatch.** The consumer C1 working contract (`gf180-antifuse#639`) asks for 9.50–9.70 V at ≤10 µA within 0.030 mm² and ≤50 µA disabled external-VPP backfeed, whereas this three-stage circuit settles at 8.52901–8.68101 V at 10 µA even with its output shunt removed (a probe on `61f53006ee4c`, before the reference bypass) and occupies 0.481899 mm² first-order (`0.279180 mm²` in MIM pitch alone).
-4. **Standby is the ungated 0.3955–0.8600 mA across corners** (`0.6086 mA` nominal), not `#144`'s gated figure; charged-output shutdown reaches ≤0.1 V within 13.788–31.173 µs and holds ≤0.03944 V over 100–150 µs.
-5. **Efficiency, idle current and ripple are reported, not gated** (`1.97–5.47 %`, `12.12–28.38 mA` zero-load input current, `143.39–182.26 mV` ripple at 0.25 mA and `199.98 mV` across all four loads).
+1. **All 20 load transients exceed the 0.30 V forward body-junction bound.** The 2,012 exceedances peak at 1.00951 V on `xdut.xn2.xm`. The auxiliary Schottky well-bias pump cleared the bound in five 250 µA schematic runs, but its pumped cathodes use NCOMP in DNWELL outside Dualgate/LVPWELL, which foundry rule DF.15b assigns to the 3.3 V supply. Three Schottky-free trials at nominal supply and 250 µA also exceeded the bound. The worst MOS forward junction reached 1.282 V with cross-coupled 10 V PMOS well switches, 0.696 V with vertical PNP well charging, and 0.877 V with a 6 V input doubler driving bipolar output stages. Both bipolar circuits tied the vertical PNP collectors to substrate. Issue #147 keeps the HV6 junction limit open for EE/operator disposition. [Archived circuits and measurements](https://github.com/2AMLogic/gf180-charge-pump/blob/4a3c2e11bdb88c4960ed167a46627bc2cae65696/sim/hv-variant/experiments/well-bias/README.md#schottky-free-circuit-trials)
+2. **The 10 V, 6 V and MIM screening bounds await foundry confirmation.** Across the 20 load transients on `9673ae94b829`, the 10 V drain-to-body peak is 8.91487 V (1.085 V below 10.0 V), the 10 V gate-to-body and MIM-plate peaks are 5.75005 V (250.0 mV below 6.0 V), and the 6 V MOS reverse peak is 5.84188 V (158.1 mV below 6.0 V). In the full-pump controls, drain-to-body reaches 8.91557 V in `hv-release-disable`, gate-to-body reaches 5.75065 V in `hv-high_hot-disable`, and the MIM plate differential reaches 5.75065 V in `hv-high_hot-disable`. The forced-output clamp bench drives VOUT to 9.5 V at every sentinel. Its upper clamp transistor (`xsh.xclamp_hi.xm`) reaches 9.50000 V drain-to-body, leaving 0.500 V to the 10.0 V screening bound.
+3. **Antifuse C1 target and area mismatch.** The consumer C1 working contract (`gf180-antifuse#639`) asks for 9.50–9.70 V at ≤10 µA within 0.030 mm² and ≤50 µA disabled external-VPP backfeed, whereas this three-stage circuit settles at 8.52901–8.68101 V at 10 µA even with its output shunt removed (a probe on `61f53006ee4c`, before the reference bypass) and occupies 0.510685 mm² first-order (`0.279180 mm²` in MIM pitch alone). The set-point study of issue #369 (above) records the re-measured headroom, the output clamp's ratio window and the fourth stage's area.
+4. **Standby is the ungated 0.3955–0.8600 mA across corners** (`0.6086 mA` nominal), not `#144`'s gated figure; charged-output shutdown reaches ≤0.1 V within 13.654–30.521 µs and holds ≤0.04018 V over 100–150 µs.
+5. **Efficiency, idle current and ripple are reported, not gated** (`1.54–4.73 %`, `14.31–37.33 mA` zero-load input current, `174.89–229.41 mV` ripple at 0.25 mA and `240.40 mV` across all four loads).
 6. **Layout, DRC, LVS and precheck** for the 10 V Run 3 macro are tracked separately under `#210`.
-7. **PGOOD asserts 0.0158 V below the 8.0 V floor during start-up at `high_hot`** (7.98417 V, `hv-high_hot-i0p1`, `hv-high_hot-i0p25`, `hv-high_hot-i0p5`, `hv-high_hot-i1` fail `pgood_low_until_8v`), a change the reference bypass of issue #260 brought with it; see the operating-point table above. No HV row gates the start-up trip. Its slow-ramp trips are unchanged.
 
 ## Open gaps from the 70:10 screen
 
@@ -517,9 +599,9 @@ block. None of these is assumed here.
 |---|---|
 | Program voltage within 8.0–9.0 V | Set `HV['target_v']` to size the output divider. Check the independent PGOOD trip and repeat the matrix against HV2 and HV3 |
 | Program voltage above 9.0 V (the 10 V figure at line) | a fourth stage (the chain's open-circuit output is 8.5–9.2 V), so the `v2` reservoir and the stage-3 banks move up a class; the drain bound then has 0.5 V of headroom at 10 V, so the rating must be confirmed first |
-| Program current | the load line gives the output impedance (0.58–1.86 kΩ per sentinel); 1 mA needs about twice the upper-stage banks and a re-run |
+| Program current | the load line gives the output impedance (0.156–1.086 kΩ per sentinel); 1 mA needs about twice the upper-stage banks and a re-run |
 | The access device's rating (#637) | Set the clamp target below the confirmed rating with margin and measure the worst transient, including load release |
-| #144's gated standby | apply the bias cut to this netlist; its recovery re-check (S4) must include the 0.147–0.338 µs entry |
+| #144's gated standby | apply the bias cut to this netlist; its recovery re-check (S4) must include the 0.135–0.357 µs entry |
 | Any 10 V or MIM rating | the 10 V bounds in `sim/hv-variant/compare.py` (`S6_BOUNDS`, `WELL_BOUND`), the MIM plate bound in the shared `S6` (`sim/harness/terminal_stress.py`), and the stacks |
 
 ## Reproduce
@@ -528,7 +610,7 @@ block. None of these is assumed here.
 python3 design/generate_netlist.py --hv --check
 python3 sim/hv-variant/compare.py render /tmp/pump-hv
 klt sim /tmp/pump-hv/request.json --backend batch --wait-for-capacity 600 \
-    --max-units-per-job 4 -o /tmp/pump-hv/run --report-out /tmp/pump-hv/run/report.json
+    --capacity-retries 3 -o /tmp/pump-hv/run --report-out /tmp/pump-hv/run/report.json
 python3 sim/hv-variant/compare.py collect /tmp/pump-hv/run
 python3 sim/hv-variant/compare.py figures
 python3 sim/hv-variant/compare.py area
@@ -591,9 +673,38 @@ forward_junction_max_v = 0.99521
 max_mim_plate_v = 5.55944
 ```
 
+## Edge-inclusive 42-case sweep with the stage-1 shunt repair (`9673ae94b829`)
+
+The current sweep, on the committed netlist: the repair of issue #271, all 42 cases from one fleet submission of six jobs. The sections above quote this sweep. All five corners hold 8.0–9.0 V at 250 µA with zero reverse exceedances, and PGOOD stays low until VOUT is over 8.0 V.
+
+```text
+sizing_load_ma = 0.25000
+loaded_min_v = 8.18405
+loaded_max_v = 8.77742
+hold_min_v = 8.18389
+hold_max_v = 8.78572
+zero_load_min_v = 8.24323
+zero_load_max_v = 8.79584
+release_peak_v = 8.91268
+ripple_max_v = 0.24040
+band_entry_max_us = 0.35668
+sizing_band_pass_sentinels = 5
+all_max_v = 8.91487
+reverse_exceedances = 0
+forward_exceedances = 2012
+thin_oxide_max_v = 3.19618
+six_v_max_v = 5.84188
+ten_v_drain_max_v = 8.91487
+ten_v_gate_max_v = 5.75005
+forward_junction_max_v = 1.00951
+max_mim_plate_v = 5.75005
+```
+
+`spec/hv-variant.md` still quotes the sweep before the reference bypass: neither issue #260 nor issue #271 refreshes its figures, which move through the record's own review. The three cells that name the output divider changed with the circuit ([`0006`](../spec/0006-hv-output-divider.md)).
+
 ## Edge-inclusive 42-case sweep with the eight-unit reference bypass (`b1df6722412c`)
 
-The current sweep, on the committed netlist. The reference bypass of issue #260 replaced the bandgap's 26 × 26 µm MIM with eight 40 × 40 µm units; the sections above quote this sweep. All five corners still hold 8.0–9.0 V at 250 µA with zero reverse exceedances. PGOOD asserts below 8.0 V during start-up at `high_hot` (open gap 7).
+Recorded on `b1df6722412c`, the netlist before issue #271, and superseded by the sweep above. The reference bypass of issue #260 replaced the bandgap's 26 × 26 µm MIM with eight 40 × 40 µm units. All five corners held 8.0–9.0 V at 250 µA with zero reverse exceedances, and PGOOD asserted below 8.0 V during start-up at `high_hot`. [Record and logs](https://github.com/2AMLogic/gf180-charge-pump/tree/e43dc4d/sim/hv-variant/records)
 
 ```text
 sizing_load_ma = 0.25000
@@ -617,8 +728,6 @@ ten_v_gate_max_v = 5.54624
 forward_junction_max_v = 0.99521
 max_mim_plate_v = 5.54624
 ```
-
-`spec/hv-variant.md` still quotes the sweep before the reference bypass: issue #260 changes no spec row, and its rows are refreshed through the record's own review.
 
 ## Edge-inclusive 42-case sweep before the reference bypass (`61f53006ee4c`)
 
@@ -650,11 +759,16 @@ max_mim_plate_v = 5.55944
 
 ## Stage-1 shunt repair: the EE choice (issue #271)
 
-Status: **measured, not adopted as staged.** The decision changes no spec row or bound. It
-serves D3 of [`spec/0004`](../spec/0004-hv-stress-screen-corners.md), which is still proposed,
-and it is recorded here because the repair would change this design.
+Status: **`diode` landed on 2026-12-23.** The operator chose it on 2026-12-22
+([ruling](#the-operator-chooses-diode-2026-12-22)). The decision changes no spec bound; the divider
+the spec names moves through [`0006`](../spec/0006-hv-output-divider.md), proposed. It
+serves D3 of [`spec/0004`](../spec/0004-hv-stress-screen-corners.md), which is still proposed.
+Until the ruling the EE call was open (operator ruling of 2026-12-21), and the subsections before the
+ruling are kept as they were written: they record the two measured directions and choose neither.
+In them "landed" and "committed" mean the circuit before the repair, frozen in
+[`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
 
-**`knee` was the circuit to start with, and it fails the stress check it was staged for.**
+**`knee` was the circuit to start with; it was measured, not adopted as staged.** It fails the stress check it was staged for.
 The stage-1 shunt's clamp returns to ground through a diode-connected copy of itself, one
 `nfet_06v0` of the clamp finger's own geometry under each of its 40 fingers, and the tap's
 divider moves from 35:10 to 36:10 squares, so the shunt holds the intermediate tap at
@@ -801,7 +915,8 @@ routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the
   **8.14209–8.40386 V at 250 µA over the whole 10–20 µs hold**, 142 mV above the floor at
   its minimum. The historical 7.81732–8.06749 V fast-hot range is the zero-bypass case on GDS
   `b5079f7fb4b0`. On the landed extraction (`38102cdc8b93`), the 4 µs fast-hot probe holds
-  7.80092–8.05624 V and the 24 µs fast-hot baseline is unmeasured. At `low_line` the 24 µs
+  7.80092–8.05624 V; its 24 µs fast-hot baseline, measured on 2026-12-21, is 7.79803–8.04296 V
+  ([added-corner record](../layout/hv/probes/routed-corners/added/measurements.json)). At `low_line` the 24 µs
   minimum rises from 7.96753 V on the landed extraction to 8.08213 V on the repair. The repair
   holds 8.29790–8.50959 V at `fs`, −40 °C. All four repair decks report zero reverse exceedances.
   [Historical fast-hot record](../layout/hv/probes/screen-corners/results/measurements.json) ·
@@ -827,16 +942,15 @@ routed capacitance matrix and ideal conductors; its 24 µs load decks ran on the
   and width worsened both corners; twice the PMOS 10 V switch width cost 290 mV of fast-hot
   hold. These four screens are not bound by the record.
 
-**What follows for the choice.** The `repair` circuit is the one to land:
+**What follows for the choice.** The `repair` circuit is the `diode` direction measured:
 `layout/hv/probes/shunt-repair/repair.patch` is its change to `design/generate_netlist.py`,
-unapplied. Landing it replaces this record's sweep and the figures above, and reruns the
-nine-corner screens, the HV5 loads and the charged-shutdown case on the repaired macro's
-extraction. The 62:10 divider is a design decision for the EE review: it moves the nominal
-clamp target.
+unapplied. It is a candidate and not the choice. Its 62:10 divider moves the nominal clamp
+target, a divider the spec record names, and the call is the EE's
+([below](#the-call-stays-open-knee-against-diode-2026-12-21)).
 
 ### The repair generated, laid out, verified and extracted (2026-12-07)
 
-**Landing-ready, not landed.** The patch is applied in a scratch tree and regenerates a netlist
+**Staged, not landed.** The patch is applied in a scratch tree and regenerates a netlist
 byte for byte equal to the measured `repair.spice` (`9673ae94b829…`); the unchanged layout
 generator draws it. The macro and its receipts are staged under
 [`layout/hv/experiments/shunt-repair`](../layout/hv/experiments/shunt-repair/README.md), and the
@@ -861,9 +975,99 @@ still describe the original shunt.
   250 µA, and the largest output including start-up is 8.90330 V. The routed-capacitance matrix of
   the new stream is 378 capacitors, 15.681 pF to substrate and 2.807 pF between nets.
 
-**What remains before the repair lands.** The quarter-slot precheck on the composed, filled die;
+**What the `diode` candidate still owes.** The quarter-slot precheck on the composed, filled die;
 the nine-corner output and stress screen on this extraction (routed capacitance, 24 µs deck, the four added corners beside the five sentinels),
-of which nine of fourteen cases returned and `ff`, 125 °C is among the five that did not; the
-three refused units of the schematic sweep; then the swap itself: apply the patch, replace this record's sweep and the figures above with the
-repair netlist's, and re-point the probes that read the landed macro's routed circuit at a frozen
-copy of it.
+of which nine of fourteen cases returned and `ff`, 125 °C is among the five that did not; and
+the three refused units of the schematic sweep. The swap itself, which applies the patch, replaces this record's sweep and the figures above with the
+repair netlist's and re-points the probes that read the landed macro's routed circuit at a frozen
+copy of it, follows the EE's call and does not run before it.
+
+### The call stays open: `knee` against `diode` (2026-12-21)
+
+**The Builder records the call and chooses nothing.** The operator ruling of 2026-12-21 on
+#271 ([comment](https://github.com/2AMLogic/gf180-charge-pump/issues/271#issuecomment-7915963187),
+attended `/fleet:decide` round `20261220-r46`) closed PR #328, which had applied `repair.patch`
+to the committed generator without the records that go with it, and returned the issue to the
+build queue with the call still open: **build to the current spec, and record the open call
+rather than choosing it.** So the committed generator, netlist (`b1df6722412c…`), macro, this
+record's sweep and every probe bound to the landed GDS stay as they are, and the subsections
+above stand as evidence for the EE; none of them is the decision.
+
+**What the EE is asked to decide.** The fast-hot hold has to clear 8.0 V at `ff`, 125 °C and
+3.63 V at 250 µA without putting a stage-1 plate over the 6.0 V class of its switch. Two
+directions are measured. Each changes a divider that
+[`spec/hv-variant.md`](../spec/hv-variant.md) names for this design: the intermediate shunt at
+35:10 and the output divider at 60:10, sized at `target_v`, 8.5 V.
+
+| | `knee`: raise the tap's level | `diode`: keep 35:10 and add drive |
+| --- | --- | --- |
+| Circuit | the series diodes under the stage-1 clamp; the tap's divider at 36:10 squares | the series diodes; no compensation capacitor on the stage-1 amplifier; 24 inverter copies per clock; three times the stage-1 PMOS switch width; the output divider at 62:10 squares |
+| Change to a divider the spec names | intermediate shunt, 35:10 to 36:10 | output divider, 60:10 to 62:10; the nominal clamp target moves from 8.5 V to 8.7 V, inside the proposed 8.0–9.0 V band |
+| Fast-hot hold at 250 µA over 10–20 µs | 8.09583–8.32294 V on the landed device cards and routed capacitance; 8.15983–8.36486 V on the candidate's own cards | 8.14209–8.40386 V on the 24 µs deck, with the landed extraction's nominal routed capacitance and ideal conductors |
+| Stage-1 plates against 6.0 V | **fails:** 6.00249 V at `high_hot` in the 42-case sweep, 8 reverse exceedances; 6.12360 V at `fs`, −40 °C on the 24 µs load deck | passes on what returned: 6 V MOS peak 5.84188 V at `high_hot` on 39 of 42 schematic units; highest start-up plate 5.93841 V at `sf`, −40 °C over nine corners |
+| Evidence still missing | no routed capacitance was extracted for the candidate | on its own extraction, `ff`, 125 °C is among the five of fourteen nine-corner cases that did not return; three schematic units; the quarter-slot precheck on the filled die |
+| Where it stands | fails the stress check it was staged for | measured and staged under [`layout/hv/experiments/shunt-repair`](../layout/hv/experiments/shunt-repair/README.md), not adopted |
+
+**What follows from each answer.** `diode`: the EE accepts the 62:10 divider and the 8.7 V
+nominal clamp target, and the 60:10 the spec record names changes through a `spec/` decision
+record; then the swap the subsections above list, with the nine-corner screens, the HV5 loads
+and the charged-shutdown case on the repaired macro's extraction. `knee`: no circuit in that
+direction is measured inside the 6.0 V class, so it starts again at circuit selection. A third
+circuit, or a changed spec, is the EE's to name; the Builder does not choose it.
+
+**What does not wait for the call.** On the landed macro the four 24 µs HV2 and HV3 baselines
+at the added corners are measured on its own extraction
+([added-corner record](../layout/hv/probes/routed-corners/added/measurements.json);
+[`spec/0004`](../spec/0004-hv-stress-screen-corners.md) §8). At `ff`, 125 °C and 3.63 V the
+hold is **7.79803–8.04296 V at 250 µA over the whole 10–20 µs hold**, 202.0 mV under the floor
+at its lowest point, where the 4 µs probe read 7.80092–8.05627 V. The other three added
+corners hold 8.0–9.0 V, every output stays under 9.5 V, and no device exceeds a reverse
+bound. Until replacement measurements exist, the landed macro's `low_line` and fast-hot HV2
+failures stay disclosed in the Run 3 record of #262.
+
+### The operator chooses `diode` (2026-12-22)
+
+**The ruling.** @rjwalters, attended `/fleet:decide` round `20261222-r47`, question `r47-n06`
+([comment](https://github.com/2AMLogic/gf180-charge-pump/issues/271#issuecomment-7983358050)):
+"option `diode`. Take the diode repair: it passes the 6.0 V tap class, moves the clamp target to
+8.7 V, and must still show the fast-hot corner on its own extraction." It answers the question
+the subsection above leaves open, and supersedes that subsection's "chooses nothing".
+
+**What it settles.** The circuit is the one staged under
+[`layout/hv/experiments/shunt-repair`](../layout/hv/experiments/shunt-repair/README.md):
+netlist `9673ae94b829…`, GDS `9d74d6aeea82…`, in `layout/hv/` since 2026-12-23. `knee` is closed as a direction. The move of the
+output divider from 60:10 to 62:10 squares, and of the nominal clamp target from 8.5 V to 8.7 V,
+goes to the spec as [`0006`](../spec/0006-hv-output-divider.md), proposed.
+
+**What it does not settle.** The ruling sets a condition, HV2 at `ff`, 125 °C and 3.63 V at
+250 µA on the repaired macro's own extraction. **The condition is met.** On the 24 µs deck
+the macro holds **8.14748–8.40656 V** over the whole 10–20 µs hold, load edges included, 147 mV
+over the floor at its minimum, where the macro before it holds 7.79803–8.04296 V. The stage-1 plates
+peak at 5.78166 V and the tap at 5.70270 V, inside the 6.0 V class, with 0 reverse exceedances.
+The forward body-junction miss stays: 113 exceedances, the worst 0.80033 V against 0.30 V, where
+the macro before it counts 104 and 0.77414 V at that corner.
+
+**The other corners pass on the same extraction.** The nine corners hold 8.09258–8.75048 V at 250 µA
+over the whole 10–20 µs hold; the largest output anywhere is 9.05304 V and the stage-1 plates peak
+at 5.92328 V, with 0 reverse exceedances. At the five sentinels the charged output falls under 0.1 V
+within 30.38 µs of EN reaching zero
+([screen](../layout/hv/experiments/shunt-repair/README.md#the-nine-corner-screen-on-this-extraction)).
+
+**The swap was made in one step on 2026-12-23.** The committed generator, netlist, macro, its
+receipts and [this record's sweep](#five-corner-schematic-results-with-the-repaired-stage-1-shunt)
+describe the repaired circuit together. HV5 is reported at the five sentinels on the macro's own
+extraction, with routed capacitance and ideal conductors: the whole 10–20 µs hold stays over 8.0 V at
+0.1 mA everywhere, crosses it at `low_line` at 0.5 mA (7.82118 V), and at 1.0 mA at `low_line`
+(7.21042 V) and `release` (7.84401 V)
+([load line](../layout/hv/README.md#load-line-at-the-five-sentinels)). The four added corners have no
+HV5 run; they wait on D3 of [`0004`](../spec/0004-hv-stress-screen-corners.md). The macro before it, the probes made
+on it, and its `low_line` and fast-hot HV2 failures stay on record against its GDS in
+[`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
+
+**The ports moved on 2026-12-24 (issue #374).** `vout` leaves the landed macro alone on the west edge and the four
+3.3 V ports share the north edge, so the committed stream is `f80a1a6afe1e…`. Its devices, wells and every other
+wire are those of `9d74d6aeea82…`, which stays in
+[`probes/north-vout`](../layout/hv/probes/north-vout/README.md). The block checks, the supply ERC and the nominal
+record were repeated and did not change. The fast-hot condition and the nine corners above were measured before
+the move and not repeated: they stand on that stream's extraction
+([which stream](../layout/hv/README.md#nine-corners-with-routed-capacitance)).

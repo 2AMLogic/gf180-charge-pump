@@ -25,6 +25,7 @@ The compact variant reduces open area inside the 564-device rectangle from **17.
 | `run_drc.py` | the T1 item 3 runner: runs the pinned `klt drc` deck with a negative control on the stream `record.json` names, writes the report and refuses a report that does not bind the stream and the deck |
 | `reports/drc.json` | the committed `klt drc` report (T1 item 3 evidence): status, findings per rule, the deck's content hash, the stream's sha256, the negative control's outcome and the deck's own `coverage` block |
 | `run_taps.py`, `tap_stack.json`, `reports/taps.json` | MOS guard-ring and tap-distance checks, their contact and metal stack, and the results bound to the stream hash |
+| `reports/drc-sab.json` | a second `klt drc` report on the same stream, from klt 0.10.10 (deck `sha256:7c0dac60…`), which checks `sab.area.1`; the pinned deck does not (see [Minimum salicide-block area](#minimum-salicide-block-area-384)) |
 | `reports/negative_control.gds` | the known-bad stream `run_drc.py` draws and the deck must flag before the real one is judged |
 | `reports/drc-54-stream-before-fix.json` | verdict-bearing fields of the DRC run on the #54 stream as published, which this issue's generator fix supersedes |
 | `lvs/` | the LVS of this stream against the design (#56) and of every subcircuit cell against its own subcircuit (#116): requests, generated references, the committed `klt lvs` reports and their runner — see [lvs/README.md](lvs/README.md) |
@@ -367,6 +368,37 @@ quotes the same three fields beside the item 3 verdict.
 - `nfet_10v0_asym` / `pfet_10v0_asym` are not in the stream (the generator
   refuses them, CLAUDE.md), so their known in-PCell native-deck findings are
   not part of this verdict either way.
+
+## Minimum salicide-block area (#384)
+
+The PDK's SB.13 (`sab.rb`) sets a 2 um² minimum salicide-block (SAB) area. The
+resistor PCell draws less on a short resistor. `PPOLYF_U_1K_W1_L0P8` had
+1.00 x 1.56 um. The generator now widens any such block across the resistor to
+reach the minimum (1.00 x 2.00 um here). Length and width of the resistor do not
+change.
+
+The pinned klt 0.9.2 deck has no `sab.area.1`, so `reports/drc.json` (the item 3
+citation) was `clean` with the violation present. `reports/drc-sab.json` is from
+klt 0.10.10, which has the rule. After any stream change, regenerate it and
+replay it in a throwaway environment:
+
+    uvx --from klayout-tools==0.10.10 klt drc layout/charge_pump.gds --deck gf180mcu \
+        --expect-deck-hash sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c \
+        --negative-control layout/reports/negative_control.gds \
+        --negative-control-categories comp.width.1,metal1.width.1 \
+        --format json -o layout/reports/drc-sab.json
+    uvx --from klayout-tools==0.10.10 klt drc --check layout/reports/drc-sab.json --rerun
+
+`sim/tests/test_layout.py` checks the area on the stream and that this report
+binds it.
+
+**The routed MaxRects variant is replayed from the fixed stream** (#386).
+`packing/routed/charge_pump.gds` has no SAB shape under 2 um², and
+`packing/routed/drc-sab.json` is `clean` on it with the same klt 0.10.10 deck.
+The placement and routes were not searched again;
+[`packing/replay-binding.json`](packing/replay-binding.json) records the binding.
+The placement trials under `packing/results/` remain records of the earlier
+source stream (`abae326f…`). See [packing/README.md](packing/README.md).
 
 ## Regenerate and check
 

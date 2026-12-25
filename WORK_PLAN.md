@@ -7,12 +7,12 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-07T14:50:11Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T14:01:09Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold: Run 3 spec rows await EE and market reviews and operator ratification)*
+- **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -26,14 +26,13 @@ _None._
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
-- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
+- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(held)*
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#258**: Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die
-- **#315**: Define the merged PDK model-hash map once instead of rebuilding it at 13 sites
+- **#367**: HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -46,31 +45,33 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
-- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor
+- **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout
+- **#368**: HV pump forward body junction: measure the current and the charge injected over a programming session
+- **#371**: Simplify sim harness: remove the unused run CLI and Markdown record writer
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#317**: feat(hv): record the start-up probes of the shunt repairs and the added clock drive
+- **#391**: feat(hv): record junction charge at 250 µA and fs −40 °C
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold: Run 3 spec rows await EE and market reviews and operator ratification)*
+- **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold)*
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#57**: Verify the selected pump against each ratified spec row across PVT *(curated)*
-- **#62**: Correct the MIM voltage comparison in the capacitor-model producer *(curated)*
-- **#144**: Implement an EN-low off state and gate standby current before the Run 3 GDS *(curated)*
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage *(curated)*
+- **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout *(curated)*
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(curated)* *(held)*
-- **#258**: Run 3 HV die: add whole-chip fill and pad hookup to the quarter-slot die *(curated)*
-- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)*
+- **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)* *(held)*
+- **#367**: HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement *(curated)*
+- **#368**: HV pump forward body junction: measure the current and the charge injected over a programming session *(curated)*
+- **#369**: Study: can the HV pump hold 9.5 V at 10 µA and below within device limits, and at what area? *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -87,9 +88,9 @@ _None._
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 3 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 6 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| In Progress (`loom:building`) | 4 |
+| Held, no other bucket | 8 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 7 |

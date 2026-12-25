@@ -19,21 +19,30 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 import generate as hv
-from routed_capacitance import check_terminals, read_caps, read_matched_extraction
+from routed_capacitance import (
+    check_terminals,
+    read_caps,
+    read_matched_extraction,
+    schematic_nets,
+)
 from simulate_extracted import foundry_device_cards
 
 
-def verify_terminals(devices, netmap):
-    _, components, _, _ = hv.g.flatten(
+def schematic():
+    """The flattened design netlist's devices: they bind the terminal check and count its nets."""
+    return hv.g.flatten(
         hv.NETLIST.read_text(), "charge_pump_hv", allow_ldmos=True
-    )
+    )[1]
+
+
+def verify_terminals(devices, netmap):
     instances = json.loads((hv.HERE / "record.json").read_text())["instances"]
-    check_terminals(devices, netmap, components, instances)
+    check_terminals(devices, netmap, schematic(), instances)
 
 
 def write_circuit(work):
     spice, extract, netmap = read_matched_extraction(
-        work, hv.HERE / "charge_pump_hv.gds", verify_terminals
+        work, hv.HERE / "charge_pump_hv.gds", verify_terminals, schematic_nets(schematic())
     )
     caps, totals = read_caps(spice, extract["parasitics"], netmap)
     calls = list(foundry_device_cards(work).values())

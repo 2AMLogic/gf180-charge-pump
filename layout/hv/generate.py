@@ -1,4 +1,9 @@
-"""Build the Run 3 charge pump from the HV SPICE and the patched GF180D LDMOS PCells."""
+"""Build the Run 3 charge pump from the HV SPICE and the patched GF180D LDMOS PCells.
+
+``vout``, the only port above 3.3 V, leaves the macro alone on the west edge, ``VOUT_CLEAR`` from
+the core and ``VOUT_SOUTH`` from the south edge. ``vdd``, ``vss``, ``en`` and ``pgood`` keep the
+base builder's row on the north edge.
+"""
 
 import argparse
 import json
@@ -20,12 +25,51 @@ from lvs import run_lvs as lvs
 from packing.search import Placement, envelope, projection, units
 
 NETLIST = HERE.parents[1] / "design" / "charge_pump_hv.spice"
+VOUT_CLEAR, VOUT_SOUTH = 5.0, 20.0
 
 
 class HVBuilder(g.Builder):
     def __init__(self, pdk, ports):
         super().__init__(pdk, ports, floorplan={})
         self.pdk_root = str(pdk.parent)
+
+    def pin_pads(self, top, pins):
+        """The 3.3 V ports in one row on the north edge, then ``vout`` alone on the west edge."""
+        super().pin_pads(top, tuple(name for name in pins if name != "vout"))
+        self.vout_pad(top)
+
+    def vout_pad(self, top):
+        """A Metal5 port flush with the west edge, on the ``vout`` spine extended down to its own height."""
+        db = self.db
+        (pin,) = [pin for pin in self.top_pins if pin.name == "vout"]
+        size, wire = g.to_dbu(g.PAD[0]), g.to_dbu(g.WIRE)
+        half, pad = wire // 2, 300
+        core = db.Box()
+        for inst in top.each_inst():
+            core += inst.bbox()
+        right = core.left - g.to_dbu(VOUT_CLEAR)
+        bottom = core.bottom + g.to_dbu(VOUT_SOUTH)
+        box = db.Box(right - size, bottom, right, bottom + size)
+        sx = pin.x - half
+        (spine,) = [
+            shape.box
+            for shape in top.shapes(self.layer(g.METAL2)).each()
+            if shape.is_box() and (shape.box.left, shape.box.right) == (sx, sx + wire)
+        ]
+        cx, cy = box.center().x, box.center().y
+        self._put(top, g.METAL2, db.Box(sx, cy - half, sx + wire, spine.bottom + half))
+        self._via(top, g.VIA2, pin.x, cy)
+        self._put(
+            top,
+            g.METAL3,
+            db.Box(min(pin.x, cx) - half, cy - half, max(pin.x, cx) + half, cy + half),
+        )
+        self._via(top, g.VIA3, cx, cy)
+        self._put(top, g.METAL4, db.Box(cx - pad, cy - pad, cx + pad, cy + pad))
+        self._via(top, g.VIA4, cx, cy)
+        self._put(top, g.PAD_LAYER, box)
+        top.shapes(self.layer(g.LABEL_LAYER)).insert(db.Text("vout", cx, cy))
+        self.pin_boxes.append(("vout", box))
 
     def unit(self, device):
         if g.MODELS[device.model][0] != "ldmos":

@@ -87,7 +87,12 @@ def read_caps(spice, report, netmap):
     return caps, totals
 
 
-def read_matched_extraction(work, gds_path, verify_terminals):
+def schematic_nets(devices):
+    """Every net a matched extraction must map: the distinct terminal nets of the flattened schematic."""
+    return {net for device in devices for net in device.nets}
+
+
+def read_matched_extraction(work, gds_path, verify_terminals, nets):
     def record(name):
         return json.loads((work / name).read_bytes())
 
@@ -107,15 +112,15 @@ def read_matched_extraction(work, gds_path, verify_terminals):
     netmap = {n["layout"]: n["reference"].lower() for n in rows}
     ordered = sorted(extract["nets"], key=lambda n: n["net_id"])
     if (
-        len(netmap) != 56
-        or len(set(netmap.values())) != 56
+        len(netmap) != len(nets)
+        or len(set(netmap.values())) != len(nets)
         or {n["name"]: i for i, n in enumerate(ordered)}
         != {n["layout"]: n["layout_id"] for n in rows}
         or {n["name"] for n in ordered if n["pin"]}
         != {"vss", "vdd", "en", "pgood", "vout"}
     ):
         raise ValueError(
-            "Project LVS and extraction disagree on the 56 nets or five ports"
+            f"Project LVS and extraction disagree on the {len(nets)} nets or five ports"
         )
     verify_terminals(extract["devices"], netmap)
     spice = (work / "devices.spice").read_bytes()

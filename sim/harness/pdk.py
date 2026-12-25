@@ -8,18 +8,24 @@ names, or variant scheme in advance — those live in ``sim/pdk.json``, a
 config file the block author writes once when bootstrapping (see
 "EXTENSION POINT" below).
 
-Resolution order (first hit wins):
+Resolution order:
 
 1. ``<PDK_NAME_UPPER>_PDK_PATH`` -- absolute path to the *variant* directory
    itself, e.g. ``GF180_PDK_PATH=~/.volare/gf180mcuD`` when
    ``sim/pdk.json``'s ``"name"`` is ``"gf180"``.
 2. ``PDK_ROOT`` (+ ``PDK``, default from config) -- the conventional
    open_pdks / volare / ciel / OpenLane environment.
-3. ``sim/pdk.local.json`` -- machine-local override, git-ignored.
-4. ``sim/pdk.json`` -- committed defaults: name, variant, search roots, and
-   the relative paths to the files that make a variant directory "valid".
-5. Built-in search roots -- volare store, ciel store, common install
+3. Search roots from ``sim/pdk.json``. If ``sim/pdk.local.json`` sets
+   ``search_roots``, its list replaces the committed list.
+4. Built-in search roots -- volare store, ciel store, common install
    prefixes.
+
+Steps 1 and 2 select a valid install regardless of its revision. Across the
+configured and built-in search roots, discovery prefers the first valid
+install whose revision matches the ``pdk_version`` in ``sim/toolchain.json``.
+Search roots whose model path cannot be inspected are skipped. If there is
+no readable pin or no match, discovery returns the first valid install,
+even if its revision cannot be read.
 
 EXTENSION POINT -- ``sim/pdk.json`` (block-authored, not part of this core):
 
@@ -55,6 +61,8 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import toolchain
 
 HARNESS_DIR = Path(__file__).resolve().parent
 SIM_DIR = HARNESS_DIR.parent
@@ -184,6 +192,19 @@ def _is_valid_variant_dir(path: Path, model_lib_rel: str) -> bool:
     return (path / model_lib_rel).is_file()
 
 
+def _pinned_version(sim_dir: Path) -> str | None:
+    """The ``pdk_version`` ``sim_dir``'s ``toolchain.json`` pins, or ``None`` when it pins none.
+
+    A pin file that cannot be read pins nothing here: the check that refuses
+    a drifted install (:func:`toolchain.check`, the CLI preflight) reports the
+    malformed file itself, so discovery raises nothing it did not already.
+    """
+    try:
+        return toolchain.load_pins(sim_dir).get("pdk_version")
+    except (toolchain.PinsError, OSError):
+        return None
+
+
 def find_pdk(sim_dir: Path | None = None) -> Pdk:
     """Locate a PDK install, or raise :class:`PdkNotFound` / :class:`PdkConfigError`."""
     sim_dir = sim_dir or SIM_DIR
@@ -225,14 +246,29 @@ def find_pdk(sim_dir: Path | None = None) -> Pdk:
             )
 
     roots = list(config.get("search_roots") or ()) + list(BUILTIN_SEARCH_ROOTS)
+    pinned = _pinned_version(sim_dir)
+    first: Pdk | None = None
     for root in roots:
         path = _expand(root) / variant
         tried.append(str(path))
-        if _is_valid_variant_dir(path, model_lib_rel):
-            return Pdk(
-                name=name, path=path, variant=variant, source=f"search_root:{root}",
-                model_lib_rel=model_lib_rel, design_include_rel=design_include_rel,
-            )
+        try:
+            if not _is_valid_variant_dir(path, model_lib_rel):
+                continue
+        except OSError:
+            continue
+        found = Pdk(
+            name=name, path=path, variant=variant, source=f"search_root:{root}",
+            model_lib_rel=model_lib_rel, design_include_rel=design_include_rel,
+        )
+        if first is None:
+            first = found
+        try:
+            if pinned is None or found.version == pinned:
+                return found
+        except (OSError, UnicodeDecodeError):
+            continue
+    if first is not None:
+        return first
 
     raise PdkNotFound(
         "Looked for %s variant %r in:\n  %s\n\n%s"

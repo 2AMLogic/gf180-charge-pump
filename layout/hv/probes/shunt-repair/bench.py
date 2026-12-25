@@ -18,37 +18,31 @@ Each deck saves the nodes of every terminal pair and reports extrema over its en
 
 import argparse
 import gzip
-import hashlib
 import importlib.util
 import json
-import math
 import os
 import re
 import sys
-import tempfile
-from contextlib import contextmanager
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-_SPEC = importlib.util.spec_from_file_location("shunt_knee_bench", HERE.parent / "shunt-knee" / "bench.py")
-knee = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = knee
-_SPEC.loader.exec_module(knee)
+_SPEC = importlib.util.spec_from_file_location("shunt_probe", HERE.parent / "shunt-probe.py")
+probe = importlib.util.module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = probe
+_SPEC.loader.exec_module(probe)
 
+knee = probe.knee
 compare, routed, screen = knee.compare, knee.routed, knee.screen
 MODEL_SHA = knee.MODEL_SHA
 RESULTS = HERE / "probes"
-NGSPICE = "ngspice-47"
 LANDED = knee.LANDED
+NGSPICE, TIMELINES = probe.NGSPICE, probe.TIMELINES
+point, unit = probe.point, probe.unit
+read, archived, sha = probe.read, probe.archived, probe.sha
 
-NODES = ("out", "xdut.v1", "xdut.v2", "xdut.c1a", "xdut.c1b", "xdut.clka", "xdut.vr", "xdut.ref",
-         "xdut.xsh1_gate", "xdut.xsh1_fb", "xdut.xsh1_cs", "xdut.xsh1_xerr_s", "xdut.xsh1_xerr_m", "en",
-         "xdut.xref_gate", "xdut.xdrv_pg", "xdut.xsh2_gate", "xdut.xsh2_cas", "xdut.xosc_r0")
-QUOTED = {"stage1_plate_peak_v": (("xdut.c1a", "0"), ("xdut.c1b", "0")), "tap_peak_v": (("xdut.v1", "0"),)}
 #: The output clock driver's cards in the landed circuit: both inverters, both polarities, twelve copies each.
 DRIVER = {("vr", "xosc_a1", "clka"), ("vss", "xosc_a1", "clka"), ("vr", "xosc_b1", "clkb"), ("vss", "xosc_b1", "clkb")}
-TIMELINES = {"load": (4e-6, 2e-6), "start": (0.7e-6, None)}
 
 CLAMP = re.compile(r"^(XM\d+ v1 xsh1_gate) vss vss nfet_06v0 (?P<geometry>L=\S+ W=\S+ AS=\S+ AD=\S+ PS=\S+ PD=\S+)$", re.M)
 P6 = re.compile(r"^XM\d+ c1[ab] c1[ba] v1 v1 pfet_06v0 (?P<geometry>L=\S+ W=\S+ AS=\S+ AD=\S+ PS=\S+ PD=\S+)$", re.M)
@@ -127,62 +121,17 @@ def circuit_text(name):
     return ("\n".join([body, *cards, ends]) + "\n").encode()
 
 
-def point(corner):
-    return screen.point(corner)
-
-
 def measures(kind):
-    tstop, load_on = TIMELINES[kind]
-    result = {
-        "c1max_all": f"MAX v(xdut.c1a) from=0 to={tstop:g}",
-        "c1bmax_all": f"MAX v(xdut.c1b) from=0 to={tstop:g}",
-        "v1max_all": f"MAX v(xdut.v1) from=0 to={tstop:g}",
-        "outmax_all": f"MAX v(out) from=0 to={tstop:g}",
-        "gate_max": f"MAX v(xdut.xsh1_gate) from=0 to={tstop:g}",
-    }
-    if load_on is not None:
-        hold = f"from={load_on:g} to={tstop:g}"
-        late = f"from=1u to={tstop:g}"
-        settled = f"from=3u to={tstop:g}"
-        result.update({
-            "hold_min": f"MIN v(out) {hold}", "hold_max": f"MAX v(out) {hold}",
-            "c1max_late": f"MAX v(xdut.c1a) {late}", "c1bmax_late": f"MAX v(xdut.c1b) {late}",
-            "v1max_late": f"MAX v(xdut.v1) {late}", "v1min_late": f"MIN v(xdut.v1) {late}",
-            "clka_min": f"MIN v(xdut.clka) {settled}", "clka_max": f"MAX v(xdut.clka) {settled}",
-            "settled_min": f"MIN v(out) {settled}", "settled_max": f"MAX v(out) {settled}",
-            "gate_avg": f"AVG v(xdut.xsh1_gate) {settled}",
-        })
+    """The common list, then a load deck's mean stage-1 clamp gate voltage over its settled microsecond."""
+    result = probe.measures(kind)
+    if kind == "load":
+        result["gate_avg"] = f"AVG v(xdut.xsh1_gate) {probe.windows(kind)['settled']}"
     return result
 
 
 def deck(corner, name, kind="load"):
     """The probe deck of `kind` at `corner` on circuit `name`."""
-    raw = circuit_text(name)
-    pt, (tstop, load_on) = point(corner), TIMELINES[kind]
-    pairs = compare.well_pairs(compare.TerminalPairs.of(raw.decode(), routed.DUT, reverse_pnp=True))
-    pair_nodes = set(pairs.nodes)
-    nodes = [n for n in NODES if n in pair_nodes or n == "en"]
-    saved = sorted(pair_nodes.union(nodes))
-    load = "0"
-    if load_on is not None:
-        load = f"pwl(0 0 {load_on:g} 0 {load_on + 1e-9:g} 250u {tstop:g} 250u {tstop + 1e-9:g} 0)"
-    title = f"{unit(corner, name, kind)} {kind} tstop={tstop:g} circuit={sha(raw)}"
-    on = 100e-9
-    lines = [*compare.header(pt, title), '.include "charge_pump_hv.spice"', routed.DUT,
-             f"vinput vdd 0 {pt.vin:g}",
-             f"ven en 0 pwl(0 0 {on:g} 0 {on + 2e-9:g} {pt.vin:g})", f"iload out 0 {load}",
-             ".control", "set num_threads=1", "set numdgt=10",
-             "save " + " ".join([*(f"v({n})" for n in saved), "i(vinput)"]),
-             f"tran 0.5n {tstop:g} 0 0.5n",
-             "wrdata waves.txt " + " ".join([*(f"v({n})" for n in nodes), "i(vinput)"]),
-             *pairs.lines, "let end_time = vecmax(time)", "print end_time",
-             *(f"meas tran {key} {expr}" for key, expr in measures(kind).items()),
-             "quit", ".endc", ".end", ""]
-    return "\n".join(lines), pairs
-
-
-def unit(corner, name, kind="load"):
-    return f"{name}-{corner}" + ("" if kind == "load" else "-start")
+    return probe.deck(corner, kind, circuit_text(name), unit(corner, name, kind), measures(kind))
 
 
 # The landed load probes live in shunt-drive. The three intermediate circuits
@@ -193,10 +142,6 @@ RECORDED_PROBES = (
        for corner in ("ff_125c", "fs_m40c") for kind in TIMELINES}
     | {unit(corner, name, kind) for name in ("candidate", "repair") for corner in screen.SCREENED for kind in TIMELINES}
 )
-
-
-def sha(blob):
-    return hashlib.sha256(blob).hexdigest()
 
 
 # ------------------------------------------------------------- the 24 us load deck on the fleet
@@ -216,24 +161,14 @@ def inventory(name):
             sum(any(f.startswith("pnp_") for f in card) for card in cards))
 
 
-@contextmanager
-def routed_circuit(name):
-    """The routed bench on circuit `name`; the pairs it screens are read from that circuit."""
-    restore = routed.NETLIST, routed.INVENTORY
-    with tempfile.TemporaryDirectory() as tmp:
-        variant = Path(tmp) / "capacitance.spice.gz"
-        variant.write_bytes(gzip.compress(circuit_text(name), mtime=0))
-        routed.NETLIST, routed.INVENTORY = variant, inventory(name)
-        try:
-            yield variant
-        finally:
-            routed.NETLIST, routed.INVENTORY = restore
+def pairs(name):
+    """The routed bench's screened terminal pairs of circuit `name`, read from that circuit's own cards."""
+    return routed.circuit_pairs(circuit_text(name).decode(), inventory(name))
 
 
 def fleet_deck(corner, name):
     """The routed bench's 24 us load deck at `corner` on circuit `name`."""
-    with routed_circuit(name):
-        return routed.deck(corner, "load", point=point(corner))
+    return routed.deck(corner, "load", point=point(corner), pairs=pairs(name))
 
 
 def fleet_id(corner, name):
@@ -253,26 +188,18 @@ def render(destination, name, corners=FLEET_CORNERS):
 
 def read_run(run, name):
     """Yield `(corner, raw log)` for every passed unit of the batch `run` on circuit `name`."""
-    report = compare.load_deck_report(run)
-    if report["backend"] != "batch":
-        raise ValueError("a batch fleet report is required")
     model = circuit_text(name)
     digest = sha(model)
-    for unit in report["units"]:
+    for unit in routed.read_report(run, {fleet_id(corner, name) for corner in screen.SCREENED}):
         corner = unit["id"].removeprefix("load-").removesuffix(f"-{name}")
-        if unit["id"] != fleet_id(corner, name) or corner not in screen.SCREENED:
-            raise ValueError(f"unknown unit {unit['id']}")
-        if unit["status"] != "pass":
-            continue
         yield corner, routed.read_unit(run, unit, fleet_deck(corner, name).encode(), model, digest)
 
 
 def score(uid, raw):
     """The routed bench's reading of one 24 us load log, with the hashes of its deck and circuit."""
     corner, name = uid.removeprefix("load-").rsplit("-", 1)
-    with routed_circuit(name):
-        return {**routed.read_case(corner, "load", raw.decode()),
-                "deck_sha256": sha(fleet_deck(corner, name).encode()), "log_sha256": sha(raw)}
+    return {**routed.read_case(corner, "load", raw.decode(), pairs=pairs(name)),
+            "deck_sha256": sha(fleet_deck(corner, name).encode()), "log_sha256": sha(raw)}
 
 
 def fleet_document(cases):
@@ -283,7 +210,10 @@ def fleet_document(cases):
 
 
 def collect_fleet(run, name, output=None):
-    """Collect the fleet `run` of circuit `name` into its record directory."""
+    """Collect the fleet `run` of circuit `name` into its record directory.
+
+    The directory is published only after `check_fleet` accepts it as staged.
+    """
     output = HERE / FLEET_RECORDS[name] if output is None else Path(output)
     if name not in EDITS:
         raise ValueError(f"unknown circuit {name}")
@@ -292,14 +222,14 @@ def collect_fleet(run, name, output=None):
         raise ValueError(f"incomplete cases: {sorted({fleet_id(c, name) for c in FLEET_CORNERS} - logs.keys())}")
     cases = {uid: score(uid, raw) for uid, raw in sorted(logs.items())}
     routed.publish(output, logs, json.dumps(fleet_document(cases), indent=2) + "\n",
-                   verify=lambda staged: check_fleet(name, staged, fleet_document(cases)))
+                   verify=lambda staged: check_fleet(name, staged))
     return cases
 
 
-def check_fleet(name, directory=None, expected=None):
+def check_fleet(name, directory=None):
     """Replay the archived 24 us load logs of circuit `name` against the GDS, the circuits, the decks and the logs."""
     directory = HERE / FLEET_RECORDS[name] if directory is None else Path(directory)
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if set(document["results"]) != {fleet_id(corner, name) for corner in FLEET_CORNERS}:
         raise ValueError("recorded case list differs")
     if document != fleet_document(document["results"]):
@@ -315,39 +245,9 @@ def check_fleet(name, directory=None, expected=None):
               f"maximum {m['all_max']:.5f} V, {row['reverse_exceedances']} reverse exceedances")
 
 
-def read(folder):
-    """(deck bytes, circuit bytes, log bytes) of one probe folder."""
-    return ((folder / f).read_bytes() for f in ("deck.cir", "charge_pump_hv.spice", "log.txt"))
-
-
-def archived(directory, uid):
-    """(deck bytes, circuit bytes, log bytes) of the archived probe `uid` under `directory`."""
-    return tuple(gzip.decompress((directory / f"{uid}.{suffix}.gz").read_bytes()) for suffix in ("cir", "spice", "log"))
-
-
 def verified(corner, name, kind, circuit, text, raw):
     """Require the archived circuit, deck and log to be the ones this bench renders, and replay the figures."""
-    rendered, pairs = deck(corner, name, kind)
-    uid = unit(corner, name, kind)
-    if circuit != circuit_text(name) or text != rendered.encode():
-        raise ValueError(f"{uid}: circuit or deck differs from the bench")
-    # ngspice echoes the title in lower case.
-    log = raw.decode()
-    if re.findall(r"^Circuit: ([^\r\n]+)", log, re.M) != [rendered.splitlines()[0].lower()]:
-        raise ValueError(f"{uid}: log does not name the deck")
-    if f"{NGSPICE} done" not in log or "timestep too small" in log.lower():
-        raise ValueError(f"{uid}: incomplete transient")
-    failure = re.search(r"^(?:error:|fatal error|warning from checkvalid:|.*measure.*failed).*", log, re.I | re.M)
-    if failure:
-        raise ValueError(f"{uid}: failed evaluation: {failure[0]}")
-
-    values = compare.read_measurements(log, pairs.keys | measures(kind).keys() | {"end_time"})
-    if not math.isclose(values["end_time"], TIMELINES[kind][0], rel_tol=0, abs_tol=1e-15):
-        raise ValueError(f"{uid}: incomplete transient, end_time {values['end_time']}")
-    extrema = pairs.extrema(values)
-    for key, nodes in QUOTED.items():
-        values[key] = max(extrema[pair][1] for pair in nodes)
-    return values
+    return probe.verified(corner, kind, circuit_text(name), unit(corner, name, kind), measures(kind), (circuit, text, raw))
 
 
 def document(rows):

@@ -19,8 +19,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from layout import generate_layout as g  # noqa: E402
+from layout.hv.port_spacing import vout_spacing  # noqa: E402
 
 PORTS = ("vdd", "vss", "en", "vout", "pgood")
+LOW_VOLTAGE = tuple(port for port in PORTS if port != "vout")
 
 PIN_SPECS = {
     "vdd": {"lef_dir": "INOUT", "lef_use": "POWER", "verilog_dir": "inout"},
@@ -44,6 +46,12 @@ WIDE_METAL5_HALO_UM = 0.600  # Rule MT.2b spacing around 20x20 um Metal5 boundar
 
 @dataclass(frozen=True)
 class VariantSpec:
+    """A source stream and the macro views drawn from it.
+
+    ``vout_port_gap_um`` is set only where ``vout`` leaves alone, at least that far (um) from every
+    other port: a design choice where the deck has no voltage-dependent spacing, never a foundry rating.
+    """
+
     key: str
     default_macro_name: str
     source_gds: Path
@@ -55,6 +63,7 @@ class VariantSpec:
     patch_5v_drc: bool
     respace_pad_vias: bool
     expected_size_um: tuple[float, float]
+    vout_port_gap_um: float | None = None
 
 
 VARIANTS: dict[str, VariantSpec] = {
@@ -62,21 +71,22 @@ VARIANTS: dict[str, VariantSpec] = {
         key="hv",
         default_macro_name="charge_pump_hv_macro",
         source_gds=HERE / "charge_pump_hv.gds",
-        expected_source_sha256="38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
+        expected_source_sha256="f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
         source_spice=ROOT / "design" / "charge_pump_hv.spice",
         top_subckt="charge_pump_hv",
         allow_ldmos=True,
         rotate_90_ccw=False,
         patch_5v_drc=False,
         respace_pad_vias=False,
-        expected_size_um=(831.310, 1014.030),
+        expected_size_um=(838.710, 1034.250),
+        vout_port_gap_um=20.0,
     ),
     "5v_compact": VariantSpec(
         # Physically routed 5V compact pump (layout/charge_pump.gds is label-connected only).
         key="5v_compact",
         default_macro_name="charge_pump_5v_compact_macro",
         source_gds=ROOT / "layout" / "packing" / "routed" / "charge_pump.gds",
-        expected_source_sha256="31946a6a8d38c7b4ad8a9be88f824aefffaeb79e0d06b8b322991e4a10ea6955",
+        expected_source_sha256="5a7c23c048486cb10b6fca64fbe919bac8d6420779778a1fc03fe6dddcc15c38",
         source_spice=ROOT / "design" / "charge_pump.spice",
         top_subckt="charge_pump",
         allow_ldmos=False,
@@ -321,8 +331,12 @@ def _extract_boundary_pins(layout: db.Layout, top: db.Cell) -> list[dict]:
     return pins
 
 
-def _extract_antenna_metrics(layout: db.Layout, top: db.Cell) -> dict[str, dict]:
-    """Extract flat GDS gate-oxide, diffusion-diode, metal-perimeter, and via-cut areas per pin."""
+def _flat_netlist(layout: db.Layout, top: db.Cell):
+    """Flatten ``top``'s device and conductor materials and extract its connectivity.
+
+    Returns ``(l2n, circuit, layers)``: the netlist tracer, its top circuit, and each registered
+    material as a layer of the flat layout.
+    """
     dbu = layout.dbu
 
     def flat_region(layer: int, datatype: int) -> db.Region:
@@ -446,29 +460,28 @@ def _extract_antenna_metrics(layout: db.Layout, top: db.Cell) -> dict[str, dict]
     l2n.extract_netlist()
 
     circuit = l2n.netlist().circuit_by_name(flat_top.name)
-    metals = [
-        ("Metal1", l_m1),
-        ("Metal2", l_m2),
-        ("Metal3", l_m3),
-        ("Metal4", l_m4),
-        ("Metal5", l_m5),
+    materials = [
+        ("nom_gate", l_nom_gate), ("thick_gate", l_thick_gate), ("n_diode", l_n_diode),
+        ("p_diode", l_p_diode), ("Metal1", l_m1), ("Via1", l_v1), ("Metal2", l_m2), ("Via2", l_v2),
+        ("Metal3", l_m3), ("Via3", l_v3), ("Metal4", l_m4), ("Via4", l_v4), ("Metal5", l_m5),
     ]
-    cuts = [
-        ("Via1", l_v1),
-        ("Via2", l_v2),
-        ("Via3", l_v3),
-        ("Via4", l_v4),
-    ]
+    return l2n, circuit, dict(materials)
+
+
+def _extract_antenna_metrics(l2n, circuit, layers: dict, dbu: float) -> dict[str, dict]:
+    """Extract flat GDS gate-oxide, diffusion-diode, metal-perimeter, and via-cut areas per pin."""
+    metals = [(name, layers[name]) for name in ("Metal1", "Metal2", "Metal3", "Metal4", "Metal5")]
+    cuts = [(name, layers[name]) for name in ("Via1", "Via2", "Via3", "Via4")]
 
     metrics: dict[str, dict] = {}
     for pin_name in PORTS:
         net = circuit.net_by_name(pin_name)
         if net is None:
             raise g.DesignError(f"Failed to trace antenna net for pin {pin_name!r}")
-        nom_a = l2n.shapes_of_net(net, l_nom_gate, True).merged().area() * dbu**2
-        thick_a = l2n.shapes_of_net(net, l_thick_gate, True).merged().area() * dbu**2
-        nd_a = l2n.shapes_of_net(net, l_n_diode, True).merged().area() * dbu**2
-        pd_a = l2n.shapes_of_net(net, l_p_diode, True).merged().area() * dbu**2
+        nom_a = l2n.shapes_of_net(net, layers["nom_gate"], True).merged().area() * dbu**2
+        thick_a = l2n.shapes_of_net(net, layers["thick_gate"], True).merged().area() * dbu**2
+        nd_a = l2n.shapes_of_net(net, layers["n_diode"], True).merged().area() * dbu**2
+        pd_a = l2n.shapes_of_net(net, layers["p_diode"], True).merged().area() * dbu**2
 
         metal_side_areas: dict[str, float] = {}
         for m_name, m_lyr in metals:
@@ -494,6 +507,38 @@ def _extract_antenna_metrics(layout: db.Layout, top: db.Cell) -> dict[str, dict]
             "partial_cut_area_um2": cut_areas,
         }
     return metrics
+
+
+def _extract_vout_separation(
+    l2n, top_name: str, layers: dict, pins: list[dict], gap_um: float, dbu: float
+) -> dict:
+    """``vout`` alone on its edge and ``gap_um`` from every other port, with its distances to
+    the 3.3 V ports.
+
+    The tracer is extracted again with abutting shapes of one layer joined, so a net split at a
+    touched edge in the antenna extraction is one island here.
+    """
+    edges = {pin["name"]: pin["boundary_edges"] for pin in pins}
+    if len(edges["vout"]) != 1:
+        raise g.DesignError(f"vout is flush with {len(edges['vout'])} edges: {edges}")
+    vout_edge = edges["vout"][0]
+    other_edges = {tuple(edges[name]) for name in LOW_VOLTAGE}
+    if len(other_edges) != 1 or vout_edge in next(iter(other_edges)):
+        raise g.DesignError(
+            f"vout shares its {vout_edge} edge with a 3.3 V port, or the 3.3 V ports span "
+            f"several edges: {edges}"
+        )
+    for layer in layers.values():
+        l2n.connect(layer, layer)
+    l2n.extract_netlist()
+    circuit = l2n.netlist().circuit_by_name(top_name)
+    spacing = vout_spacing(l2n, circuit, layers, pins, LOW_VOLTAGE, dbu)
+    if spacing["port_gap_um"] < gap_um:
+        raise g.DesignError(
+            f"vout is {spacing['port_gap_um']} um from {spacing['nearest_port']}, under the "
+            f"{gap_um} um kept between them"
+        )
+    return spacing
 
 
 def _compute_lef_obs(
@@ -815,12 +860,18 @@ def export_macro(
         )
 
     pins = _extract_boundary_pins(work_layout, top)
-    antenna = _extract_antenna_metrics(work_layout, top)
+    l2n, circuit, layers = _flat_netlist(work_layout, top)
+    antenna = _extract_antenna_metrics(l2n, circuit, layers, work_layout.dbu)
     if antenna["en"]["gate_area_um2"] <= 0.0:
         raise g.DesignError(
             "Failed to extract non-zero gate oxide area on input pin 'en'"
         )
     obs_by_layer = _compute_lef_obs(work_layout, top, width_um, height_um, pins)
+    separation = None
+    if spec.vout_port_gap_um is not None:
+        separation = _extract_vout_separation(
+            l2n, top.name, layers, pins, spec.vout_port_gap_um, work_layout.dbu
+        )
 
     destination.mkdir(parents=True, exist_ok=True)
     gds_path = destination / f"{target_name}.gds"
@@ -863,6 +914,7 @@ def export_macro(
         "device_instances": device_count,
         "pins": public_pins,
         "antenna": antenna,
+        "vout_separation": separation,
         "obs_rect_counts": {k: len(v) for k, v in obs_by_layer.items()},
         "outputs": {
             "gds": {"file": gds_path.name, "sha256": file_sha256(gds_path)},

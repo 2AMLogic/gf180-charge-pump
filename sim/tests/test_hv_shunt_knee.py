@@ -7,7 +7,6 @@ import json
 import re
 import runpy
 import shutil
-import subprocess
 import sys
 import tempfile
 import threading
@@ -26,12 +25,29 @@ CANDIDATE = HV / "experiments/shunt-knee"
 DESIGN = ROOT / "design"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 sys.path.insert(0, str(ROOT))
-from sim.tests.support import load
-from sim.tests.test_hv_screen_corners import fleet_run
+from sim.tests.support import FORMER, hv_netlist_of, load, patch_former_design
+from sim.tests.test_hv_screen_corners import fleet_run, report_as, units_of
 
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
 #: The corner whose hold misses the HV2 floor on the landed macro.
 MISSING = "ff_125c"
+
+
+def assert_reads_through_filter(case, read, run, other):
+    """`read(run)` skips a known unit its run reports failed, and refuses, only after the valid unit before it, a
+    unit of another circuit however it ran, and a local run: the routed bench's one acceptance rule (issue #354)."""
+    unit = units_of(run)[0]
+    with report_as(run, units=[{**unit, "status": "error"}]):
+        case.assertEqual(list(read(run)), [])
+    for status in ("error", "pass"):
+        with case.subTest(status=status), report_as(run, units=[unit, {**other, "status": status}]), \
+                case.assertRaisesRegex(ValueError, f"^unknown unit {other['id']}$"):
+            reader = read(run)
+            next(reader)
+            next(reader)
+    with case.subTest(backend="local"), report_as(run, backend="local"), \
+            case.assertRaisesRegex(ValueError, "^a batch fleet report is required$"):
+        list(read(run))
 
 
 def bench():
@@ -67,29 +83,14 @@ def candidate():
         return load("candidate_bench", CANDIDATE / "bench.py")
 
 
-#: The committed files the candidate's patch changes: the netlist generator, the ERC's well boxes, the composer's
-#: stream pin, and the quarter-slot compose record's placement.
-PATCHED = ("design/generate_netlist.py", "layout/hv/erc/supply-spec.json",
-           "layout/hv/precheck/compose_die.py", "layout/hv/precheck/charge_pump_hv_quarter.compose.json")
-
-
 def patched(temp):
-    """The committed files the candidate's patch changes, with the patch applied, under `temp`."""
-    for name in PATCHED:
-        (Path(temp) / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / name, Path(temp) / name)
-    # Keep git apply rooted at the scratch tree even when TMPDIR is inside the checkout.
-    subprocess.run(["git", "init", "--quiet"], cwd=temp, check=True)
-    subprocess.run(["git", "apply", str(CANDIDATE / "repair.patch")], cwd=temp, check=True)
-    return Path(temp)
+    """The former design's files with the candidate's patch applied, under `temp`."""
+    return patch_former_design(temp, CANDIDATE / "repair.patch")
 
 
 def candidate_netlist(temp):
     """The netlist the patched generator writes."""
-    tree = patched(temp)
-    netlist = tree / "charge_pump_hv.spice"
-    subprocess.run([sys.executable, str(tree / PATCHED[0]), "--hv", "--output", str(netlist)], check=True)
-    return netlist
+    return hv_netlist_of(patched(temp))
 
 
 def stage_1_shunt(lines):
@@ -103,6 +104,17 @@ def outside_stage_1_shunt(lines):
     block = stage_1_shunt(lines)
     start = lines.index(block[0])
     return lines[:start] + lines[start + len(block):]
+
+
+def altered_engine(bench, engine):
+    """A context manager under which the shared writer stages `engine` for the document's own, and hands on the
+    files and the verifier as the collector gave them."""
+    writer = bench.routed.publish_files
+
+    def stage_altered(output, files, document, verify=None):
+        writer(output, files, json.dumps({**json.loads(document), "engine": engine}, indent=2) + "\n", verify)
+
+    return patch.object(bench.routed, "publish_files", stage_altered)
 
 
 class Circuits(unittest.TestCase):
@@ -172,13 +184,16 @@ class Circuits(unittest.TestCase):
     def test_the_routed_bench_screens_each_repair_circuit_and_its_new_devices(self):
         bench = self.bench
         before = bench.routed.NETLIST, bench.routed.INVENTORY
+        landed = bench.routed.deck(MISSING, "load", point=bench.point(MISSING))
         for name in ("diode", "knee"):
-            with self.subTest(circuit=name), bench.circuit(name):
-                pairs = bench.routed.physical_pairs()
+            with self.subTest(circuit=name):
+                pairs = bench.pairs(name)
                 self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), bench.inventory(name))
                 self.assertIn("xdut.xd0", pairs.devices)
                 self.assertIn("xdut.xd39", pairs.devices)
                 deck = bench.deck(MISSING, name)
+                self.assertEqual(deck, bench.routed.deck(MISSING, "load", point=bench.point(MISSING), pairs=pairs))
+                self.assertEqual(bench.routed.deck(MISSING, "load", point=bench.point(MISSING)), landed)
                 self.assertIn('.include "charge_pump_hv.spice"', deck)
                 self.assertIn("iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)", deck)
                 self.assertIn("meas tran hold_min MIN v(out) from=10u to=20u", deck)
@@ -186,6 +201,12 @@ class Circuits(unittest.TestCase):
                 self.assertTrue(any("xdut.xsh1_cs" in pair for pair in pairs.pairs))
                 self.assertIn("v(xdut.xsh1_cs)", deck)
         self.assertEqual((bench.routed.NETLIST, bench.routed.INVENTORY), before)
+        def landed_inventory(name, ammeters=False):
+            return (267, 151, 10)
+
+        with self.subTest(circuit="knee"), patch.object(bench, "inventory", landed_inventory), \
+                self.assertRaisesRegex(ValueError, "inventory"):
+            bench.pairs("knee")
 
 
 class Candidate(unittest.TestCase):
@@ -200,35 +221,30 @@ class Candidate(unittest.TestCase):
     def test_the_patch_reproduces_the_candidate_and_is_not_applied_to_the_design(self):
         with tempfile.TemporaryDirectory() as temp:
             self.assertEqual(candidate_netlist(temp).read_bytes(), (CANDIDATE / "charge_pump_hv.spice").read_bytes())
-        for name, flag in (("charge_pump.spice", ()), ("charge_pump_hv.spice", ("--hv",))):
-            result = subprocess.run([sys.executable, str(DESIGN / "generate_netlist.py"), *flag, "--check"],
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-        landed = (DESIGN / "charge_pump_hv.spice").read_text()
+        landed = (FORMER / "charge_pump_hv.spice").read_text()
         self.assertNotIn("xdiode", landed)
-        # the candidate differs from the committed netlist only inside the stage-1 shunt
+        self.assertNotIn("xhi vout fb vss hpoly units=36", (DESIGN / "charge_pump_hv.spice").read_text())
+        # the candidate differs from the netlist it was proposed against only inside the stage-1 shunt
         self.assertEqual(outside_stage_1_shunt(landed.splitlines()), outside_stage_1_shunt(self.text.splitlines()))
 
     def test_the_patch_reproduces_the_erc_well_boxes_and_the_precheck_pin_and_placement(self):
         digest = sha256(self.stream).hexdigest()
         with tempfile.TemporaryDirectory() as temp:
             tree = patched(temp)
-            self.assertEqual((tree / PATCHED[1]).read_bytes(), (CANDIDATE / "erc/supply-spec.json").read_bytes())
-            compose = (tree / PATCHED[2]).read_text()
-            self.assertIn(f'PUMP_GDS_SHA256 = "{digest}"', compose)
-            self.assertIn("PLACEMENT_DY_UM = 757.0", compose)
-            record = json.loads((tree / PATCHED[3]).read_text())
+            self.assertEqual((tree / "layout/hv/erc/supply-spec.json").read_bytes(),
+                             (CANDIDATE / "erc/supply-spec.json").read_bytes())
+            record = json.loads((tree / "layout/hv/precheck/charge_pump_hv_quarter.compose.json").read_text())
             self.assertEqual(record["pump_gds_sha256"], digest)
             self.assertEqual(record["placement_transform"]["dy_um"], 757.0)
             self.assertEqual(record["placed_macro_extent_um"], [551.4, 757.0, 1382.71, 1773.01])
             self.assertEqual(record["core_clearances_um"], {"left": 109.4, "right": 111.29, "bottom": 315.0, "top": 315.99})
             self.assertEqual(record, json.loads((CANDIDATE / "precheck/compose.json").read_text()))
-        landed = (HV / "precheck/compose_die.py").read_text()
-        self.assertIn("PLACEMENT_DY_UM = 758.0", landed)
-        self.assertIn(f'PUMP_GDS_SHA256 = "{sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest()}"', landed)
+        added = [line[1:] for line in (CANDIDATE / "repair.patch").read_text().splitlines() if line.startswith("+")]
+        self.assertIn(f'PUMP_GDS_SHA256 = "{digest}"', added)
+        self.assertIn("PLACEMENT_DY_UM = 757.0", added)
 
     def test_the_supply_spec_moves_only_the_sixteen_vout_wells(self):
-        former = json.loads((HV / "erc/supply-spec.json").read_text())
+        former = json.loads((FORMER / "erc/supply-spec.json").read_text())
         fresh = json.loads((CANDIDATE / "erc/supply-spec.json").read_text())
         for key in ("stackup", "vias", "nets", "ties_disclosure"):
             self.assertEqual(former[key], fresh[key], key)
@@ -259,7 +275,7 @@ class Candidate(unittest.TestCase):
 
     def test_the_stage_1_keys_move_no_other_block(self):
         with tempfile.TemporaryDirectory() as temp:
-            generator = runpy.run_path(str(patched(temp) / PATCHED[0]))
+            generator = runpy.run_path(str(patched(temp) / "design/generate_netlist.py"))
         design = {**generator["DESIGN"], **generator["HV"]}
         fresh = generator["_hv_regulators"](design)
         former = generator["_hv_regulators"]({**design, "shunt1_hi_squares": 35})
@@ -269,7 +285,7 @@ class Candidate(unittest.TestCase):
 
     def test_the_macro_is_generated_from_the_candidate(self):
         record = json.loads((CANDIDATE / "record.json").read_text())
-        landed = json.loads((HV / "record.json").read_text())
+        landed = json.loads((FORMER / "record.json").read_text())
         self.assertEqual(record["gds_sha256"], sha256(self.stream).hexdigest())
         self.assertEqual(record["netlist_sha256"], sha256(self.text.encode()).hexdigest())
         self.assertEqual((record["instances"], record["instances_by_model"]["nfet_06v0"]), (495, 88))
@@ -282,7 +298,7 @@ class Candidate(unittest.TestCase):
 
     def test_the_foundry_and_project_checks_bind_the_stream(self):
         verification = json.loads((CANDIDATE / "verification.json").read_text())
-        landed = json.loads((HV / "verification.json").read_text())
+        landed = json.loads((FORMER / "verification.json").read_text())
         self.assertEqual(verification["gds_sha256"], sha256(self.stream).hexdigest())
         self.assertEqual(verification["native_lvs"], {"devices": {"Match": 495}, "nets": {"Match": 57},
                                                      "pins": {"Match": 5}, "status": "match"})
@@ -328,7 +344,7 @@ class Candidate(unittest.TestCase):
 
     def test_the_supply_erc_binds_the_stream(self):
         report = json.loads((CANDIDATE / "erc/report.json").read_text())
-        landed = json.loads((HV / "erc/report.json").read_text())
+        landed = json.loads((FORMER / "erc/report.json").read_text())
         self.assertEqual(report["provenance"]["input"]["content_hash"], "sha256:" + sha256(self.stream).hexdigest())
         self.assertEqual(report["provenance"]["spec"]["content_hash"],
                          "sha256:" + sha256((CANDIDATE / "erc/supply-spec.json").read_bytes()).hexdigest())
@@ -350,7 +366,7 @@ class CandidateRecords(unittest.TestCase):
         cls.stream = (CANDIDATE / "charge_pump_hv.gds").read_bytes()
         cls.text = (CANDIDATE / "charge_pump_hv.spice").read_text()
         cls.sweep = json.loads((CANDIDATE / "schematic/hv-variant.json").read_text())
-        landed = json.loads((HV.parents[1] / "sim/hv-variant/records/hv-variant.json").read_text())
+        landed = json.loads(gzip.decompress((FORMER / "hv-variant.json.gz").read_bytes()))
         cls.landed_sizing = {row["sentinel"]: row["measurements"] for row in landed["records"]
                              if row["variant"] == "load" and row["load_a"] == 0.25e-3}
         cls.corners = {name: json.loads((CANDIDATE / f"{name}/measurements.json").read_text())["results"]
@@ -358,7 +374,7 @@ class CandidateRecords(unittest.TestCase):
 
     def test_the_quarter_slot_precheck_binds_the_stream_and_reads_as_the_landed_macro(self):
         results = json.loads((CANDIDATE / "precheck/results.json").read_text())
-        landed = json.loads((HV / "precheck/results.json").read_text())
+        landed = json.loads((FORMER / "precheck/results.json").read_text())
         self.assertEqual(results["placement"]["pump_gds_sha256"], sha256(self.stream).hexdigest())
         self.assertEqual(results["placement"]["placement_transform"]["dy_um"], 757.0)
         self.assertEqual(results["placement"]["placed_macro_extent_um"], [551.4, 757.0, 1382.71, 1773.01])
@@ -430,6 +446,30 @@ class CandidateRecords(unittest.TestCase):
             bench.score("load-ff_125c", legacy, "candidate")
         self.assertEqual(len(bench.LEGACY), 18)
 
+    def test_the_decks_and_the_identity_check_read_each_circuit_s_own_pairs(self):
+        """Both log identities render on the circuit's own pairs, a landed render between them is unchanged, a log
+        is refused under another circuit's pairs whatever its title, and a wrong inventory is still refused."""
+        bench = self.bench
+        landed = bench.routed.deck("high_cold", "load")
+        for name, (_, _, inventory) in bench.CIRCUITS.items():
+            with self.subTest(circuit=name):
+                pairs = bench.pairs(name)
+                self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), inventory)
+                for corner in bench.SCREENED:
+                    legacy = bench.legacy_deck(corner, name)
+                    self.assertEqual(legacy, bench.routed.deck(corner, "load", point=bench.point(corner), pairs=pairs))
+                    self.assertEqual(bench.deck(corner, name).partition("\n")[2], legacy.partition("\n")[2])
+                self.assertEqual(bench.routed.deck("high_cold", "load"), landed)
+        self.assertNotEqual(len(bench.pairs("candidate").pairs), len(bench.pairs("landed").pairs))
+        raw = gzip.decompress((CANDIDATE / "corners/load-fs_m40c.log.gz").read_bytes())
+        deck = bench.legacy_deck("fs_m40c", "candidate").encode()
+        bench.verify_identity("load-fs_m40c", raw, deck, bench.pairs("candidate"))
+        with self.assertRaisesRegex(ValueError, "different circuit's terminal pairs"):
+            bench.verify_identity("load-fs_m40c", raw, deck, bench.pairs("landed"))
+        wrong = {**bench.CIRCUITS, "candidate": (*bench.CIRCUITS["candidate"][:2], (267, 151, 10))}
+        with patch.object(bench, "CIRCUITS", wrong), self.assertRaisesRegex(ValueError, "inventory"):
+            bench.pairs("candidate")
+
     def test_collect_requires_the_title_and_records_the_hash_of_the_reported_deck(self):
         bench = self.bench
         for name, archive in bench.RESULTS.items():
@@ -455,6 +495,18 @@ class CandidateRecords(unittest.TestCase):
                 rows = json.loads((output / "measurements.json").read_text())["results"]
                 self.assertEqual({uid: row["deck_sha256"] for uid, row in rows.items()},
                                  {unit["id"]: unit["deck_sha256"] for unit in report["units"]})
+
+    def test_the_collector_reads_its_run_through_the_routed_bench_s_filter(self):
+        """On either circuit `read_run` skips a known unit that did not pass, and refuses a unit of the other
+        circuit however it ran, and a local run (issue #354)."""
+        bench = self.bench
+        for name, archive in bench.RESULTS.items():
+            other = bench.unit_id("nominal", next(c for c in bench.RESULTS if c != name))
+            with self.subTest(circuit=name), tempfile.TemporaryDirectory() as tmp:
+                run = fleet_run(Path(tmp) / "run", sorted(bench.cases(name)), bench.circuit_text(name),
+                                lambda uid: bench.deck(uid.split("-", 1)[1], name),
+                                lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                assert_reads_through_filter(self, lambda run: bench.read_run(run, name), run, {"id": other})
 
     def test_the_schematic_sweep_replays_bound_to_the_candidate_netlist(self):
         compare = self.bench.compare
@@ -539,7 +591,7 @@ class CandidateRecords(unittest.TestCase):
         heading = "## Stage-1 shunt repair: the EE choice (issue #271)"
         self.assertEqual(selection.count(heading), 1)
         section = " ".join(selection.split(heading, 1)[1].split())
-        for phrase in ("**measured, not adopted as staged.**", "it fails the stress check it was staged for",
+        for phrase in ("**`diode` landed on 2026-12-23.**", "it was measured, not adopted as staged.** It fails the stress check",
                        "A topology that meets the output by exceeding a rating is a failing result",
                        "What follows for the choice", "What remains before any repair lands"):
             self.assertIn(phrase, section)
@@ -549,9 +601,9 @@ class CandidateRecords(unittest.TestCase):
             self.assertIn(missing, text)
             self.assertIn(f"{self.sweep['summary']['six_v_max_v']:.5f}", text)
         spec = " ".join(SPEC.read_text().split())
-        self.assertIn("its repair is not on the GDS", spec)
+        self.assertIn("its repair is not on that GDS", spec)
         self.assertIn("(../layout/hv/experiments/shunt-knee/README.md)", spec)
-        self.assertIn("staged outside the committed macro", spec)
+        self.assertIn("stayed outside the committed macro", spec)
         readme = (CANDIDATE / "README.md").read_text()
         for name in ("corners", "control"):
             for uid, row in self.corners[name].items():
@@ -563,6 +615,78 @@ class CandidateRecords(unittest.TestCase):
                        "No routed capacitance was extracted for the candidate", "No other repair circuit is measured"):
             self.assertIn(phrase, readme)
         self.assertIn("experiments/shunt-knee/README.md", (HV / "README.md").read_text())
+
+    def test_the_design_record_leaves_the_call_to_the_ee_and_the_design_as_it_stands(self):
+        """The operator ruling of 2026-12-21: the `knee`-against-`diode` call is the EE's, so the record states it and chooses nothing."""
+        selection = (ROOT / "design/topology-selection-hv.md").read_text()
+        heading = "### The call stays open: `knee` against `diode` (2026-12-21)"
+        self.assertEqual(selection.count(heading), 1)
+        call = " ".join(selection.split(heading, 1)[1].split("\n### ", 1)[0].split())
+        for phrase in ("records the call and chooses nothing", "build to the current spec",
+                       "rather than choosing it", "PR #328", "issues/271#issuecomment-7915963187",
+                       "the intermediate shunt at 35:10 and the output divider at 60:10",
+                       "`knee`: raise the tap's level", "`diode`: keep 35:10 and add drive",
+                       "35:10 to 36:10", "60:10 to 62:10", "from 8.5 V to 8.7 V",
+                       "What does not wait for the call"):
+            self.assertIn(phrase, call)
+        self.assertIn(f"{self.sweep['summary']['six_v_max_v']:.5f}", call)
+        probes = " ".join((HV / "probes/shunt-repair/README.md").read_text().split())
+        macro = " ".join((HV / "experiments/shunt-repair/README.md").read_text().split())
+        for figure, record in (("8.14209–8.40386", probes), ("5.93841", probes), ("5.84188", macro)):
+            self.assertIn(figure, call)
+            self.assertIn(figure, record)
+        stage1 = " ".join(selection.split("## Stage-1 shunt repair: the EE choice (issue #271)", 1)[1].split())
+        for verdict in ("is the one to land", "Landing-ready"):
+            self.assertNotIn(verdict, stage1)
+        (pinned,) = re.findall(r"netlist \(`([0-9a-f]{12})…`\)", call)
+        self.assertTrue(sha256((FORMER / "charge_pump_hv.spice").read_bytes()).hexdigest().startswith(pinned))
+
+    def test_the_ruling_for_the_diode_circuit_is_recorded_after_the_open_call_and_moves_no_bound(self):
+        """The operator ruling of 2026-12-22 answers the open call. It chooses the circuit and sets a condition; the
+        committed design and the three cells the spec change names carry its 62:10 divider, and no bound moves."""
+        selection = (ROOT / "design/topology-selection-hv.md").read_text()
+        heading = "### The operator chooses `diode` (2026-12-22)"
+        self.assertEqual(selection.count(heading), 1)
+        self.assertLess(selection.index("### The call stays open: `knee` against `diode` (2026-12-21)"),
+                        selection.index(heading))
+        ruling = " ".join(selection.split(heading, 1)[1].split())
+        record = json.loads((HV / "record.json").read_text())
+        for phrase in ("issues/271#issuecomment-7983358050", "must still show the fast-hot corner on its own extraction",
+                       "The swap was made in one step on 2026-12-23", f"`{record['netlist_sha256'][:12]}…`",
+                       f"`{record['gds_sha256'][:12]}…`", "(../spec/0006-hv-output-divider.md)"):
+            self.assertIn(phrase, ruling)
+        divider = " ".join((ROOT / "spec/0006-hv-output-divider.md").read_text().split())
+        for phrase in ("Status: proposed", "issues/271#issuecomment-7983358050", "**no bound**",
+                       "both the EE review and the market review apply", "It does not ratify this record",
+                       "62:10 divider, ideal balance at 7.2 × `ref`", "The three cells changed with the circuit"):
+            self.assertIn(phrase, divider)
+        self.assertIn("| [0006 — HV output divider](0006-hv-output-divider.md) | proposed |",
+                      (ROOT / "spec/README.md").read_text())
+        # the three cells it names, and the netlist, say what it proposes; the former netlist says what it replaced
+        cells = (ROOT / "spec/hv-variant.md").read_text()
+        for phrase in ("| 0 A to 0.25 mA, all five sentinels; 62:10 divider, ideal balance at 7.2 × `ref` |",
+                       "(`HV['target_v']`, 8.7 V, used to size the output divider", "The output divider is 62:10 squares"):
+            self.assertIn(phrase, cells)
+        self.assertIn("62:10 squares", (DESIGN / "charge_pump_hv.spice").read_text())
+        self.assertIn("60:10 squares", (FORMER / "charge_pump_hv.spice").read_text())
+        self.assertIn("62:10 squares", (HV / "probes/shunt-repair/repair.spice").read_text())
+
+    def test_the_divider_record_quotes_the_archived_measurements(self):
+        """Each hold and maximum of the 0006 table is the archived 24 us figure at 60:10 (`candidate`) and 62:10."""
+        divider = (ROOT / "spec/0006-hv-output-divider.md").read_text().replace("**", "")
+        probe = HV / "probes/shunt-repair"
+        former, moved = (json.loads((probe / name / "measurements.json").read_text())["results"]
+                         for name in ("results-candidate", "results"))
+        for corner, label in (("ff_125c", "`ff`, 125 °C, 3.63 V"), ("low_line", "`low_line`"),
+                              ("high_cold", "`high_cold`"), ("fs_m40c", "`fs`, −40 °C, 3.63 V")):
+            old, new = (results[f"load-{corner}-{name}"]["measurements"]
+                        for results, name in ((former, "candidate"), (moved, "repair")))
+            self.assertIn(f"| {label} | {old['hold_min']:.5f}–{old['hold_max']:.5f} "
+                          f"| {new['hold_min']:.5f}–{new['hold_max']:.5f} | {new['all_max']:.5f} |", divider)
+        probes = [row["measurements"] for row in json.loads((probe / "probes/measurements.json").read_text())["probes"]
+                  if row["circuit"] == "repair"]
+        self.assertIn(f"{max(row.get('hold_max', 0) for row in probes):.5f} V at `release`", divider)
+        self.assertAlmostEqual(max(row["outmax_all"] for row in probes), 9.0486, places=4)
 
 class DecisionRecord(unittest.TestCase):
     @classmethod
@@ -600,11 +724,12 @@ class DecisionRecord(unittest.TestCase):
             with self.subTest(corner=corner):
                 self.assertIn(row, spec)
         self.assertIn("earlier eight-unit bypass study", spec)
-        self.assertIn("All four 24 µs HV2 and HV3 baselines remain unmeasured", spec)
+        self.assertIn("its own four 24 µs HV2 and HV3 baselines on the unmodified landed extraction", spec)
+        self.assertNotIn("remain unmeasured", spec)
         self.assertIn(provenance["gds_sha256"][:8], spec)
         self.assertIn(provenance["device_and_capacitance_netlist_sha256"]["bypass8"][:8], spec)
         self.assertIn("the stage-1 shunt draws 1.3 mA at that corner", spec)
-        self.assertIn("its repair is not on the GDS", spec)
+        self.assertIn("its repair is not on that GDS", spec)
 
 
 class Record(unittest.TestCase):
@@ -620,6 +745,48 @@ class Record(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.bench.check()
         self.assertIn("Verified 2 routed simulations against the GDS, model, decks and logs.", out.getvalue())
+
+    def fleet_runs(self, root):
+        """The two repair circuits' fleet runs, laid out from the committed logs as the fleet writes one."""
+        bench, committed = self.bench, KNEE / "results"
+        runs = {}
+        for name in bench.VARIANTS:
+            runs[name] = fleet_run(root / name, [f"load-{MISSING}-{name}"], bench.circuit_text(name),
+                                   lambda uid: bench.deck(uid.removeprefix("load-").removesuffix(f"-{name}"), name),
+                                   lambda uid: gzip.decompress((committed / f"{uid}.log.gz").read_bytes()))
+        return runs
+
+    def test_the_collector_publishes_through_the_routed_bench_s_writer_and_rebuilds_the_committed_archive(self):
+        """The shared writer rebuilds the committed fleet record: its document and both logs once decompressed."""
+        committed = KNEE / "results"
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            rebuilt = root / "rebuilt"
+            self.bench.collect(self.fleet_runs(root), rebuilt)
+            self.assertEqual({p.name for p in rebuilt.iterdir()}, {p.name for p in committed.iterdir()})
+            self.assertEqual((rebuilt / "measurements.json").read_bytes(), (committed / "measurements.json").read_bytes())
+            self.assertEqual({p.name: gzip.decompress(p.read_bytes()) for p in rebuilt.glob("*.log.gz")},
+                             {p.name: gzip.decompress(p.read_bytes()) for p in committed.glob("*.log.gz")})
+
+    def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
+        """With only the engine of the staged `measurements.json` changed, the collector refuses before the rename
+        and publishes nothing."""
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            runs = self.fleet_runs(root)
+            with altered_engine(self.bench, "ngspice 46"):
+                output = root / "collected"
+                with self.assertRaisesRegex(ValueError, "recorded inputs or case list differ"):
+                    self.bench.collect(runs, output)
+                self.assertFalse(output.exists(), "a rejected collection published its directory")
+
+    def test_the_collector_reads_its_runs_through_the_routed_bench_s_filter(self):
+        """`read_run` skips a known unit that did not pass, and refuses a unit of the other repair circuit however
+        it ran, and a local run (issue #354)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.fleet_runs(Path(tmp))["knee"]
+            assert_reads_through_filter(self, lambda run: self.bench.read_run(run, "knee"), run,
+                                        {"id": f"load-{MISSING}-diode"})
 
     def test_each_repair_circuit_is_bound_to_the_land_circuit_and_the_gds(self):
         bench, rows = self.bench, self.rows
@@ -662,7 +829,7 @@ class Record(unittest.TestCase):
         self.assertLess(diode["hold_min"], 8.0)
         self.assertIn(f"still misses it by {1000 * (8.0 - diode['hold_min']):.1f} mV", spec)
         self.assertGreaterEqual(self.rows[f"load-{MISSING}-knee"]["measurements"]["hold_min"], 8.0)
-        self.assertIn("this record claims no repaired figure", spec)
+        self.assertIn("Neither is in a routed macro of `layout/hv/`", spec)
         for uid, row in self.rows.items():
             self.assertEqual(row["reverse_exceedances"], 0, uid)
 
@@ -670,8 +837,7 @@ class Record(unittest.TestCase):
         spec = " ".join(SPEC.read_text().split())
 
         def tap_max(name, path):
-            with self.bench.screen.circuit(8) if name == "study" else self.bench.circuit(name):
-                pairs = self.bench.routed.physical_pairs()
+            pairs = self.bench.screen.pairs(8) if name == "study" else self.bench.pairs(name)
             raw = gzip.decompress(path.read_bytes()).decode()
             return pairs.extrema(self.bench.compare.read_measurements(raw, pairs.keys))[("xdut.v1", "0")][1]
 
@@ -752,8 +918,21 @@ class Probes(unittest.TestCase):
                     (root / f"{target}.{suffix}.gz").write_bytes(gzip.compress(blob))
                 row = {**self.rows[target], "log_sha256": sha256(raw).hexdigest(),
                        "measurements": self.rows[wrong]["measurements"]}
+                (root / "measurements.json").write_text(json.dumps({**self.document, "probes": [row]}) + "\n")
                 with self.assertRaisesRegex(ValueError, "legacy probe log"):
-                    bench.check_probes(root, {**self.document, "probes": [row]})
+                    bench.check_probes(root)
+
+    def probe_folders(self, root):
+        """The committed probes as the probe command writes them: one folder per probe under `root`."""
+        committed = KNEE / "probes"
+        folders = []
+        for row in self.document["probes"]:
+            folder = root / row["id"]
+            folder.mkdir()
+            for dest, suffix in (("deck.cir", "cir"), ("charge_pump_hv.spice", "spice"), ("log.txt", "log")):
+                (folder / dest).write_bytes(gzip.decompress((committed / f"{row['id']}.{suffix}.gz").read_bytes()))
+            folders.append(folder)
+        return folders
 
     def test_the_binder_publishes_through_the_routed_bench_s_writer_and_rebuilds_the_committed_archive(self):
         """The shared writer rebuilds the committed probes at a string destination."""
@@ -768,13 +947,7 @@ class Probes(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             root = Path(tmp)
-            folders = []
-            for row in self.document["probes"]:
-                folder = root / row["id"]
-                folder.mkdir()
-                for dest, suffix in (("deck.cir", "cir"), ("charge_pump_hv.spice", "spice"), ("log.txt", "log")):
-                    (folder / dest).write_bytes(gzip.decompress((committed / f"{row['id']}.{suffix}.gz").read_bytes()))
-                folders.append(folder)
+            folders = self.probe_folders(root)
             with patch.object(bench.routed, "publish_files", recorded):
                 bench.collect_probes_folders(folders, str(root / "rebuilt"))
             self.assertEqual(calls, [sorted(p.name for p in committed.glob("*.gz"))])
@@ -792,6 +965,18 @@ class Probes(unittest.TestCase):
                         expected = gzip.decompress(expected)
                         actual = gzip.decompress(actual)
                     self.assertEqual(actual, expected)
+
+    def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
+        """With only the engine of the staged `measurements.json` changed, the binder refuses before the rename and
+        publishes nothing."""
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            folders = self.probe_folders(root)
+            with altered_engine(self.bench, "ngspice 46"):
+                output = root / "collected"
+                with self.assertRaisesRegex(ValueError, "recorded inputs or probe list differ"):
+                    self.bench.collect_probes_folders(folders, output)
+                self.assertFalse(output.exists(), "a rejected collection published its directory")
 
     def test_the_log_publisher_keys_its_logs_and_takes_a_str_destination_like_the_writer(self):
         """`publish` keeps its signature: each log is written as `<uid>.log.gz` beside the document, under a `str`
@@ -827,7 +1012,7 @@ class Probes(unittest.TestCase):
         bench = self.bench
         trace = self.rows[bench.probe_id(bench.point(MISSING), "landed", True)]["measurements"]
         hold = f"{trace['hold_min']:.5f}–{trace['hold_max']:.5f} V"
-        for path in (KNEE / "README.md", HV / "README.md", SPEC):
+        for path in (KNEE / "README.md", FORMER / "README.md", SPEC):
             self.assertIn(hold, path.read_text(), path)
         self.assertLess(trace["settled_min"], 8.0)
         self.assertGreater(trace["shunt1_avg"], 2 * abs(trace["stage2_avg"]))

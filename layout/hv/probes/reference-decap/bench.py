@@ -52,13 +52,9 @@ AS_ROUTED_INVENTORY = (267, 144, 10)
 ROUTED_BYPASS = "XC436 ref vss cap_mim_2f0_m4m5_noshield c_length=26u c_width=26u"
 #: 40 x 40 um units that replace it; 8 keeps both failing sentinels 100 mV under 6.0 V (probes.json).
 UNITS = 8
-#: 3.63 V corners outside the sentinel set, `mos/mim/res/bjt` with the temperature, for the probes only.
-EXTRA_CORNERS = {
-    "ff_25c": ("ff", "ff", "ff", "ff", 25, 3.63),
-    "ff_125c": ("ff", "ff", "ff", "ff", 125, 3.63),
-    "fs_m40c": ("fs", "typical", "typical", "typical", -40, 3.63),
-    "sf_m40c": ("sf", "ss", "ss", "ss", -40, 3.63),
-}
+#: 3.63 V corners outside the sentinel set, as `../routed-corners` names them: `mos/mim/res/bjt` with the
+#: temperature and input.
+EXTRA_CORNERS = routed.ADDED
 FAILING = ("high_cold", "high_hot")
 SWEEP = (0, 3, 4, 6, UNITS, 16)
 #: Probe controls: an ideal source on `ref`, or the routed coupling below removed.

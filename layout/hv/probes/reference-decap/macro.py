@@ -1,14 +1,15 @@
-"""Bind the landed macro to the patch that proposed the reference bypass.
+"""Bind the macro that landed the reference bypass to the patch that proposed it.
 
 `reference-bypass.patch` was the proposal of PR #263: applied to a copy of
 `design/`, `layout/` and `sim/harness`, it regenerated
 `design/charge_pump_hv.spice` and `layout/hv/charge_pump_hv.gds`, and
 `layout/hv/verify.py` ran there; `macro.json` is that receipt. The patch has
-since landed (issue #260), so the committed design now carries the change.
-This script checks that it carries exactly that change: reversing the patch in
-a scratch copy of `design/` gives the netlist the study started from, and the
-committed stream record and verification receipt equal the proposal's. Nothing
-is regenerated and the repository is only read.
+since landed (issue #260), and the stage-1 shunt repair has replaced the macro
+it landed on (issue #271), so `../former-macro` holds the generator, netlist,
+stream record and verification receipt it is checked against. Reversing the
+patch in a scratch copy of that generator gives the netlist the study started
+from, and the frozen record and receipt equal the proposal's. Nothing is
+regenerated and the repository is only read.
 """
 
 import argparse
@@ -23,6 +24,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+#: The macro that landed the bypass, frozen when the stage-1 shunt repair replaced it.
+LANDING = HERE.parent / "former-macro"
 PATCH = HERE / "reference-bypass.patch"
 RECEIPT = HERE / "macro.json"
 BYPASS = "xdec ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8"
@@ -41,7 +44,11 @@ def run(cwd, argv):
 def unpatched_netlist(scratch, python):
     """The HV netlist before the patch, regenerated in `scratch` with the patch reversed."""
     scratch = Path(scratch)
-    shutil.copytree(ROOT / "design", scratch / "design", ignore=shutil.ignore_patterns("__pycache__"))
+    (scratch / "design").mkdir(parents=True)
+    shutil.copyfile(LANDING / "generate_netlist.py", scratch / "design/generate_netlist.py")
+    shutil.copyfile(ROOT / "design/charge_pump.spice", scratch / "design/charge_pump.spice")
+    # Keep git apply rooted at the scratch tree even when TMPDIR is inside the checkout.
+    run(scratch, ["git", "init", "--quiet"])
     run(scratch, ["git", "apply", "--reverse", str(PATCH)])
     generate = ["design/generate_netlist.py", "--check"]
     run(scratch, [python, *generate])
@@ -54,12 +61,12 @@ def unpatched_netlist(scratch, python):
 
 
 def landing(scratch):
-    """Compare the committed design and macro with the proposal's receipt."""
-    former, landed = unpatched_netlist(scratch, sys.executable), (ROOT / "design/charge_pump_hv.spice").read_text()
+    """Compare the design and macro that landed the bypass with the proposal's receipt."""
+    former, landed = unpatched_netlist(scratch, sys.executable), (LANDING / "charge_pump_hv.spice").read_text()
     if [(o, n) for o, n in zip(former.splitlines(), landed.splitlines()) if o != n] != [(FORMER, BYPASS)]:
-        raise ValueError("the committed HV netlist differs from the study's by more than the bypass")
-    record = json.loads((ROOT / "layout/hv/record.json").read_text())
-    verification = json.loads((ROOT / "layout/hv/verification.json").read_text())
+        raise ValueError("the netlist that landed the bypass differs from the study's by more than the bypass")
+    record = json.loads((LANDING / "record.json").read_text())
+    verification = json.loads((LANDING / "verification.json").read_text())
     return {
         "patch_sha256": sha256(PATCH.read_bytes()).hexdigest(),
         "committed_design_netlist_sha256": sha256(former.encode()).hexdigest(),
@@ -71,14 +78,14 @@ def landing(scratch):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="compare the committed design and macro with the receipt")
+    parser.add_argument("--check", action="store_true", help="compare the frozen design and macro with the receipt")
     args = parser.parse_args(argv)
     with tempfile.TemporaryDirectory() as scratch:
         current = landing(scratch)
     mismatches = sorted(k for k, v in current.items() if v != json.loads(RECEIPT.read_text()).get(k))
     if mismatches:
         raise SystemExit(f"The landed design differs from the receipt in {mismatches}.")
-    print(f"{RECEIPT} binds the landed macro to the patch" if args.check else json.dumps(current, indent=2))
+    print(f"{RECEIPT} binds the macro that landed the bypass to the patch" if args.check else json.dumps(current, indent=2))
 
 
 if __name__ == "__main__":

@@ -8,8 +8,8 @@
     "vout",
     "pgood"
   ],
-  "netlist_sha256": "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312",
-  "gds_sha256": "38102cdc8b93f7c280dedf76eb887b78950e867a8409f180c886b578cfa9eee8",
+  "netlist_sha256": "9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36",
+  "gds_sha256": "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
   "unit_pcells": [
     {
       "cell": "MIM_MIM_B_W20_L20",
@@ -17,7 +17,7 @@
     },
     {
       "cell": "MIM_MIM_B_W40_L40",
-      "instances": 146
+      "instances": 144
     },
     {
       "cell": "MIM_MIM_B_W8_L8",
@@ -25,7 +25,7 @@
     },
     {
       "cell": "NFET_03V3_W10_L0P28",
-      "instances": 37
+      "instances": 61
     },
     {
       "cell": "NFET_03V3_W10_L1",
@@ -45,7 +45,7 @@
     },
     {
       "cell": "NFET_06V0_W30_L0P7",
-      "instances": 40
+      "instances": 80
     },
     {
       "cell": "NFET_06V0_W40_L0P7",
@@ -65,7 +65,7 @@
     },
     {
       "cell": "PFET_03V3_W20_L0P28",
-      "instances": 37
+      "instances": 61
     },
     {
       "cell": "PFET_03V3_W20_L1",
@@ -93,7 +93,7 @@
     },
     {
       "cell": "PFET_06V0_W80_L0P7",
-      "instances": 4
+      "instances": 12
     },
     {
       "cell": "PFET_06V0_W8_L0P7",
@@ -133,7 +133,11 @@
     },
     {
       "cell": "PPOLYF_U_1K_6P0_W1_L30",
-      "instances": 2
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L32",
+      "instances": 1
     },
     {
       "cell": "PPOLYF_U_1K_6P0_W1_L35",
@@ -168,41 +172,41 @@
       "instances": 1
     }
   ],
-  "reference_sha256": "3f9b1623b351a80a096af12566e0e86aeabc0bbea149388a129d1284ba4e41d6",
+  "reference_sha256": "a9fa3dbfa11f3a413824dacb8e17717a84fed2b42ecf1d16115ec815debbf392",
   "ldmos_source_sha256": "b40f2133bf7ae1f590c71f3450b4ba4d30ac2bbd5b0278a0c7a0b4aaa5bfb025",
   "instances_by_model": {
-    "cap_mim_2f0_m4m5_noshield": 151,
-    "nfet_03v3": 48,
-    "nfet_06v0": 48,
+    "cap_mim_2f0_m4m5_noshield": 149,
+    "nfet_03v3": 72,
+    "nfet_06v0": 88,
     "nfet_10v0_asym": 8,
-    "pfet_03v3": 91,
-    "pfet_06v0": 8,
+    "pfet_03v3": 115,
+    "pfet_06v0": 16,
     "pfet_10v0_asym": 64,
     "pnp_05p00x05p00": 10,
     "ppolyf_u_1k": 8,
     "ppolyf_u_1k_6p0": 19
   },
-  "instances": 455,
+  "instances": 549,
   "outline_xywh_um": [
-    -17.6,
+    -25.0,
     0.0,
-    831.31,
-    1014.03
+    838.71,
+    1034.25
   ],
   "device_rectangle_xywh_um": [
     2.6,
     0.0,
     809.81,
-    986.63
+    1006.85
   ],
-  "device_rectangle_um2": 798982.8402999999,
+  "device_rectangle_um2": 815357.1984999999,
   "functional_projection": {
-    "open_um2": 426518.869,
-    "open_fraction": 0.5338273207968419
+    "open_um2": 435277.9066,
+    "open_fraction": 0.5338493452940306
   },
   "conducting_projection": {
-    "open_um2": 459771.5791,
-    "open_fraction": 0.5754461246343741
+    "open_um2": 469878.07749999996,
+    "open_fraction": 0.5762849440275102
   },
   "omitted_parasitics": [
     [

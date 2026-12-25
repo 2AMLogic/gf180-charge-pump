@@ -8,15 +8,15 @@ flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
 The **5 V pump** settles at **4.934–4.963 V at 10 mA** in nominal schematic simulation. Its compact routed layout has **7.35% open area** inside the device bounds.
 
-The **10 V-device pump** holds **7.96753–8.49383 V at 250 µA** across five routed-capacitance simulations. Four corners meet the proposed 8–9 V band. At 2.97 V and 125 °C, the output misses the floor by 32.5 mV. At nominal 3.30 V and 25 °C it settles at **8.282–8.409 V**. These results include 455 foundry-extracted devices, routed capacitance and ideal conductors. The output voltage with physical wire resistance remains unverified. [Five-corner measurements](layout/hv/probes/routed-corners/results) · [Simulation conditions](layout/hv/README.md)
+The **10 V-device pump** holds **8.09258–8.75048 V at 250 µA** across nine routed-capacitance corners, inside the proposed 8–9 V band at every one. Its thinnest margin is 93 mV over the floor, at 2.97 V and 125 °C. At nominal 3.30 V and 25 °C it settles at **8.465–8.630 V**. These results include 549 foundry-extracted devices, routed capacitance and ideal conductors. The output voltage with physical wire resistance remains unverified. [Nine-corner measurements](layout/hv/experiments/shunt-repair/corners/measurements.json) · [Simulation conditions](layout/hv/README.md)
 
 The supplier proposal calls for **8.0–9.0 V at 250 µA**. The antifuse C1 working requirement is **9.50–9.70 V at ≤10 µA**. With the output shunt removed, the nominal schematic settles at **8.529–8.681 V at 10 µA**. [Unclamped simulation](https://github.com/2AMLogic/gf180-charge-pump/blob/bd9849b7fe089ffc03b1f96566cd8f3b91b09015/design/topology-selection-hv.md) · [Antifuse requirement](https://github.com/2AMLogic/gf180-antifuse/issues/639)
 
 ![Routed high-voltage pump with its 18-unit reservoir halves](layout/hv/charge_pump_hv.png)
 
-At 250 µA the routed input-stage NFETs reach **0.985 V forward** against a 0.30 V junction limit. Their gate-to-body peak was **6.121 V** against a 6.0 V limit until an eight-unit bypass on the bandgap reference brought every reverse terminal stress under its limit at all five corners. All five charged-output simulations discharge below 0.1 V within **31.10 µs** of disable. With 10 V applied externally and the pump disabled, the nominal extracted pump sinks **34.82 mA** against the antifuse fallback budget of **50 µA**. [Terminal stress and shutdown](layout/hv/probes/routed-corners/results) · [External VPP bench](layout/hv/probes/external-vpp)
+At 250 µA the worst routed body junction reaches **1.003 V forward** against a 0.30 V limit, a disclosed failure at all nine corners. Every reverse terminal stress stays under its limit; the stage-1 plates come closest, at **5.923 V** against 6.0 V. All five charged-output simulations discharge below 0.1 V within **30.38 µs** of disable. With 10 V applied externally and the pump disabled, the macro before the stage-1 repair sinks **34.82 mA** against the antifuse fallback budget of **50 µA**; the current one was not re-measured. [Terminal stress and shutdown](layout/hv/README.md#nine-corners-with-routed-capacitance) · [External VPP bench](layout/hv/probes/external-vpp)
 
-The **10 V-device layout** measures **831.31 × 1014.03 µm** including pads, with **53.38% functional open area** inside the device bounds. Foundry and project LVS match all 455 devices, 56 nets and five pins. Wafer.space precheck 1.8.2 (PDK `90e033b`) reports six PFET markers on the block. The proposed foundry rule correction clears all six in the same image. [Layout verification](layout/hv/README.md) · [Published-image verification](https://github.com/2AMLogic/gf180-charge-pump/actions/runs/47312623472) · [Run 3 submission status](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
+The **10 V-device layout** measures **838.71 × 1034.25 µm** including its five ports, with **53.38% functional open area** inside the device bounds. `vout`, the only port above 3.3 V, leaves alone on the west edge and the four 3.3 V ports share the north edge; the [spacing a parent chip should keep](layout/hv/README.md#ports-and-the-vout-spacing) is stated with its basis. Foundry and project LVS match all 549 devices, 57 nets and five pins. Wafer.space precheck 1.8.2 (PDK `90e033b`) reports six PFET markers on the block. The proposed foundry rule correction clears all six in the same image. [Layout verification](layout/hv/README.md) · [Published-image verification of the macro before the repair](https://github.com/2AMLogic/gf180-charge-pump/actions/runs/47312623472) · [Run 3 submission status](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
 
 ## Status
 
@@ -48,8 +48,10 @@ devices, 39 nets and five interface pins. The curated gf180mcu DRC deck reports
 zero violations on the same GDS. The native PDK deck and extracted-parasitic
 verification are still pending. [Layout verification records](layout/README.md)
 
-The target spec is still in
-ratification; the [topology decision record](design/topology-selection.md)
+No 5 V target-spec record is ratified. Issue #1, which was to take it
+through review, [closed on 2026-12-07](https://github.com/2AMLogic/gf180-charge-pump/issues/1#issuecomment-7477089315)
+without a ratified record; its PR #6 was not merged, so record `0001` is not
+on `main`. The [topology decision record](design/topology-selection.md)
 selects the cross-coupled doubler against its proposed rows with simulated
 evidence, and [the design netlist](design/charge_pump.spice) is generated
 from its Python generator. The decision record lists the remaining device-stress
@@ -76,9 +78,10 @@ preview. [Release preview and provenance](https://github.com/2AMLogic/gf180-char
 
 ![Routed high-voltage pump with its 18-unit reservoir halves](layout/hv/charge_pump_hv.png)
 
-The routed `CHARGE_PUMP_HV` macro occupies **831.31 × 1014.03 µm** (**0.842973 mm²**
-including its five pads, **53.38%** functional open area inside the device bounds)
-and matches all 455 devices, 56 nets, and five pins in both foundry and project LVS.
+The routed `CHARGE_PUMP_HV` macro occupies **838.71 × 1034.25 µm** (**0.867436 mm²**
+including its five ports, **53.38%** functional open area inside the device bounds)
+and matches all 549 devices, 57 nets, and five pins in both foundry and project LVS.
+It is 0.25 µm taller than the 850 × 1034 µm Run 3 bay its macro views were drawn for.
 Placed in the standalone wafer.space `slot_0p5x0p5` quarter-slot frame
 (`charge_pump_hv_quarter.oas`, `0` XOR differences across 29 layers), it passes
 `CheckTopLevel`, `CheckSize`, CoB `CheckPadMask`, `ZeroAreaPolygons` (0), and
@@ -86,7 +89,7 @@ Placed in the standalone wafer.space `slot_0p5x0p5` quarter-slot frame
 its `VDD`, `VSS`, `EN` and `PGOOD` pads hooked up (`VOUT` deliberately unrouted
 pending the HV pad decision), the composed die reports **0 `KLayout.Density`
 markers** (62 on the empty frame control), and foundry LVS matches the macro's
-455 devices, 56 nets and five pins through those four pads. Gating `KLayout.DRC`
+549 devices, 57 nets and five pins through those four pads. Gating `KLayout.DRC`
 reproduces the same **6 PFET markers** (`3 × DF.13_MV`, `3 × MDN.17`, zero
 macro-to-frame findings), and non-gating `Magic.DRC` logs 1,008 warnings. The
 VOUT pad path, electrical stress disposition, and the December 10 precheck
@@ -118,9 +121,9 @@ result. Where the agents hit friction with the open-source tooling — most ofte
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
-## Target specification (DRAFT — engineering to ratify, see issue #1)
+## Target specification (DRAFT — unratified)
 
-These targets apply to the 5 V reference pump. [Proposed Run 3 high-voltage requirements](https://github.com/2AMLogic/gf180-charge-pump/pull/173)
+The table holds the unratified design targets of the 5 V reference pump. [Proposed Run 3 high-voltage requirements](https://github.com/2AMLogic/gf180-charge-pump/pull/173)
 
 | Parameter | Target | Stretch |
 |---|---|---|
@@ -141,12 +144,23 @@ here, not measured facts. The central tension the review must settle is
 flying capacitance at practical clock rates, so the load row and the area
 row cannot both be taken for granted.
 
-Issue #1 takes this target spec through review. A separate EE reviewer and a
-separate market reviewer, neither the author of the PR or of the design, read centrally pinned
-instructions and record their reviews against the PR's current head; the
-operator then ratifies, and the `2am/ratification` status turns green. The
-review instructions are not stored in this repo, and a new push to the PR
-starts the reviews over.
+No review is running on these targets. Issue #1 [closed on 2026-12-07](https://github.com/2AMLogic/gf180-charge-pump/issues/1#issuecomment-7477089315)
+as superseded by the HV variant record (#262, #147). The closing comment
+states that no 5 V target-spec record is pursued, and describes its own
+selection as auto-selected under `--yolo` in an attended `/fleet:decide`
+round, not an operator ruling. PR #6 was not merged, so record `0001` is not
+on `main`. Whether the 5 V spec is retired or only parked is an open operator
+question ([ROADMAP.md](ROADMAP.md#open-direction-questions)).
+
+The rows now in ratification are the Run 3 high-voltage rows of
+[`spec/hv-variant.md`](spec/hv-variant.md) with
+[`spec/0004-hv-stress-screen-corners.md`](spec/0004-hv-stress-screen-corners.md),
+at [PR #262](https://github.com/2AMLogic/gf180-charge-pump/pull/262). A
+separate EE reviewer and a separate market reviewer, neither the author of the
+PR or of the design, read centrally pinned instructions and record their
+reviews against the PR's current head; the operator then ratifies, and the
+`2am/ratification` status turns green. The review instructions are not stored
+in this repo, and a new push to the PR starts the reviews over.
 
 ## Repo layout
 

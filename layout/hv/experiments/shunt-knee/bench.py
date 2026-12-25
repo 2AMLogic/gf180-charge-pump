@@ -17,13 +17,13 @@ import importlib.util
 import json
 import re
 import sys
-import tempfile
-from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HV = HERE.parents[1]
+#: The macro the control ran on, frozen when the stage-1 shunt repair replaced it.
+FORMER = HV / "probes/former-macro"
 
 _SPEC = importlib.util.spec_from_file_location(
     "shunt_knee_bench", HERE.parents[1] / "probes" / "shunt-knee" / "bench.py")
@@ -38,7 +38,7 @@ screen, routed, compare = knee.screen, knee.routed, knee.compare
 #: fingers on the candidate.
 CIRCUITS = {
     "candidate": (HERE / "extracted.spice", HERE, (307, 151, 10)),
-    "landed": (HV / "extracted.spice", HV, (267, 151, 10)),
+    "landed": (FORMER / "extracted.spice", FORMER, (267, 151, 10)),
 }
 #: Where each circuit's record lives, and the prefix of its unit ids.
 RESULTS = {"candidate": HERE / "corners", "landed": HERE / "control"}
@@ -60,18 +60,9 @@ def circuit_text(name):
     return CIRCUITS[name][0].read_bytes()
 
 
-@contextmanager
-def circuit(name):
-    """The routed bench on the device-extracted circuit `name`."""
-    restore = routed.NETLIST, routed.INVENTORY
-    with tempfile.TemporaryDirectory() as tmp:
-        variant = Path(tmp) / "extracted.spice.gz"
-        variant.write_bytes(gzip.compress(circuit_text(name), mtime=0))
-        routed.NETLIST, routed.INVENTORY = variant, CIRCUITS[name][2]
-        try:
-            yield variant
-        finally:
-            routed.NETLIST, routed.INVENTORY = restore
+def pairs(name="candidate"):
+    """The routed bench's screened terminal pairs of the device-extracted circuit `name`."""
+    return routed.circuit_pairs(circuit_text(name).decode(), CIRCUITS[name][2])
 
 
 def point(corner):
@@ -85,8 +76,7 @@ LEGACY = json.loads((HERE / "legacy-log-hashes.json").read_text())
 
 def legacy_deck(corner, name="candidate"):
     """The deck the 18 archived logs ran: the routed bench's load deck, titled by corner alone."""
-    with circuit(name):
-        return routed.deck(corner, "load", point=point(corner))
+    return routed.deck(corner, "load", point=point(corner), pairs=pairs(name))
 
 
 def deck(corner, name="candidate"):
@@ -131,17 +121,10 @@ def render(destination, name="candidate"):
 
 def read_run(run, name):
     """Yield the unit id, verified deck bytes and raw log for each passed unit of the batch."""
-    report = compare.load_deck_report(run)
-    if report["backend"] != "batch":
-        raise ValueError("a batch fleet report is required")
     model = circuit_text(name)
     sha = sha256(model).hexdigest()
-    for unit in report["units"]:
+    for unit in routed.read_report(run, cases(name)):
         corner = unit["id"].removeprefix(f"{PREFIX[name]}-")
-        if unit["id"] != unit_id(corner, name) or corner not in SCREENED:
-            raise ValueError(f"unknown unit {unit['id']}")
-        if unit["status"] != "pass":
-            continue
         spec = deck(corner, name).encode()
         raw = routed.read_unit(run, unit, spec, model, sha)
         yield unit["id"], spec, raw
@@ -153,13 +136,13 @@ def read_run(run, name):
 QUOTED = {"stage1_plate_peak_v": (("xdut.c1a", "0"), ("xdut.c1b", "0")), "tap_peak_v": (("xdut.v1", "0"),)}
 
 
-def verify_identity(uid, raw, expected_deck):
-    """Require the title of the expected deck and the measured pair inventory of the circuit."""
+def verify_identity(uid, raw, expected_deck, pairs):
+    """Require the title of the expected deck and the measured pair inventory `pairs` of the circuit."""
     expected = expected_deck.split(b"\n", 1)[0].removeprefix(b"* ").lower()
     titles = re.findall(rb"^Circuit: \* ([^\r\n]+)", raw, re.MULTILINE)
     if titles != [expected]:
         raise ValueError(f"{uid}: expected deck title {expected!r}, found {titles}")
-    wanted = {f"pair{index}_max" for index in range(len(routed.physical_pairs().pairs))}
+    wanted = {f"pair{index}_max" for index in range(len(pairs.pairs))}
     found = {n.decode() for n in re.findall(rb"^(pair\d+_max)\s*=", raw, re.MULTILINE)}
     if found != wanted:
         raise ValueError(f"{uid}: log measures a different circuit's terminal pairs")
@@ -172,15 +155,15 @@ def score(uid, raw, name="candidate", *, expected_deck=None):
     if expected_deck is None:
         render_deck = legacy_deck if log_sha == LEGACY.get(uid) else deck
         expected_deck = render_deck(corner, name).encode()
-    with circuit(name):
-        verify_identity(uid, raw, expected_deck)
-        result = {**routed.read_case(corner, "load", raw.decode()),
-                  "deck_sha256": sha256(expected_deck).hexdigest(), "log_sha256": log_sha}
-        pairs = {frozenset(pair): f"pair{index}_max" for index, pair in enumerate(routed.physical_pairs().pairs)}
-        for key, nodes in QUOTED.items():
-            keys = {pairs[frozenset(node)] for node in nodes}
-            result[key] = max(compare.read_measurements(raw.decode(), keys).values())
-        return result
+    screened = pairs(name)
+    verify_identity(uid, raw, expected_deck, screened)
+    result = {**routed.read_case(corner, "load", raw.decode(), pairs=screened),
+              "deck_sha256": sha256(expected_deck).hexdigest(), "log_sha256": log_sha}
+    measured = {frozenset(pair): f"pair{index}_max" for index, pair in enumerate(screened.pairs)}
+    for key, nodes in QUOTED.items():
+        keys = {measured[frozenset(node)] for node in nodes}
+        result[key] = max(compare.read_measurements(raw.decode(), keys).values())
+    return result
 
 
 def collect(run, output, name="candidate"):

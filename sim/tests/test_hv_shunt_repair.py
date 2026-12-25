@@ -18,8 +18,9 @@ ROOT = Path(__file__).resolve().parents[2]
 REPAIR = ROOT / "layout/hv/probes/shunt-repair"
 DRIVE = ROOT / "layout/hv/probes/shunt-drive"
 sys.path.insert(0, str(ROOT))
-from sim.tests.support import load
-from sim.tests.test_hv_screen_corners import fleet_run
+from sim.tests.support import hv_netlist_of, load, patch_former_design
+from sim.tests.test_hv_screen_corners import altered_engine, fleet_run, report_as, units_of
+from sim.tests.test_hv_shunt_drive import bench as drive_bench
 
 PLATE_CLASS_V = 6.0
 HV2_FLOOR_V = 8.0
@@ -31,7 +32,7 @@ def bench():
     """The bench with the benches it imports, apart from other screens' cached modules."""
     with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
         for stem in ("compare", "routed_corners_bench", "reference_bypass_bench", "bench", "screen_corners_bench",
-                     "shunt_knee_bench", "shunt_repair"):
+                     "shunt_knee_bench", "shunt_repair", "shunt_probe"):
             sys.modules.pop(stem, None)
         return load("shunt_repair", REPAIR / "bench.py")
 
@@ -72,6 +73,29 @@ class ShuntRepair(unittest.TestCase):
             self.assertEqual(module.sha(module.circuit_text(name)), drive[name.replace("16", "")], name)
         with self.assertRaisesRegex(ValueError, "unknown circuit"):
             module.circuit_text("knee")
+
+    def test_the_measurement_lists_are_the_common_list_and_the_one_load_figure(self):
+        """`gate_avg` is the repair's one measurement beyond the drive's, and the last of its load decks (#327)."""
+        drive, module = drive_bench(), bench()
+        for kind in module.TIMELINES:
+            common, repair = drive.measures(kind), module.measures(kind)
+            self.assertEqual({key: expr for key, expr in repair.items() if key != "gate_avg"}, common, kind)
+            self.assertEqual(list(repair), [*common, "gate_avg"] if kind == "load" else list(common), kind)
+
+    def test_the_drive_decks_and_record_replay_through_this_benchs_entry_points(self):
+        """Both benches bring their own circuit, probe identity and measurement list to one deck renderer and one
+        log verifier (#327): given the drive's, this bench's reproduce every drive deck and the drive record."""
+        drive, module = drive_bench(), bench()
+        with patch.object(module, "circuit_text", drive.circuit_text), patch.object(module, "measures", drive.measures):
+            for circuit in drive.CIRCUITS:
+                for corner in module.screen.SCREENED:
+                    for kind in module.TIMELINES:
+                        self.assertEqual(module.deck(corner, circuit, kind)[0], drive.deck(corner, circuit, kind)[0],
+                                         (circuit, corner, kind))
+            for row in json.loads((DRIVE / "probes/measurements.json").read_text())["probes"]:
+                text, circuit, raw = drive.archived(drive.RESULTS, row["id"])
+                self.assertEqual(module.verified(row["corner"], row["circuit"], row["kind"], circuit, text, raw),
+                                 row["measurements"], row["id"])
 
     def test_the_repair_edits_are_in_its_circuit_and_in_no_earlier_one(self):
         module = bench()
@@ -176,12 +200,31 @@ class ShuntRepair(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "recorded inputs differ"):
                     module.check(temp)
 
+    def test_the_fleet_decks_screen_each_circuit_s_own_pairs_and_a_wrong_inventory_is_refused(self):
+        """Each fleet circuit's pairs carry its own inventory and screen its own 24 us decks; rendered between
+        landed ones they leave the landed deck byte-identical, and a wrong inventory is still refused."""
+        module = bench()
+        landed = module.routed.deck("high_cold", "load")
+        for name in module.FLEET_RECORDS:
+            with self.subTest(circuit=name):
+                pairs = module.pairs(name)
+                self.assertEqual((len(pairs.devices), len(pairs.caps), len(pairs.bipolar)), module.inventory(name))
+                self.assertIn("xdut.xd0", pairs.devices)
+                self.assertIn("xdut.xd39", pairs.devices)
+                for corner in module.FLEET_CORNERS:
+                    self.assertEqual(module.fleet_deck(corner, name),
+                                     module.routed.deck(corner, "load", point=module.point(corner), pairs=pairs))
+                    self.assertEqual(module.routed.deck("high_cold", "load"), landed)
+        with patch.object(module, "inventory", lambda name: (267, 151, 10)), \
+                self.assertRaisesRegex(ValueError, "inventory"):
+            module.pairs("repair")
+
     def test_a_tampered_fleet_log_is_refused(self):
         module = bench()
         read = module.routed.read_case
 
-        def tampered(corner, mode, log):
-            return dict(read(corner, mode, log), hold_min=0.0)
+        def tampered(corner, mode, log, pairs=None):
+            return dict(read(corner, mode, log, pairs), hold_min=0.0)
 
         with patch.object(module.routed, "read_case", tampered), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(ValueError, "archived log, deck or measurements differ"):
@@ -217,6 +260,8 @@ class ShuntRepair(unittest.TestCase):
                 self.assertEqual(Path(failure.exception.filename), Path(temp) / missing / "measurements.json")
 
     def test_collect_fleet_writes_the_requested_directory(self):
+        """Each fleet record rebuilds from its archived logs, and a staged `measurements.json` the standalone replay
+        rejects, only its engine changed, is refused before the rename and publishes nothing."""
         module = bench()
         for name, folder in module.FLEET_RECORDS.items():
             with self.subTest(circuit=name), tempfile.TemporaryDirectory() as temp:
@@ -225,10 +270,46 @@ class ShuntRepair(unittest.TestCase):
                 run = fleet_run(Path(temp) / "run", corners, module.circuit_text(name),
                                 lambda uid: module.fleet_deck(corners[uid], name),
                                 lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                command = ["collect-fleet", str(run), "--circuit", name, "--output"]
+                rejected = Path(temp) / "rejected"
+                with altered_engine(module, "ngspice 46"), contextlib.redirect_stdout(io.StringIO()), \
+                        self.assertRaisesRegex(ValueError, "^recorded inputs differ$"):
+                    module.main([*command, str(rejected)])
+                self.assertFalse(rejected.exists(), "a rejected collection published its directory")
                 output = Path(temp) / "collected"
                 with contextlib.redirect_stdout(io.StringIO()):
-                    module.main(["collect-fleet", str(run), "--circuit", name, "--output", str(output)])
+                    module.main([*command, str(output)])
                 self.assertEqual((output / "measurements.json").read_bytes(), (archive / "measurements.json").read_bytes())
+
+    def test_the_fleet_run_may_report_any_screened_corner_but_the_record_needs_the_four_recorded_ones(self):
+        """`read_run` accepts the nine screened corners' unit IDs, so a run that also lost a screened corner outside
+        `FLEET_CORNERS` still publishes the committed record; a unit of the other circuit is refused by name even
+        when it failed, a local run is refused, and neither publishes anything."""
+        module = bench()
+        for name, folder in module.FLEET_RECORDS.items():
+            other = next(circuit for circuit in module.FLEET_RECORDS if circuit != name)
+            with self.subTest(circuit=name), tempfile.TemporaryDirectory() as temp:
+                archive = REPAIR / folder
+                corners = {module.fleet_id(c, name): c for c in module.FLEET_CORNERS}
+                run = fleet_run(Path(temp) / "run", corners, module.circuit_text(name),
+                                lambda uid: module.fleet_deck(corners[uid], name),
+                                lambda uid: gzip.decompress((archive / f"{uid}.log.gz").read_bytes()))
+                units = units_of(run)
+                self.assertNotIn("high_hot", module.FLEET_CORNERS)
+                self.assertIn("high_hot", module.screen.SCREENED)
+                lost = {"id": module.fleet_id("high_hot", name), "status": "error", "diagnostics": "batch_shard_unfinished"}
+                with report_as(run, units=[*units, lost]), contextlib.redirect_stdout(io.StringIO()):
+                    module.collect_fleet(run, name, Path(temp) / "collected")
+                self.assertEqual((Path(temp) / "collected/measurements.json").read_bytes(),
+                                 (archive / "measurements.json").read_bytes())
+                for n, (changes, message) in enumerate((
+                        ({"units": [*units, {"id": module.fleet_id("high_hot", other), "status": "error"}]},
+                         f"^unknown unit load-high_hot-{other}$"),
+                        ({"backend": "local"}, "^a batch fleet report is required$"))):
+                    output = Path(temp) / f"refused-{n}"
+                    with self.subTest(refused=n), report_as(run, **changes), self.assertRaisesRegex(ValueError, message):
+                        module.collect_fleet(run, name, output)
+                    self.assertFalse(output.exists(), "a refused collection published its directory")
 
     def test_readme_tables_carry_the_measured_figures(self):
         module = bench()
@@ -258,16 +339,10 @@ class ShuntRepair(unittest.TestCase):
             m = figures(f"{name}-ff_125c")
             self.assertIn(f"{m['clka_max'] - m['clka_min']:.5f} V", readme)
 
-    def test_the_patch_reproduces_the_archived_netlist_and_is_not_applied_to_the_design(self):
-        """The patch turns the committed generator into one that writes `repair.spice`; the design is unpatched."""
+    def test_the_patch_reproduces_the_archived_netlist_which_is_the_landed_design(self):
+        """The patch turns the former generator into one that writes `repair.spice`, the netlist the design now commits."""
         with tempfile.TemporaryDirectory() as temp:
-            (Path(temp) / "design").mkdir()
-            shutil.copyfile(ROOT / "design/generate_netlist.py", Path(temp) / "design/generate_netlist.py")
-            subprocess.run(["git", "init", "--quiet"], cwd=temp, check=True)
-            subprocess.run(["git", "apply", str(REPAIR / "repair.patch")], cwd=temp, check=True)
-            netlist = Path(temp) / "charge_pump_hv.spice"
-            subprocess.run([sys.executable, str(Path(temp) / "design/generate_netlist.py"), "--hv", "--output",
-                            str(netlist)], check=True)
+            netlist = hv_netlist_of(patch_former_design(temp, REPAIR / "repair.patch"))
             self.assertEqual(netlist.read_bytes(), (REPAIR / "repair.spice").read_bytes())
             # Compare each side of the routed midpoint, including its orientation.
             from layout import generate_layout
@@ -289,7 +364,7 @@ class ShuntRepair(unittest.TestCase):
             result = subprocess.run([sys.executable, str(ROOT / "design/generate_netlist.py"), *flag, "--check"],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("xdiode", (ROOT / "design/charge_pump_hv.spice").read_text())
+        self.assertEqual((ROOT / "design/charge_pump_hv.spice").read_bytes(), (REPAIR / "repair.spice").read_bytes())
 
 
 if __name__ == "__main__":

@@ -41,7 +41,7 @@ local loop; one unit may run locally as a probe:
 
     python3 sim/hv-variant/standby.py render /tmp/hv-standby [--variant V ...]
     klt sim /tmp/hv-standby/request.json --backend batch \\
-        --wait-for-capacity 600 --max-units-per-job 3 -o /tmp/hv-standby/run \\
+        --wait-for-capacity 600 --max-units-per-job 7 -o /tmp/hv-standby/run \\
         --report-out /tmp/hv-standby/run/report.json
     python3 sim/hv-variant/standby.py collect /tmp/hv-standby/run [MORE_RUN_DIRS]
     python3 sim/hv-variant/standby.py check        # patch, inputs and logs replay

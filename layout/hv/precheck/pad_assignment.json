@@ -2,14 +2,14 @@
   "slot": "0p5x0p5",
   "io_library": "gf180mcu_fd_io",
   "die_oas": "charge_pump_hv_quarter.oas",
-  "die_oas_sha256": "e6ed1108c11190003ea3ac922dce7abeb382cd3a7bc69d2448df9fc3972662cb",
+  "die_oas_sha256": "0bd64b648d15318697e094a447844719ce007bd348bf0551adad2996d1e7e576",
   "foundry_reference": "../foundry-reference.spice",
-  "foundry_reference_sha256": "ee0e978a7728b436e242a8cd55ed0a906adc802d8c88f113196dfdfde51709bd",
+  "foundry_reference_sha256": "1983ef7273f52388afb8c09f6698cf3884a8e6fc89d6f3f88267734636ebc491",
   "placed_macro_extent_um": [
     551.4,
-    758.0,
+    748.0,
     1382.71,
-    1772.03
+    1782.25
   ],
   "macro_pin_boxes_source": "Read at compose time from the placed CHARGE_PUMP_HV cell: the M5 shape under each M5 label (die_assembly.macro_pin_boxes)",
   "routed_pins": [
@@ -35,9 +35,9 @@
       ],
       "macro_pin_box_um": [
         569.0,
-        1752.03,
+        1762.25,
         589.0,
-        1772.03
+        1782.25
       ],
       "route_layers": [
         "M5",
@@ -55,20 +55,20 @@
       "trace_width_um": 20.0,
       "m5_south_um": [
         569.0,
-        1762.03,
+        1772.25,
         589.0,
-        1910.03
+        1920.25
       ],
       "m4_jog_um": [
         569.0,
-        1890.03,
+        1900.25,
         770.0,
-        1910.03
+        1920.25
       ],
       "m4_jog_clearance_above_macro_um": 118.0,
       "m5_north_um": [
         750.0,
-        1890.03,
+        1900.25,
         770.0,
         2154.0
       ],
@@ -108,9 +108,9 @@
       ],
       "macro_pin_box_um": [
         609.0,
-        1752.03,
+        1762.25,
         629.0,
-        1772.03
+        1782.25
       ],
       "route_layers": [
         "M5",
@@ -128,20 +128,20 @@
       "trace_width_um": 20.0,
       "m5_south_um": [
         609.0,
-        1762.03,
+        1772.25,
         629.0,
-        1810.03
+        1820.25
       ],
       "m4_jog_um": [
         609.0,
-        1790.03,
+        1800.25,
         656.0,
-        1810.03
+        1820.25
       ],
       "m4_jog_clearance_above_macro_um": 18.0,
       "m5_north_um": [
         636.0,
-        1790.03,
+        1800.25,
         656.0,
         2154.0
       ],
@@ -175,9 +175,9 @@
       ],
       "macro_pin_box_um": [
         649.0,
-        1752.03,
+        1762.25,
         669.0,
-        1772.03
+        1782.25
       ],
       "route_layers": [
         "M5",
@@ -195,20 +195,20 @@
       "trace_width_um": 6.0,
       "m5_south_um": [
         660.0,
-        1762.03,
+        1772.25,
         666.0,
-        1856.03
+        1866.25
       ],
       "m4_jog_um": [
         548.0,
-        1850.03,
+        1860.25,
         666.0,
-        1856.03
+        1866.25
       ],
       "m4_jog_clearance_above_macro_um": 78.0,
       "m5_north_um": [
         549.0,
-        1850.03,
+        1860.25,
         555.0,
         2154.0
       ],
@@ -290,9 +290,9 @@
       ],
       "macro_pin_box_um": [
         729.0,
-        1752.03,
+        1762.25,
         749.0,
-        1772.03
+        1782.25
       ],
       "route_layers": [
         "M5",
@@ -310,20 +310,20 @@
       "trace_width_um": 6.0,
       "m5_south_um": [
         736.0,
-        1762.03,
+        1772.25,
         742.0,
-        1956.03
+        1966.25
       ],
       "m4_jog_um": [
         736.0,
-        1950.03,
+        1960.25,
         868.0,
-        1956.03
+        1966.25
       ],
       "m4_jog_clearance_above_macro_um": 178.0,
       "m5_north_um": [
         861.0,
-        1950.03,
+        1960.25,
         867.0,
         2154.0
       ],
@@ -361,7 +361,7 @@
         "connected_macro_devices": [
           {
             "instance": "MXPG_XINV_XN_0",
-            "line": 258,
+            "line": 344,
             "model": "nfet_03v3",
             "terminals": {
               "d": "pgood",
@@ -374,7 +374,7 @@
           },
           {
             "instance": "MXPG_XINV_XP_0",
-            "line": 259,
+            "line": 345,
             "model": "pfet_03v3",
             "terminals": {
               "d": "pgood",
@@ -400,9 +400,9 @@
       "macro_pin": "vout",
       "macro_pin_box_um": [
         689.0,
-        1752.03,
+        1762.25,
         709.0,
-        1772.03
+        1782.25
       ],
       "status": "deliberately_unrouted",
       "reason": "VOUT operates at 8-9 V and would forward-bias D3 (ASIG5V to DVDD = VDD = 3.3 V) on gf180mcu_fd_io__asig_5p0 (spec/run3-demo-variant.md). No compatible HV pad path is decided yet; tracked under #210/#147. No VOUT pad connection is claimed here."

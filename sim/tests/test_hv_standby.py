@@ -214,7 +214,7 @@ class Decks(unittest.TestCase):
             self.assertEqual(set(optional), expected | ({"t_discharged"} if variant == "hold" else set()), uid)
             self.assertEqual(CUT_DEVICES, set(pairs.devices) & CUT_DEVICES)
             self.assertTrue(all(pairs.devices[name][0].endswith("03v3") for name in CUT_DEVICES))
-            self.assertEqual(len(pairs.devices), 133)
+            self.assertEqual(len(pairs.devices), 134)
             for _, net in bench.EXCURSION_NETS:
                 self.assertIn(net, pairs.nodes)
             self.assertEqual(deck.count("save "), 1)
@@ -681,7 +681,7 @@ class Extrema(unittest.TestCase):
                     self.assertEqual(got["by_sentinel"][sentinel], best, (name, op, sentinel))
                     self.assertEqual(by_id[got["deck_by_sentinel"][sentinel]]["measurements"][f"all_{name}_{op}_v"], best)
         pg = s["gated_rail_excursions"]["drv_pass_gate"]["all_max_v"]["worst"]
-        self.assertEqual((pg["sentinel"], pg["deck"], pg["value"]), ("high_hot", "hold-high_hot-fine", 3.68136))
+        self.assertEqual((pg["sentinel"], pg["deck"], pg["value"]), ("high_hot", "hold-high_hot", 3.68136))
         out = s["all_out_max_v"]
         self.assertEqual(out["worst"]["value"], max(r["measurements"]["all_out_max"] for r in data["records"]))
         self.assertEqual(out["worst"]["deck"], "hold-release")
