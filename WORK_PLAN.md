@@ -7,13 +7,12 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T09:17:17Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T05:31:25Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold)*
-- **#365**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -28,6 +27,7 @@ _None._
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(held)*
+- **#384**: 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check
 
 ## Ready
 
@@ -35,6 +35,8 @@ Human-approved issues (`loom:issue`) ready for implementation — excluding held
 
 - **#367**: HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement
 - **#368**: HV pump forward body junction: measure the current and the charge injected over a programming session
+- **#371**: Simplify sim harness: remove the unused run CLI and Markdown record writer
+- **#384**: 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -48,7 +50,6 @@ Issues currently being built (`loom:building`).
 
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#152**: Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout
-- **#369**: Study: can the HV pump hold 9.5 V at 10 µA and below within device limits, and at what area?
 
 ## PRs Awaiting Review
 
@@ -61,7 +62,6 @@ _None._
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
 - **#262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs *(held: champion merge-risk hold)*
-- **#365**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -73,11 +73,12 @@ Issues carrying `loom:curated`.
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(curated)* *(held)*
 - **#367**: HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement *(curated)*
 - **#368**: HV pump forward body junction: measure the current and the charge injected over a programming session *(curated)*
-- **#369**: Study: can the HV pump hold 9.5 V at 10 µA and below within device limits, and at what area? *(curated)*
+- **#369**: Study: can the HV pump hold 9.5 V at 10 µA and below within device limits, and at what area? *(curated)* *(held)*
+- **#384**: 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-- **#371**: Simplify sim harness: remove the unused run CLI and Markdown record writer *(hermit)* *(held)*
+_None._
 
 ## Epics
 
@@ -87,15 +88,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 3 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 3 |
+| Important | 4 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 4 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 2 |
-| Curated | 7 |
-| Architect / Hermit proposals | 1 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 8 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
