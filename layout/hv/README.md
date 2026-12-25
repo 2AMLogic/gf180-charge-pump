@@ -43,7 +43,7 @@ No screened pair exceeds its reverse bound at any corner. The stage-1 plates com
 
 ### Forward junction current and charge
 
-The [junction-current record](probes/junction-charge/README.md) covers **12 of 18 cases** on the same extraction, all nine corners at 250 µA and three at 10 µA. Six cases, all at 10 µA, remain for the batch fleet.
+The [junction-current record](probes/junction-charge/README.md) covers **13 of 18 cases** on the same extraction, all nine corners at 250 µA and four at 10 µA. Five cases, all at 10 µA, remain for the batch fleet.
 
 Across the measured cases, each enable carries **27.4–88.1 pC** through the 6 V and 10 V MOSFET junctions, at least 99.9 % in the first microsecond. The total peaks at **47.5–62.1 mA**, highest at `fs`, −40 °C and 3.63 V in the 250 µA deck. The settled forward current spans **1.21 pA–5.35 nA** at zero load, **1.41 pA–5.84 nA** at 250 µA and **1.44 pA–5.36 nA** at 10 µA.
 
