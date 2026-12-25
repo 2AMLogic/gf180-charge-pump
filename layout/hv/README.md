@@ -43,7 +43,11 @@ No screened pair exceeds its reverse bound at any corner. The stage-1 plates com
 
 ### Forward junction current and charge
 
-The current behind that miss is measured in [`probes/junction-charge`](probes/junction-charge/README.md): the same decks with the junction current of every 6 V and 10 V MOSFET saved, at ten of the eighteen corner-and-load cases, the rest refused by the batch fleet. Each enable carries **27.4–88.1 pC** through those junctions within its first microsecond, peaking at **47.5–58.0 mA**, mostly through the two diode-connected stage-1 clamps' drain junctions into the substrate. Afterwards the forward current settles to **1.2 pA–5.35 nA**: a pump enabled for eight hours injects **35 nC–154 µC** with 1 µs or 1 ms pulses (up to **160 µC** with 1 s), one enabled once per pulse **0.31–1.02 µC** with 1 µs or 1 ms pulses (**0.33–66.4 µC** with 1 s). No foundry limit on forward current or charge exists, so harmlessness is not shown; the 0.30 V bound stands. Replay with `python3 layout/hv/probes/junction-charge/bench.py check`.
+The [junction-current record](probes/junction-charge/README.md) covers **11 of 18 cases** on the same extraction, eight corners at 250 µA and three at 10 µA. The 250 µA cases include the highest forward-voltage corner of each of the five failing junction classes. Seven cases remain for the batch fleet.
+
+Across the measured cases, each enable carries **27.4–88.1 pC** through the 6 V and 10 V MOSFET junctions, at least 99.9 % in the first microsecond. The total peaks at **47.5–62.1 mA**, highest at `fs`, −40 °C and 3.63 V in the 250 µA deck. The settled forward current spans **1.21 pA–5.35 nA** at zero load, **1.41 pA–5.84 nA** at 250 µA and **1.44 pA–5.36 nA** at 10 µA.
+
+For 11,264 pulses over eight hours, continuous enable gives **35 nC–154 µC** with 1 µs or 1 ms pulses (up to **160 µC** with 1 s). Enabling once per pulse gives **0.31–1.02 µC** with 1 µs or 1 ms pulses (**0.33–66.4 µC** with 1 s). Every case fails the 0.30 V forward screen. No foundry limit on forward current or charge is available, so harmlessness is not shown. Replay with `python3 layout/hv/probes/junction-charge/bench.py check`.
 
 ### Load line at the five sentinels
 

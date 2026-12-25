@@ -121,6 +121,35 @@ class JunctionCharge(unittest.TestCase):
                     self.assertEqual(bench.screen_of(row), bench.screen_of(screen()[bench.SCREENED[uid]]))
                     self.assertEqual(row["forward_exceedances"], screen()[bench.SCREENED[uid]]["forward_exceedances"])
 
+    def test_each_failing_class_has_a_current_record_at_its_worst_voltage_corner(self):
+        peaks = {}
+        for uid, source in bench.SCREENED.items():
+            with gzip.open(bench.SCREEN / f"{source}.log.gz", "rt") as log:
+                failures = bench.forward_exceedances(log.read())
+            for failure in failures:
+                name = f"{failure['model']}_{failure['junction']}"
+                if name not in peaks or failure["value_v"] > peaks[name][0]:
+                    peaks[name] = (failure["value_v"], uid)
+        self.assertCountEqual(peaks, bench.FAILING)
+        results = record()["results"]
+        for name, (voltage, uid) in peaks.items():
+            with self.subTest(junction=name, voltage=voltage):
+                self.assertIn(uid, results.keys())
+                self.assertIn(f"jc_{name}_q10", results[uid]["junctions"])
+
+    def test_the_enable_peak_and_most_of_its_charge_fall_in_the_first_microsecond(self):
+        peaks = []
+        for uid, row in record()["results"].items():
+            j = row["junctions"]
+            f = bench.figures(j, "all")
+            peaks.append(f["peak_enable_a"] * 1e3)
+            with self.subTest(case=uid):
+                self.assertEqual(j["jc_all_max0"], f["peak_enable_a"])
+                self.assertGreaterEqual(j["jc_all_q1"], 0.999 * f["q_enable_c"])
+        for directory in (CHARGE, HV):
+            readme = (directory / "README.md").read_text()
+            self.assertIn(f"**{min(peaks):.1f}–{max(peaks):.1f} mA**", readme)
+
     def test_the_load_changes_nothing_before_the_load_edge_and_10ua_barely_after_it(self):
         """At every corner recorded at both loads the ten windows before the load edge read the same figure to
         every digit, the README's "the load does not change the start-up"; under 10 uA the loaded rate is the
@@ -261,6 +290,16 @@ class JunctionCharge(unittest.TestCase):
             self.assertIn(line, readme, line[:60])
         for uid in record()["results"]:
             self.assertIn(f"`{uid}`", readme)
+
+    def test_the_incremental_replay_adds_only_missing_cases(self):
+        readme = (CHARGE / "README.md").read_text()
+        blocks = re.findall(r"```sh\n(.*?)```", readme, re.DOTALL)
+        archive = "--earlier layout/hv/probes/junction-charge/results"
+        recipes = [block for block in blocks if archive in block]
+        self.assertEqual(len(recipes), 1)
+        self.assertNotIn("--local ", recipes[0])
+        missing = bench.CASES - record()["results"].keys()
+        self.assertCountEqual(re.findall(r"--case (\S+)", recipes[0]), missing)
 
     def test_a_tampered_log_and_a_tampered_record_are_refused(self):
         read = bench.routed.read_case
