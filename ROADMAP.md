@@ -29,7 +29,9 @@ a generated snapshot of the tracker, not direction.
   838.71 × 1034.25 µm including five ports, foundry and project LVS matching
   549 devices, 57 nets and five pins. `vout` leaves alone on the west edge (#374); the
   routed-capacitance and precheck records were measured on the stream before that move. It carries the stage-1 repair of #271 and
-  is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Precheck 1.8.2 reports six PFET markers
+  is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Run 3 stays as certified in
+  release A.5; on the next die the macro needs a bay at least 1034.25 µm tall
+  (operator ruling of 2026-12-25, #271). Precheck 1.8.2 reports six PFET markers
   (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
   ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
 - **HV electrical results, with routed capacitance and ideal conductors.**
