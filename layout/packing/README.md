@@ -11,6 +11,11 @@ The routed MaxRects variant has **7.35% open area** inside the rectangle boundin
 
 The five interface pads sit outside the device rectangle. Measuring the full stream boundary gives 11.00% open on the compact variant. The under-3% trial below leaves thousands of design-rule violations and fails LVS. The routed search establishes a measured result for its search budget. A 3% routed solution remains open.
 
+> The routed variant and the placement trials here were built from the source
+> stream `abae326f…`, before the [minimum SAB area fix](../README.md#minimum-salicide-block-area-384).
+> The routed GDS still has one 1.56 um² SAB shape, and replaying against the
+> current source stream reports drift. Replay them from commit `b595fa7`.
+
 ## Routed search and replay
 
 The randomized search varies bin dimensions, insertion order and placement heuristic while preserving each native device orientation. It keeps the guarded MOS arrays, matched pairs and bipolar centroid intact. Same-bank capacitors share electrodes in packets of at most six. For route-aware selection it assigns identical packets to sites near their drivers and ranks candidates by enclosure area and weighted net lengths. The search tried six configurations at 192 seeds × 512 trials apiece, or 589,824 placement attempts. We detailed-routed the candidate with the best combined score from each configuration. The selected floorplan came from seed 41, trial 74. [Search](route_search.py) · [Placement witness](routed/route-plan.json)

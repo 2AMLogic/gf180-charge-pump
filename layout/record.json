@@ -9,8 +9,8 @@
     "library": "CHARGE_PUMP",
     "dbu_um": 0.001,
     "write_timestamps": false,
-    "bytes": 1937822,
-    "sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959"
+    "bytes": 1937886,
+    "sha256": "4dfbb2dd76f7b93fa7c3471cf3482362ddaf273b96502f8c2fb7a8038c75cf8d"
   },
   "outline_um": {
     "left": -1.15,
@@ -21,8 +21,8 @@
   "functional_occupancy": {
     "method": "union of all GDS polygon layers inside the top-cell bounding box",
     "outline_um2": 580743.685,
-    "open_um2": 108242.843,
-    "open_fraction": 0.186386604
+    "open_um2": 108242.523,
+    "open_fraction": 0.186386053
   },
   "interface": {
     "subckt": "charge_pump",
@@ -184,7 +184,7 @@
   "hierarchy": {
     "cells": 185,
     "instances": 713,
-    "drawn_shapes": 29677
+    "drawn_shapes": 29678
   },
   "routing": {
     "scope": "intra-cell (#116) and top-cell inter-tile and interface-pad routing (#117): every cell below the top routes its own nets, and CHARGE_PUMP routes every inter-tile net and connects each interface net to its labelled Metal5 pad",
@@ -2645,21 +2645,21 @@
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
             -3.0,
-            6.25
+            6.45
           ],
           [
             "B",
             "vss",
             "vss",
             -2.2,
-            6.25
+            6.45
           ],
           [
             "W",
             "vss",
             "vss",
             -1.4,
-            6.25
+            6.45
           ]
         ]
       },
@@ -2676,21 +2676,21 @@
             "xcore.xsh.xerr.s",
             "xcore_xsh_xerr_s",
             8.12,
-            8.3
+            8.5
           ],
           [
             "b",
             "vss",
             "vss",
             8.12,
-            7.5
+            7.7
           ],
           [
             "vss",
             "vss",
             "vss",
             8.12,
-            7.5
+            7.7
           ]
         ]
       },
@@ -6246,9 +6246,9 @@
       "instances": 1,
       "outline_um": [
         -1.78,
-        -0.4,
+        -0.5,
         3.62,
-        1.8
+        2.0
       ]
     },
     {
@@ -6610,7 +6610,7 @@
       "layer": 49,
       "datatype": 0,
       "name": "SAB",
-      "shapes": 12
+      "shapes": 13
     },
     {
       "layer": 110,
@@ -6748,7 +6748,7 @@
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",
-      "sha256": "e5e6d0c46cfdb914df80ac9ab555dba0c0d88412a18fc048c8b301bc63559674"
+      "sha256": "96fdbe94c9470b59e63efe99f7442860cb293beb4cc0ab94f3ae3a6610734df1"
     },
     "floorplan": {
       "path": "layout/floorplan.json",
