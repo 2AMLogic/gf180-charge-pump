@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T05:31:25Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T09:46:11Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -27,7 +27,6 @@ _None._
 - **#147**: Add a high-voltage variant that supplies the gf180-antifuse program voltage
 - **#210**: Run 3: lay out the high-voltage pump on the 10 V devices through DRC, LVS and precheck *(held)*
 - **#271**: HV2: at ff, 125 C, 3.63 V the 250 uA hold settles 180 mV under the 8.0 V floor *(held)*
-- **#384**: 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check
 
 ## Ready
 
@@ -36,7 +35,6 @@ Human-approved issues (`loom:issue`) ready for implementation — excluding held
 - **#367**: HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement
 - **#368**: HV pump forward body junction: measure the current and the charge injected over a programming session
 - **#371**: Simplify sim harness: remove the unused run CLI and Markdown record writer
-- **#384**: 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -74,7 +72,7 @@ Issues carrying `loom:curated`.
 - **#367**: HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement *(curated)*
 - **#368**: HV pump forward body junction: measure the current and the charge injected over a programming session *(curated)*
 - **#369**: Study: can the HV pump hold 9.5 V at 10 µA and below within device limits, and at what area? *(curated)* *(held)*
-- **#384**: 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check *(curated)*
+- **#386**: Routed MaxRects pump variant still has the 1.56 um² SAB shape and no longer replays against the current source stream *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -90,8 +88,8 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 4 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 4 |
+| Important | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 3 |
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 8 |
 | PRs awaiting review | 0 |
