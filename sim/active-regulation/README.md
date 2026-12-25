@@ -186,3 +186,25 @@ bounds. Reproduce on the batch fleet:
 A `batch_no_capacity` refusal is retried for the units that did not place: `render DIR
 --skip-run RUN`, then `collect` with every run directory. `area` prints the area the cut adds
 by the demo-size model; `probe --vin 3.3` runs one corner locally.
+
+### The cut as an opt-in generator (#152)
+
+`design/generate_netlist_en_low_cut.py --output PATH` emits the same cut on the design of
+record. It is opt-in: `design/generate_netlist.py`, `design/charge_pump.spice` and the records bound to it do not
+carry the cut. `standby_generated.py` runs this stimulus on its netlist, and
+`sim/tests/test_en_low_cut.py` compares the option with the `standby.py` overlay.
+
+The cut is not adopted, and has an open sentinel transient regression. One local nominal
+deck (`typical`, 25 °C, 3.3 V) of `sim/topology-compare/compare.py`, run with the option's
+netlist in place of the committed one, gave:
+
+| Timeline | Netlist | PGOOD rise | `hold_min` under 10 mA | `s4_entry_and_hold` |
+| --- | --- | --- | --- | --- |
+| short (load at 2 µs, stop 4 µs) | committed | 0.278 µs | 4.816 V | pass |
+| short (load at 2 µs, stop 4 µs) | with cut | never | −0.759 V | fail |
+| full (load at 10 µs, stop 24 µs) | committed | 0.278 µs | 4.815 V | pass |
+| full (load at 10 µs, stop 24 µs) | with cut | 4.13 µs | 4.816 V | fail |
+
+The cut delays start-up, so the short timeline applies the load before the output has risen
+and it does not rise within the run. In the full timeline the 2–10 µs idle window includes
+the start-up. The limits are unchanged. These are single-corner probes, not a record.
