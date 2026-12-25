@@ -1,10 +1,9 @@
 # Forward body-junction current and charge (issue #368)
 
-**Partial as of 2026-12-25.** The [record](results/measurements.json) covers **11 of 18 cases**,
-eight corners at 250 µA and three at 10 µA. Six ran on the batch fleet and five as individual
-local probes. At 250 µA the [bench](bench.py) now covers the worst forward-voltage corner
-of each failing junction class. The highest measured start-up current is **62.1 mA** at
-`fs_m40c`. All 11 cases exceed the proposed 0.30 V bound. The repair stays under #147.
+**Partial as of 2026-12-25.** The [record](results/measurements.json) covers **12 of 18 cases**,
+all nine corners at 250 µA and three at 10 µA. Six ran on the batch fleet and six as individual
+local probes. The six cases that remain are all at 10 µA. The highest measured start-up current is **62.1 mA** at
+`fs_m40c`. All 12 cases exceed the proposed 0.30 V bound. The repair stays under #147.
 
 ## What was measured
 
@@ -39,6 +38,7 @@ The bench reads enable charge from the running integral at 10 µs. For the small
 charge it multiplies the window average by 1 µs because the integral prints to six digits.
 "Settled" means the last two microseconds of each phase agree within 5 % or 1 pA.
 
+Verified 12 junction-charge simulations against the GDS, model, decks and logs.
 | Case | Run | Class | Peak at enable (mA) | Worst junction | Charge per enable (pC) | Peak in hold (nA) | Rate, zero load (nA) | Rate, at load (nA) | Release microsecond (fC) | Rate after release (nA) | Settled |
 | --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | `i10u-ff_125c` | local | `pfet_10v0_asym_db` | 17.1 | `xdut.xm139` | 11.1 | 11.5 | 0.791 | 0.808 | 0.788 | 0.791 | yes |
@@ -65,6 +65,12 @@ charge it multiplies the window average by 1 µs because the integral prints to 
 | `i250u-ff_125c` | local | `nfet_06v0_db` | 42 | `xdut.xm355` | 27.2 | 0.000106 | 3.91e-06 | 3.88e-06 | 3.91e-06 | 3.91e-06 | yes |
 | `i250u-ff_125c` | local | `pfet_06v0_sb` | 2.38e-05 | `xdut.xm117` | 9.4e-06 | 0.00254 | 7.94e-05 | 7.69e-05 | 7.98e-05 | 7.94e-05 | yes |
 | `i250u-ff_125c` | local | `all` | 57.3 | all | 49.3 | 44.9 | 5.35 | 5.84 | 5.33 | 5.35 | yes |
+| `i250u-ff_25c` | local | `pfet_10v0_asym_db` | 12.7 | `xdut.xm139` | 2.94 | 0.00402 | 0.000683 | 0.000929 | 0.000686 | 0.000683 | yes |
+| `i250u-ff_25c` | local | `pfet_10v0_asym_sb` | 0.000829 | `xdut.xm147` | 0.00016 | 6.82e-22 | 6.82e-22 | 6.82e-22 | 6.82e-22 | 6.82e-22 | yes |
+| `i250u-ff_25c` | local | `pfet_06v0_db` | 40.6 | `xdut.xm130` | 4.72 | 0.00343 | 0.000913 | 0.000905 | 0.000913 | 0.000913 | yes |
+| `i250u-ff_25c` | local | `nfet_06v0_db` | 45.3 | `xdut.xm355` | 22.3 | 1.28e-05 | 7.49e-07 | 7.44e-07 | 7.49e-07 | 7.49e-07 | yes |
+| `i250u-ff_25c` | local | `pfet_06v0_sb` | 2.32e-09 | `xdut.xm117` | 4.27e-08 | 8.89e-05 | 4.26e-06 | 4.21e-06 | 4.26e-06 | 4.26e-06 | yes |
+| `i250u-ff_25c` | local | `all` | 51.5 | all | 30 | 0.00732 | 0.0016 | 0.00184 | 0.0016 | 0.0016 | yes |
 | `i250u-fs_m40c` | local | `pfet_10v0_asym_db` | 9.48 | `xdut.xm139` | 2.74 | 0.00278 | 0.00129 | 0.00144 | 0.00127 | 0.00129 | yes |
 | `i250u-fs_m40c` | local | `pfet_10v0_asym_sb` | 4.98 | `xdut.xm147` | 1.05 | 8.16e-28 | 8.16e-28 | 8.16e-28 | 8.16e-28 | 8.16e-28 | yes |
 | `i250u-fs_m40c` | local | `pfet_06v0_db` | 28.4 | `xdut.xm130` | 2.83 | 0.00204 | 0.000977 | 0.000977 | 0.000977 | 0.000977 | yes |
@@ -110,20 +116,20 @@ charge it multiplies the window average by 1 µs because the integral prints to 
 
 Charge through every measured junction over a session, in µC:
 
-| Pulse per cell | Pumping time | Enables | Session | Duty | `i10u-ff_125c` (local) | `i10u-high_hot` (local) | `i10u-nominal` (local) | `i250u-ff_125c` (local) | `i250u-fs_m40c` (local) | `i250u-high_cold` (batch) | `i250u-high_hot` (batch) | `i250u-low_line` (batch) | `i250u-nominal` (batch) | `i250u-release` (batch) | `i250u-sf_m40c` (batch) |
-| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 µs | 11.3 ms | once per session | 8 h | 3.9e-07 | 154 | 51.9 | 0.0415 | 154 | 0.0654 | 0.0423 | 51.9 | 48.5 | 0.0415 | 0.035 | 0.0404 |
-| 1 µs | 11.3 ms | once per session | 168 h | 1.9e-08 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 1.37 | 0.887 | 1.09e+03 | 1.02e+03 | 0.871 | 0.734 | 0.848 |
-| 1 µs | 11.3 ms | once per pulse | 8 h | 3.9e-07 | 0.555 | 0.993 | 0.454 | 0.555 | 0.399 | 0.309 | 0.993 | 0.793 | 0.454 | 0.603 | 0.523 |
-| 1 µs | 11.3 ms | once per pulse | 168 h | 1.9e-08 | 0.555 | 0.993 | 0.454 | 0.555 | 0.399 | 0.309 | 0.993 | 0.793 | 0.454 | 0.603 | 0.523 |
-| 1 ms | 11.3 s | once per session | 8 h | 3.9e-04 | 154 | 51.9 | 0.0415 | 154 | 0.0654 | 0.0423 | 51.9 | 48.6 | 0.0415 | 0.035 | 0.0404 |
-| 1 ms | 11.3 s | once per session | 168 h | 1.9e-05 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 1.37 | 0.887 | 1.09e+03 | 1.02e+03 | 0.871 | 0.734 | 0.848 |
-| 1 ms | 11.3 s | once per pulse | 8 h | 3.9e-04 | 0.615 | 1.01 | 0.454 | 0.621 | 0.399 | 0.309 | 1.02 | 0.847 | 0.454 | 0.603 | 0.523 |
-| 1 ms | 11.3 s | once per pulse | 168 h | 1.9e-05 | 0.615 | 1.01 | 0.454 | 0.621 | 0.399 | 0.309 | 1.02 | 0.847 | 0.454 | 0.603 | 0.523 |
-| 1 s | 3.13 h | once per session | 8 h | 3.9e-01 | 154 | 52 | 0.0415 | 160 | 0.0672 | 0.0431 | 59.8 | 84.1 | 0.0428 | 0.0383 | 0.0405 |
-| 1 s | 3.13 h | once per session | 168 h | 1.9e-02 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 1.38 | 0.888 | 1.1e+03 | 1.05e+03 | 0.873 | 0.737 | 0.848 |
-| 1 s | 3.13 h | once per pulse | 8 h | 3.9e-01 | 60.9 | 21.4 | 0.47 | 66.4 | 0.426 | 0.326 | 29.2 | 55.3 | 0.471 | 0.62 | 0.538 |
-| 1 s | 3.13 h | once per pulse | 168 h | 1.9e-02 | 60.9 | 21.4 | 0.47 | 66.4 | 0.426 | 0.326 | 29.2 | 55.3 | 0.471 | 0.62 | 0.538 |
+| Pulse per cell | Pumping time | Enables | Session | Duty | `i10u-ff_125c` (local) | `i10u-high_hot` (local) | `i10u-nominal` (local) | `i250u-ff_125c` (local) | `i250u-ff_25c` (local) | `i250u-fs_m40c` (local) | `i250u-high_cold` (batch) | `i250u-high_hot` (batch) | `i250u-low_line` (batch) | `i250u-nominal` (batch) | `i250u-release` (batch) | `i250u-sf_m40c` (batch) |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 µs | 11.3 ms | once per session | 8 h | 3.9e-07 | 154 | 51.9 | 0.0415 | 154 | 0.0462 | 0.0654 | 0.0423 | 51.9 | 48.5 | 0.0415 | 0.035 | 0.0404 |
+| 1 µs | 11.3 ms | once per session | 168 h | 1.9e-08 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 0.969 | 1.37 | 0.887 | 1.09e+03 | 1.02e+03 | 0.871 | 0.734 | 0.848 |
+| 1 µs | 11.3 ms | once per pulse | 8 h | 3.9e-07 | 0.555 | 0.993 | 0.454 | 0.555 | 0.337 | 0.399 | 0.309 | 0.993 | 0.793 | 0.454 | 0.603 | 0.523 |
+| 1 µs | 11.3 ms | once per pulse | 168 h | 1.9e-08 | 0.555 | 0.993 | 0.454 | 0.555 | 0.337 | 0.399 | 0.309 | 0.993 | 0.793 | 0.454 | 0.603 | 0.523 |
+| 1 ms | 11.3 s | once per session | 8 h | 3.9e-04 | 154 | 51.9 | 0.0415 | 154 | 0.0462 | 0.0654 | 0.0423 | 51.9 | 48.6 | 0.0415 | 0.035 | 0.0404 |
+| 1 ms | 11.3 s | once per session | 168 h | 1.9e-05 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 0.969 | 1.37 | 0.887 | 1.09e+03 | 1.02e+03 | 0.871 | 0.734 | 0.848 |
+| 1 ms | 11.3 s | once per pulse | 8 h | 3.9e-04 | 0.615 | 1.01 | 0.454 | 0.621 | 0.337 | 0.399 | 0.309 | 1.02 | 0.847 | 0.454 | 0.603 | 0.523 |
+| 1 ms | 11.3 s | once per pulse | 168 h | 1.9e-05 | 0.615 | 1.01 | 0.454 | 0.621 | 0.337 | 0.399 | 0.309 | 1.02 | 0.847 | 0.454 | 0.603 | 0.523 |
+| 1 s | 3.13 h | once per session | 8 h | 3.9e-01 | 154 | 52 | 0.0415 | 160 | 0.0488 | 0.0672 | 0.0431 | 59.8 | 84.1 | 0.0428 | 0.0383 | 0.0405 |
+| 1 s | 3.13 h | once per session | 168 h | 1.9e-02 | 3.24e+03 | 1.09e+03 | 0.871 | 3.24e+03 | 0.971 | 1.38 | 0.888 | 1.1e+03 | 1.05e+03 | 0.873 | 0.737 | 0.848 |
+| 1 s | 3.13 h | once per pulse | 8 h | 3.9e-01 | 60.9 | 21.4 | 0.47 | 66.4 | 0.358 | 0.426 | 0.326 | 29.2 | 55.3 | 0.471 | 0.62 | 0.538 |
+| 1 s | 3.13 h | once per pulse | 168 h | 1.9e-02 | 60.9 | 21.4 | 0.47 | 66.4 | 0.358 | 0.426 | 0.326 | 29.2 | 55.3 | 0.471 | 0.62 | 0.538 |
 
 ## Reading
 
@@ -142,10 +148,10 @@ Charge through every measured junction over a session, in µC:
 - **At 250 µA**, `sf_m40c` has the highest forward voltage (1.00287 V on `xdut.xm148`)
   and a settled total current of 1.41 pA. The highest measured settled total, 5.84 nA,
   occurs at `ff_125c` at the same load.
-- **All 11 cases fail the voltage screen.** Each has 113 forward exceedances, all on
-  measured junctions, and zero reverse exceedances. The eight 250 µA cases reproduce the
+- **All 12 cases fail the voltage screen.** Each has 113 forward exceedances, all on
+  measured junctions, and zero reverse exceedances. The nine 250 µA cases reproduce the
   [nine-corner screen](../../experiments/shunt-repair/corners/measurements.json) exactly
-  at those corners. The three 10 µA cases have the same worst forward voltages as their
+  at all nine corners. The three 10 µA cases have the same worst forward voltages as their
   250 µA counterparts (0.80033 V at `ff_125c`, 0.84916 V at `high_hot` and 0.92744 V at
   `nominal`).
 - **At 250 µA, three corners cover all five class maxima in forward voltage.**
@@ -190,8 +196,8 @@ is not shown.** The 0.30 V bound is not relaxed and the miss stays disclosed und
 
 ## What this record does not show
 
-- **Seven cases remain** for the fleet. At 10 µA these are `low_line`, `release`,
-  `high_cold`, `ff_25c`, `fs_m40c` and `sf_m40c`. At 250 µA only `ff_25c` remains.
+- **Six cases remain** for the fleet, all at 10 µA: `low_line`, `release`,
+  `high_cold`, `ff_25c`, `fs_m40c` and `sf_m40c`.
   The measured current and charge ranges do not bound those cases.
 - **Self-heating, ageing and silicon effects** are outside the model. The currents are
   those of the foundry cards at each corner's temperature.
@@ -210,6 +216,14 @@ is not shown.** The 0.30 V bound is not relaxed and the miss stays disclosed und
   observed peak from 58.0 to 62.1 mA. Its 35.4 pC per enable and 2.43 pA loaded rate
   leave the session ranges unchanged. The ten logs at `fd24906` are byte-identical,
   with their measurements and backend tags preserved.
+- Later on 2026-12-25 the fleet refused the seven-case request (two jobs) and then a six-case
+  10 µA retry, after `--wait-for-capacity 600` ran out each time. The errors were
+  `batch_no_capacity` under `shared_vcpu_budget` (544–1312 vCPUs reserved and none running,
+  against a budget of 224) and, during the retry, also `batch_concurrency_cap` (56–69
+  instances reserved and none running). No job launched and all three were cancelled. A single
+  local probe, [`i250u-ff_25c`](results/i250u-ff_25c.log.gz), completed the 250 µA set in
+  1,793 s. It moved none of the ranges above. The eleven logs at `e20bcf6` are
+  byte-identical, with their measurements and backend tags preserved.
 
 ## Replay
 
@@ -243,7 +257,7 @@ the record.
 ```sh
 python3 layout/hv/probes/junction-charge/bench.py render "$work/fleet" \
     --case i10u-low_line --case i10u-release --case i10u-high_cold --case i10u-ff_25c \
-    --case i10u-fs_m40c --case i10u-sf_m40c --case i250u-ff_25c
+    --case i10u-fs_m40c --case i10u-sf_m40c
 klt sim "$work/fleet/request.json" --backend batch --wait-for-capacity 600 \
     -o "$work/fleet/run" --report-out "$work/fleet/run/report.json"
 python3 layout/hv/probes/junction-charge/bench.py collect "$work/fleet/run" \
