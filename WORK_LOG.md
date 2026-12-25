@@ -10,6 +10,8 @@ _None yet._
 
 ### 2026-12-25
 
+- **PR #389**: fix(layout): replay routed MaxRects variant from the current source stream (#386)
+- **Issue #386** (closed): Routed MaxRects pump variant still has the 1.56 um² SAB shape and no longer replays against the current source stream
 - **PR #387**: fix(layout): widen short-resistor SAB to the 2 um² minimum
 - **Issue #384** (closed): 5 V pump layout has a 1.56 um² SAB shape below the 2 um² minimum that the pinned deck does not check
 
