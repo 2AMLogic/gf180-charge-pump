@@ -392,13 +392,13 @@ replay it in a throwaway environment:
 `sim/tests/test_layout.py` checks the area on the stream and that this report
 binds it.
 
-**The routed MaxRects variant is not regenerated.**
-`packing/routed/charge_pump.gds` still has the one 1.56 um² shape and fails
-`sab.area.1`. Its record names the earlier source stream (`abae326f…`), so
-`packing/routed_layout.py --check` now reports drift against the current source.
-The exported [compact macro](hv/README.md) widens this block itself and is not
-affected. The placement trials under `packing/results/` are likewise records of
-the earlier source stream.
+**The routed MaxRects variant is replayed from the fixed stream** (#386).
+`packing/routed/charge_pump.gds` has no SAB shape under 2 um², and
+`packing/routed/drc-sab.json` is `clean` on it with the same klt 0.10.10 deck.
+The placement and routes were not searched again;
+[`packing/replay-binding.json`](packing/replay-binding.json) records the binding.
+The placement trials under `packing/results/` remain records of the earlier
+source stream (`abae326f…`). See [packing/README.md](packing/README.md).
 
 ## Regenerate and check
 
