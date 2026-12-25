@@ -2,7 +2,7 @@
 
 **The stress screen's five sentinels miss the worst case.** Screened on the batch fleet with the routed bench's own 24 µs load deck — six terminal pairs per MOSFET, every MIM plate, both PNP polarities and every PMOS well, over the whole transient — the routed pump exceeds the 6.0 V class at three of the four 3.63 V corners outside the sentinel set. The worst, `sf` at −40 °C, peaks at **6.26319 V**, above either failing sentinel, and takes a second node over the class: the intermediate tap `v1` reaches **6.05411 V**, so **99 reverse exceedances fall on 55 instances** there against 8 on 4 at `high_cold`. The reference bypass that [`../reference-decap`](../reference-decap/README.md) sized on the sentinels clears the bound at all four corners, **zero reverse exceedances with eight units**, but leaves **50.4 mV** at `fs`, −40 °C, half of what its sizing rule asked for. On the nine screened corners that rule first holds at **64 units**, with a thinnest margin of **104.0 mV**. [Fleet record](results/measurements.json) · [Bypass sweep](sweep/measurements.json) · [Decision record](../../../../spec/0004-hv-stress-screen-corners.md) · [Bench](bench.py)
 
-Issue #266. The committed macro is not changed here, and neither is the spec: the decision record is proposed for review and ratification.
+Issue #266. The committed macro is not changed here, and neither is the spec: the decision record ([`0004`](../../../../spec/0004-hv-stress-screen-corners.md)) is ratified separately.
 
 ## The four corners
 
@@ -93,7 +93,7 @@ The full screen of the first section confirms the sweep at its two bypass counts
 
 ## The output at the added corners
 
-Reported, not gated: HV2–HV8 are proposed over the five sentinels and the decision record does not change them. The hold is the whole of 10–20 µs at 250 µA with the 1 ns edges inside.
+These figures were taken while HV2–HV8 covered the five sentinels only. D3 of [`0004`](../../../../spec/0004-hv-stress-screen-corners.md), ratified, since puts HV2, HV3, HV5 and HV7 over these corners too. The hold is the whole of 10–20 µs at 250 µA with the 1 ns edges inside.
 
 | Corner | Hold as routed (V) | Hold, eight units (V) | Hold, 64 units (V) | Settled as routed (V) | Release peak as routed (V) | Maximum anywhere, routed / eight / 64 (V) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

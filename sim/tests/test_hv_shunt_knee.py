@@ -643,7 +643,8 @@ class CandidateRecords(unittest.TestCase):
 
     def test_the_ruling_for_the_diode_circuit_is_recorded_after_the_open_call_and_moves_no_bound(self):
         """The operator ruling of 2026-12-22 answers the open call. It chooses the circuit and sets a condition; the
-        committed design and the three cells the spec change names carry its 62:10 divider, and no bound moves."""
+        committed design carries its 62:10 divider, the three cells the spec change names give it as proposed beside
+        the 60:10 the Run 3 rows (#147) were measured at, and no bound moves."""
         selection = (ROOT / "design/topology-selection-hv.md").read_text()
         heading = "### The operator chooses `diode` (2026-12-22)"
         self.assertEqual(selection.count(heading), 1)
@@ -664,8 +665,9 @@ class CandidateRecords(unittest.TestCase):
                       (ROOT / "spec/README.md").read_text())
         # the three cells it names, and the netlist, say what it proposes; the former netlist says what it replaced
         cells = (ROOT / "spec/hv-variant.md").read_text()
-        for phrase in ("| 0 A to 0.25 mA, all five sentinels; 62:10 divider, ideal balance at 7.2 × `ref` |",
-                       "(`HV['target_v']`, 8.7 V, used to size the output divider", "The output divider is 62:10 squares"):
+        cells = " ".join(cells.split())
+        for phrase in ("([`0006`](0006-hv-output-divider.md) proposes 62:10, ideal balance at 7.2 × `ref`) |",
+                       "8.7 V in the committed netlist under", "the committed netlist uses 62:10"):
             self.assertIn(phrase, cells)
         self.assertIn("62:10 squares", (DESIGN / "charge_pump_hv.spice").read_text())
         self.assertIn("60:10 squares", (FORMER / "charge_pump_hv.spice").read_text())
@@ -693,18 +695,18 @@ class DecisionRecord(unittest.TestCase):
     def setUpClass(cls):
         cls.spec = SPEC.read_text()
 
-    def test_the_record_stays_proposed_with_d3_beside_d1_and_d2(self):
+    def test_the_record_is_ratified_with_d3_beside_d1_and_d2(self):
         spec = " ".join(self.spec.split())
-        self.assertIn("Status: proposed", spec)
-        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | proposed |",
+        self.assertIn("Status: RATIFIED", spec)
+        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | RATIFIED |",
                       (ROOT / "spec/README.md").read_text())
         self.assertNotIn("{{", spec)
         self.assertIn("**changes spec rows and no bound**", spec)
-        self.assertIn("| proposed |", spec)
-        self.assertNotIn("| ratified |", spec.lower())
+        self.assertIn("| RATIFIED |", spec)
+        self.assertNotIn("| proposed |", spec)
         self.assertRegex(spec, r"\| D3 \| The output rows — HV2, HV3, HV5 and HV7 in \[`hv-variant\.md`\]\(hv-variant\.md\) — "
                                r"screen the same nine corners\. No output-row claim covers fewer\.")
-        self.assertIn("D1, D2 and D3 are ratified separately or together by marking their rows.", spec)
+        self.assertIn("D3 sets the HV2, HV3, HV5 and HV7 columns to nine corners.", spec)
         self.assertIn("- **HV4 and HV8 keep their five sentinels.**", spec)
         self.assertNotIn("HV2–HV5, HV7 and HV8 keep their five sentinels", spec)
 

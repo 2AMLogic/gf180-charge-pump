@@ -1,6 +1,6 @@
 # 0004 — HV stress-screen and output-row corner set
 
-Status: proposed
+Status: RATIFIED
 
 Issues: #266 (D1, D2) and #271 (D3). Classification: **changes spec rows and no bound**
 (Their corner columns in [`hv-variant.md`](hv-variant.md) grow from five
@@ -16,25 +16,29 @@ The bypass study uses the earlier routed macro's 448 foundry device cards and it
 capacitance matrix, ideal conductors and ngspice 47 on the batch fleet, at
 open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 
-**Which macro.** The macro in `layout/hv/` changed on 2026-12-23 to the one with the stage-1 repair of #271
-(GDS `9d74d6ae…`). Its nine-corner results open §8. Elsewhere in this record "the landed macro" and "the landed
-extraction" are the macro those measurements were made on (GDS `38102cdc…`), frozen in
-[`probes/former-macro`](../layout/hv/probes/former-macro/README.md).
+**Which macro.** “The landed macro” and “the landed extraction” refer to the
+[December 16 macro](../layout/hv/probes/former-macro/README.md) (GDS `38102cdc…`,
+0.842973 mm²). The repaired macro's nine-corner results in §8 were measured on
+the [north-edge `vout` stream](../layout/hv/probes/north-vout/README.md) (GDS
+`9d74d6ae…`). The [current layout](../layout/hv/record.json) (GDS `f80a1a6a…`,
+0.867436 mm²) has `vout` on the west edge. The nine-corner screen predates
+that move. [Outline of each revision](hv-variant.md#which-macro)
 
-## 1. What this record proposes
+## 1. Decisions
 
 | # | Decision | Status |
 | --- | --- | --- |
-| D1 | The four 3.63 V corners outside the sentinel set — `ff` at 25 °C, `ff` at 125 °C, `fs` at −40 °C and `sf` at −40 °C — join the corners HV6 screens. No HV6 claim covers fewer than these nine corners. | proposed |
-| D2 | The reference bypass carries the count that #263's sizing rule gives on all nine corners: **64 40 × 40 µm units**, the fewest swept count that keeps every screened corner at least 100 mV under the 6.0 V class. Its thinnest margin is **104.0 mV at `fs`, −40 °C**. | proposed |
-| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the nine-corner pass of the repaired macro, the HV2 failures of the macro before it at `low_line` and at `ff`, 125 °C, 3.63 V, and the HV5 load points still unrun at the four added corners. | proposed |
+| D1 | The four 3.63 V corners outside the sentinel set — `ff` at 25 °C, `ff` at 125 °C, `fs` at −40 °C and `sf` at −40 °C — join the corners HV6 screens. No HV6 claim covers fewer than these nine corners. | RATIFIED |
+| D2 | The reference bypass carries the count that #263's sizing rule gives on all nine corners: **64 40 × 40 µm units**, the fewest swept count that keeps every screened corner at least 100 mV under the 6.0 V class. Its thinnest margin is **104.0 mV at `fs`, −40 °C**. | RATIFIED |
+| D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the nine-corner pass of the repaired macro, the HV2 failures of the macro before it at `low_line` and at `ff`, 125 °C, 3.63 V, and the HV5 load points still unrun at the four added corners. Carry each measured miss into the 2026-12-16 Run 3 record as a disclosed HV2 FAIL. | RATIFIED |
 
-The corners are adopted, not declined. The routed overstress at them is not
-acceptable and is not recorded as such anywhere in this record.
+D3 records the 2026-12-06 selection on #271. The bypass study in §§2–5 used
+the earlier 448-device routing. The eight-unit bypass landed in #273 on a
+regenerated 455-device layout.
 
 ## 2. Why the sentinel set is not enough
 
-HV6 screens five sentinels. The worst of them for the stage-1 reverse peak is
+The original HV6 screen used five sentinels. The worst of them for the stage-1 reverse peak is
 `high_cold`, where the plates reach 6.12108 V as routed. Four more corners on
 the S9 grid sit at the top of the HV1 input range, 3.63 V, and none of them is
 a sentinel. Screened with the routed bench's whole 24 µs load deck, three of
@@ -94,7 +98,8 @@ the four corners**.
   twelve cases.
 - **Forward junction.** The disclosed miss stands as at the sentinels: 88–104
   exceedances per case, the worst 0.98705 V on `XM257` against 0.30 V. It is
-  reported, not gated, as HV6 says, and remains open under #147.
+  a disclosed HV6 FAIL against the ratified 0.30 V limit and zero
+  exceedances. It remains open under #147.
 - **Bounds.** Every 6.0 V figure is the class bound of `hv-variant.md`; the
   gate bound of the 10 V asymmetric devices is a name-plate from the oxide, as
   that record says.
@@ -135,14 +140,16 @@ millivolts.
 - **Area.** Eight units add 0.0112 mm² over the routed capacitor, 1.3 % of the
   macro; 64 add 0.1008 mm², 11.8 %.
 
-D2 follows the rule as it was written. Ratifying D1 without D2 adopts the
-corners and leaves the bypass at eight units, as #263 proposed, with the 50.4
-mV margin recorded here. The choice between the two counts is the ratifier's:
-this record states both and waives nothing. In either case the count is
-re-derived on the re-extracted circuit when the bypass lands, as #263's
-landing chain already requires.
+D2 sets the reference bypass at 64 units. The committed netlist (`xdec` with
+`m=8`) and the routed macro from #273 use eight units. This count mismatch is
+a [disclosed D2 FAIL](hv-variant.md#disclosed-fails-and-run-3-disposition)
+on the December 16 Run 3 macro. The 64-unit sizing result comes from the
+earlier routing. Qualification requires a 64-unit layout and verification
+of the 100 mV sizing margin across all nine corners on that layout's extraction.
+[Schematic netlist](../design/charge_pump_hv.spice) ·
+[Landed extraction](../layout/hv/extracted.spice)
 
-## 6. What ratification does not change
+## 6. Bounds and five-sentinel rows
 
 - **No bound.** HV6's bounds, and every other row of `hv-variant.md`, are as
   they were.
@@ -152,22 +159,26 @@ landing chain already requires.
   holds 7.81732–8.06749 V at 250 µA and settles at 7.81981–7.95904 V, 180 mV
   under the HV2 floor, where the deepest miss inside the sentinel set is
   1.84 mV at `low_line`. The bypass moves that hold by less than 2 mV with
-  eight units and 8 mV with 64, and does not address it. On the landed macro
-  the same corner holds 7.79803–8.04296 V (§8).
+  eight units and 8 mV with 64. Even at 64 units the hold minimum is 7.82036 V.
+  On the landed macro the same corner holds 7.79803–8.04296 V (§8).
 - **The D1/D2 baseline.** The pre-bypass extraction fails the stress screen at
   three added corners and two sentinels. §4 records the bypass substitutions
   on that extraction. §8 identifies the evidence on the landed extraction.
-- **The 6 V input reverse peak at the sentinels**, which stays with #260.
+- **Landed sentinel stress.** The eight-unit bypass landed in #273 clears
+  the earlier reverse exceedances at all five sentinels. [Run 3 disposition](hv-variant.md#disclosed-fails-and-run-3-disposition)
 
 ## 7. Ratification
 
-D1, D2 and D3 are ratified separately or together by marking their rows. On
-D1's ratification the corner column of HV6 reads nine corners; on D2's, the
-count of the reference bypass that #260 lands is the count stated there; on
-D3's, the corner columns of HV2, HV3, HV5 and HV7 read nine corners, and the
-full-window measurements at the four added corners are §8's.
-The `low_line` and fast-hot HV2 failures of the macro before the repair remain disclosed (§8). The status line of this record changes in the ratifying pull request,
-after the EE and the market reviews that CLAUDE.md requires.
+D1 sets the HV6 corner column to nine corners. D2 sets the bypass count to
+64 units. Section 5 discloses the eight-unit implementation and the
+verification due on the 64-unit layout. D3 sets the HV2, HV3, HV5 and HV7
+columns to nine corners. Section 8 records the landed 24 µs measurements at all
+four added corners. The low-line and fast-hot HV2 failures of the macro before the repair remain disclosed.
+The other HV5 load points at the added corners remain open.
+
+The ratifying PR updates its status line or the individual rows before
+distinct EE and market reviewers evaluate that head. Operator ratification
+follows both reviews.
 
 ## 8. D3: the output rows at the added corners
 
@@ -247,8 +258,8 @@ batch fleet in ngspice 47, four jobs of one case at 805–1293 s:
 - **HV5 and HV7 are evidenced at one load only.** The study and the landed
   record ran the 250 µA case. The 0.1, 0.5 and 1.0 mA points of HV5 were not
   run at the added corners, and the settled ripple there, 111–141 mV peak to
-  peak, is reported from the same case. Ratifying D3 adopts the nine-corner
-  scope; it does not make the missing HV5 points a pass.
+  peak, is reported from the same case. The remaining HV5 points still need
+  measurement under D3's nine-corner scope.
 - **The fast-hot miss is traced, and its repair is not on that GDS.**
   In the landed 4 µs probe the stage-1 shunt draws 1.3 mA at that corner
   while the tap is 0.2 V below its regulation level. The clamp draws 2.9 times

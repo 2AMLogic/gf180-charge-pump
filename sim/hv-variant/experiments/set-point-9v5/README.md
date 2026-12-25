@@ -18,7 +18,7 @@ limit, and at what area? Part of the load case in issue #366 (item 4).
 
 - **Reaches 9.5 V**: the settled minimum VOUT is at least 9.50 V at every
   corner and load. The largest VOUT anywhere is reported beside it.
-- **HV3** (`VOUT ≤ 9.5 V`, proposed) is not edited. A held output of 9.5 V or
+- **HV3** (`VOUT ≤ 9.5 V`, ratified with the Run 3 record, #147) is not edited. A held output of 9.5 V or
   more exceeds it; the excess is reported and is not a device-rating failure.
 - **Drain headroom**: the largest VOUT anywhere is read against the 10.0 V drain
   name-plate of `nfet_10v0_asym` / `pfet_10v0_asym`, transients included.
