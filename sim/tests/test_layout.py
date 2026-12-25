@@ -45,6 +45,27 @@ PARASITICS = {
 }
 
 
+#: Below this ``r_length`` (um) the PCell's salicide block, ``r_length`` + 0.2 by ``r_width`` + 0.56 at the
+#: design's 1 um width, is under the 2 um2 minimum.
+SHORT_RESISTOR_UM = 1.09
+#: SB.13 of the PDK's sab.rb (um2), stated here rather than imported from the generator under test.
+SAB_MIN_AREA_UM2 = 2.0
+
+
+def undersized_sab(layout):
+    """Every merged salicide-block shape of the flattened top cell under SB.13, as ``(area_um2, bbox_um)``."""
+    from klayout import db  # noqa: PLC0415
+
+    merged = db.Region(layout.top_cell().begin_shapes_rec(layout.layer(49, 0))).merged()
+    found = []
+    for polygon in merged.each():
+        area = polygon.area() * layout.dbu**2
+        if area < SAB_MIN_AREA_UM2 - 1e-9:
+            box = polygon.bbox()
+            found.append((round(area, 4), tuple(round(v * layout.dbu, 3) for v in (box.left, box.bottom, box.right, box.top))))
+    return found
+
+
 def record():
     return json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys)
 
@@ -234,7 +255,7 @@ class Record(unittest.TestCase):
         rows = {row["cell"]: row for row in record()["unit_pcells"]}
         resistors = [device for device in flattened()[1] if device.model.startswith("ppolyf_u_1k")]
         self.assertEqual(len(resistors), 13)
-        margins = set()
+        margins, long_margins, short_margins = set(), set(), {}
         for device in resistors:
             name = f"{device.model.upper()}_W{generate_layout.fmt(device.width)}_L{generate_layout.fmt(device.length)}"
             self.assertEqual((rows[name]["params"]["l"], rows[name]["params"]["w"]), (device.width, device.length), name)
@@ -242,7 +263,44 @@ class Record(unittest.TestCase):
             if device.length > device.width:
                 self.assertGreater(width, height, name)
             margins.add((round(width - device.length, 4), round(height - device.width, 4)))
-        self.assertEqual(len(margins), 1, margins)  # outline = r_length + fixed end caps along x, r_width + a fixed margin along y
+            if device.length >= SHORT_RESISTOR_UM:
+                long_margins.add(round(height - device.width, 4))
+            else:
+                short_margins[name] = round(height - device.width, 4)
+        # outline = r_length + fixed end caps along x, r_width + a fixed margin along y. Only a resistor too short
+        # for the minimum salicide-block area (#384) is taller, by the block widened to 2.00 um.
+        self.assertEqual({x for x, _ in margins}, {next(iter(margins))[0]}, margins)
+        self.assertEqual(len(long_margins), 1, long_margins)
+        self.assertEqual(short_margins, {"PPOLYF_U_1K_W1_L0P8": round(next(iter(long_margins)) + 0.2, 4)})
+
+    def test_no_merged_salicide_block_shape_is_under_the_minimum_area(self):
+        from klayout import db  # noqa: PLC0415
+
+        layout = db.Layout()
+        layout.read(str(STREAM))
+        self.assertEqual(undersized_sab(layout), [])
+        # Negative control: put the PCell's own 1.56 um2 block back on the short resistor and require the check
+        # to name that one shape.
+        cell = layout.cell("PPOLYF_U_1K_W1_L0P8")
+        shapes = cell.shapes(layout.layer(49, 0))
+        pcell = min((s.box for s in shapes.each()), key=lambda box: box.area())
+        shapes.clear()
+        shapes.insert(pcell)
+        ((area, (left, bottom, right, top)),) = undersized_sab(layout)
+        self.assertEqual((area, round(right - left, 3), round(top - bottom, 3)), (1.56, 1.0, 1.56))
+
+    def test_committed_sab_area_drc_report_is_clean_on_the_committed_stream(self):
+        """The pinned deck (item 3, drc.json) has no ``sab.area.1``; this report is from a release that does (#384)."""
+        report = json.loads((LAYOUT / "reports/drc-sab.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        provenance = report["provenance"]
+        self.assertEqual((report["status"], report["violation_count"]), ("clean", 0))
+        self.assertIn("sab.area.1", report["coverage"]["rules_checked"])
+        self.assertEqual(provenance["input"]["content_hash"], "sha256:" + sha256_hex(STREAM.read_bytes()))
+        self.assertEqual(provenance["klt_version"], "0.10.10")
+        self.assertEqual(provenance["deck"]["content_hash"],
+                         "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c")
+        self.assertTrue(provenance["deck"]["released"])
+        self.assertEqual(report["negative_control"]["status"], "passed")
 
     def test_record_claims_routed_connectivity_and_projected_area(self):
         claims = record()["claims"]
