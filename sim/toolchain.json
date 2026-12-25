@@ -1,13 +1,8 @@
 {
   "_comment": [
-    "Toolchain pin for the sim/ harness (`python3 -m harness.cli run` and",
-    "`selftest`), checked -- not merely recorded -- by sim/harness/toolchain.py",
-    "after corner selection and PDK resolution, before any scratch workspace,",
-    "simulator call or evidence reservation. Drift exits 3 with nothing",
-    "simulated; a malformed pin exits 1. `--allow-toolchain-drift` proceeds and",
-    "records the drift verbatim in the record's Environment section under",
-    "\"Toolchain pins: **DRIFTED**\", so a drifted record can never be mistaken",
-    "for a pinned one.",
+    "Toolchain pin for sim/, loaded and validated by sim/harness/toolchain.py.",
+    "sim/harness/ngspice_screen.py reads pdk_version;",
+    "sim/tests/test_toolchain.py checks the file against CI. See #371 below.",
     "",
     "Activated by #41 (operator option a). Until then this file was absent and",
     "the guard was a silent no-op: `load_pins()` returned `{}`, so no `run`",
@@ -38,7 +33,11 @@
     "",
     "Keep this comment APPEND-ONLY (same rule as layout/toolchain.json):",
     "record each pin bump as a new paragraph naming the issue, what changed",
-    "and why, rather than editing or deleting an earlier paragraph."
+    "and why, rather than editing or deleting an earlier paragraph.",
+    "",
+    "#371: the harness run command, the one caller that refused a drifted",
+    "toolchain before simulating, was removed. No pin value changed. The",
+    "header paragraph above was rewritten because it described that command."
   ],
   "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
   "ngspice_min_major": 45,

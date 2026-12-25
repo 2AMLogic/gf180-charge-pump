@@ -15,8 +15,7 @@ from __future__ import annotations
 HARNESS_VERSION = "1.1.0"
 
 #: Where this package was distilled from — read to find the generic/
-#: block-specific split, never forked or vendored wholesale. Recorded here so
-#: a record's ``environment`` block can point back at it (see report.py).
+#: block-specific split, never forked or vendored wholesale.
 UPSTREAM_PATTERN = "https://github.com/2AMLogic/gf180-sar-adc/tree/main/sim/harness"
 
 __all__ = ["HARNESS_VERSION", "UPSTREAM_PATTERN"]
