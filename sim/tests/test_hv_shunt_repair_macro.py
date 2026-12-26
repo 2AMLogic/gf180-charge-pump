@@ -946,7 +946,7 @@ class LightLoad(unittest.TestCase):
 
     def test_the_shunt_sweep_replays_and_the_readmes_quote_it(self):
         """The shunt sweep of issue #367 replays from its archived fleet logs: no reverse exceedance and the forward
-        miss in every case, the shunts give up what the load takes at `nominal` and neither conducts at `low_line`,
+        miss in every case, both shunt currents decrease at `nominal` and neither conducts at `low_line`,
         the meters do not move `nominal`'s output beside the submitting host's unmetered rows, and both READMEs print
         the archived figures and name each shunt."""
         bench = self.bench
@@ -982,15 +982,22 @@ class LightLoad(unittest.TestCase):
         self.assertGreater(min(at["nominal"]["shunt2_avg"]), 1e-4)
         self.assertEqual([sorted(at["nominal"][key], reverse=True) for key in ("shunt1_avg", "shunt2_avg")],
                          [at["nominal"][key] for key in ("shunt1_avg", "shunt2_avg")])
-        given = {key: at["nominal"][key][0] - at["nominal"][key][-1] for key in ("shunt1_avg", "shunt2_avg")}
-        self.assertIn(f"the output shunt gives up {1e6 * given['shunt2_avg']:.3f} µA and the stage-1 shunt "
-                      f"{1e6 * given['shunt1_avg']:.2f} µA, {1e6 * sum(given.values()):.3f} µA of the 10 µA", readme)
+        unloaded = currents["s0-nominal"]
+        loaded = currents["s10u-nominal"]
+        drops = {key: round(1e6 * (unloaded["measurements"][key] - loaded["measurements"][key]))
+                 for key in ("settled_min", "settled_max")}
+        section = layout.split("### The light load")[1]
+        for text in (readme, section):
+            self.assertIn(f"settled VOUT minimum by {drops['settled_min']} µV and the maximum by "
+                          f"{drops['settled_max']} µV over 18–20 µs", text)
+            for key, branch in (("shunt2_avg", "output shunt (`shunt2`) at `vout`"),
+                                ("shunt1_avg", "stage-1 shunt (`shunt1`) at `v1`")):
+                decrease = unloaded["currents"][key] - loaded["currents"][key]
+                self.assertIn(f"{branch} draws {1e6 * decrease:.3f} µA less", text)
+            self.assertIn("VIN supply current stays near 22.016 mA", text)
         self.assertIn("Neither shunt conducts at `low_line`", readme)
         self.assertIn("the output shunt is `shunt2`, the four fingers returning through `xsh2_cs`", readme)
         self.assertIn("the stage-1 shunt is `shunt1`, the forty clamp fingers returning through `xsh1_ret`", readme)
-        section = layout.split("### The light load")[1]
-        self.assertIn("the output shunt (`shunt2`) gives up", section)
-        self.assertIn("the stage-1 shunt (`shunt1`)", section)
         self.assertIn("Neither shunt conducts at `low_line`", section)
         self.assertIn("--set shunt", section)
         for text, unrun in ((readme, ("`--set light` and `--set shunt` have run nowhere", "### Not run: the nine corners",
