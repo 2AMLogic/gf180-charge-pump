@@ -65,6 +65,8 @@ class RunnerStubs:
     verification with its pin, the worker pool with its size and every launch with its unit and environment. A launch
     of `failing` exits nonzero; any other echoes its deck's title as ngspice does."""
 
+    parent_env = {"SHUNT_TEST_MARKER": "inherited", "PDK_ROOT": "/unverified/pdk"}
+
     def __init__(self, pdk_root, failing=None):
         self.pdk_root, self.failing, self.events = Path(pdk_root), failing, []
 
@@ -87,9 +89,13 @@ class RunnerStubs:
     def installed(self, module, out):
         """The bench `module`'s CLI running under these stubs, its progress on `out`. The real `run_spice` runs."""
         probe = module.probe
-        with patch.object(probe.compare, "verify_pdk", self.verify), patch.object(probe, "ThreadPoolExecutor", self.executor), \
-                patch.dict(probe.compare.run_spice.__globals__, {"subprocess": Mock(run=self.launch)}), \
-                contextlib.redirect_stdout(out):
+        with (
+            patch.dict(os.environ, self.parent_env, clear=True),
+            patch.object(probe.compare, "verify_pdk", self.verify),
+            patch.object(probe, "ThreadPoolExecutor", self.executor),
+            patch.dict(probe.compare.run_spice.__globals__, {"subprocess": Mock(run=self.launch)}),
+            contextlib.redirect_stdout(out),
+        ):
             yield
 
 
@@ -159,7 +165,8 @@ class ShuntRepair(unittest.TestCase):
                 uids = [module.unit(corner, name, kind) for name, corner, kind in plan]
                 self.assertEqual(stubs.events[:2],
                                  [("verify", module.MODEL_SHA), ("pool", int(options[1]) if options else 2)])
-                self.assertCountEqual(stubs.events[2:], [("run", uid, dict(os.environ, PDK_ROOT=str(root))) for uid in uids])
+                expected_env = dict(stubs.parent_env, PDK_ROOT=str(root))
+                self.assertCountEqual(stubs.events[2:], [("run", uid, expected_env) for uid in uids])
                 self.assertEqual(out.getvalue(), "".join(f"{uid}\n" for uid in uids))
                 self.assertEqual(out.flushes, len(uids) * flushed)
                 for uid, (name, corner, kind) in zip(uids, plan, strict=True):
