@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -63,6 +64,20 @@ class Decks(unittest.TestCase):
                         self.assertEqual(sorted(required - set(theirs_required)), sorted(extra_required))
                         self.assertEqual([k for k in optional if k not in theirs_optional], extra_optional)
                         self.assertEqual(extra_optional, [f"t_{key}" for key, _, _ in bench.RISE_KEYS])
+
+    def test_every_key_a_row_reads_is_one_its_deck_prints(self):
+        """The parse (``row``) and the deck agree, so a fleet log is readable without running it."""
+        for name in bench.CIRCUITS:
+            for sentinel in bench.SENTINEL_POINTS:
+                for timeline in bench.TIMELINES:
+                    text, pairs, required, optional = bench.deck(name, sentinel, timeline)
+                    printed = set(re.findall(r"(?m)^meas tran (\w+)", text))
+                    printed |= set(re.findall(r"(?m)^print (pair\d+_(?:min|max))$", text))
+                    printed.add("end_time")
+                    with self.subTest(circuit=name, sentinel=sentinel, timeline=timeline):
+                        self.assertEqual(required | set(optional), printed)
+                        self.assertEqual(required & set(optional), set())
+                        self.assertTrue(pairs.keys <= printed)
 
     def test_the_option_s_decks_include_the_option_not_the_committed_file(self):
         for unit in bench.units("cut"):
