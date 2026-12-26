@@ -293,14 +293,17 @@ class JunctionCharge(unittest.TestCase):
             self.assertIn(f"`{uid}`", readme)
 
     def test_the_incremental_replay_adds_only_missing_cases(self):
+        """The README's `--earlier` recipe names exactly the cases the record lacks, so an increment never re-runs
+        an archived case. A complete record has none to name and carries no such recipe."""
         readme = (CHARGE / "README.md").read_text()
         blocks = re.findall(r"```sh\n(.*?)```", readme, re.DOTALL)
         archive = "--earlier layout/hv/probes/junction-charge/results"
         recipes = [block for block in blocks if archive in block]
-        self.assertEqual(len(recipes), 1)
-        self.assertNotIn("--local ", recipes[0])
         missing = bench.CASES - record()["results"].keys()
-        self.assertCountEqual(re.findall(r"--case (\S+)", recipes[0]), missing)
+        self.assertEqual(len(recipes), 1 if missing else 0)
+        for block in recipes:
+            self.assertNotIn("--local ", block)
+            self.assertCountEqual(re.findall(r"--case (\S+)", block), missing)
 
     def test_a_tampered_log_and_a_tampered_record_are_refused(self):
         read = bench.routed.read_case

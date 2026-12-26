@@ -43,9 +43,9 @@ No screened pair exceeds its reverse bound at any corner. The stage-1 plates com
 
 ### Forward junction current and charge
 
-The [junction-current record](probes/junction-charge/README.md) covers **14 of 18 cases** on the same extraction, all nine corners at 250 µA and five at 10 µA. The four remaining 10 µA corners are `high_cold`, `ff_25c`, `fs_m40c` and `sf_m40c`.
+The [junction-current record](probes/junction-charge/README.md) covers **all 18 cases** on the same extraction: the nine corners at 250 µA and at 10 µA.
 
-Across the measured cases, each enable carries **27.4–88.1 pC** through the 6 V and 10 V MOSFET junctions, at least 99.9 % in the first microsecond. The total peaks at **47.5–62.1 mA**, highest at `fs`, −40 °C and 3.63 V in the 250 µA deck. The settled forward current spans **1.21 pA–5.35 nA** at zero load, **1.41 pA–5.84 nA** at 250 µA and **1.21 pA–5.36 nA** at 10 µA, with the minimum at `ss`, 25 °C, 2.97 V.
+Across the measured cases, each enable carries **27.4–88.1 pC** through the 6 V and 10 V MOSFET junctions, at least 99.9 % in the first microsecond. The total peaks at **47.5–62.1 mA**, highest at `fs`, −40 °C and 3.63 V at both loads. The settled forward current spans **1.21 pA–5.35 nA** at zero load, **1.41 pA–5.84 nA** at 250 µA and **1.21 pA–5.36 nA** at 10 µA, with the minimum at `ss`, 25 °C, 2.97 V.
 
 For 11,264 pulses over eight hours, continuous enable gives **35 nC–154 µC** with 1 µs or 1 ms pulses (up to **160 µC** with 1 s). Enabling once per pulse gives **0.31–1.02 µC** with 1 µs or 1 ms pulses (**0.33–66.4 µC** with 1 s). Every case fails the 0.30 V forward screen. No foundry limit on forward current or charge is available, so harmlessness is not shown. Replay with `python3 layout/hv/probes/junction-charge/bench.py check`.
 
