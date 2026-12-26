@@ -9,7 +9,6 @@ import argparse
 import gzip
 import importlib.util
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -22,7 +21,7 @@ sys.modules[_SPEC.name] = probe
 _SPEC.loader.exec_module(probe)
 
 knee = probe.knee
-compare, routed, screen = knee.compare, knee.routed, knee.screen
+routed, screen = knee.routed, knee.screen
 MODEL_SHA = knee.MODEL_SHA
 RESULTS = HERE / "probes"
 NGSPICE, TIMELINES = probe.NGSPICE, probe.TIMELINES
@@ -134,24 +133,7 @@ def check(directory=None):
 
 def run_probes(destination, items, workers=2):
     """Run `(circuit, corner, kind)` probes locally, two at a time, into `destination/<id>/`."""
-    from concurrent.futures import ThreadPoolExecutor
-    install = compare.verify_pdk(MODEL_SHA)
-    env = dict(os.environ, PDK_ROOT=str(install.path.parent))
-
-    def run(item):
-        name, corner, kind = item
-        folder = Path(destination) / unit(corner, name, kind)
-        folder.mkdir(parents=True, exist_ok=True)
-        text, _ = deck(corner, name, kind)
-        (folder / "charge_pump_hv.spice").write_bytes(circuit_text(name))
-        (folder / "deck.cir").write_text(text)
-        log = compare.run_spice(text, folder, "ngspice", label=unit(corner, name, kind), env=env)
-        (folder / "log.txt").write_text(log)
-        return folder.name
-
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for uid in pool.map(run, items):
-            print(uid)
+    probe.run_probes(destination, items, deck, circuit_text, workers)
 
 
 def plan(items):

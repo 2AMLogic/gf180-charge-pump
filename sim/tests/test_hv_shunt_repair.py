@@ -1,10 +1,12 @@
 """The stage-1 shunt repair with both margins (issue #271): the record replays and carries its figures."""
 
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import gzip
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -12,7 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 REPAIR = ROOT / "layout/hv/probes/shunt-repair"
@@ -47,6 +49,48 @@ def deck_rows(record):
     """The 24 us deck's results of one fleet record, `{corner: row}`."""
     return {uid.removeprefix("load-").rsplit("-", 1)[0]: row
             for uid, row in json.loads((REPAIR / record / "measurements.json").read_text())["results"].items()}
+
+
+class Progress(io.StringIO):
+    """A stdout that counts its flushes."""
+    flushes = 0
+
+    def flush(self):
+        self.flushes += 1
+        super().flush()
+
+
+class RunnerStubs:
+    """What the local runner calls, with the PDK and ngspice replaced. `events` lists, in call order, the model
+    verification with its pin, the worker pool with its size and every launch with its unit and environment. A launch
+    of `failing` exits nonzero; any other echoes its deck's title as ngspice does."""
+
+    def __init__(self, pdk_root, failing=None):
+        self.pdk_root, self.failing, self.events = Path(pdk_root), failing, []
+
+    def verify(self, model_sha):
+        self.events.append(("verify", dict(model_sha)))
+        return Mock(path=self.pdk_root / "gf180mcuD")
+
+    def executor(self, max_workers):
+        self.events.append(("pool", max_workers))
+        return ThreadPoolExecutor(max_workers)
+
+    def launch(self, argv, cwd, **kwargs):
+        failed = Path(cwd).name == self.failing
+        self.events.append(("run", Path(cwd).name, kwargs["env"]))
+        title = (Path(cwd) / "bench.cir").read_text().splitlines()[0].lower()
+        return subprocess.CompletedProcess(argv, int(failed), stdout="" if failed else f"Circuit: {title}\n",
+                                           stderr="ngspice: aborted" if failed else "")
+
+    @contextlib.contextmanager
+    def installed(self, module, out):
+        """The bench `module`'s CLI running under these stubs, its progress on `out`. The real `run_spice` runs."""
+        probe = module.probe
+        with patch.object(probe.compare, "verify_pdk", self.verify), patch.object(probe, "ThreadPoolExecutor", self.executor), \
+                patch.dict(probe.compare.run_spice.__globals__, {"subprocess": Mock(run=self.launch)}), \
+                contextlib.redirect_stdout(out):
+            yield
 
 
 class ShuntRepair(unittest.TestCase):
@@ -96,6 +140,54 @@ class ShuntRepair(unittest.TestCase):
                 text, circuit, raw = drive.archived(drive.RESULTS, row["id"])
                 self.assertEqual(module.verified(row["corner"], row["circuit"], row["kind"], circuit, text, raw),
                                  row["measurements"], row["id"])
+
+    def test_each_bench_runs_its_local_probes_through_the_one_shared_runner(self):
+        """Both benches hand their own deck and circuit functions, worker count and flush setting to one local
+        runner (#401). Through each probe CLI the models are verified once with the bench's pin before any worker
+        starts, every run carries its unit's deck, circuit and `PDK_ROOT`, `bench.cir` lands beside `deck.cir`, and
+        the IDs print in plan order: the repair CLI flushes each one, the drive CLI does not."""
+        for module, items, options, flushed in (
+                (drive_bench(), ["landed@nominal", "drive@fs_m40c:start", "diode_drive@low_line"], [], False),
+                (bench(), ["landed@nominal:start", "repair@ff_125c", "candidate@high_cold:start"], ["--workers", "1"],
+                 True)):
+            with self.subTest(bench=module.__name__), tempfile.TemporaryDirectory() as temp:
+                root, out = Path(temp), Progress()
+                stubs = RunnerStubs(root)
+                with stubs.installed(module, out):
+                    module.main(["probe", str(root / "probes"), *options, *[f"--item={item}" for item in items]])
+                plan = module.plan(items)
+                uids = [module.unit(corner, name, kind) for name, corner, kind in plan]
+                self.assertEqual(stubs.events[:2],
+                                 [("verify", module.MODEL_SHA), ("pool", int(options[1]) if options else 2)])
+                self.assertCountEqual(stubs.events[2:], [("run", uid, dict(os.environ, PDK_ROOT=str(root))) for uid in uids])
+                self.assertEqual(out.getvalue(), "".join(f"{uid}\n" for uid in uids))
+                self.assertEqual(out.flushes, len(uids) * flushed)
+                for uid, (name, corner, kind) in zip(uids, plan, strict=True):
+                    folder = root / "probes" / uid
+                    deck = (folder / "deck.cir").read_text()
+                    self.assertEqual(deck, module.deck(corner, name, kind)[0], uid)
+                    self.assertEqual((folder / "charge_pump_hv.spice").read_bytes(), module.circuit_text(name), uid)
+                    self.assertEqual((folder / "bench.cir").read_text(), deck, uid)
+                    self.assertEqual((folder / "log.txt").read_text(), f"Circuit: {deck.splitlines()[0].lower()}\n\n", uid)
+                    self.assertEqual(sorted(p.name for p in folder.iterdir()),
+                                     ["bench.cir", "charge_pump_hv.spice", "deck.cir", "log.txt"], uid)
+
+    def test_a_failed_local_probe_raises_from_the_cli_naming_its_unit(self):
+        """A nonzero ngspice exit raises out of each probe CLI as the `ValueError` naming its unit, after the IDs ahead
+        of it printed in order and none behind it. The failed unit keeps its deck and circuit but writes no log."""
+        for module, items in ((drive_bench(), ["landed@nominal", "drive@fs_m40c", "diode_drive@low_line:start"]),
+                              (bench(), ["landed@nominal:start", "candidate@high_cold", "repair@low_line"])):
+            with self.subTest(bench=module.__name__), tempfile.TemporaryDirectory() as temp:
+                root, out = Path(temp), io.StringIO()
+                uids = [module.unit(corner, name, kind) for name, corner, kind in module.plan(items)]
+                with RunnerStubs(root, failing=uids[1]).installed(module, out), \
+                        self.assertRaisesRegex(ValueError, f"^Incomplete {uids[1]}:"):
+                    module.main(["probe", str(root / "probes"), *[f"--item={item}" for item in items]])
+                self.assertEqual(out.getvalue(), f"{uids[0]}\n")
+                self.assertEqual(sorted(p.name for p in (root / "probes" / uids[0]).iterdir()),
+                                 ["bench.cir", "charge_pump_hv.spice", "deck.cir", "log.txt"])
+                self.assertEqual(sorted(p.name for p in (root / "probes" / uids[1]).iterdir()),
+                                 ["bench.cir", "charge_pump_hv.spice", "deck.cir"])
 
     def test_the_repair_edits_are_in_its_circuit_and_in_no_earlier_one(self):
         module = bench()
