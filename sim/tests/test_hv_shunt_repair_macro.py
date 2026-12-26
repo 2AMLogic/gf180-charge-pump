@@ -695,8 +695,10 @@ class LightLoad(unittest.TestCase):
                          (True, True, False))
 
     def test_the_shunt_sweep_decks_save_and_measure_the_two_returns(self):
-        """The shunt sweep is the light deck of the same load with the meters' currents saved and its seven
-        measurements added, and nothing else, at the corner with the lowest hold and at the typical one."""
+        """The shunt sweep is the light deck of the same load on the metered circuit, which screens that circuit's
+        own pairs: the two return nodes and the meters' currents join its save line, its seven measurements follow
+        the transient, and its pairs are the metered circuit's 214, numbered as that circuit numbers them and not
+        as the unmetered one does, at the corner with the lowest hold and at the typical one."""
         bench = self.bench
         self.assertEqual(sorted(bench.SHUNT_CASES), sorted(
             f"{tag}-{corner}" for tag in ("s0", "s2p5u", "s5u", "s7p5u", "s10u") for corner in ("low_line", "nominal")))
@@ -704,6 +706,12 @@ class LightLoad(unittest.TestCase):
                          (("low_line", "nominal"), ("low_line", "nominal"), "10u"))
         self.assertEqual(bench.SETS["shunt"], (bench.SHUNT_CASES, MACRO / "shunt"))
         self.assertNotIn("shunt", bench.LOCAL_SETS)
+        metered, plain = bench.metered_pairs(), bench.pairs()
+        self.assertEqual((len(plain.pairs), len(metered.pairs)), (209, 214))
+        # the two circuits number their pairs apart from `pair183`, the stage-1 shunt fingers' source
+        split = next(i for i, (a, b) in enumerate(zip(plain.lines, metered.lines)) if a != b)
+        self.assertEqual((plain.lines[split - 1], "xsh1_ret" in metered.lines[split]), ("print pair182_max", True))
+        returns = {"v(xdut.xsh1_ret)", "v(xdut.xsh2_cs)"}
         for tag, light in (("s0", "i0"), ("s10u", "i10u")):
             for corner in bench.SHUNT_CORNERS:
                 with self.subTest(case=f"{tag}-{corner}"):
@@ -711,19 +719,47 @@ class LightLoad(unittest.TestCase):
                     self.assertEqual(bench.case(f"{tag}-{corner}"), ("load", corner, load))
                     base, deck = bench.deck(f"{light}-{corner}").splitlines(), bench.deck(f"{tag}-{corner}").splitlines()
                     save = next(line for line in deck if line.startswith("save "))
-                    self.assertTrue(save.endswith(" " + " ".join(bench.CURRENTS.values())))
-                    stripped = [line.replace(" " + " ".join(bench.CURRENTS.values()), "") if line.startswith("save ") else line
+                    currents = " ".join(bench.CURRENTS.values())
+                    self.assertTrue(save.endswith(" " + currents))
+                    stripped = [line[:-len(" " + currents)] if line.startswith("save ") else line
                                 for line in deck if not line.startswith(("meas tran shunt", "meas tran input_a"))]
                     self.assertEqual(len(deck) - len(stripped), 7)
                     self.assertEqual([line for line in deck if line.startswith(("meas tran shunt", "meas tran input_a"))],
                                      bench.shunt_measures())
-                    self.assertEqual(stripped[1:], base[1:])
-                    self.assertEqual((deck[0], base[0]), (f"{base[0].replace('light load', 'shunt sweep')}", base[0]))
+                    self.assertEqual((deck[0], base[0]), (base[0].replace("light load", "shunt sweep"), base[0]))
+                    base_save = next(line for line in base if line.startswith("save "))
+                    self.assertEqual(save.split()[1:-len(bench.CURRENTS)],
+                                     sorted(set(base_save.split()[1:]) | returns))
+                    # the stimulus, the output's six measurements and the tail are the light deck's own
+                    block, base_block = stripped.index(metered.lines[0]), base.index(plain.lines[0])
+                    stripped[stripped.index(next(line for line in stripped if line.startswith("save ")))] = base_save
+                    self.assertEqual(stripped[1:block], base[1:base_block])
+                    self.assertEqual(stripped[block + len(metered.lines):], base[base_block + len(plain.lines):])
+                    self.assertEqual(stripped[block:block + len(metered.lines)], metered.lines)
+                    self.assertNotEqual(stripped[block:block + len(metered.lines)], plain.lines)
         self.assertEqual(bench.shunt_measures()[:2], [
             "meas tran shunt1_avg AVG i(v.xdut.vsh1) from=18u to=20u", "meas tran shunt1_min MIN i(v.xdut.vsh1) from=10u to=20u"])
         for text in ("v(1)\ntran 1 2", "save v(1)\nsave v(2)\ntran 1 2", "save v(1)\ntran 1 2\ntran 3 4"):
             with self.subTest(deck=text), self.assertRaisesRegex(ValueError, "one save line and one tran line"):
                 bench.meter(text, [])
+
+    def test_every_deck_of_the_light_sets_prints_every_measurement_its_reader_requires(self):
+        """Each deck of the four light-load sets prints every measurement `score` reads from its log: the shunt
+        sweep's first fleet run screened the unmetered circuit's 209 pairs under the metered circuit's numbering,
+        so no log of it could bind, and the deck and its reader had never been held to each other."""
+        bench = self.bench
+        output = {"hold_min", "hold_max", "settled_min", "settled_max", "release_peak", "all_max"}
+        required = {"long": {"end_time", "all_max", *bench.long_keys(), *bench.metered_pairs().keys},
+                    "shunt": {"end_time", *output, *bench.metered_pairs().keys, *bench.SHUNT_KEYS},
+                    "light": {"end_time", *output, *bench.pairs().keys}}
+        for name in ("light", "shunt", "long-hold", "nominal-light"):
+            for uid in sorted(bench.SETS[name][0]):
+                with self.subTest(case=uid):
+                    lines = bench.deck(uid).splitlines()
+                    printed = ({line.split()[2] for line in lines if line.startswith("meas tran ")}
+                               | {line.split()[1] for line in lines if line.startswith("print ")})
+                    kind = "long" if uid.startswith("long-") else "shunt" if uid.split("-", 1)[0] in bench.SHUNT_LOADS else "light"
+                    self.assertTrue(required[kind] <= printed, sorted(required[kind] - printed))
 
     def test_the_long_hold_is_the_load_deck_s_start_up_with_the_load_held_on(self):
         """The long hold keeps the routed load deck's start-up and holds 10 uA from 10 us to 40 us without a
@@ -908,6 +944,68 @@ class LightLoad(unittest.TestCase):
         self.assertEqual((out.getvalue().count("| `low_line` | 10–16 |"), out.getvalue().count("| `nominal` | 10–16 |"),
                           out.getvalue().count("10 µA external load")), (1, 1, 1))
 
+    def test_the_shunt_sweep_replays_and_the_readmes_quote_it(self):
+        """The shunt sweep of issue #367 replays from its archived fleet logs: no reverse exceedance and the forward
+        miss in every case, both shunt currents decrease at `nominal` and neither conducts at `low_line`,
+        the meters do not move `nominal`'s output beside the submitting host's unmetered rows, and both READMEs print
+        the archived figures and name each shunt."""
+        bench = self.bench
+        readme, layout = (MACRO / "README.md").read_text(), (HV / "README.md").read_text()
+        with contextlib.redirect_stdout(io.StringIO()):
+            bench.check(name="shunt")
+            bench.report(name="shunt")
+        shunt = json.loads((MACRO / "shunt/measurements.json").read_text())
+        self.assertEqual((shunt["loads"], sorted(shunt["results"])), (bench.SHUNT_LOADS, sorted(bench.SHUNT_CASES)))
+        self.assertEqual(shunt["metered_device_and_capacitance_netlist_sha256"], sha256(bench.metered_text()).hexdigest())
+        self.assertNotIn("backend", shunt)
+        local = json.loads((MACRO / "nominal-light/measurements.json").read_text())["results"]
+        currents = shunt["results"]
+        self.assertEqual({(r["reverse_exceedances"], tuple(r["reverse_failures"]), r["forward_exceedances"]) for r in currents.values()},
+                         {(0, (), 113)})
+        for corner in bench.SHUNT_CORNERS:
+            for tag, load in bench.SHUNT_LOADS.items():
+                row = currents[f"{tag}-{corner}"]
+                m, c = row["measurements"], row["currents"]
+                self.assertEqual(sorted(c), sorted(bench.SHUNT_KEYS))
+                self.assertGreater(row["worst_forward"]["value_v"], 0.3)
+                self.assertIn(f"| `{corner}` | {float(load.rstrip('u')):g} | {m['settled_min']:.5f}–{m['settled_max']:.5f} | "
+                              f"{1e6 * c['shunt1_avg']:.3f} | {1e6 * c['shunt2_avg']:.3f} | {1e3 * c['input_a']:.4f} |", readme)
+        # the meters do not move the output: the sweep's 0 and 10 uA decks at `nominal` settle where the
+        # submitting host's unmetered rows of the same loads do
+        for tag, light_tag in (("s0", "i0"), ("s10u", "i10u")):
+            self.assertLess(max(abs(currents[f"{tag}-nominal"]["measurements"][key] - local[f"{light_tag}-nominal"]["measurements"][key])
+                                for key in ("hold_min", "hold_max", "settled_min", "settled_max")), 5e-4)
+        at = {corner: {key: [currents[f"{tag}-{corner}"]["currents"][key] for tag in bench.SHUNT_LOADS]
+                       for key in ("shunt1_avg", "shunt2_avg")} for corner in bench.SHUNT_CORNERS}
+        self.assertLess(max(max(v) for v in at["low_line"].values()), 1e-6)
+        self.assertGreater(min(at["nominal"]["shunt1_avg"]), 1e-3)
+        self.assertGreater(min(at["nominal"]["shunt2_avg"]), 1e-4)
+        self.assertEqual([sorted(at["nominal"][key], reverse=True) for key in ("shunt1_avg", "shunt2_avg")],
+                         [at["nominal"][key] for key in ("shunt1_avg", "shunt2_avg")])
+        unloaded = currents["s0-nominal"]
+        loaded = currents["s10u-nominal"]
+        drops = {key: round(1e6 * (unloaded["measurements"][key] - loaded["measurements"][key]))
+                 for key in ("settled_min", "settled_max")}
+        section = layout.split("### The light load")[1]
+        for text in (readme, section):
+            self.assertIn(f"settled VOUT minimum by {drops['settled_min']} µV and the maximum by "
+                          f"{drops['settled_max']} µV over 18–20 µs", text)
+            for key, branch in (("shunt2_avg", "output shunt (`shunt2`) at `vout`"),
+                                ("shunt1_avg", "stage-1 shunt (`shunt1`) at `v1`")):
+                decrease = unloaded["currents"][key] - loaded["currents"][key]
+                self.assertIn(f"{branch} draws {1e6 * decrease:.3f} µA less", text)
+            self.assertIn("VIN supply current stays near 22.016 mA", text)
+        self.assertIn("Neither shunt conducts at `low_line`", readme)
+        self.assertIn("the output shunt is `shunt2`, the four fingers returning through `xsh2_cs`", readme)
+        self.assertIn("the stage-1 shunt is `shunt1`, the forty clamp fingers returning through `xsh1_ret`", readme)
+        self.assertIn("Neither shunt conducts at `low_line`", section)
+        self.assertIn("--set shunt", section)
+        for text, unrun in ((readme, ("`--set light` and `--set shunt` have run nowhere", "### Not run: the nine corners",
+                                      "so the nine-corner set and the sweep have not run")),
+                            (layout, ("wait on the batch fleet, which refused every launch on 2026-12-24",))):
+            for phrase in unrun:
+                self.assertNotIn(phrase, text)
+
     def test_report_refuses_a_set_it_has_no_table_for_and_its_command_offers_only_the_others(self):
         bench = self.bench
         for name in sorted(set(bench.SETS) - set(bench.REPORTED)):
@@ -920,7 +1018,8 @@ class LightLoad(unittest.TestCase):
             refused = subprocess.run([*command, "--set", name], capture_output=True, text=True)
             self.assertEqual((refused.returncode, refused.stdout), (2, ""))
             self.assertIn("invalid choice", refused.stderr)
-        # With no `--set` it reads `light`, which has no record yet, and not the `corners` of the other commands.
+        # With no `--set` it reads `light`, and an empty directory holds no record of it; it never reads the
+        # `corners` of the other commands.
         with tempfile.TemporaryDirectory() as empty:
             bare = subprocess.run([*command, empty], capture_output=True, text=True)
         self.assertNotEqual(bare.returncode, 0)
