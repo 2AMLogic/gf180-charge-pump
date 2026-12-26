@@ -2,7 +2,7 @@
 
 The generic ~40% of an analog canary's `sim/` harness — PDK resolution, the
 classic five-corner MOS sweep, fragment-based ngspice deck composition, and
-append-only evidence recording. Scaffolded by `everyblock/scaffold.sh` into
+spec-check evaluation. Scaffolded by `everyblock/scaffold.sh` into
 `sim/harness/` for the `analog` and `mixed-signal` variants (block and chip
 kind alike), so a new canary starts from working generic mechanics instead
 of re-deriving the split between generic and block-specific by hand-reading
@@ -14,6 +14,9 @@ this package was distilled from — but this package *is* the generic core
 already extracted from that reading. Extend it in place per block; don't
 re-derive it.
 
+This block has removed the core's run CLI and append-only record writer
+(#371): each experiment on a pump writes its records with its own code.
+
 ## What's here
 
 | Module | Generic core covers |
@@ -23,10 +26,9 @@ re-derive it.
 | `toolchain.py` | Toolchain pin/drift checking against `sim/toolchain.json` (PDK version, ngspice floor, Python floor). Fully generic already — no block-specific content. |
 | `testbench.py` | The `tb.json` manifest schema: netlist-fragment discipline (forbidden directives and reserved PVT parameter names the harness owns), `checks` validation, `netlist_provenance` semantics. Fully generic already. |
 | `runner.py` | `compose_deck()` — assembles one complete ngspice deck from a testbench fragment, the resolved PDK's models, and one PVT point's corner sections. `run_point()` / `run_grid()` execute it and parse measurements. |
-| `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`), so a fresh block has a working evidence path before it has ratified its own schema. |
-| `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. |
+| `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`), for fields a block has not yet ratified into its own schema. |
+| `report.py` | Grid summaries, per-axis sensitivity, spec-check evaluation, result reconciliation and PVT-matrix conformance (`analyze_results`, `matrix_conformance`). Writes nothing. |
 | `strict_json.py` | The `object_pairs_hook` both file loaders (`tb.json`, `toolchain.json`) decode through, refusing an object that declares the same key twice — the stdlib decoder would otherwise silently keep only the last value. Fully generic already — no block-specific content. |
-| `cli.py` | `list` / `run` / `selftest` subcommands wiring the above together. |
 
 Every module's docstring opens with a `GENERIC CORE` paragraph (what it is
 safe to use unmodified) and, where one exists, an `EXTENSION POINT`
@@ -62,30 +64,16 @@ This core deliberately does not know:
   capacitor wrapper is the worked example) passes an `extra_subckts`
   callable to `runner.compose_deck()` / `run_point()` / `run_grid()` rather
   than editing `compose_deck()` itself.
-- **A rendered Markdown record layout beyond the plain one in
-  `report.render_markdown()`.** `report.build_record()` already returns
-  everything a richer renderer needs (grid, summary, sensitivity,
-  evidence, environment, and a `reconciliation` block comparing the
-  requested PVT points with the supplied results); replace only the rendering function once a
-  block's evidence convention wants a specific layout (a toolchain-drift
-  banner, a rendered per-axis sensitivity table, etc.).
 
 ## Result reconciliation
 
-`report.build_record()` requires a nonempty requested grid and exactly one
+`report.analyze_results()` expects a nonempty requested grid and exactly one
 result per requested PVT point, matched on actual (process, temperature,
 supply) identity rather than rounded artifact names. Missing, duplicate and
-unexpected results, or an empty grid, give `status: "error"` (never `pass`)
-with counts and samples under `record["reconciliation"]`; raw results,
-error records and completed-point statistics are still recorded. Result
-order does not matter.
-
-`run` applies the same reconciliation to its exit code. A recorded run
-exits 0 only when its record's status is `pass` or `characterized`, so the
-exit code and the record verdict always agree. A `--no-write` run, which
-saves no record, also requires complete reconciliation, all points ok and
-every limit met. A mismatch prints its problems and sample identities to
-stderr and exits 1. A recorded run still writes its error record first.
+unexpected results, or an empty grid, set `reconciliation["complete"]` to
+false, with counts and samples. Limit checks skip absent and unsuccessful
+points, so a caller must check reconciliation and `n_ok` as well as
+`failures` before claiming a pass. Result order does not matter.
 
 ## Configuration this core reads (block-authored, not shipped here)
 
@@ -106,12 +94,13 @@ stderr and exits 1. A recorded run still writes its error record first.
   comparison: unknown non-`_` keys, a blank or non-string `pdk_version`, an
   `ngspice_min_major` that is not a positive integer (null, boolean,
   fractional all rejected) and a `python_min` that is not a dotted numeric
-  version are a `PinsError` naming the file and field; `run` exits 1 with
-  that diagnostic before simulating or reserving a record. Mappings passed
+  version are a `PinsError` naming the file and field. Mappings passed
   to `toolchain.check()`/`summary()` are validated the same way. A file that
   declares the same key twice — `_` commentary keys included — is likewise
   rejected at parse time, naming the file and the duplicate key
-  (see `strict_json.py`).
+  (see `strict_json.py`). `toolchain.check()` compares a resolved toolchain
+  against these pins; since the run CLI was removed, no runner here calls it
+  before simulating.
 - `sim/<experiment-slug>/testbench/tb.json` — one per experiment. See
   `testbench.py`'s module docstring for the manifest schema.
 
@@ -168,148 +157,9 @@ stderr and exits 1. A recorded run still writes its error record first.
 
 ## Running it
 
-From `sim/`:
-
-```
-python3 -m harness.cli list
-python3 -m harness.cli run <experiment-slug> --corners mos
-python3 -m harness.cli selftest <experiment-slug>
-```
-
-### Which corners a run uses
-
-`run` and `selftest` pick their process corners in this order:
-
-1. `--corners a,b,...` on the command line, when given — an explicit
-   override, always authoritative;
-2. otherwise the testbench manifest's `corners` array (`tb.json`), e.g.
-   `"corners": ["mos"]` or a set the block registered with
-   `register_corner_set()`;
-3. otherwise, when the manifest has no `corners` key, the generic
-   `corners.DEFAULT_CORNER_SET` (the five MOS corners).
-
-An empty selection (`--corners ""`, `"corners": []`, a blank name) or a name
-that is neither a registered corner nor a registered corner set is refused
-with a one-line `error:` and a nonzero exit (2 for a bad selection, 1 for a
-malformed manifest) *before* the PDK is resolved, any simulator worker
-starts, or any evidence is written. `selftest` additionally needs at least
-two corners with different model sections, since one corner cannot show that
-corner switching takes effect.
-
-### Toolchain preflight (`run` and `selftest`)
-
-Both commands run the same pin preflight against `sim/toolchain.json`, after
-corner selection and PDK resolution and before any scratch workspace is
-allocated or grid launched. Malformed pins exit 1; drift (PDK revision
-mismatch or unknown revision, ngspice below the floor or unparseable, Python
-below the floor) exits 3, with zero simulator calls. A missing or
-comment-only pin file keeps the unpinned semantics. `--allow-toolchain-drift`
-(accepted by both) overrides drift only; `selftest` then prints each drift
-and a warning on stderr, since it saves no Environment section, and the
-verdict is qualified by it. It never bypasses malformed-pin validation.
-`selftest` still writes no evidence record.
-
-**Behaviour change.** Earlier versions of this core
-ignored the manifest's `corners` on a plain `run`/`selftest` and always
-swept the generic default unless `--corners` was passed. A manifest that
-sets `corners` now gets exactly the selection it asks for — check existing
-manifests' `corners` values before re-running, since a manifest naming a
-smaller (or unregistered) set will now produce a different grid (or a
-selection error) than it did before.
-
-### Recording a subset of the PVT matrix
-
-The mandated matrix is at least three process corners at -40/25/125 C (this repo; the generic core default was -40/27/125) and
-nominal supply +/-10 %, with every process/temperature/supply tuple present
-(`report.matrix_conformance`). A **recorded** `run` whose selected points
-fall short of that is refused — one-line `error:` naming the gaps, exit 2 —
-unless it carries a nonblank justification:
-
-```
-python3 -m harness.cli run <experiment-slug> --corners tt,ff \
-    --subset-reason "bring-up: slow corners blocked on <issue>"
-```
-
-The check runs after corner selection and before the scratch workspace,
-evidence bundle or any simulator worker exists, so a refused run leaves
-nothing behind. The reason is recorded verbatim as the record's
-`Justification:` line; it documents an intentional limitation and does **not**
-turn the run into full-matrix evidence — the record still says "Subset of the
-mandated PVT matrix" with its gaps, and evidence review judges whether the
-reason is adequate. Full-matrix runs need no reason. `--no-write` and
-`--sabotage` runs record nothing, so they explore reduced grids freely.
-
-**Behaviour change.** Earlier versions recorded such a subset with
-"Justification: (none given)". Scripts that record a reduced matrix must now
-pass `--subset-reason` (or `--no-write`, if the run was never meant as
-evidence).
-
-**`--supersedes <record-id>`** links a corrected record to the one it
-replaces. On a recorded run the value (surrounding whitespace stripped) must
-name a finished record of the same experiment, `sim/<slug>/records/<record-id>.md`
-— a netlist snapshot, a `corners/<record-id>/` bundle, or the record's
-`.json` companion alone does not count —
-or the run is refused before anything is created (exit 2, error listing the
-nearest existing ids). Blank means no supersession; `--no-write` and
-`--sabotage` runs skip the check.
-
-### Where a run writes
-
-| Output | Location |
-|---|---|
-| Recorded run's Markdown record, its companion JSON record, netlist snapshot | `sim/<slug>/records/<record-id>.md`, `sim/<slug>/records/<record-id>.json`, `sim/<slug>/netlist-snapshots/` (append-only) |
-| Recorded run's per-point logs and retained decks | `sim/<slug>/corners/<record-id>/` (the evidence bundle; `INCOMPLETE` until the record is written) |
-| Frozen inputs of a recorded run (exact `tb.json` and netlist fragment bytes) | `sim/<slug>/corners/<record-id>/frozen/` (read-only where the platform allows) |
-| Frozen inputs of a `--no-write` / `--sabotage` run and of `selftest` | `frozen/` inside that invocation's scratch workspace (nothing permanent) |
-| Executed decks and simulator scratch (`run`) | `<parent>/run-<UTC>-<random>/`, parent = `--workdir` or `sim/<slug>/_build/` |
-| `--no-write` / `--sabotage` decks and logs | `<parent>/nowrite-…/` or `<parent>/sabotage-…/` (nothing under `corners/`) |
-| `selftest` grids | `<parent>/selftest-…/normal/` and `…/sabotaged/`, parent = `--workdir` or `sim/<slug>/_selftest/` |
-
-**The companion JSON record.** A recorded run writes two files per record:
-the rendered Markdown evidence record `records/<record-id>.md`, and
-`records/<record-id>.json` carrying the full, unsummarized record dict —
-including the per-point `scope.output_lines` list that the Markdown record
-summarizes to min/max, and everything a block-specific renderer or a later
-review needs. Private `_`-prefixed rendering keys (e.g. `_evidence_lines`)
-are not serialized. Both files are created exclusively and never
-overwritten; `records/<record-id>.md` remains the finished-record marker
-(`--supersedes` resolves it), and a new reservation refuses an id whose
-`.md`, `.json`, or netlist snapshot already exists. Failed points retain non-finite measurements as the JSON strings `"Infinity"`, `"-Infinity"` and `"NaN"`. Finite measurements remain JSON numbers.
-
-Every `run` / `selftest` invocation creates its **own** scratch workspace
-under the parent (atomically, with `tempfile.mkdtemp`) before it reserves a
-record or starts any simulator, and prints its location as `scratch
-workspace: …`. `--workdir` names that parent, not the workspace itself; a
-relative path resolves against your current directory. Two concurrent
-invocations of the same experiment — even with the same `--workdir` and the
-same point ids — therefore never read each other's deck or overwrite each
-other's simulator output, so a recorded bundle's deck is always the deck its
-run executed. Inside one workspace, per-point files keep their usual
-`<corner-id>.*` names. If the workspace cannot be created, the run exits 1
-before anything is launched or reserved.
-
-**Frozen inputs (product#229).** `load()` reads `tb.json` and the netlist
-fragment once; parsing, validation, the recorded `netlist_sha256` /
-`manifest_sha256` and the `netlist-snapshots/<record-id>.spice` header and
-body all derive from those captured bytes. Before any point launches, `run`
-and `selftest` write them to a run-owned `frozen/` directory (exclusive
-create, verified, read-only best effort) and every composed deck
-`.include`s that absolute path, so editing `testbench/` mid-run cannot mix
-circuit revisions into a grid or make a record hash later bytes. A recorded
-run's retained decks therefore point into its own bundle, not scratch. The
-include path is absolute at run time; replaying a retained deck from a
-moved checkout needs that path rewritten. Invalid manifests or fragments are
-rejected inside `load()`, before a workspace, bundle or simulator exists.
-
-**Retention and cleanup.** Workspaces are never deleted automatically, so a
-failed or interrupted run's decks, logs and simulator output stay available
-for diagnosis. No record links into them — recorded evidence lives only in
-`corners/<record-id>/` — so any workspace not in use by a running invocation
-can be removed at any time, e.g. `rm -rf sim/<slug>/_build sim/<slug>/_selftest`
-when no run is active. Scaffolded repos git-ignore `sim/*/_build/` and
-`sim/*/_selftest/`. (Earlier versions reused one `_build/` / `_selftest/`
-directory for every run, and wrote disposable logs to `corners/_scratch/`;
-those leftovers can be deleted.)
+The harness is a library with no command line. From `sim/`,
+`python3 benches/single_point.py <slug>` runs one point of a bench as a local
+debug probe; the full PVT grid is a `klt sim` batch request.
 
 `harness/` needs no third-party dependencies — everything above is Python
 standard library, so it runs the same way in a fresh agent container as on a
@@ -318,14 +168,13 @@ developer box, once `sim/pdk.json` points it at an installed PDK and
 
 ## Why extend in place rather than fork this package per block
 
-The five/eight-corner sweep, the deck-composition mechanics, the
-toolchain-drift guard, and the append-only record writer are identical work
-across every open-PDK analog canary this scaffold produces. A block that
-forks this package and diverges immediately loses the ability to pull a
-future core fix (a corrected `sabotage()` self-test, a `toolchain.py` bug
-fix) without a manual merge. Extending through the documented extension
-points — subclassing, registration functions, injected callables — keeps
-that path open.
+The five/eight-corner sweep, the deck-composition mechanics and the
+toolchain-drift check are identical work across every open-PDK analog canary
+this scaffold produces. A block that forks this package and diverges
+immediately loses the ability to pull a future core fix (a corrected
+`sabotage()`, a `toolchain.py` bug fix) without a manual merge. Extending
+through the documented extension points — subclassing, registration
+functions, injected callables — keeps that path open.
 
 ## Migration: per-point artifact filenames (product#218)
 
@@ -336,7 +185,7 @@ decimals and as many more (up to six) as the value needs: `1.80`, `1.62`,
 `1.98` are unchanged (the default grid's names and order are identical),
 while `1.801` becomes `tt_27c_1.801v.*`. Only grids with sub-0.01 V supply
 resolution see new filenames. Consumers that rebuild names by hand should
-read `corner_id` (or the record's `deck`/`log` links) instead. Already
+read `corner_id` (or the result's `deck`/`log` paths) instead. Already
 recorded artifacts are not renamed or rewritten. A grid in which two points
-still share an id is rejected up front (`run` exits 2; `run_grid` raises
+still share an id is rejected up front (`run_grid` raises
 `corners.DuplicateArtifactError`) before any worker starts.

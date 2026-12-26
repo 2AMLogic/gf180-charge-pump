@@ -108,6 +108,10 @@ METAL1, VIA1, METAL2, VIA2, METAL3, VIA3, METAL4, VIA4, METAL5 = (34, 0), (35, 0
 PIN_LABEL_LAYER = (34, 10)  # Metal1/LABEL: every cell's boundary pins (the gf180mcu LVS deck's label layer)
 COMP, POLY2, CONTACT, NPLUS, PPLUS = (22, 0), (30, 0), (33, 0), (32, 0), (31, 0)
 NWELL = (21, 0)
+SAB = (49, 0)
+#: SB.13, the minimum salicide-block area (um2) of the PDK's sab.rb. The poly
+#: resistor PCell draws less than this on a short resistor (#384).
+SAB_MIN_AREA = 2.0
 #: Guard-ring dimensions (um). CO.1 specifies a 0.22 cut. Keeping the CO.2b
 #: array spacing of 0.28 even for a single row gives a minimum pitch of 0.50.
 RING_GAP, RING_WIDTH, IMPLANT_ENC = 1.0, 0.60, 0.16
@@ -683,7 +687,25 @@ class Builder:
         def mid(box):
             return (box.center().x, box.center().y)
 
+        self._widen_sab(cell)
         return {"A": mid(left), "B": mid(right), "W": mid(body[0])}
+
+    def _widen_sab(self, cell) -> None:
+        """Bring a short resistor's salicide block up to SB.13, the minimum area.
+
+        The block grows across the resistor (y) only: its x extent bounds the
+        unsalicided current path, so the resistor's length and width stay.
+        """
+        region = self._region(cell, SAB)
+        if region.count() != 1 or region.area() != region.bbox().area():
+            raise DesignError(f"{cell.name}: expected one rectangular salicide block, found {region}")
+        box = region.bbox()
+        area = to_dbu(to_dbu(SAB_MIN_AREA))
+        if box.area() >= area:
+            return
+        half = math.ceil(area / box.width() / (2 * GRID)) * GRID
+        y = box.center().y
+        self._put(cell, SAB, self.db.Box(box.left, y - half, box.right, y + half))
 
     def _land_pnp(self, cell, model: str) -> dict[str, tuple[int, int]]:
         """The collector, base and emitter of the BJT, at the PCell's own B/C/E annotations.

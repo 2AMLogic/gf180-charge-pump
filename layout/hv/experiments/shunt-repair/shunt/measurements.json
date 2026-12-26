@@ -1,0 +1,408 @@
+{
+  "gds_sha256": "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae",
+  "device_and_capacitance_netlist_sha256": "020c1b9aefe2e6a757b53ba12d3f472dcf9e427a10882f14b0e55ea39eebf02d",
+  "metered_device_and_capacitance_netlist_sha256": "98d59211e8fd34f8b062fb0236dff01716cad74b86a0419327b8a5ff4c142bf9",
+  "loads": {
+    "s0": "0",
+    "s2p5u": "2.5u",
+    "s5u": "5u",
+    "s7p5u": "7.5u",
+    "s10u": "10u"
+  },
+  "wire_resistance": "ideal",
+  "wire_capacitance_corner": "nominal",
+  "engine": "ngspice 47",
+  "pdk_model_hashes_on_submit_host": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "corners": {
+    "nominal": [
+      "typical",
+      "typical",
+      "typical",
+      "typical",
+      25,
+      3.3
+    ],
+    "low_line": [
+      "ss",
+      "ff",
+      "ss",
+      "ss",
+      125,
+      2.97
+    ],
+    "release": [
+      "ss",
+      "ss",
+      "ss",
+      "ss",
+      25,
+      2.97
+    ],
+    "high_cold": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      -40,
+      3.63
+    ],
+    "high_hot": [
+      "sf",
+      "ss",
+      "typical",
+      "typical",
+      125,
+      3.63
+    ],
+    "ff_25c": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      25,
+      3.63
+    ],
+    "ff_125c": [
+      "ff",
+      "ff",
+      "ff",
+      "ff",
+      125,
+      3.63
+    ],
+    "fs_m40c": [
+      "fs",
+      "typical",
+      "typical",
+      "typical",
+      -40,
+      3.63
+    ],
+    "sf_m40c": [
+      "sf",
+      "ss",
+      "ss",
+      "ss",
+      -40,
+      3.63
+    ]
+  },
+  "results": {
+    "s0-low_line": {
+      "measurements": {
+        "all_max": 8.53778,
+        "hold_max": 8.53707,
+        "hold_min": 8.34663,
+        "release_peak": 8.53702,
+        "settled_max": 8.53704,
+        "settled_min": 8.34663
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm156",
+        "model": "pfet_10v0_asym",
+        "metric": "db_forward",
+        "value_v": 0.85261192557,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 1.01922e-08,
+        "shunt1_min": -5.28504e-06,
+        "shunt1_max": 1.78656e-06,
+        "shunt2_avg": 1.72667e-08,
+        "shunt2_min": -2.03606e-06,
+        "shunt2_max": 5.49221e-07,
+        "input_a": 0.0126757
+      },
+      "deck_sha256": "50d79462954750bf9bc1147a52f45d0bb87e81900ca77c20b5d41af5cfe00813",
+      "log_sha256": "d3dbff7215e2b5869d5f2156dc209d967713a810b9f3e1695d05eab49cf2f060"
+    },
+    "s0-nominal": {
+      "measurements": {
+        "all_max": 8.91622,
+        "hold_max": 8.65842,
+        "hold_min": 8.49358,
+        "release_peak": 8.65771,
+        "settled_max": 8.65765,
+        "settled_min": 8.49358
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm353",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9274388928,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 0.00118322,
+        "shunt1_min": 0.000940081,
+        "shunt1_max": 0.0015086,
+        "shunt2_avg": 0.000170735,
+        "shunt2_min": 0.000130138,
+        "shunt2_max": 0.000222447,
+        "input_a": 0.0220159
+      },
+      "deck_sha256": "e68377c5a6d6cd64739a2e35178f8188fc36ebf2a1bb34c43640d0e66d1927f1",
+      "log_sha256": "fd1ddf8265128e84201cabfb8c71aa8525fd7858cc59f9b889e0e0454a3527da"
+    },
+    "s10u-low_line": {
+      "measurements": {
+        "all_max": 8.53778,
+        "hold_max": 8.53705,
+        "hold_min": 8.3369,
+        "release_peak": 8.53704,
+        "settled_max": 8.52723,
+        "settled_min": 8.3369
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm156",
+        "model": "pfet_10v0_asym",
+        "metric": "db_forward",
+        "value_v": 0.85261192557,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 1.00396e-08,
+        "shunt1_min": -5.26977e-06,
+        "shunt1_max": 1.78401e-06,
+        "shunt2_avg": 1.65154e-08,
+        "shunt2_min": -2.03439e-06,
+        "shunt2_max": 5.4876e-07,
+        "input_a": 0.0126925
+      },
+      "deck_sha256": "d21e953932a33eb15746ada206a83810fb7ed2f25219814d6be9e02b9e0ce74c",
+      "log_sha256": "1ad65e5159c2fe31b38e5e9df44098eade7edf8bf5d03073a585cb188c5d80d7"
+    },
+    "s10u-nominal": {
+      "measurements": {
+        "all_max": 8.91622,
+        "hold_max": 8.65821,
+        "hold_min": 8.49168,
+        "release_peak": 8.65947,
+        "settled_max": 8.65751,
+        "settled_min": 8.49343
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm353",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9274388928,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 0.0011828,
+        "shunt1_min": 0.000936215,
+        "shunt1_max": 0.00150923,
+        "shunt2_avg": 0.00016132,
+        "shunt2_min": 0.00012081,
+        "shunt2_max": 0.000222247,
+        "input_a": 0.0220161
+      },
+      "deck_sha256": "a1d71c0e03d7edd71ebddc5d1e08b68a330b0ab0e2269e8ecf70ef8f3a4cfbe4",
+      "log_sha256": "fd2bba9ec88f5077794bfeba00a6ba54a33ffc644c6cc41c214e3ddceacc42c2"
+    },
+    "s2p5u-low_line": {
+      "measurements": {
+        "all_max": 8.53778,
+        "hold_max": 8.53705,
+        "hold_min": 8.34443,
+        "release_peak": 8.53701,
+        "settled_max": 8.5347,
+        "settled_min": 8.34443
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm156",
+        "model": "pfet_10v0_asym",
+        "metric": "db_forward",
+        "value_v": 0.85261192557,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 1.00584e-08,
+        "shunt1_min": -5.27503e-06,
+        "shunt1_max": 1.78585e-06,
+        "shunt2_avg": 1.7043e-08,
+        "shunt2_min": -2.03496e-06,
+        "shunt2_max": 5.48848e-07,
+        "input_a": 0.0126783
+      },
+      "deck_sha256": "1adc78e42e838539d8ece00774b81cd8667509aa27b22b84eef34056d3efa289",
+      "log_sha256": "7a758f5fdc5e66c57d4e902d850a599be2a162b00bf8bcbc01bb5e3fc3e471f9"
+    },
+    "s2p5u-nominal": {
+      "measurements": {
+        "all_max": 8.91622,
+        "hold_max": 8.65837,
+        "hold_min": 8.49316,
+        "release_peak": 8.65813,
+        "settled_max": 8.65762,
+        "settled_min": 8.49354
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm353",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9274388928,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 0.00118312,
+        "shunt1_min": 0.000939235,
+        "shunt1_max": 0.00150854,
+        "shunt2_avg": 0.00016838,
+        "shunt2_min": 0.000127798,
+        "shunt2_max": 0.000222397,
+        "input_a": 0.0220159
+      },
+      "deck_sha256": "9a4ada1f30107fa6282a4bc0af3b9157914b2bd2cb2c9b55bef4493578d46a78",
+      "log_sha256": "8e5c085cca46cd2dbf4b7f180ded2be391cf6ebfca42ebcf1cc4d1f988c10ef0"
+    },
+    "s5u-low_line": {
+      "measurements": {
+        "all_max": 8.53778,
+        "hold_max": 8.53705,
+        "hold_min": 8.34177,
+        "release_peak": 8.53702,
+        "settled_max": 8.53205,
+        "settled_min": 8.34177
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm156",
+        "model": "pfet_10v0_asym",
+        "metric": "db_forward",
+        "value_v": 0.85261192557,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 1.00941e-08,
+        "shunt1_min": -5.27325e-06,
+        "shunt1_max": 1.78521e-06,
+        "shunt2_avg": 1.68835e-08,
+        "shunt2_min": -2.03397e-06,
+        "shunt2_max": 5.48678e-07,
+        "input_a": 0.0126834
+      },
+      "deck_sha256": "56adb02e0fde51e9ae7d49a9cb97777894687ae73c3de5ab316805bc05e8b5c2",
+      "log_sha256": "983263390e169eb909f7ba8dbb297097fa1c88f11bcafc41b0e869f0fa9e85f9"
+    },
+    "s5u-nominal": {
+      "measurements": {
+        "all_max": 8.91622,
+        "hold_max": 8.65832,
+        "hold_min": 8.49266,
+        "release_peak": 8.65854,
+        "settled_max": 8.65758,
+        "settled_min": 8.49351
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm353",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9274388928,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 0.00118301,
+        "shunt1_min": 0.000938265,
+        "shunt1_max": 0.00150863,
+        "shunt2_avg": 0.000166025,
+        "shunt2_min": 0.000125448,
+        "shunt2_max": 0.000222347,
+        "input_a": 0.022016
+      },
+      "deck_sha256": "5cf67cfcb66d411569cf600ecfe889a9c44fb6c91e8c87864b5c5a02d44b451e",
+      "log_sha256": "37d7bd962c9d56f6316d3de54399921b773cd9636a2c9c9e663ecb48d83ff038"
+    },
+    "s7p5u-low_line": {
+      "measurements": {
+        "all_max": 8.53778,
+        "hold_max": 8.53705,
+        "hold_min": 8.33935,
+        "release_peak": 8.537,
+        "settled_max": 8.52966,
+        "settled_min": 8.33936
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm156",
+        "model": "pfet_10v0_asym",
+        "metric": "db_forward",
+        "value_v": 0.85261192557,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 1.00477e-08,
+        "shunt1_min": -5.27158e-06,
+        "shunt1_max": 1.78461e-06,
+        "shunt2_avg": 1.66854e-08,
+        "shunt2_min": -2.03293e-06,
+        "shunt2_max": 5.48691e-07,
+        "input_a": 0.0126878
+      },
+      "deck_sha256": "86d5d73792e0bf54604d12d4fcbe6716dba22ce29f04fb85fe993842d1a8903e",
+      "log_sha256": "ee7f861e136503727b53cb6a0cc354e06d1ff23f0872958cd97184ceb7eec52b"
+    },
+    "s7p5u-nominal": {
+      "measurements": {
+        "all_max": 8.91622,
+        "hold_max": 8.65827,
+        "hold_min": 8.49217,
+        "release_peak": 8.65901,
+        "settled_max": 8.65754,
+        "settled_min": 8.49347
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm353",
+        "model": "nfet_06v0",
+        "metric": "db_forward",
+        "value_v": 0.9274388928,
+        "bound_v": 0.3
+      },
+      "currents": {
+        "shunt1_avg": 0.00118291,
+        "shunt1_min": 0.000937241,
+        "shunt1_max": 0.00150894,
+        "shunt2_avg": 0.000163672,
+        "shunt2_min": 0.000123121,
+        "shunt2_max": 0.000222297,
+        "input_a": 0.022016
+      },
+      "deck_sha256": "bcca7ba796732347427ba9de9e687095fee89b86c962dad9b7d46c597644573f",
+      "log_sha256": "99b7f15c5c0ae83ffad9a1c21b8b1dbff413014111b13e5b2d5e1d9f63ab649f"
+    }
+  }
+}

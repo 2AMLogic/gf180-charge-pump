@@ -859,9 +859,8 @@ def freeze(tb: Testbench, directory: str | Path) -> Path:
     point ``tb`` at them: every deck composed afterwards includes the frozen
     fragment, so editing the original files mid-run changes nothing.
 
-    Call before launching any point. A recorded run freezes into its reserved
-    evidence bundle (``corners/<record-id>/frozen/``); a disposable run into
-    its scratch workspace. Returns the directory (absolute). Raises OSError
+    Call before launching any point, with a directory this run alone owns.
+    Returns the directory (absolute). Raises OSError
     on failure.
     """
     out = Path(os.path.abspath(directory))

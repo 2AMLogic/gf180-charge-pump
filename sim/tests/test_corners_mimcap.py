@@ -163,7 +163,7 @@ class MimcapPdkSimulation(unittest.TestCase):
 
 
 class MimcapReporting(unittest.TestCase):
-    def _make_record(self, corner_names: list[str], failing_corner: str | None = None):
+    def _make_results(self, corner_names: list[str], failing_corner: str | None = None):
         tb = testbench.load(SIM / "load" / "testbench")
         fake_pdk = _fake_pdk()
         pts = corners.build_grid(
@@ -204,24 +204,13 @@ class MimcapReporting(unittest.TestCase):
                     log=f"{pt.corner_id}.log",
                 )
             )
-        rec = report.build_record(
-            tb=tb,
-            pdk=fake_pdk,
-            points=pts,
-            results=results,
-            ngspice="ngspice-46",
-            repo_root=SIM.parent,
-            record_id="20261125-000000-testsha",
-            started_utc="2026-11-25T00:00:00Z",
-            wall_seconds=1.0,
-            evidence_dir=tb.experiment_dir / "corners" / "20261125-000000-testsha",
-        )
-        return tb, pts, rec
+        return tb, pts, results
 
     def test_matrix_conformance_requires_all_mimcap_corners(self):
-        tb, pts_full, rec_full = self._make_record(["mos_mimcap"])
+        tb, pts_full, _ = self._make_results(["mos_mimcap"])
         self.assertEqual(len(pts_full), 135)
-        self.assertTrue(rec_full["matrix"]["full"], rec_full["matrix"]["missing"])
+        conf_full = report.matrix_conformance(tb, pts_full)
+        self.assertTrue(conf_full["full"], conf_full["missing"])
 
         pts_mos_only = corners.build_grid(
             corners.resolve_corners(["mos"]),
@@ -245,29 +234,21 @@ class MimcapReporting(unittest.TestCase):
         conf_sparse = report.matrix_conformance(tb, pts_sparse)
         self.assertFalse(conf_sparse["full"])
 
-    def test_record_and_markdown_tag_points_with_mimcap(self):
-        _, _, rec = self._make_record(["mos_mimcap"], failing_corner="ss_mimcap_ff")
+    def test_analysis_and_points_are_tagged_with_mimcap(self):
+        tb, pts, results = self._make_results(["mos_mimcap"], failing_corner="ss_mimcap_ff")
+        analysis = report.analyze_results(tb, pts, results)
         self.assertEqual(
-            rec["grid"]["mimcap_corners"],
-            ["mimcap_ff", "mimcap_ss", "mimcap_typical"],
+            {r.as_dict()["mimcap"] for r in results},
+            {"mimcap_typical", "mimcap_ss", "mimcap_ff"},
         )
-        for pt in rec["points"]:
-            self.assertIn("mimcap", pt)
-            self.assertIn(pt["mimcap"], ("mimcap_typical", "mimcap_ss", "mimcap_ff"))
 
-        vout_summary = rec["summary"]["vout_at_10ma_resistive_min_v"]
+        vout_summary = analysis["summary"]["vout_at_10ma_resistive_min_v"]
         self.assertEqual(vout_summary["min_mimcap"], "mimcap_ff")
         self.assertEqual(vout_summary["max_mimcap"], "mimcap_ss")
 
-        failures = rec["checks"]["failures"]
+        failures = analysis["failures"]
         self.assertEqual(len(failures), 1)
         self.assertEqual(failures[0]["mimcap"], "mimcap_ff")
-        self.assertIn("mimcap_ff", report.describe_failure(failures[0]))
-
-        md = report.render_markdown(rec)
-        self.assertIn("MIM cap: mimcap_ff, mimcap_ss, mimcap_typical", md)
-        self.assertIn("(mimcap=mimcap_ff)", md)
-        self.assertIn(", mimcap_ff)", md)
 
     def test_pump_evidence_output_lines_names_mimcap_corner(self):
         pt_full = corners.PvtPoint(

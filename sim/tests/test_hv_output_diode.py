@@ -541,6 +541,30 @@ class Collection(unittest.TestCase):
         self.assertEqual({p.name: gzip.decompress(p.read_bytes()) for p in output.glob("*.log.gz")},
                          {p.name: gzip.decompress(p.read_bytes()) for p in (DIODE / "results").glob("*.log.gz")})
 
+    @simgate.requires_sim()
+    def test_a_staged_record_the_replay_refuses_is_not_published(self):
+        """The collector verifies the record it stages, not the one it holds: malformed JSON, or another engine, at
+        the staged `measurements.json` ends the collection before the rename and publishes nothing (issue #405)."""
+        runs = self.runs("staged")
+        (self.root / "refused-staged").mkdir()
+        publish = self.bench.routed.publish
+
+        def malformed(output, logs, document, verify=None):
+            publish(output, logs, "{ not json", verify)
+
+        def other_engine(output, logs, document, verify=None):
+            publish(output, logs, json.dumps({**json.loads(document), "engine": "ngspice 46"}, indent=2) + "\n", verify)
+
+        refusals = ((malformed, json.JSONDecodeError, ""),
+                    (other_engine, ValueError, "recorded inputs or case list differ"))
+        for n, (altered, error, message) in enumerate(refusals):
+            output = self.root / "refused-staged" / str(n)
+            with self.subTest(altered=altered.__name__):
+                with patch.object(self.bench.routed, "publish", altered), contextlib.redirect_stdout(io.StringIO()), \
+                        self.assertRaisesRegex(error, message):
+                    self.bench.collect(runs, output)
+                self.assertFalse(output.exists(), "a refused collection published its directory")
+
     def test_a_unit_of_another_arm_or_circuit_is_refused_however_it_ran_and_a_local_run_too(self):
         """Each arm's runs accept only that arm's ten case IDs: a unit of another arm, or of another circuit, is
         refused by name even when it failed, and a local run is refused; nothing is published (issue #354)."""

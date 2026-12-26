@@ -260,19 +260,20 @@ def deck(uid):
     """The routed bench's own load or charged-shutdown deck of case `uid` on the macro's routed circuit.
 
     An HV5 case or a light case replaces the load source's current and names its load in the title ngspice
-    echoes, so its log cannot be read as another load's. A shunt case is the light deck with the meters'
-    currents saved and measured, and the long-hold case is the routed load deck's start-up with the load held on.
+    echoes, so its log cannot be read as another load's. A shunt case is the light deck on the metered circuit,
+    which screens that circuit's own pairs: the meters' currents saved and measured beside them. The long-hold
+    case is the routed load deck's start-up with the load held on.
     """
     mode, corner, load = case(uid)
     if mode == "long":
         return long_deck(corner)
-    text = routed.deck(corner, mode, point=point(corner), pairs=pairs())
+    tag = uid.split("-", 1)[0]
+    text = routed.deck(corner, mode, point=point(corner), pairs=metered_pairs() if tag in SHUNT_LOADS else pairs())
     if load is None:
         return text
     if text.count(SIZING_SOURCE) != 1:
         raise ValueError("the routed load deck does not carry the 250 uA source once")
     title, body = text.replace(SIZING_SOURCE, SIZING_SOURCE.replace("250u", load)).split("\n", 1)
-    tag = uid.split("-", 1)[0]
     if tag in SHUNT_LOADS:
         return meter(f"{title} | shunt sweep {load}A\n{body}", shunt_measures())
     return f"{title} | {'hv5' if tag in HV5_LOADS else 'light'} load {load}A\n{body}"
@@ -443,16 +444,16 @@ def collect(runs, output, name="corners"):
     document = {**input_hashes(name), **environment(name),
                 "results": {uid: score(uid, raw) for uid, raw in sorted(logs.items())}}
     routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check(staged, document, name))
+                   verify=lambda staged: check(staged, name=name))
 
 
-def check(directory=None, expected=None, name="corners"):
+def check(directory=None, name="corners"):
     """Replay the archived logs of set `name` in `directory` against the GDS, the circuit, the decks and the logs."""
     cases, home = SETS[name]
     directory = home if directory is None else directory
-    if expected is None and not (directory / "measurements.json").is_file():
+    if not (directory / "measurements.json").is_file():
         raise ValueError(f"no recorded run in {directory}: `collect` publishes one only when all {len(cases)} cases bind")
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in {**input_hashes(name), **environment(name)}.items())
             or document["engine"] != "ngspice 47" or set(document["results"]) != cases):
         raise ValueError("recorded inputs or case list differ")

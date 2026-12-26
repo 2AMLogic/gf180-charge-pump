@@ -1,6 +1,6 @@
 {
-  "stream_sha256": "31946a6a8d38c7b4ad8a9be88f824aefffaeb79e0d06b8b322991e4a10ea6955",
-  "source_sha256": "abae326f291a541c2ae519adf0133527e3147ef712dae99fdba1f2e4d58ea959",
+  "stream_sha256": "5a7c23c048486cb10b6fca64fbe919bac8d6420779778a1fc03fe6dddcc15c38",
+  "source_sha256": "4dfbb2dd76f7b93fa7c3471cf3482362ddaf273b96502f8c2fb7a8038c75cf8d",
   "route_plan_sha256": "e1f936f4059fbc5cc6db032420634fea027a13c7f58c66ce322dcff4f850c305",
   "routed_def_sha256": "088f0ff51bf3c25019c6bcb3cf0def2349dffb83f00232b38b8b3461481de4c7",
   "klayout": "0.30.14",
@@ -19,16 +19,16 @@
       ],
       "device_rectangle_um2": 571575.0549999999,
       "all_polygons": {
-        "open_um2": 101041.61,
-        "open_fraction": 0.17677750125047006
+        "open_um2": 101041.29,
+        "open_fraction": 0.17677694139398717
       },
       "conducting_layers": {
-        "open_um2": 103319.2808,
-        "open_fraction": 0.18076240363568702
+        "open_um2": 103319.1608,
+        "open_fraction": 0.1807621936895059
       },
       "whole_stream": {
-        "open_um2": 108242.843,
-        "open_fraction": 0.18638660358398904
+        "open_um2": 108242.523,
+        "open_fraction": 0.18638605256637444
       }
     },
     "routed": {
@@ -40,16 +40,16 @@
       ],
       "device_rectangle_um2": 519772.968,
       "all_polygons": {
-        "open_um2": 38180.931375,
-        "open_fraction": 0.073456939328557
+        "open_um2": 38180.95635,
+        "open_fraction": 0.0734569873783817
       },
       "conducting_layers": {
-        "open_um2": 41879.273525,
-        "open_fraction": 0.08057224231214732
+        "open_um2": 41879.296525,
+        "open_fraction": 0.08057228656223615
       },
       "whole_stream": {
-        "open_um2": 60056.829475,
-        "open_fraction": 0.10995159164810311
+        "open_um2": 60056.85445,
+        "open_fraction": 0.10995163737214525
       }
     }
   },

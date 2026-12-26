@@ -1,49 +1,20 @@
-"""Summaries, spec checks, and append-only evidence records.
+"""Grid summaries and spec checks.
 
-GENERIC CORE: record-id minting, grid summaries, per-axis sensitivity (the
-guard against a corner sweep that silently pins one axis to typical),
-spec-check evaluation, and an append-only record writer (a Markdown record
-plus its companion JSON). None of this
-reads a block-specific field by name -- it works over ``tb.measure`` /
-``tb.checks`` (both generic, see testbench.py) and
-``evidence.BaseExtensions.render_lines()`` (block-extensible, see
-evidence.py).
+GENERIC CORE: grid summaries, per-axis sensitivity (the guard against a corner
+sweep that silently pins one axis to typical), spec-check evaluation, result
+reconciliation and PVT-matrix conformance. None of this reads a block-specific
+field by name -- it works over ``tb.measure`` / ``tb.checks`` (both generic,
+see testbench.py). :func:`analyze_results` also applies this block's scope rule
+(pump_evidence.py).
 
-Record id shape: ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``. A block's own
-CLAUDE.md / evidence convention should state that sim/ results are
-append-only evidence; this module makes that mechanical rather than a
-manual promise: it never overwrites an existing record, minting a new
-(still conforming) record-id on collision instead, and a correction is
-expected to reference the prior record via ``supersedes`` rather than
-editing it in place. A recorded run reserves its id *before* simulating
-(:func:`reserve_record_id`, an atomic ``mkdir`` of ``corners/<record-id>/``)
-so its raw logs and composed decks land in a bundle no other run can share.
-
-EXTENSION POINT: :func:`build_record` bundles ``evidence.as_dict()``
-untouched into the record, so a block's replacement ``BaseExtensions``
-subclass (see evidence.py) needs no change here. A block wanting additional
-*record-level* sections beyond what is here (e.g. a bespoke plot or extra
-provenance block) should post-process the dict :func:`build_record` returns
-before calling :func:`render_markdown`, or fork that one function -- the
-minting/summary/check machinery above it stays shared.
+This module writes no records: each experiment on a pump writes its own.
 """
 
 from __future__ import annotations
 
-import datetime as _dt
-import getpass
-import hashlib
-import json
 import math
-import platform
-import re
-import socket
-import subprocess
-import sys
 from collections import defaultdict
-from pathlib import Path
 
-from . import HARNESS_VERSION, UPSTREAM_PATTERN
 from .corners import (
     DEFAULT_MIMCAP_SECTIONS,
     FAMILIES,
@@ -51,19 +22,8 @@ from .corners import (
     DEFAULT_TEMPERATURES_C,
 )
 from . import pump_evidence
-from .evidence import BaseExtensions
-from .pdk import Pdk
 from .runner import PointResult
 from .testbench import AXES, Testbench
-
-#: Subdirectories of ``sim/<experiment-slug>/`` this module writes into.
-SNAPSHOT_DIR = "netlist-snapshots"
-RECORDS_DIR = "records"
-#: Per-record evidence bundles: ``corners/<record-id>/`` holds each point's
-#: raw simulator log and composed deck.
-EVIDENCE_DIR = "corners"
-#: Present in a bundle until its record is written; see reserve_record_id.
-INCOMPLETE_MARKER = "INCOMPLETE"
 
 #: Minimum number of distinct process corners for the matrix to count as
 #: "full" without a written justification.
@@ -97,124 +57,6 @@ _AXIS_LEVEL = {
     "supply": lambda p: p["vdd"],
     "mimcap": lambda p: p["mimcap"],
 }
-
-
-def _git(*args: str, cwd: Path) -> str:
-    try:
-        out = subprocess.run(
-            ["git", *args], cwd=cwd, capture_output=True, text=True, check=False
-        )
-        return out.stdout.strip()
-    except OSError:  # pragma: no cover - git always present in a scaffolded repo
-        return ""
-
-
-def git_provenance(repo_root: Path) -> dict:
-    commit = _git("rev-parse", "HEAD", cwd=repo_root)
-    dirty = bool(_git("status", "--porcelain", cwd=repo_root))
-    return {
-        "commit": commit or "unknown",
-        "short": (commit[:7] if commit else "unknown"),
-        "branch": _git("rev-parse", "--abbrev-ref", "HEAD", cwd=repo_root) or "unknown",
-        "dirty": dirty,
-    }
-
-
-def format_record_id(short_sha: str, when: _dt.datetime) -> str:
-    """``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``."""
-    return f"{when.strftime('%Y%m%d-%H%M%S')}-{short_sha}"
-
-
-#: Shape of a record id as :func:`format_record_id` mints it. The sha part is
-#: the 7-char short sha from :func:`git_provenance`, or the literal
-#: ``unknown`` when git is unavailable. Anchored, with no path separators or
-#: dots, so a value that matches can be joined onto a path safely.
-RECORD_ID_RE = re.compile(r"^\d{8}-\d{6}-[0-9A-Za-z]+$")
-
-
-def record_exists(experiment_dir: Path, record_id: str) -> bool:
-    """Does ``record_id`` name a finished Markdown record in this experiment?
-
-    For validating a reference to a prior record (``supersedes``), not for
-    reservation: unlike :func:`_id_taken`, a netlist snapshot, an evidence
-    bundle, or a companion JSON record alone does not count -- only
-    ``records/<record-id>.md`` as a regular file, which :func:`write_record`
-    creates exclusively with its full text. A value not matching
-    :data:`RECORD_ID_RE` is rejected before any path is built from it. Record
-    contents are not parsed.
-    """
-    if not RECORD_ID_RE.fullmatch(record_id):  # fullmatch: no trailing "\n"
-        return False
-    return (experiment_dir / RECORDS_DIR / f"{record_id}.md").is_file()
-
-
-def _id_taken(experiment_dir: Path, record_id: str) -> bool:
-    """Is this record id unusable for a fresh reservation?
-
-    A finished record (``.md``), a reserved netlist snapshot (``.spice``),
-    or an interrupted write's orphan JSON companion -- any of them means a
-    new run must mint the next id instead of reusing this one.
-    """
-    return (
-        (experiment_dir / RECORDS_DIR / f"{record_id}.md").exists()
-        or (experiment_dir / RECORDS_DIR / f"{record_id}.json").exists()
-        or (experiment_dir / SNAPSHOT_DIR / f"{record_id}.spice").exists()
-    )
-
-
-def reserve_record_id(
-    repo_root: Path,
-    experiment_dir: Path,
-    when: _dt.datetime | None = None,
-    git: dict | None = None,
-) -> tuple[str, Path]:
-    """Exclusively reserve a fresh ``<record-id>`` and its evidence bundle.
-
-    Ownership is claimed by atomically creating
-    ``<experiment_dir>/corners/<record-id>/`` (``mkdir`` without
-    ``exist_ok``): of any number of concurrent callers, exactly one creates a
-    given directory, and the others advance the timestamp and try the next
-    id. The id shape stays ``<YYYYMMDD>-<HHMMSS>-<short-git-sha>``.
-
-    The new bundle starts with an :data:`INCOMPLETE_MARKER` file; it is only
-    removed by :func:`finalize_bundle` once the record has been written, so
-    an interrupted or failed run leaves its diagnostics in place, explicitly
-    marked as not a finished record. Returns ``(record_id, bundle_dir)``.
-    """
-    when = when or _dt.datetime.now(_dt.timezone.utc)
-    short_sha = (git or git_provenance(repo_root))["short"]
-    evidence_root = experiment_dir / EVIDENCE_DIR
-    evidence_root.mkdir(parents=True, exist_ok=True)
-    while True:
-        record_id = format_record_id(short_sha, when)
-        when += _dt.timedelta(seconds=1)
-        if _id_taken(experiment_dir, record_id):
-            continue
-        bundle = evidence_root / record_id
-        try:
-            bundle.mkdir()
-        except FileExistsError:
-            continue
-        (bundle / INCOMPLETE_MARKER).write_text(
-            f"Evidence bundle reserved for record {record_id} at "
-            f"{_dt.datetime.now(_dt.timezone.utc).isoformat()}.\n"
-            "No finished record has been written for it; the files here are "
-            "diagnostics only, not evidence.\n"
-        )
-        return record_id, bundle
-
-
-def mark_incomplete(bundle_dir: Path, reason: str) -> None:
-    """Record why a reserved bundle never became a finished record. Keeps
-    every diagnostic already in the bundle; only appends to the marker."""
-    marker = bundle_dir / INCOMPLETE_MARKER
-    with marker.open("a") as fh:
-        fh.write(f"{_dt.datetime.now(_dt.timezone.utc).isoformat()}: {reason}\n")
-
-
-def finalize_bundle(bundle_dir: Path) -> None:
-    """Drop the :data:`INCOMPLETE_MARKER` once the record has been written."""
-    (bundle_dir / INCOMPLETE_MARKER).unlink(missing_ok=True)
 
 
 def summarize(results: list[PointResult], measure_names: list[str]) -> dict:
@@ -310,27 +152,6 @@ def axis_sensitivity(results: list[PointResult], measure_names: list[str]) -> di
     return out
 
 
-def mimcap_coverage(sensitivity: dict) -> dict:
-    """Did the MIM-cap corner axis demonstrably move any measurement?
-
-    ``verified`` only when some measurement's ``mimcap`` axis has >= 2 levels
-    and a non-zero spread. A DUT whose flying cap does not read
-    ``mim_corner_1p0ff`` (ideal ``C``, no ``cap_mim_*`` subcircuit) leaves the
-    axis flat, so its MIM-corner coverage is ``unverified`` -- the grid ran
-    the sections, but nothing proves they reached the circuit.
-    """
-    stats = [(per.get("mimcap") or {}) for per in sensitivity.values()]
-    if not stats or all(s.get("levels", 0) < 2 for s in stats):
-        return {"status": "unverified", "reason": "MIM-cap axis not swept"}
-    if any((s.get("max_pct") or 0) > 0 for s in stats):
-        return {"status": "verified", "reason": "MIM-cap corner moves at least one measurement"}
-    return {
-        "status": "unverified",
-        "reason": "MIM-cap axis is flat for every measurement -- the DUT's flying "
-                  "cap does not read mim_corner_1p0ff, so MIM-corner coverage is not shown",
-    }
-
-
 def evaluate_checks(
     checks: dict[str, dict],
     results: list[PointResult],
@@ -342,8 +163,8 @@ def evaluate_checks(
 
     ``allow_unswept_axes`` downgrades "this axis was never swept, so its
     sensitivity is unverifiable" from a failure to a silent skip -- only set
-    for runs already declared non-evidence (``--no-write``) or that carry a
-    written subset justification.
+    for runs already declared non-evidence or that carry a written subset
+    justification.
     """
     sensitivity = sensitivity or {}
     failures: list[dict] = []
@@ -443,37 +264,6 @@ def evaluate_checks(
     return failures
 
 
-def environment(
-    pdk: Pdk,
-    ngspice: str,
-    repo_root: Path,
-    git: dict | None = None,
-    toolchain: dict | None = None,
-) -> dict:
-    """Reproducibility provenance for the record.
-
-    ``git`` should be sampled *before* the run starts -- the harness writes
-    its own per-corner logs into the tracked evidence tree, so sampling
-    afterwards would report every record as taken against a dirty tree.
-    """
-    try:
-        user = getpass.getuser()
-    except Exception:  # pragma: no cover - unusual environments
-        user = "unknown"
-    return {
-        "harness_version": HARNESS_VERSION,
-        "harness_upstream": UPSTREAM_PATTERN,
-        "ngspice": ngspice,
-        "python": sys.version.split()[0],
-        "platform": platform.platform(),
-        "host": socket.gethostname(),
-        "user": user,
-        "pdk": pdk.provenance(),
-        "git": git if git is not None else git_provenance(repo_root),
-        "toolchain": toolchain or {},
-    }
-
-
 def _tuple_coverage(tuples: set, expected: set) -> dict:
     """Coverage of ``expected`` (process, temp, vdd) tuples by ``tuples``.
 
@@ -496,34 +286,6 @@ def _tuple_coverage(tuples: set, expected: set) -> dict:
 
 def _fmt_tuple(sample: dict) -> str:
     return f"{sample['corner']}/{sample['temp_c']:g} C/{sample['vdd']:.2f} V"
-
-
-def _coverage_from_record(record: dict) -> dict | None:
-    """Coverage for a record: stored metadata, else derived from retained
-    point coordinates (observed-axis product only), else None (unknown).
-    ``matrix.full`` and raw counts are never used to infer completeness."""
-    stored = (record.get("matrix") or {}).get("coverage")
-    if stored is not None:
-        return stored
-    pts = record.get("points") or []
-    try:
-        tuples = {
-            (p["corner"], round(float(p["temp_c"]), 6), round(float(p["vdd"]), 6))
-            for p in pts
-        }
-    except (KeyError, TypeError, ValueError):
-        return None
-    if not tuples:
-        return None
-    expected = {
-        (c, t, v)
-        for c in {x[0] for x in tuples}
-        for t in {x[1] for x in tuples}
-        for v in {x[2] for x in tuples}
-    }
-    cov = _tuple_coverage(tuples, expected)
-    cov["basis"] = "observed-axes"
-    return cov
 
 
 def _point_key(point) -> tuple:
@@ -662,14 +424,8 @@ def analyze_results(
     results: list[PointResult],
     allow_unswept_axes: bool = False,
 ) -> dict:
-    """The one result analysis behind both a run's terminal diagnostics and
-    its saved record: summary, per-axis sensitivity, limit-check failures
-    and grid reconciliation, plus the ok-point count.
-
-    ``build_record`` runs exactly this; a caller printing diagnostics calls
-    it directly (disposable run) or reads the failures and reconciliation
-    out of the record it produced (recorded run) instead of repeating the
-    four calls beside it.
+    """Summary, per-axis sensitivity, limit-check failures, scope-rule output
+    and grid reconciliation for one result set, plus the ok-point count.
     """
     measure_names = list(tb.measure)
     summary = summarize(results, measure_names)
@@ -694,406 +450,3 @@ def analyze_results(
         "reconciliation": reconciliation,
         "n_ok": sum(1 for r in results if r.status == "ok"),
     }
-
-
-def build_record(
-    tb: Testbench,
-    pdk: Pdk,
-    points,
-    results: list[PointResult],
-    ngspice: str,
-    repo_root: Path,
-    record_id: str,
-    started_utc: str,
-    wall_seconds: float,
-    claim: str = "",
-    supersedes: str = "",
-    statistical_convention: str = "",
-    subset_reason: str = "",
-    git: dict | None = None,
-    extensions: BaseExtensions | None = None,
-    allow_unswept_axes: bool = False,
-    toolchain: dict | None = None,
-    evidence_dir: Path | None = None,
-) -> dict:
-    """Assemble the record dict.
-
-    ``evidence_dir`` is the record's reserved bundle (see
-    :func:`reserve_record_id`); when given, the record names it and every
-    point's ``deck`` / ``log`` is an experiment-relative path into it.
-    """
-    analysis = analyze_results(tb, points, results, allow_unswept_axes=allow_unswept_axes)
-    failures = analysis["failures"]
-    n_ok = analysis["n_ok"]
-    extensions = extensions if extensions is not None else tb.evidence
-
-    if not analysis["reconciliation"]["complete"] or n_ok != len(results):
-        status = "error"
-    elif failures:
-        status = "fail"
-    elif extensions.is_characterization:
-        # Measured values with provenance, not a verified specification.
-        status = "characterized"
-    else:
-        status = "pass"
-
-    corners = []
-    seen = set()
-    for point in points:
-        if point.corner.name not in seen:
-            seen.add(point.corner.name)
-            corners.append(
-                {
-                    "name": point.corner.name,
-                    "sections": list(point.corner.sections),
-                    "mimcap": point.mimcap,
-                    "description": point.corner.description,
-                }
-            )
-
-    return {
-        "record_id": record_id,
-        "experiment": tb.experiment,
-        "status": status,
-        "started_utc": started_utc,
-        "wall_seconds": round(wall_seconds, 2),
-        "claim": claim or tb.claim,
-        "supersedes": supersedes,
-        "statistical_convention": statistical_convention,
-        "subset_reason": subset_reason,
-        "matrix": matrix_conformance(tb, points),
-        "testbench": tb.provenance(),
-        "environment": environment(pdk, ngspice, repo_root, git, toolchain),
-        "evidence": extensions.as_dict(),
-        "grid": {
-            "corners": corners,
-            "mimcap_corners": sorted({p.mimcap for p in points}),
-            "temperatures_c": sorted({p.temp_c for p in points}),
-            "supplies_v": sorted({p.vdd for p in points}),
-            "points": len(points),
-            "points_ok": n_ok,
-            "results": len(results),
-        },
-        "reconciliation": analysis["reconciliation"],
-        "measure": dict(tb.measure),
-        "checks": {"spec": tb.checks, "passed": not failures, "failures": failures},
-        "scope": analysis["scope"],
-        "summary": analysis["summary"],
-        "sensitivity": analysis["sensitivity"],
-        "mimcap_coverage": mimcap_coverage(analysis["sensitivity"]),
-        "evidence_dir": (
-            PointResult._ref("", evidence_dir, tb.experiment_dir) if evidence_dir else ""
-        ),
-        "points": [r.as_dict(base=tb.experiment_dir) for r in results],
-        "_evidence_lines": extensions.render_lines(),
-    }
-
-
-def _fmt(value) -> str:
-    if value is None:
-        return "n/a"
-    if isinstance(value, float):
-        if value != 0 and (abs(value) < 1e-3 or abs(value) >= 1e5):
-            return f"{value:.6e}"
-        return f"{value:.6g}"
-    return str(value)
-
-
-def describe_failure(failure: dict) -> str:
-    axis = failure.get("axis")
-    where = f" on the {axis} axis" if axis else ""
-    at = failure.get("at")
-    mimcap = failure.get("mimcap")
-    loc = f" at {at} ({mimcap})" if (at and mimcap) else (f" at {at}" if (at and not axis) else "")
-    note = failure.get("note")
-    if note:
-        return f"{failure['measurement']} {failure['kind']}{where}: {note}"
-    return (
-        f"{failure['measurement']} {failure['kind']}{where}="
-        f"{_fmt(failure['limit'])} (got {_fmt(failure['value'])}{loc})"
-    )
-
-
-class RecordExists(RuntimeError):
-    """Refused to overwrite an existing append-only record."""
-
-
-def write_netlist_snapshot(tb: Testbench, experiment_dir: Path, record_id: str) -> Path:
-    """Freeze the DUT netlist for this record, so a later edit under
-    ``testbench/`` never changes what an existing record refers to."""
-    out_dir = experiment_dir / SNAPSHOT_DIR
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{record_id}.spice"
-    if path.exists():
-        raise RecordExists(f"{path} already exists; append-only evidence is never rewritten")
-    # One buffer feeds both the header hash and the body, so they cannot
-    # disagree; it is the captured fragment every point was simulated from.
-    body = tb.captured_netlist()
-    header = "\n".join(
-        [
-            f"* Frozen netlist snapshot for record {record_id}",
-            f"* sha256     : {hashlib.sha256(body).hexdigest()}",
-            "* This is a verbatim copy taken at record time. Do not edit.",
-            "",
-        ]
-    )
-    try:
-        with open(path, "xb") as fh:
-            fh.write(header.encode("utf-8") + body)
-    except FileExistsError as exc:
-        raise RecordExists(
-            f"{path} already exists; append-only evidence is never rewritten"
-        ) from exc
-    return path
-
-
-def _coverage_line(record: dict) -> str:
-    cov = _coverage_from_record(record)
-    if cov is None:
-        return "Tuple coverage unknown (record predates coverage metadata)."
-    basis = (" over the recorded axes"
-             if cov.get("basis") == "observed-axes" else "")
-    if cov["complete"]:
-        return (f"Full-factorial tuple coverage{basis} "
-                f"(process x temperature x supply): all {cov['expected']} "
-                "combinations present.")
-    shown = ", ".join(_fmt_tuple(x) for x in cov["absent_samples"])
-    return (f"**Sparse tuple coverage{basis}**: {cov['absent']} of "
-            f"{cov['expected']} combinations absent (e.g. {shown}).")
-
-
-def render_markdown(record: dict) -> str:
-    """Render a built record as a Markdown evidence record.
-
-    Deliberately plain: a block-specific evidence convention typically wants
-    a more elaborate layout (see gf180-sar-adc's harness/report.py for one
-    example, with a toolchain-drift banner and a rendered sensitivity
-    table). Replace this function once that convention is ratified; the
-    dict :func:`build_record` returns already carries everything it needs.
-    """
-    lines = [
-        f"# {record['record_id']}",
-        "",
-        f"**Status**: {record['status']}",
-        f"**Experiment**: {record['experiment']}",
-        f"**Started (UTC)**: {record['started_utc']}",
-        f"**Wall time**: {record['wall_seconds']}s",
-    ]
-    if record.get("supersedes"):
-        lines.append(f"**Supersedes**: {record['supersedes']}")
-    lines += ["", f"**Claim**: {record['claim'] or '(none stated)'}", ""]
-
-    if record["statistical_convention"]:
-        lines.append(f"- **Statistical convention**: {record['statistical_convention']}")
-    grid = record["grid"]
-    mimcap_corners = grid.get("mimcap_corners") or sorted(
-        {c["mimcap"] for c in grid["corners"] if c.get("mimcap")}
-    )
-    lines += [
-        "- **Corner matrix run**:",
-        "  - Process: " + ", ".join(c["name"] for c in grid["corners"]),
-    ]
-    if mimcap_corners:
-        lines.append("  - MIM cap: " + ", ".join(mimcap_corners))
-        cov = record.get("mimcap_coverage")
-        if cov and cov["status"] != "verified":
-            lines.append(f"  - **MIM-corner coverage UNVERIFIED**: {cov['reason']}.")
-    lines += [
-        "  - Temperature: " + ", ".join(f"{t:g} C" for t in grid["temperatures_c"]),
-        "  - Supply: " + ", ".join(f"{v:.2f} V" for v in grid["supplies_v"]),
-        f"  - Requested matrix coverage: {grid['points']} points requested",
-        (f"  - Completed result coverage: {grid['points_ok']} of "
-         f"{grid['points']} requested points completed"
-         + (f" ({grid['results']} results supplied)" if "results" in grid else "")),
-        "  - " + _coverage_line(record),
-    ]
-    if record["matrix"]["full"]:
-        lines.append("  - Full PVT matrix.")
-    else:
-        lines.append("  - **Subset of the mandated PVT matrix.** Gaps: "
-                     + "; ".join(record["matrix"]["missing"]) + ".")
-        lines.append("  - Justification: " + (record["subset_reason"] or "(none given)"))
-
-    tbp = record.get("testbench") or {}
-    if tbp.get("manifest_sha256") or tbp.get("netlist_sha256"):
-        lines += ["", "## Input provenance"]
-        if tbp.get("netlist_provenance"):
-            lines.append(f"- **Netlist provenance**: {tbp['netlist_provenance']}")
-        if tbp.get("manifest_sha256"):
-            lines.append(f"- **Manifest SHA-256**: `{tbp['manifest_sha256']}`")
-        if tbp.get("netlist_sha256"):
-            lines.append(f"- **Netlist fragment SHA-256**: `{tbp['netlist_sha256']}`")
-        if tbp.get("frozen_manifest") and tbp.get("frozen_netlist"):
-            lines.append(f"- **Retained manifest**: `{tbp['frozen_manifest']}`")
-            lines.append(f"- **Retained netlist fragment**: `{tbp['frozen_netlist']}`")
-
-    lines += ["", "## Evidence"]
-    lines += record.get("_evidence_lines", []) or ["- (no extension fields)"]
-    # render_lines always returns at least one bullet (NO_STRESS_LINE for an empty
-    # scope, incl. archived records with no ``scope`` key), so the heading is unconditional.
-    scope_lines = pump_evidence.render_lines(
-        record.get("scope") or {"output_lines": [], "stress": []})
-    lines += ["", "## Scope rule (output under load, device stress)"] + scope_lines
-
-    lines += ["", "## Result"]
-    # The overall verdict follows the record's own status (build_record), never
-    # checks.passed alone: limit checks skip unsuccessful points, so an error
-    # record can have an empty failure list.
-    status = record.get("status") or ("pass" if record["checks"]["passed"] else "fail")
-    failures = record["checks"]["failures"]
-    if status == "error":
-        bad = [p for p in record.get("points", []) if p.get("status") != "ok"]
-        total = grid["points"]
-        recon = record.get("reconciliation") or {}
-        if bad or recon.get("complete", True):
-            lines.append(
-                f"**ERROR** — {len(bad) or total - grid['points_ok']} of {total} simulation "
-                "points did not complete successfully; results are incomplete and no "
-                "overall pass is claimed."
-            )
-        else:
-            lines.append(
-                "**ERROR** — supplied results do not match the requested grid; "
-                "no overall pass is claimed."
-            )
-        if not recon.get("complete", True):
-            lines += ["", "### Result/grid mismatch diagnostics",
-                      f"- Requested {recon['requested']} unique points; "
-                      f"{recon['results']} results supplied."]
-            lines += [f"- {msg}" for msg in recon["problems"]]
-            for label, key in (("Missing", "missing"), ("Duplicate", "duplicate"),
-                               ("Unexpected", "unexpected")):
-                if recon[key]:
-                    shown = ", ".join(_fmt_tuple(x) for x in recon[key + "_samples"])
-                    more = recon[key] - len(recon[key + "_samples"])
-                    lines.append(f"- {label} ({recon[key]}): {shown}"
-                                 + (f", and {more} more" if more > 0 else ""))
-            lines.append("")
-        for point in bad:
-            mim = f" (mimcap={point['mimcap']})" if point.get("mimcap") else ""
-            line = f"- `{point['corner_id']}`{mim} {point['status']}"
-            if point.get("message"):
-                line += f": {point['message']}"
-            lines.append(line)
-        lines += ["", "### Limit checks (completed points only)"]
-        if failures:
-            lines += [f"- {describe_failure(f)}" for f in failures]
-        else:
-            lines.append("- No limit violations among completed points (not a pass: "
-                         "unsuccessful points were not evaluated).")
-    elif status == "characterized":
-        lines.append(
-            "**CHARACTERIZED** — all simulation points completed; values are measured "
-            "characterization, not verification of a specification (see Summary)."
-        )
-    elif status == "pass":
-        lines.append("**PASS** — all spec checks satisfied.")
-    else:
-        lines.append("**FAIL**")
-        for failure in failures:
-            lines.append(f"- {describe_failure(failure)}")
-
-    if record.get("evidence_dir"):
-        lines += [
-            "",
-            "## Raw evidence",
-            f"Per-point raw simulator logs and composed decks, relative to "
-            f"`sim/{record['experiment']}/`: `{record['evidence_dir']}/`",
-            "",
-        ]
-        for point in record.get("points", []):
-            mim = f" (mimcap={point['mimcap']})" if point.get("mimcap") else ""
-            line = (f"- `{point['corner_id']}`{mim} {point['status']}: "
-                    f"log `{point['log']}`, deck `{point['deck']}`")
-            if point.get("message"):
-                line += f" — {point['message']}"
-            lines.append(line)
-
-    lines += ["", "## Summary"]
-    for name, stats in record["summary"].items():
-        if stats.get("n", 0) == 0:
-            lines.append(f"- `{name}`: no successful measurements")
-            continue
-        min_mim = f", {stats['min_mimcap']}" if stats.get("min_mimcap") else ""
-        max_mim = f", {stats['max_mimcap']}" if stats.get("max_mimcap") else ""
-        lines.append(
-            f"- `{name}`: min {_fmt(stats['min'])} (@{stats['min_at']}{min_mim}), "
-            f"max {_fmt(stats['max'])} (@{stats['max_at']}{max_mim}), "
-            f"mean {_fmt(stats['mean'])}, spread {_fmt(stats['spread_pct'])}%"
-        )
-
-    env = record["environment"]
-    lines += [
-        "",
-        "## Environment",
-        f"- Harness: v{env['harness_version']} (upstream pattern: {env['harness_upstream']})",
-        f"- ngspice: {env['ngspice']}",
-        (f"- PDK: {env['pdk'].get('name')} {env['pdk'].get('variant')} "
-         f"({env['pdk'].get('version')}, via {env['pdk'].get('discovered_via')})"),
-        f"- Python: {env['python']} on {env['platform']}",
-        f"- git: {env['git'].get('short')} on {env['git'].get('branch')}"
-        + (" (dirty)" if env["git"].get("dirty") else ""),
-    ]
-    toolchain = env.get("toolchain") or {}
-    if toolchain.get("pinned"):
-        state = "satisfied" if toolchain.get("conforms") else "DRIFTED"
-        lines.append(f"- Toolchain pins: **{state}**")
-    lines.append("")
-    return "\n".join(lines)
-
-
-def _json_record_value(value):
-    """Keep failed measurements representable in RFC 8259 companion records."""
-    if isinstance(value, float) and not math.isfinite(value):
-        if math.isnan(value):
-            return "NaN"
-        return "Infinity" if value > 0 else "-Infinity"
-    if isinstance(value, dict):
-        return {key: _json_record_value(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_record_value(item) for item in value]
-    return value
-
-
-def write_record(record: dict, experiment_dir: Path) -> Path:
-    """Append-only write of a record as two files. Never overwrites.
-
-    Writes ``records/<record-id>.json`` -- the full record dict, minus
-    private ``_``-prefixed rendering keys (e.g. ``_evidence_lines``), so the
-    Markdown record's pointer to the unsummarized ``scope["output_lines"]``
-    list "in the JSON record" is backed by a file -- and then
-    ``records/<record-id>.md``, returning the ``.md`` path. The ``.md`` file
-    stays the finished-record marker (:func:`record_exists` and
-    ``--supersedes`` resolve it), so the write order means an interrupted
-    write can leave an orphan ``.json`` (which :func:`_id_taken` refuses to
-    re-mint) but never a "finished" record without its JSON.
-    """
-    records_dir = experiment_dir / RECORDS_DIR
-    records_dir.mkdir(parents=True, exist_ok=True)
-    path = records_dir / f"{record['record_id']}.md"
-    json_path = records_dir / f"{record['record_id']}.json"
-    clash = path if path.exists() else (json_path if json_path.exists() else None)
-    if clash is not None:
-        raise RecordExists(
-            f"{clash} already exists; append-only evidence is never rewritten"
-        )
-    public = {k: v for k, v in record.items() if not k.startswith("_")}
-    text = render_markdown(record)
-    json_text = json.dumps(_json_record_value(public), indent=2, allow_nan=False) + "\n"
-    # Exclusive create is the real protection: the exists() check above is
-    # only a friendly early diagnostic and cannot stop a concurrent writer.
-    try:
-        with open(json_path, "x", encoding="utf-8") as fh:
-            fh.write(json_text)
-    except FileExistsError as exc:
-        raise RecordExists(
-            f"{json_path} already exists; append-only evidence is never rewritten"
-        ) from exc
-    try:
-        with open(path, "x", encoding="utf-8") as fh:
-            fh.write(text)
-    except FileExistsError as exc:
-        raise RecordExists(
-            f"{path} already exists; append-only evidence is never rewritten"
-        ) from exc
-    return path

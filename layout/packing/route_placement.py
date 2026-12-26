@@ -66,12 +66,13 @@ def prepare(output, search=None, columns=None):
     layout.read(str(HERE.parent / "charge_pump.gds"))
     record = json.loads((HERE.parent / "record.json").read_text())
     witness = json.loads((HERE / "results/matched.json").read_text())
-    if not (
-        design.file_sha256(HERE.parent / "charge_pump.gds")
-        == record["stream"]["sha256"]
-        == witness["source_sha256"]
-    ):
-        raise ValueError("The matched placement must be replayed against its recorded source stream")
+    digest = design.file_sha256(HERE.parent / "charge_pump.gds")
+    # The witness names the stream its search ran on. A later stream is accepted only when
+    # replay-binding.json names both hashes; the witness itself stays as recorded.
+    binding = json.loads((HERE / "replay-binding.json").read_text())
+    bound = (binding["witness_source_sha256"], binding["source_sha256"]) == (witness["source_sha256"], digest)
+    if digest != record["stream"]["sha256"] or not (digest == witness["source_sha256"] or bound):
+        raise ValueError("The matched placement must be replayed against its recorded or bound source stream")
     pins = {row["cell"]: row["pins"] for row in record["routing"]["cells"]}
     names = {u["cell"] for u in record["unit_pcells"]}
     root, devices, ports, _ = design.flatten(design.NETLIST.read_text())

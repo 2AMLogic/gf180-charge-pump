@@ -29,7 +29,9 @@ a generated snapshot of the tracker, not direction.
   838.71 × 1034.25 µm including five ports, foundry and project LVS matching
   549 devices, 57 nets and five pins. `vout` leaves alone on the west edge (#374); the
   routed-capacitance and precheck records were measured on the stream before that move. It carries the stage-1 repair of #271 and
-  is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Precheck 1.8.2 reports six PFET markers
+  is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Run 3 stays as certified in
+  release A.5; on the next die the macro needs a bay at least 1034.25 µm tall
+  (operator ruling of 2026-12-25, #271). Precheck 1.8.2 reports six PFET markers
   (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
   ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
 - **HV electrical results, with routed capacitance and ideal conductors.**
@@ -70,14 +72,13 @@ a generated snapshot of the tracker, not direction.
   and `spec/0004-hv-stress-screen-corners.md` (D1–D3), with disclosed FAILs on
   HV2, HV6 and D2. Approved by Judge; it waits on the reviews and ratification
   listed under Blocked.
-- **#152 / PR #329 — fold the EN-low bias cut into the 5 V generator.** The PR
-  regenerates the 5 V design netlist. The records bound to that netlist go
-  stale with it: the topology-comparison record, the layout record and the
-  item 1 attestation pin its hash, and the 5 V stream generated from it is
-  what items 2–4 and 11 bind. Hash-bound records that do not derive from that
-  netlist, such as the item 9 bench and item 10 hygiene inventories, are
-  outside the change. The PR cannot go green without a scope ruling (see
-  Blocked).
+- **#152 — qualify the EN-low bias cut for the 5 V pump.** PR #329 merged on
+  2026-12-25 and added the opt-in generator. The resulting 470 kΩ candidate
+  failed S4 at all five sentinels on both 10 mA timelines and added 34 short
+  and 31 full S6 exceedance classes relative to the committed circuit at the
+  same conditions. The [entry and hold record](sim/active-regulation/README.md#where-the-delay-goes)
+  documents the startup and terminal stress results. A revised candidate
+  must qualify on the same timelines and stress limits before adoption.
 
 ## Next
 
@@ -182,8 +183,11 @@ characterization refer to one design revision, the one #57 verifies.
   a re-extracted 64-unit layout, and the loaded result with physical wire
   resistance. The `VOUT` pad path also waits on the HV pad decision
   ([README §High-voltage pump](README.md#high-voltage-pump-10-v-devices-run-3)).
-- **PR #329** waits on an operator scope ruling: whether to split the generator
-  change from the regeneration of records, layout and signoff.
+- **#152 adoption** waits on a qualifying candidate. The 470 kΩ option failed
+  startup and added terminal stress at the 10 mA sentinels. A candidate that
+  clears those checks still needs the disable and re-enable screen and the
+  standby grid. Adoption then requires regenerating the default 5 V netlist,
+  layout and affected topology comparison and signoff records.
 - **#3** stays blocked by convention until the tier award is requested.
 - **#45** is an auto-maintained digest, not a work item.
 
