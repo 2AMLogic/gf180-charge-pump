@@ -43,7 +43,8 @@ class Core(unittest.TestCase):
         self.assertIn("xctl small ptat err vin vbg vss ota tail=10\n", generated)
         self.assertIn("xp1 small gate vbg vin mp3 width=8u len=2u\n", generated)
         self.assertIn("xtail vbg s vss poly units={tail}\n", generated)
-        self.assertIn(f"rl vbg 0 {bench.BIAS_LOAD_OHMS:.6g}\n", generated)
+        load = float(re.search(r"(?m)^rl vbg 0 (\S+)$", generated)[1])
+        self.assertAlmostEqual(3.3 / load, 182e-6, delta=1e-9)  # spec 0002 §2, driver amplifier alone
         self.assertIn(f"ven en 0 pwl(0 0 {bench.ENABLE_US:g}u 0 {bench.ENABLE_US + 0.002:g}u 3.3)\n", generated)
         self.assertEqual(len(re.findall(r"(?m)^meas tran ", generated)), len(bench.RISES) + len(bench.WINDOWS))
 
@@ -64,11 +65,13 @@ class Core(unittest.TestCase):
         self.assertEqual(list(out["after_en_us"]), [key for key, _, _ in bench.RISES])
 
     @requires_sim()
-    def test_the_generated_rc_holds_the_ring_after_the_bias_and_a_fast_edge_deepens_the_undershoot(self):
+    def test_the_ring_follows_the_first_reference_crossing_and_a_fast_edge_deepens_the_undershoot(self):
         with tempfile.TemporaryDirectory() as folder:
-            slow, _ = bench.probe(470, keep=Path(folder) / "slow")
+            slow, kept = bench.probe(470, keep=Path(folder) / "slow")
+            self.assertIn("ref_max", (kept / "ngspice.log").read_text())
             fast, _ = bench.probe(0.01, keep=Path(folder) / "fast")
         self.assertAlmostEqual(slow["ref_settled_v"], 1.2082, delta=0.002)
+        self.assertGreater(slow["ref_max_v"], 2.3)
         self.assertAlmostEqual(fast["ref_settled_v"], slow["ref_settled_v"], delta=0.0001)
         a = slow["after_en_us"]
         self.assertLess(a["vbg_0v5"], 1.0)

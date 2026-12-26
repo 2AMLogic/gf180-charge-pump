@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = Path(__file__).resolve().parents[1] / "active-regulation"
@@ -23,7 +24,7 @@ import generate_netlist_en_low_cut as option  # noqa: E402
 
 RECORD = ACTIVE / "records" / "entry-hold.json"
 LOGS = ACTIVE / "records" / "entry-hold-logs"
-PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version"}
+PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version", "log_file"}
 
 
 class Decks(unittest.TestCase):
@@ -55,12 +56,13 @@ class Decks(unittest.TestCase):
                         tail = "\n".join(lines) + "\nquit\n.endc\n.end\n"
                         self.assertTrue(text.endswith(tail))
                         without = text[:len(text) - len(tail)] + "quit\n.endc\n.end\n"
-                        ours_save = next(l for l in without.splitlines() if l.startswith("save "))
-                        base_save = next(l for l in base.splitlines() if l.startswith("save "))
-                        added = ours_save[len("save "):ours_save.index(base_save[len("save "):])]
-                        self.assertEqual(without.replace(ours_save, base_save, 1), base)
-                        nodes = {node for _, node in bench.EXCURSION_NETS} | {bench.EN_D}
-                        self.assertEqual(sorted(added.split()), sorted(f"v({n})" for n in nodes))
+                        self.assertEqual(without, base)
+                        saved = next(l.split() for l in text.splitlines() if l.startswith("save "))
+                        self.assertTrue(all(f"v({node})" in saved for _, node in bench.EXCURSION_NETS))
+                        for node in ("en_n", "en_d", "vbg", "ref", "vr", "pg", "apg", "shunt_gate"):
+                            for window in ("preload", "all"):
+                                for op in ("min", "max"):
+                                    self.assertIn(f"{window}_{node}_{op}_v", extra_required)
                         self.assertEqual(sorted(required - set(theirs_required)), sorted(extra_required))
                         self.assertEqual([k for k in optional if k not in theirs_optional], extra_optional)
                         self.assertEqual(extra_optional, [f"t_{key}" for key, _, _ in bench.RISE_KEYS])
@@ -154,6 +156,128 @@ class Rows(unittest.TestCase):
         self.assertIsNone(summary["sequencing_nominal"])
 
 
+class Collection(unittest.TestCase):
+    """Exercise the collector using the staged layout of two klt batch reports."""
+
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.output = root / "records" / "entry-hold.json"
+        self.logs = self.output.with_name("entry-hold-logs")
+        self.enterContext(patch.multiple(bench, OUTPUT=self.output, LOGS=self.logs))
+        self.runs = []
+        for name, netlist in bench.CIRCUITS.items():
+            run = root / name
+            self.runs.append(run)
+            units = []
+            for spec in bench.units(name):
+                uid = spec["id"]
+                directory = run / uid
+                directory.mkdir(parents=True)
+                (directory / f"{uid}.cir").write_text(spec["text"])
+                (directory / "charge_pump.spice").write_text(netlist())
+                _, _, required, _ = bench.deck(*bench.circuit(uid))
+                timeline = bench.TIMELINES[bench.circuit(uid)[2]]
+                values = dict.fromkeys(sorted(required), 0.0)
+                values["end_time"] = timeline["tstop_s"]
+                (directory / "stdout").write_text("".join(f"{k} = {v}\n" for k, v in values.items()))
+                (directory / "stderr").write_text("")
+                units.append({"id": uid, "status": "pass", "engine_version": 47,
+                              "deck_sha256": hashlib.sha256(spec["text"].encode()).hexdigest(),
+                              "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"})
+            report = {"mode": "decks", "backend": "batch", "units": units,
+                      "environment": {"engine_version": 47, "remote": {"job_id": f"job-{name}"}}}
+            (run / "report.json").write_text(json.dumps(report))
+
+    def test_a_complete_collection_requires_matching_reported_and_staged_inputs(self):
+        run = self.runs[-1]
+        report_path = run / "report.json"
+        original = report_path.read_bytes()
+        for defect in ("backend", "reported hash", "staged deck", "stale render", "included netlist"):
+            report = json.loads(original)
+            last = report["units"][-1]
+            uid = last["id"]
+            deck = run / uid / f"{uid}.cir"
+            netlist = run / uid / "charge_pump.spice"
+            rendered = deck.read_bytes()
+            expected_netlist = netlist.read_bytes()
+            if defect == "backend":
+                report["backend"] = "local"
+            elif defect == "reported hash":
+                last["deck_sha256"] = "0" * 64
+            elif defect == "included netlist":
+                netlist.write_bytes(expected_netlist.replace(b"units=470\n", b"units=47\n"))
+            else:
+                deck.write_bytes(rendered.replace(b"\n", b"\r\n"))
+                if defect == "stale render":
+                    last["deck_sha256"] = hashlib.sha256(deck.read_bytes()).hexdigest()
+            report_path.write_text(json.dumps(report))
+            with self.subTest(defect=defect), self.assertRaisesRegex(SystemExit, "batch" if defect == "backend" else uid):
+                bench.collect(self.runs)
+            self.assertEqual(list(self.output.parent.iterdir()), [])
+            deck.write_bytes(rendered)
+            netlist.write_bytes(expected_netlist)
+
+    def test_incomplete_retry_preserves_evidence_and_complete_rerun_supersedes_it(self):
+        first = bench.collect(self.runs)
+        self.assertEqual(first["environment"]["fleet"]["job_ids"], ["job-committed", "job-cut"])
+        self.assertEqual([run["job_ids"] for run in first["runs"]], [["job-committed"], ["job-cut"]])
+        self.assertEqual(len(first["records"]), 20)
+        manifest = self.output.read_bytes()
+        archives = {p: p.read_bytes() for p in self.logs.iterdir()}
+        run = self.runs[0]
+        report_path = run / "report.json"
+        original = report_path.read_bytes()
+        report = json.loads(original)
+        unit = report["units"][0]
+        (run / unit["stderr"]).write_text("fresh retry\n")
+        report["units"] = [unit]
+        report_path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(SystemExit, "19 units did not pass"):
+            bench.collect(run)
+        self.assertEqual(self.output.read_bytes(), manifest)
+        self.assertEqual({p: p.read_bytes() for p in self.logs.iterdir()}, archives)
+        self.assertFalse(bench.record_path(2).exists())
+
+        report_path.write_bytes(original)
+        second = bench.collect(self.runs)
+        self.assertEqual(second["supersedes"]["record"], self.output.name)
+        self.assertIn("records", second["supersedes"]["reason"])
+        self.assertEqual(json.loads(bench.record_path(2).read_text()), second)
+        self.assertEqual(self.output.read_bytes(), manifest)
+        self.assertTrue(all(path.read_bytes() == data for path, data in archives.items()))
+        self.assertEqual(len(list(self.logs.iterdir())), 21)
+        for document in (first, second):
+            for row in document["records"]:
+                raw = gzip.decompress((self.logs / row["log_file"]).read_bytes())
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), row["log_sha256"])
+        self.runs[0] = self.runs[0].rename(run.with_name("relocated-report"))
+        self.assertEqual(bench.collect(self.runs), second)
+        self.assertFalse(bench.record_path(3).exists())
+
+    def test_recollection_checks_the_contents_of_a_shared_archive(self):
+        document = bench.collect(self.runs)
+        archive = self.logs / document["records"][-1]["log_file"]
+        archive.write_bytes(gzip.compress(b"wrong log"))
+        with self.assertRaisesRegex(ValueError, "archived log hash mismatch"):
+            bench.collect(self.runs)
+        self.assertFalse(bench.record_path(2).exists())
+
+    def test_a_legacy_manifest_and_its_unversioned_log_are_preserved(self):
+        self.logs.mkdir(parents=True)
+        uid = bench.unit_id("cut", "nominal", "short")
+        log = self.logs / f"{uid}.log.gz"
+        old = b"previous fleet stdout"
+        log.write_bytes(gzip.compress(old))
+        manifest = json.dumps({"schema_version": 1, "records": [
+            {"id": uid, "log_sha256": hashlib.sha256(old).hexdigest()}]})
+        self.output.write_text(manifest)
+        new = bench.collect(self.runs)
+        self.assertEqual(new["supersedes"]["record"], self.output.name)
+        self.assertEqual(json.loads(bench.record_path(2).read_text()), new)
+        self.assertEqual(self.output.read_text(), manifest)
+        self.assertEqual(gzip.decompress(log.read_bytes()), old)
+
+
 class Record(unittest.TestCase):
     """The committed record, once a fleet run has been collected: it replays from its logs and names what it ran.
 
@@ -165,7 +289,10 @@ class Record(unittest.TestCase):
         if not RECORD.exists():
             self.assertFalse(LOGS.exists(), "entry-hold logs without a record")
             return
-        document = json.loads(RECORD.read_text())
+        revision = 1
+        while bench.record_path(revision + 1).exists():
+            revision += 1
+        document = json.loads(bench.record_path(revision).read_text())
         self.assertEqual(document["circuits"], {
             name: {"netlist_sha256": hashlib.sha256(netlist().encode()).hexdigest()} for name, netlist in bench.CIRCUITS.items()})
         self.assertEqual(document["inputs"]["committed_file_sha256"],
@@ -176,11 +303,12 @@ class Record(unittest.TestCase):
                          [u["id"] for name in bench.CIRCUITS for u in bench.units(name)])
         decks = {u["id"]: u["text"] for name in bench.CIRCUITS for u in bench.units(name)}
         for stored in document["records"]:
-            with self.subTest(unit=stored["id"]), gzip.open(LOGS / f"{stored['id']}.log.gz", "rb") as log:
+            archive = LOGS / stored.get("log_file", f"{stored['id']}.log.gz")
+            with self.subTest(unit=stored["id"]), gzip.open(archive, "rb") as log:
                 raw = log.read()
             self.assertEqual(hashlib.sha256(raw).hexdigest(), stored["log_sha256"])
             fresh = bench.row(stored["id"], raw.decode())
-            self.assertEqual({**fresh, **{k: stored[k] for k in PROVENANCE}}, stored)
+            self.assertEqual({**fresh, **{k: stored[k] for k in PROVENANCE & stored.keys()}}, stored)
             self.assertEqual(fresh["deck_sha256"], hashlib.sha256(decks[stored["id"]].encode()).hexdigest())
         self.assertEqual(document["summary"], bench.summarize(document["records"]))
 

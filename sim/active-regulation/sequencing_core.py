@@ -1,13 +1,11 @@
 """The EN sequencing core of the opt-in EN-low cut at one corner: where the start-up delay goes (#152).
 
-``entry_hold.py`` measures the option's start-up on the full design; this bench isolates the
-first half of it, the part that needs no pump. It keeps the option's netlist alone: its EN
-inverter, RC, delayed-enable inverter, header and rail bleed, and the bandgap with its OTA, and
-loads the gated rail with a resistor standing in for the two error amplifiers' share of the bias
-(430 µA at nominal, ``spec/0002`` §2). EN rises into that, and the deck reports when each node
-first reaches a level after the EN edge: the header conducting (the rail at 0.5 V), the bandgap's
-reference rising, the ring enable ``en_d``, and the rail's minimum at the edge. A thinner RC is the option's open question (issue #152), so the
-resistor's squares are a parameter; 470 is the generated cut.
+``entry_hold.py`` measures start-up on the full design. This reduced bench keeps the option's
+EN inverter, RC, delayed-enable inverter, header, rail bleed and bandgap with its OTA. A resistor
+loads the gated rail with the driver error amplifier's estimated 182 µA at nominal
+(``spec/0002`` §2). The shunt amplifier draws from the driver rail in the full circuit.
+The probe reports the first threshold crossings after EN, the rail minimum, the reference peak
+and the final-window averages. The sequencing resistor defaults to the generated 470 squares.
 
 One deck runs in seconds and is a local probe by design; it is not a record and runs no grid.
 
@@ -38,10 +36,9 @@ BLOCKS = ("inv3", "poly", "mp3", "mn3", "ota", "bandgap")
 #: The core's instances at the top level of the option's netlist, by prefix: the EN inverter, the
 #: RC resistor and capacitor, the rail's charge diode, the delayed enable, the header and the bleed.
 DEVICES = ("xinvn", "xrn", "xcn", "xbyp", "xendel", "xhdr", "xpdn")
-#: The rail load standing in for the driver and shunt error amplifiers: 740 µA minus the
-#: bandgap's 303 µA at 3.3 V, as a resistor to ground.
-BIAS_LOAD_OHMS = 3.3 / 430e-6
-#: EN rises at this time (µs); the deck runs to twice the generated RC's ring release.
+#: The bandgap is explicit. The driver amplifier adds 182 µA at 3.3 V on vbg (spec 0002 §2).
+BIAS_LOAD_OHMS = 3.3 / 182e-6
+#: EN edge start and transient stop in µs.
 ENABLE_US = 1.0
 STOP_US = 12.0
 #: Levels after the EN edge: (key, node, volts). ``half`` is half the input.
@@ -51,7 +48,7 @@ RISES = (
     ("ref_0v5", "ref", 0.5), ("ref_1v", "ref", 1.0), ("ref_1v15", "ref", 1.15), ("ref_1v19", "ref", 1.19),
 )
 NODES = ("en", "vdd", "vbg", "ref", "en_n0", "en_n", "en_d", "xref.gate", "xref.err", "xref.small", "xref.ptat")
-#: Whole-run and settled windows (µs): the rail's minimum and the reference's maximum anywhere, then both settled.
+#: Whole-run extrema and the final half-microsecond averages (windows in µs).
 WINDOWS = (("vbg_min", "min", "vbg", (0.0, STOP_US)), ("ref_max", "max", "ref", (0.0, STOP_US)),
            ("ref_end", "avg", "ref", (STOP_US - 0.5, STOP_US)), ("vbg_end", "avg", "vbg", (STOP_US - 0.5, STOP_US)))
 
@@ -111,7 +108,7 @@ def deck(point, models, rc_squares):
 
 
 def timeline(result):
-    """The measured levels as microseconds after the EN edge, with the settled and extremal readings."""
+    """First crossings in µs from the start of the EN edge, extrema and final-window averages."""
     return {
         "after_en_us": {key: None if result[f"t_{key}"] is None else (result[f"t_{key}"] - ENABLE_US * 1e-6) * 1e6
                         for key, _, _ in RISES},
@@ -128,6 +125,7 @@ def probe(rc_squares=470, vin=3.30, mos="typical", mim="typical", temp=25, keep=
     folder = Path(keep) if keep else Path(tempfile.mkdtemp(prefix="sequencing-core-"))
     folder.mkdir(parents=True, exist_ok=True)
     log = run_spice(text, folder, shutil.which("ngspice"), label=f"sequencing core {point.key()} rc {rc_squares:g}")
+    (folder / "ngspice.log").write_text(log)
     return timeline(read_measurements(log, required, optional)), folder
 
 

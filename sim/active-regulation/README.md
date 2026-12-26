@@ -209,12 +209,11 @@ The limits are unchanged. These are single-corner probes, not a record.
 
 #### Where the delay goes
 
-[`entry_hold.py`](entry_hold.py) measures the regression on the same decks instead of restating it.
-It builds `compare.py`'s `cross_coupled` decks unchanged for the committed netlist and for the
-option's, at the five sentinels on both timelines, and adds to the option's decks alone the
-sequencing nodes: the inverted EN after its RC, the delayed ring enable, the gated rail, the
-reference, the driver rail, the pass gate, the driver amplifier's output and the shunt gate,
-each with its minimum and maximum before the load and over the whole run. `compare.derive`
+[`entry_hold.py`](entry_hold.py) builds `compare.py`'s `cross_coupled` decks at the five
+sentinels on both timelines. For the cut it also measures the minimum and maximum
+before the load and over the whole run on eight nodes already saved by the stress screen.
+These are the inverted EN after its RC, the delayed ring enable, the gated rail, the
+reference, the driver rail, the pass gate, the driver amplifier's output and the shunt gate. `compare.derive`
 scores every row, so the limits and windows are `compare.py`'s, and the summary lists the
 exceedance classes the option adds to the committed rows. One deck runs locally as a probe
 (`probe --circuit cut --sentinel nominal --timeline short`). The set is one batch-fleet request
@@ -225,49 +224,56 @@ per circuit:
         -o DIR/run --report-out DIR/run/report.json
     python3 sim/active-regulation/entry_hold.py collect DIR/run OTHER/run
 
-`collect` writes the append-only `records/entry-hold.json` and `records/entry-hold-logs/`.
+`collect` requires all 20 passing units across the supplied batch reports. For each
+unit it checks the reported deck hash, staged deck bytes and staged `charge_pump.spice`
+against the expected circuit. It records the contributing fleet job IDs and the hash of
+each raw log. After validation it publishes the logs under `records/entry-hold-logs/`
+and the first manifest at `records/entry-hold.json`. A differing collection adds
+`entry-hold-2.json`, then `entry-hold-3.json`, with a link to the record it supersedes.
+Each row names its log. Earlier manifests and logs remain available.
+
 **No record is committed.** On 2026-12-26 the fleet ran the option's five sentinel standby
 decks across two submissions, each with the other shard refused for `batch_no_capacity`; a
 retry that resubmitted the whole set discarded those partial run directories, so no log
 survived to collect. A full-design deck also did not finish in an hour of local probing on the
 dispatch host.
 
-The first half of the delay needs no pump, so [`sequencing_core.py`](sequencing_core.py)
-isolates it: the option's own EN inverter, RC, charge diode, delayed enable, header and bleed,
-and its bandgap with the OTA, with a 7.6 kΩ load standing in for the two error amplifiers'
-`430 µA` share of the rail. EN rises into that, and the deck reports when each node first
-reaches a level after the EN edge. It runs in about twenty seconds and is a probe, never a
-record. At `nominal` (25 °C, 3.3 V, typical, 0.2 ns step), with the RC the only thing varied:
+[`sequencing_core.py`](sequencing_core.py) isolates the EN inverter, RC, charge diode,
+delayed enable, header, bleed and bandgap with its OTA. An 18.1 kΩ resistor on `vbg`
+models the driver error amplifier's nominal 182 µA at 3.3 V. The shunt amplifier draws
+from `vr` in the full design. The reduced probe keeps its deck and `ngspice.log`.
+At `nominal` (typical models, 25 °C, 3.3 V, 0.2 ns step) the following probes vary
+only the sequencing resistor. The last column uses `--rc 0.01` as a near-bypass.
 
-| EN edge to | 470 kΩ (as generated) | 100 kΩ | 47 kΩ | no RC |
+| Reduced-core measurement | 470 kΩ (as generated) | 100 kΩ | 47 kΩ | 0.01 square |
 | --- | ---: | ---: | ---: | ---: |
-| gated rail `vbg` at 0.5 V | 0.78 µs | 0.17 µs | 0.08 µs | 0.00 µs |
-| bandgap `ref` at 1.15 V | 1.04 µs | 0.24 µs | 0.12 µs | 0.02 µs |
-| ring enable `en_d` released | 3.07 µs | 0.66 µs | 0.31 µs | 0.00 µs |
-| `vbg` minimum at the edge | −0.9 mV | −4.2 mV | −9.0 mV | −126 mV |
+| EN to first `vbg` rise through 0.5 V | 0.737 µs | 0.164 µs | 0.081 µs | 0.003 µs |
+| EN to first `ref` rise through 1.15 V | 0.987 µs | 0.231 µs | 0.118 µs | 0.015 µs |
+| EN to ring enable `en_d` at half VIN | 3.074 µs | 0.656 µs | 0.310 µs | 0.005 µs |
+| Minimum `vbg` | −2.06 mV | −9.64 mV | −19.92 mV | −132.85 mV |
 
-- **The RC holds the ring.** The delayed-enable inverter switches at about `1.02 RC`, and `RC`
-  is `3.0 µs` as generated (`470 kΩ` into two MIM units, `6.4 pF`). That is `3.07 µs` before the
-  ring can start at `nominal`.
-- **The bias is ready long before the ring.** The header conducts `0.8 µs` after EN and the
-  bandgap's reference is up a quarter microsecond later, so with the generated RC the ring is
-  released two microseconds after its bias is ready.
-- **After the release the output needs up to another microsecond** at `nominal`: PGOOD rises
-  `4.03 µs` after EN in the full-timeline probe above, `0.96 µs` after the ring is released. The
-  netlist says where to look: with EN low the pull-up holds the pass gate at VIN, and only the
-  driver error amplifier brings it down, through the series switch, whose current is small while
-  the inverted EN is still high. The committed design never waits there: at power-up the pass
-  gate starts at `0 V` and the pump runs while the shunt catches up (`0.12 µs` after EN). This
-  half is not measured yet; the pass gate, the driver rail and the driver amplifier's output are
-  what `entry_hold.py` records before the load.
-- **A thinner RC is not free.** The rail's undershoot at the EN edge deepens as the RC thins
-  (last row), and that undershoot is the `xhdr.xt` and source-body exceedance of
-  [`spec/0002`](../../spec/0002-en-low-standby.md) §9 (`−67 mV` at the cold corner with the
-  generated RC). The sentinels behave the same way. `low_line` (`ss`, `ff`, 125 °C, 2.97 V):
-  `en_d` at `3.17 µs`, `0.68 µs`, `0.32 µs` and `0.01 µs`, the rail at `−0.9 mV`, `−4.0 mV`,
-  `−8.4 mV` and `−112 mV`. `release` (`ss`, `ss`, 25 °C, 2.97 V) is slower still: `en_d` at
-  `4.04 µs`, `0.86 µs`, `0.41 µs` and `0.01 µs`, the rail at `−0.7 mV`, `−3.1 mV`, `−6.4 mV`
-  and `−139 mV`.
+- **The RC holds the ring.** The generated 470 kΩ resistor and two MIM units (6.4 pF)
+  give a nominal RC of 3.0 µs. The delayed-enable inverter releases the ring at about
+  `1.02 RC` in the nominal probe.
+- **The reference overshoots.** With the generated RC, `ref` first crosses 1.15 V at
+  0.987 µs after EN, peaks at 2.406 V and averages 1.208 V over the final 0.5 µs of
+  the 12 µs run. The crossing precedes ring release by 2.09 µs. Reference settling time
+  remains unmeasured.
+- **PGOOD rises 0.953 µs after ring release in the full design.** In the nominal
+  `entry_hold.py` full-timeline probe with the cut, the ring releases 3.081 µs after
+  EN reaches half VIN. The driver rail reaches 1 V at 3.143 µs, band entry follows at
+  3.966 µs and PGOOD rises at 4.033 µs. All four events precede the 10 mA load step at
+  simulation time 10 µs. The pass gate ranges from 1.969 to 3.344 V between EN and the
+  load. The series switch connects that gate to the driver amplifier. Its individual
+  contribution to the delay remains unmeasured.
+- **Rail undershoot increases as the RC decreases.** In the same resistor order,
+  `low_line` (slow MOS, fast MIM, 125 °C, 2.97 V) releases the ring at 3.165, 0.675,
+  0.319 and 0.006 µs. Its rail minima are −1.99, −9.02, −17.80 and −119.04 mV.
+  At `release` (slow MOS and MIM, 25 °C, 2.97 V) the release times are 4.036, 0.860,
+  0.406 and 0.006 µs, and the minima are −1.55, −7.02, −14.74 and −150.69 mV.
+  In the full design this undershoot increases the header's drain-source voltage.
+  The zero-load cold-corner record with the generated RC reached −67.1 mV on `vbg`
+  and 3.6971 V across the header. [Spec 0002 §9](../../spec/0002-en-low-standby.md#mechanism-unchanged-cut-standby-measuredjson-zero-load)
 
 `compare.py`'s short timeline needs the band within `0.9 µs` of EN and the full timeline
 within `1.9 µs`. The generated RC misses both by the ring release alone; a 47 kΩ RC would

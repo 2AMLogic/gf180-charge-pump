@@ -26,9 +26,11 @@ One deck may run locally as a probe; the set goes to the batch fleet, one reques
 from __future__ import annotations
 
 import argparse
+import fcntl
+import gzip
 import hashlib
 import json
-import re
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -40,24 +42,24 @@ sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "topology-compare"))
 sys.path.insert(0, str(ROOT / "design"))
 import compare  # noqa: E402
-import generate_netlist as generator  # noqa: E402
 import generate_netlist_en_low_cut as option  # noqa: E402
 from harness.ngspice_screen import (  # noqa: E402
-    MODEL_SHA, SENTINEL_POINTS, collect_unit_provenance, fleet_environment, load_deck_report, pdk_pin,
-    probe_unit, read_measurements, render_deck_request, single_fleet_engine, verify_pdk,
+    MODEL_SHA, SENTINEL_POINTS, collect_unit_provenance, digest, fleet_environment, fleet_provenance,
+    load_deck_report, pdk_pin, probe_unit, read_measurements, render_deck_request, single_fleet_engine,
 )
 
 RECORDS = HERE / "records"
 OUTPUT = RECORDS / "entry-hold.json"
 LOGS = RECORDS / "entry-hold-logs"
 TIMELINES = {"short": compare.SHORT_TIMELINE, "full": compare.FULL_TIMELINE}
-CIRCUITS = {"committed": generator.netlist, "cut": option.netlist}
+CIRCUITS = {"committed": compare.DESIGN_NETLIST.read_text, "cut": option.netlist}
 CORE = "xdut.xcore"
 #: The cut's sequencing nodes, all inside the core.
 VBG, EN_N, EN_D, VR, REF = (f"{CORE}.{n}" for n in ("vbg", "en_n", "en_d", "vr", "ref"))
 PG, APG, SHG = f"{CORE}.xdrv.pg", f"{CORE}.xdrv.apg", f"{CORE}.xsh.gate"
 #: Nets whose minimum and maximum are kept before the load and over the whole run.
-EXCURSION_NETS = (("vbg", VBG), ("en_n", EN_N), ("pg", PG), ("apg", APG), ("shunt_gate", SHG))
+EXCURSION_NETS = (("en_n", EN_N), ("en_d", EN_D), ("vbg", VBG), ("ref", REF),
+                  ("vr", VR), ("pg", PG), ("apg", APG), ("shunt_gate", SHG))
 #: When a node first reaches a fixed level after the EN edge (s): the ring release, the gated rail,
 #: the driver rail and the reference rising, and the shunt turning on. Levels are absolute volts.
 RISE_KEYS = (("en_d", EN_D, "half"), ("vbg_0v5", VBG, 0.5), ("vbg_1v5", VBG, 1.5), ("vbg_2v5", VBG, 2.5),
@@ -102,8 +104,8 @@ def extra_lines(point, timeline):
 def deck(circuit_name, sentinel, timeline_name):
     """One of compare.py's ``cross_coupled`` decks on ``circuit_name``'s netlist: ``(text, pairs, required, optional)``.
 
-    The committed deck is the one ``compare.build_deck`` writes, byte for byte. The option's deck adds its
-    sequencing nodes to the saved vectors and its measurements before ``quit``; nothing else changes.
+    The committed deck is the one ``compare.build_deck`` writes, byte for byte. Its terminal
+    screen already saves the option's sequencing nodes. Only the measurements are added.
     """
     point = SENTINEL_POINTS[sentinel]
     timeline = TIMELINES[timeline_name]
@@ -118,19 +120,17 @@ def deck(circuit_name, sentinel, timeline_name):
     required = set(required)
     if circuit_name == "cut":
         lines, extra_required, extra_optional = extra_lines(point, timeline)
-        nodes = {node for _, node in EXCURSION_NETS} | {EN_D}
-        text = re.sub(r"(?m)^save ", "save " + " ".join(f"v({n})" for n in sorted(nodes)) + " ", text, count=1)
         text = text.replace("\nquit\n", "\n" + "\n".join(lines) + "\nquit\n", 1)
         required |= set(extra_required)
         optional = [*optional, *extra_optional]
     return text, pairs, required, optional
 
 
-def row(unit, log):
+def row(unit, log, rendered=None):
     """One run's log as its record row: compare.py's measurements, stress screen and derived checks."""
     circuit_name, sentinel, timeline_name = circuit(unit)
     timeline = TIMELINES[timeline_name]
-    text, pairs, required, optional = deck(circuit_name, sentinel, timeline_name)
+    text, pairs, required, optional = rendered or deck(circuit_name, sentinel, timeline_name)
     measurements = read_measurements(log, required, set(optional))
     measurements, deck_sha256 = compare.finish_record(measurements, timeline, compare.CURRENT_KEYS, unit, deck=text)
     record = {"id": unit, "circuit": circuit_name, "candidate": "cross_coupled", "sentinel": sentinel,
@@ -162,10 +162,14 @@ def sequencing(record):
     }
 
 
+def cases(circuit_name):
+    return [(circuit_name, sentinel, timeline) for timeline in TIMELINES for sentinel in SENTINEL_POINTS]
+
+
 def units(circuit_name):
-    return [{"id": unit_id(circuit_name, sentinel, timeline), "text": deck(circuit_name, sentinel, timeline)[0],
+    return [{"id": unit_id(*case), "text": deck(*case)[0],
              "inputs": ["decks/charge_pump.spice"], "outputs": [], "timeout_s": UNIT_TIMEOUT_S}
-            for timeline in TIMELINES for sentinel in SENTINEL_POINTS]
+            for case in cases(circuit_name)]
 
 
 def render(destination, circuit_name):
@@ -188,52 +192,125 @@ def probe(circuit_name, sentinel, timeline_name):
 
 
 def collect(run_dirs):
-    """Turn one deck-list run per circuit into the append-only record."""
-    run_dirs = [run_dirs] if isinstance(run_dirs, (str, Path)) else list(run_dirs)
+    """Stage a complete set of verified fleet results, then publish its record."""
+    run_dirs = [run_dirs] if isinstance(run_dirs, (str, Path)) else run_dirs
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as folder:
+        stage = Path(folder)
+        document = read_runs(run_dirs, stage)
+        return publish(document, stage)
+
+
+def collect_row(base, ran, rendered, netlist_sha, stage):
+    uid = ran["id"]
+    staged = base / uid / f"{uid}.cir"
+    expected = hashlib.sha256(rendered[0].encode()).hexdigest()
+    if ran.get("deck_sha256") != expected:
+        raise SystemExit(f"{uid}: reported deck hash differs from the rendered deck")
+    if not staged.is_file() or digest(staged) != expected:
+        raise SystemExit(f"{uid}: staged deck differs from the rendered deck")
+    netlist = staged.with_name(compare.DESIGN_NETLIST.name)
+    if not netlist.is_file() or digest(netlist) != netlist_sha:
+        raise SystemExit(f"{uid}: staged {netlist.name} differs from the expected circuit")
+    log, provenance = collect_unit_provenance(base, ran, rendered[0], stage)
+    return {**row(uid, log.decode(), rendered), **provenance,
+            "log_file": f"{uid}.{provenance['log_sha256']}.log.gz"}
+
+
+def read_runs(run_dirs, stage):
     rows, environment, engines, runs = {}, None, set(), []
-    LOGS.mkdir(parents=True, exist_ok=True)
-    planned = {u["id"]: u for circuits in map(units, CIRCUITS) for u in circuits}
+    netlist_hashes = {name: hashlib.sha256(netlist().encode()).hexdigest() for name, netlist in CIRCUITS.items()}
+    planned = {unit_id(*case): deck(*case) for name in CIRCUITS for case in cases(name)}
     for run_dir in run_dirs:
         base = Path(run_dir)
         report = load_deck_report(base)
-        if environment is None:
-            environment = fleet_environment(report, MODEL_SHA, pdk_revision=pdk_pin())
+        if report.get("backend") != "batch":
+            raise SystemExit(f"{base}: expected a batch fleet report")
+        passed = 0
         for ran in report["units"]:
-            if ran["status"] == "pass":
-                log, provenance = collect_unit_provenance(base, ran, planned[ran["id"]]["text"], LOGS)
-                rows[ran["id"]] = {**row(ran["id"], log.decode()), **provenance}
-                engines.add(provenance["fleet_engine_version"])
-        runs.append({"report": str(base), "passed": sum(1 for u in report["units"] if u["status"] == "pass"),
-                     "units": len(report["units"])})
-    if sorted(rows) != sorted(planned):
-        raise SystemExit(f"{len(set(planned) - set(rows))} units did not pass, e.g. "
-                         f"{sorted(set(planned) - set(rows))[:4]}")
-    engine = single_fleet_engine(engines)
-    ordered = [rows[u["id"]] for circuits in map(units, CIRCUITS) for u in circuits]
-    document = {
-        "schema_version": 1,
+            uid = ran["id"]
+            if uid not in planned:
+                raise SystemExit(f"{base}: unexpected unit {uid}")
+            if ran["status"] != "pass":
+                continue
+            rows[uid] = collect_row(base, ran, planned[uid], netlist_hashes[circuit(uid)[0]], stage)
+            engines.add(rows[uid]["fleet_engine_version"])
+            passed += 1
+        if passed:
+            environment = fleet_environment(report, MODEL_SHA, pdk_revision=pdk_pin(), prior=environment)
+        runs.append({"job_ids": fleet_provenance(report)["job_ids"], "passed": passed, "units": len(report["units"])})
+    missing = sorted(planned.keys() - rows.keys())
+    if missing:
+        raise SystemExit(f"{len(missing)} units did not pass, e.g. {missing[:4]}")
+    ordered = [rows[uid] for uid in planned]
+    return {
+        "schema_version": 2,
         "description": "Start-up of the committed design and of the opt-in EN-low cut on compare.py's decks",
         "spec": {"band_v": list(compare.BAND), "startup_max_s": compare.STARTUP_MAX_S,
                  "s6_bounds_v": {k: v for k, v in compare.S6.items()}},
         "environment": environment,
-        "ngspice": engine,
+        "ngspice": single_fleet_engine(engines),
         "timelines": {name: {k: (list(v) if isinstance(v, tuple) else v) for k, v in t.items()}
                       for name, t in TIMELINES.items()},
         "load_ma": compare.LOAD_A * 1e3,
         "step_ns": 0.2,
         "sentinels": {name: p.key() for name, p in SENTINEL_POINTS.items()},
-        "circuits": {name: {"netlist_sha256": hashlib.sha256(netlist().encode()).hexdigest()}
-                     for name, netlist in CIRCUITS.items()},
-        "inputs": {"committed_file_sha256": hashlib.sha256(compare.DESIGN_NETLIST.read_bytes()).hexdigest(),
-                   "compare_sha256": hashlib.sha256(Path(compare.__file__).read_bytes()).hexdigest(),
-                   "option_sha256": hashlib.sha256(Path(option.__file__).read_bytes()).hexdigest(),
+        "circuits": {name: {"netlist_sha256": sha} for name, sha in netlist_hashes.items()},
+        "inputs": {"committed_file_sha256": digest(compare.DESIGN_NETLIST),
+                   "compare_sha256": digest(Path(compare.__file__)),
+                   "option_sha256": digest(Path(option.__file__)),
                    "model_sha256": MODEL_SHA},
         "runs": runs,
         "summary": summarize(ordered),
         "records": ordered,
     }
-    OUTPUT.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
-    return document
+
+
+def record_path(revision):
+    return OUTPUT if revision == 1 else OUTPUT.with_stem(f"{OUTPUT.stem}-{revision}")
+
+
+def publish_logs(records, stage):
+    missing = []
+    for record in records:
+        archive = LOGS / record["log_file"]
+        if archive.exists():
+            with gzip.open(archive, "rb") as log:
+                if hashlib.file_digest(log, "sha256").hexdigest() != record["log_sha256"]:
+                    raise ValueError(f"{archive.name}: archived log hash mismatch")
+        else:
+            missing.append((stage / f"{record['id']}.log.gz", archive))
+    LOGS.mkdir(exist_ok=True)
+    for source, archive in missing:
+        source.replace(archive)
+
+
+def publish(document, stage):
+    """Keep every published manifest and log. A complete manifest is the commit point."""
+    directory = os.open(OUTPUT.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        revision, prior_path = 1, None
+        path = record_path(revision)
+        while path.exists():
+            previous = json.loads(path.read_text())
+            if {k: v for k, v in previous.items() if k != "supersedes"} == document:
+                publish_logs(document["records"], stage)
+                return previous
+            prior_path = path
+            revision += 1
+            path = record_path(revision)
+        if prior_path:
+            changed = [key for key, value in document.items() if value != previous.get(key)]
+            document["supersedes"] = {"record": prior_path.name,
+                                      "reason": "New fleet collection differs in " + ", ".join(changed)}
+        pending = stage / path.name
+        pending.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n")
+        publish_logs(document["records"], stage)
+        pending.replace(path)
+        return document
+    finally:
+        os.close(directory)
 
 
 def signature(exceedance):
