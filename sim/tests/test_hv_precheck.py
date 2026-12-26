@@ -159,6 +159,22 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         self.assertEqual(placement, self.results["placement"])
 
+    def test_composer_reads_the_archived_macro_and_replays_the_committed_die(self):
+        """The composer opens the archived north-port macro, probes/north-vout, and not the live macro, and from the
+        committed frame its command line reproduces the committed die and record byte for byte."""
+        compose_die = load("hv_precheck_compose_die", PRECHECK / "compose_die.py")
+        archived = HV / "probes/north-vout/charge_pump_hv.gds"
+        self.assertEqual(compose_die.PUMP_GDS, archived)
+        self.assertEqual(compose_die.PUMP_GDS_SHA256, _file_sha256(archived))
+        self.assertEqual(compose_die.PUMP_GDS_SHA256, self.results["placement"]["pump_gds_sha256"])
+        with tempfile.TemporaryDirectory() as temp:
+            die = Path(temp) / run_precheck.DIE_INPUT
+            argv = [str(PRECHECK / "compose_die.py"), str(PRECHECK / run_precheck.FRAME_INPUT), str(die)]
+            with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as output:
+                compose_die.main()
+            self.assertEqual(output.getvalue().encode(), (PRECHECK / run_precheck.COMPOSE_RECORD).read_bytes())
+            self.assertEqual(die.read_bytes(), (PRECHECK / run_precheck.DIE_INPUT).read_bytes())
+
     def test_full_die_klayout_drc_matches_block_counts_with_zero_frame_interactions(self):
         die_run = self.results["runs"]["charge_pump_hv_quarter.oas"]
         frame_run = self.results["runs"]["frame_only.oas"]

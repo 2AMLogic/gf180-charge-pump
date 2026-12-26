@@ -128,6 +128,8 @@ cmp layout/hv/precheck/charge_pump_hv_quarter.oas "$work/charge_pump_hv_quarter.
 cmp layout/hv/precheck/charge_pump_hv_quarter.compose.json "$work/charge_pump_hv_quarter.compose.json"
 ```
 
+The composer reads the archived north-port macro, [`../probes/north-vout/charge_pump_hv.gds`](../probes/north-vout/charge_pump_hv.gds) (`9d74d6ae…`), directly; it does not open the live `layout/hv/charge_pump_hv.gds`, and its hash guard rejects any other revision before a die is written.
+
 The composer's JSON is the record the report runner reads for the `placement` block: it carries the checked placement fields next to the `output_sha256` of the OASIS the composer wrote, plus the `pad_routing` and `dummy_fill` blocks. Keep [`charge_pump_hv_quarter.compose.json`](charge_pump_hv_quarter.compose.json) next to the die whenever the die is recomposed.
 
 Run full-die foundry LVS (including the `EN`-open negative control) and verify against committed `lvs_results.json`:
