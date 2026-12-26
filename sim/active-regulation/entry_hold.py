@@ -20,6 +20,10 @@ One deck may run locally as a probe; the set goes to the batch fleet, one reques
         -o DIR/run --report-out DIR/run/report.json
     python3 sim/active-regulation/entry_hold.py collect DIR/run OTHER/run
 
+A ``batch_no_capacity`` refusal is retried without losing the units that ran: copy ``DIR/run``
+aside, re-run the same ``klt sim`` line with ``--resume`` from the same ``-o`` (the reused units
+are reported ``resumed``), and give ``collect`` every copy in which a unit ran on the fleet.
+
 ``collect`` writes the append-only ``records/entry-hold.json`` and ``records/entry-hold-logs/``.
 """
 

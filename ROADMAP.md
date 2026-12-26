@@ -79,7 +79,13 @@ a generated snapshot of the tracker, not direction.
   what items 2–4 and 11 bind. Hash-bound records that do not derive from that
   netlist, such as the item 9 bench and item 10 hygiene inventories, are
   outside the change. The PR cannot go green without a scope ruling (see
-  Blocked).
+  Blocked). The opt-in cut as generated does not qualify: the 20-row
+  [`entry-hold`](sim/active-regulation/records/entry-hold.json) record has
+  `s4_entry_and_hold` pass on 0 of 10 candidate rows (ring released
+  2.39–4.04 µs after EN against windows of 0.9 and 1.9 µs) and 34 and 31 S6
+  classes added on the two timelines, the 3.3 V cells it puts on the raw input
+  among them. A re-sequenced cut is a new candidate for its own record; the
+  design of record is unchanged.
 
 ## Next
 
