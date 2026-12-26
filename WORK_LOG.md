@@ -8,8 +8,28 @@ _None yet._
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #406**: fix(hv): compose the quarter-slot precheck die from the archived macro
+- **PR #403**: sim(active-regulation): record the EN-low cut's sentinel entry and hold on the fleet (Part of #152)
+- **PR #402**: refactor(hv): share the shunt benches' local ngspice runner
+- **PR #399**: Measure where the EN-low cut's start-up delay goes (Part of #152)
+- **PR #400**: feat(hv): measure forward junction charge at the last four 10 µA corners (18 of 18 cases)
+- **PR #398**: feat(hv): measure forward junction charge at 10 µA in the release corner
+- **PR #396**: fix(hv): screen the metered circuit's own pairs in the shunt sweep and record the sweep (Part of #367)
+- **Issue #404** (closed): Use the archived macro directly for quarter-slot precheck replay
+- **Issue #401** (closed): Share the local ngspice runner for the shunt drive and repair probes
+- **Issue #368** (closed): HV pump forward body junction: measure the current and the charge injected over a programming session
+
 ### 2026-12-25
 
+- **PR #395**: sim(hv): junction-current record covers low_line at 10 µA (13 of 18 cases)
+- **PR #394**: sim(hv): junction-current record covers all nine corners at 250 µA (12 of 18 cases)
+- **PR #393**: docs(hv): record the bay the repaired HV macro needs on the next die
+- **PR #329**: feat(design): port the EN-low bias cut into the netlist generator (Part of #152)
+- **PR #390**: Remove the unused sim run CLI and Markdown record writer
+- **PR #391**: feat(hv): record junction charge at 250 µA and fs −40 °C
+- **Issue #371** (closed): Simplify sim harness: remove the unused run CLI and Markdown record writer
 - **PR #389**: fix(layout): replay routed MaxRects variant from the current source stream (#386)
 - **Issue #386** (closed): Routed MaxRects pump variant still has the 1.56 um² SAB shape and no longer replays against the current source stream
 - **PR #387**: fix(layout): widen short-resistor SAB to the 2 um² minimum
