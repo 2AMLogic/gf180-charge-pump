@@ -106,6 +106,14 @@ class OneSharedGate(unittest.TestCase):
                     WRITERS[name].read_matched_extraction, gate.read_matched_extraction
                 )
 
+    def test_both_circuit_writers_bind_the_shared_schematic_reads(self):
+        for name in ("compact", "interconnect"):
+            with self.subTest(writer=name):
+                self.assertIs(
+                    WRITERS[name].schematic_devices, gate.schematic_devices
+                )
+                self.assertIs(WRITERS[name].schematic_nets, gate.schematic_nets)
+
 
 class SharedReadCaps(unittest.TestCase):
     def read(self, **changes):
@@ -439,14 +447,9 @@ class WriterVerifyTerminals(unittest.TestCase):
         self.netlist = self.root / "charge_pump_hv.spice"
         self.netlist.write_text("* stub\n")
 
-    def fake_hv(self, parts, instances=None):
-        if instances is not None:
-            (self.root / "record.json").write_text(json.dumps({"instances": instances}))
-        g = types.SimpleNamespace(
-            label_of=lambda n: n.replace(".", "_"),
-            flatten=lambda source, top, allow_ldmos: (None, parts, (), ()),
-        )
-        return types.SimpleNamespace(HERE=self.root, NETLIST=self.netlist, g=g)
+    def fake_hv(self, instances):
+        (self.root / "record.json").write_text(json.dumps({"instances": instances}))
+        return types.SimpleNamespace(HERE=self.root)
 
     def test_compact_enforces_its_448_device_count_and_mismatch_message(self):
         compact = WRITERS["compact"]
@@ -454,37 +457,31 @@ class WriterVerifyTerminals(unittest.TestCase):
             "xcap.xc0", "cap_mim_2f0_m4m5_noshield", 40.0, 40.0, 448, ("vout", "clka")
         )
         unit = extracted("xcap_xc0", {"a": "n_vout", "b": "n_clk"})
-        with patch.object(compact, "hv", self.fake_hv([part])):
-            compact.verify_terminals([unit] * 448, TERMINAL_NETMAP)
-            bad = extracted("xcap_xc0", {"a": "n_vss", "b": "n_clk"})
-            with self.assertRaisesRegex(
-                ValueError, "Device terminal mismatch at xcap_xc0"
-            ):
-                compact.verify_terminals([bad, *([unit] * 447)], TERMINAL_NETMAP)
+        compact.verify_terminals([unit] * 448, TERMINAL_NETMAP, [part])
+        bad = extracted("xcap_xc0", {"a": "n_vss", "b": "n_clk"})
+        with self.assertRaisesRegex(
+            ValueError, "Device terminal mismatch at xcap_xc0"
+        ):
+            compact.verify_terminals(
+                [bad, *([unit] * 447)], TERMINAL_NETMAP, [part]
+            )
         one = Part(
             "xcap.xc0", "cap_mim_2f0_m4m5_noshield", 40.0, 40.0, 1, ("vout", "clka")
         )
-        with (
-            patch.object(compact, "hv", self.fake_hv([one])),
-            self.assertRaisesRegex(ValueError, "Unexpected physical device count: 1"),
-        ):
-            compact.verify_terminals([unit], TERMINAL_NETMAP)
+        with self.assertRaisesRegex(ValueError, "Unexpected physical device count: 1"):
+            compact.verify_terminals([unit], TERMINAL_NETMAP, [one])
 
     def test_interconnect_reads_expected_count_from_hv_record(self):
         interconnect = WRITERS["interconnect"]
-        with patch.object(
-            interconnect, "hv", self.fake_hv(PARTS, instances=len(DEVICES))
-        ):
-            interconnect.verify_terminals(DEVICES, TERMINAL_NETMAP)
+        with patch.object(interconnect, "hv", self.fake_hv(len(DEVICES))):
+            interconnect.verify_terminals(DEVICES, TERMINAL_NETMAP, PARTS)
         with (
-            patch.object(
-                interconnect, "hv", self.fake_hv(PARTS, instances=len(DEVICES) + 1)
-            ),
+            patch.object(interconnect, "hv", self.fake_hv(len(DEVICES) + 1)),
             self.assertRaisesRegex(
                 ValueError, f"Unexpected physical device count: {len(DEVICES)}"
             ),
         ):
-            interconnect.verify_terminals(DEVICES, TERMINAL_NETMAP)
+            interconnect.verify_terminals(DEVICES, TERMINAL_NETMAP, PARTS)
 
     def test_well_bias_enforces_schottky_rule_fourfold_multiplicity_and_756_count(self):
         parts = [

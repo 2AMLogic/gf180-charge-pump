@@ -23,26 +23,24 @@ from routed_capacitance import (
     check_terminals,
     read_caps,
     read_matched_extraction,
+    schematic_devices,
     schematic_nets,
 )
 from simulate_extracted import foundry_device_cards
 
 
-def schematic():
-    """The flattened design netlist's devices: they bind the terminal check and count its nets."""
-    return hv.g.flatten(
-        hv.NETLIST.read_text(), "charge_pump_hv", allow_ldmos=True
-    )[1]
-
-
-def verify_terminals(devices, netmap):
+def verify_terminals(devices, netmap, components):
     instances = json.loads((hv.HERE / "record.json").read_text())["instances"]
-    check_terminals(devices, netmap, schematic(), instances)
+    check_terminals(devices, netmap, components, instances)
 
 
 def write_circuit(work):
+    components = schematic_devices(hv)
     spice, extract, netmap = read_matched_extraction(
-        work, hv.HERE / "charge_pump_hv.gds", verify_terminals, schematic_nets(schematic())
+        work,
+        hv.HERE / "charge_pump_hv.gds",
+        lambda devices, netmap: verify_terminals(devices, netmap, components),
+        schematic_nets(components),
     )
     caps, totals = read_caps(spice, extract["parasitics"], netmap)
     calls = list(foundry_device_cards(work).values())
