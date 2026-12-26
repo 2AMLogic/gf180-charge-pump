@@ -226,9 +226,11 @@ per circuit:
     python3 sim/active-regulation/entry_hold.py collect DIR/run OTHER/run
 
 `collect` writes the append-only `records/entry-hold.json` and `records/entry-hold-logs/`.
-**No record is committed**: on 2026-12-26 the fleet refused every submission of the session
-with `batch_no_capacity`, and a full-design deck did not finish in an hour of local probing on
-the dispatch host.
+**No record is committed.** On 2026-12-26 the fleet ran the option's five sentinel standby
+decks across two submissions, each with the other shard refused for `batch_no_capacity`; a
+retry that resubmitted the whole set discarded those partial run directories, so no log
+survived to collect. A full-design deck also did not finish in an hour of local probing on the
+dispatch host.
 
 The first half of the delay needs no pump, so [`sequencing_core.py`](sequencing_core.py)
 isolates it: the option's own EN inverter, RC, charge diode, delayed enable, header and bleed,
