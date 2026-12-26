@@ -444,16 +444,16 @@ def collect(runs, output, name="corners"):
     document = {**input_hashes(name), **environment(name),
                 "results": {uid: score(uid, raw) for uid, raw in sorted(logs.items())}}
     routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check(staged, document, name))
+                   verify=lambda staged: check(staged, name=name))
 
 
-def check(directory=None, expected=None, name="corners"):
+def check(directory=None, name="corners"):
     """Replay the archived logs of set `name` in `directory` against the GDS, the circuit, the decks and the logs."""
     cases, home = SETS[name]
     directory = home if directory is None else directory
-    if expected is None and not (directory / "measurements.json").is_file():
+    if not (directory / "measurements.json").is_file():
         raise ValueError(f"no recorded run in {directory}: `collect` publishes one only when all {len(cases)} cases bind")
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in {**input_hashes(name), **environment(name)}.items())
             or document["engine"] != "ngspice 47" or set(document["results"]) != cases):
         raise ValueError("recorded inputs or case list differ")
