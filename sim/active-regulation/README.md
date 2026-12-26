@@ -224,10 +224,13 @@ per circuit:
         -o DIR/run --report-out DIR/run/report.json
     python3 sim/active-regulation/entry_hold.py collect DIR/run OTHER/run
 
-`collect` requires all 20 passing units across the supplied batch reports. For each
-unit it checks the reported deck hash, staged deck bytes and staged `charge_pump.spice`
-against the expected circuit. It records the contributing fleet job IDs and the hash of
-each raw log. After validation it publishes the logs under `records/entry-hold-logs/`
+`collect` requires all 20 passing units across the supplied batch reports. Include the
+original batch reports and their output directories for any cached units. From each retry
+the collector takes only units that ran on the fleet during that retry. For each selected
+unit, the collector checks the reported deck hash, staged deck bytes and staged
+`charge_pump.spice` against the expected circuit. It reads both output streams from that
+unit's directory and records the contributing fleet job IDs and the hash of each raw log.
+After validation it publishes the logs under `records/entry-hold-logs/`
 and the first manifest at `records/entry-hold.json`. A differing collection adds
 `entry-hold-2.json`, then `entry-hold-3.json`, with a link to the record it supersedes.
 Each row names its log. Earlier manifests and logs remain available.

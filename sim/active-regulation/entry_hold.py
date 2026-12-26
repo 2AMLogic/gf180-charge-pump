@@ -212,6 +212,11 @@ def collect_row(base, ran, rendered, netlist_sha, stage):
     netlist = staged.with_name(compare.DESIGN_NETLIST.name)
     if not netlist.is_file() or digest(netlist) != netlist_sha:
         raise SystemExit(f"{uid}: staged {netlist.name} differs from the expected circuit")
+    for stream in ("stdout", "stderr"):
+        relative = f"{uid}/{stream}.bin"
+        path = base / relative
+        if ran.get(stream) != relative or not path.is_file() or path.resolve() != path:
+            raise SystemExit(f"{uid}: expected {stream} at {relative} in the staged unit")
     log, provenance = collect_unit_provenance(base, ran, rendered[0], stage)
     return {**row(uid, log.decode(), rendered), **provenance,
             "log_file": f"{uid}.{provenance['log_sha256']}.log.gz"}
@@ -222,23 +227,28 @@ def read_runs(run_dirs, stage):
     netlist_hashes = {name: hashlib.sha256(netlist().encode()).hexdigest() for name, netlist in CIRCUITS.items()}
     planned = {unit_id(*case): deck(*case) for name in CIRCUITS for case in cases(name)}
     for run_dir in run_dirs:
-        base = Path(run_dir)
+        base = Path(run_dir).resolve()
         report = load_deck_report(base)
         if report.get("backend") != "batch":
             raise SystemExit(f"{base}: expected a batch fleet report")
+        job_ids = fleet_provenance(report)["job_ids"]
         passed = 0
         for ran in report["units"]:
             uid = ran["id"]
             if uid not in planned:
                 raise SystemExit(f"{base}: unexpected unit {uid}")
-            if ran["status"] != "pass":
+            # A cached result can come from a local output tree. Collect it
+            # from its original fleet report, even when this retry ran other jobs.
+            if ran["status"] != "pass" or ran.get("resumed"):
                 continue
+            if not job_ids:
+                raise SystemExit(f"{base}: {uid} passed without a fleet job ID")
             rows[uid] = collect_row(base, ran, planned[uid], netlist_hashes[circuit(uid)[0]], stage)
             engines.add(rows[uid]["fleet_engine_version"])
             passed += 1
         if passed:
             environment = fleet_environment(report, MODEL_SHA, pdk_revision=pdk_pin(), prior=environment)
-        runs.append({"job_ids": fleet_provenance(report)["job_ids"], "passed": passed, "units": len(report["units"])})
+        runs.append({"job_ids": job_ids, "passed": passed, "units": len(report["units"])})
     missing = sorted(planned.keys() - rows.keys())
     if missing:
         raise SystemExit(f"{len(missing)} units did not pass, e.g. {missing[:4]}")

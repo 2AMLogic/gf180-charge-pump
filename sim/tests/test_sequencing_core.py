@@ -47,6 +47,8 @@ class Core(unittest.TestCase):
         self.assertAlmostEqual(3.3 / load, 182e-6, delta=1e-9)  # spec 0002 §2, driver amplifier alone
         self.assertIn(f"ven en 0 pwl(0 0 {bench.ENABLE_US:g}u 0 {bench.ENABLE_US + 0.002:g}u 3.3)\n", generated)
         self.assertEqual(len(re.findall(r"(?m)^meas tran ", generated)), len(bench.RISES) + len(bench.WINDOWS))
+        self.assertIn("meas tran ref_end AVG v(ref) from=11.5u to=12u\n", generated)
+        self.assertIn("meas tran vbg_end AVG v(vbg) from=11.5u to=12u\n", generated)
 
     def test_a_mutated_rc_is_refused(self):
         netlist = option.netlist().replace("units=470", "units=100")
@@ -57,12 +59,18 @@ class Core(unittest.TestCase):
 
     def test_the_timeline_is_read_after_the_en_edge(self):
         result = {f"t_{key}": None for key, _, _ in bench.RISES}
-        result.update(t_en_d=1.5e-6, vbg_min=-0.067, ref_max=2.4, ref_end=1.2082, vbg_end=3.296)
+        result.update(end_time=12e-6, t_en_d=1.5e-6, vbg_min=-0.067, ref_max=2.4, ref_end=1.2082, vbg_end=3.296)
         out = bench.timeline(result)
         self.assertAlmostEqual(out["after_en_us"]["en_d"], 0.5)
         self.assertIsNone(out["after_en_us"]["vbg_0v5"])
         self.assertEqual((out["vbg_min_v"], out["ref_settled_v"], out["vbg_settled_v"]), (-0.067, 1.2082, 3.296))
         self.assertEqual(list(out["after_en_us"]), [key for key, _, _ in bench.RISES])
+
+    def test_a_partial_final_window_is_refused_even_with_averages(self):
+        result = {f"t_{key}": None for key, _, _ in bench.RISES}
+        result.update(end_time=11.9e-6, vbg_min=-0.067, ref_max=2.4, ref_end=1.2082, vbg_end=3.296)
+        with self.assertRaisesRegex(ValueError, "incomplete transient"):
+            bench.timeline(result)
 
     @requires_sim()
     def test_the_ring_follows_the_first_reference_crossing_and_a_fast_edge_deepens_the_undershoot(self):

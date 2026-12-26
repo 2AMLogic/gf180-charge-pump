@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,26 @@ import generate_netlist_en_low_cut as option  # noqa: E402
 RECORD = ACTIVE / "records" / "entry-hold.json"
 LOGS = ACTIVE / "records" / "entry-hold-logs"
 PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version", "log_file"}
+
+
+def assert_record_replays(test, document, logs):
+    test.assertEqual(document["circuits"], {
+        name: {"netlist_sha256": hashlib.sha256(netlist().encode()).hexdigest()} for name, netlist in bench.CIRCUITS.items()})
+    test.assertEqual(document["inputs"]["committed_file_sha256"],
+                     hashlib.sha256(compare.DESIGN_NETLIST.read_bytes()).hexdigest())
+    test.assertEqual(document["inputs"]["compare_sha256"], hashlib.sha256(Path(compare.__file__).read_bytes()).hexdigest())
+    test.assertEqual(document["inputs"]["option_sha256"], hashlib.sha256(Path(option.__file__).read_bytes()).hexdigest())
+    test.assertEqual([r["id"] for r in document["records"]],
+                     [bench.unit_id(*case) for name in bench.CIRCUITS for case in bench.cases(name)])
+    for stored in document["records"]:
+        uid = stored["id"]
+        archive = logs / stored.get("log_file", f"{uid}.log.gz")
+        raw = gzip.decompress(archive.read_bytes())
+        test.assertEqual(hashlib.sha256(raw).hexdigest(), stored["log_sha256"], uid)
+        fresh = bench.row(uid, raw.decode())
+        test.assertEqual(stored["deck_sha256"], fresh.pop("deck_sha256"), f"{uid}: recorded deck hash differs")
+        test.assertEqual(fresh, {k: v for k, v in stored.items() if k not in PROVENANCE}, uid)
+    test.assertEqual(document["summary"], bench.summarize(document["records"]))
 
 
 class Decks(unittest.TestCase):
@@ -179,11 +200,11 @@ class Collection(unittest.TestCase):
                 timeline = bench.TIMELINES[bench.circuit(uid)[2]]
                 values = dict.fromkeys(sorted(required), 0.0)
                 values["end_time"] = timeline["tstop_s"]
-                (directory / "stdout").write_text("".join(f"{k} = {v}\n" for k, v in values.items()))
-                (directory / "stderr").write_text("")
+                (directory / "stdout.bin").write_text("".join(f"{k} = {v}\n" for k, v in values.items()))
+                (directory / "stderr.bin").write_text("")
                 units.append({"id": uid, "status": "pass", "engine_version": 47,
                               "deck_sha256": hashlib.sha256(spec["text"].encode()).hexdigest(),
-                              "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"})
+                              "stdout": f"{uid}/stdout.bin", "stderr": f"{uid}/stderr.bin"})
             report = {"mode": "decks", "backend": "batch", "units": units,
                       "environment": {"engine_version": 47, "remote": {"job_id": f"job-{name}"}}}
             (run / "report.json").write_text(json.dumps(report))
@@ -192,7 +213,7 @@ class Collection(unittest.TestCase):
         run = self.runs[-1]
         report_path = run / "report.json"
         original = report_path.read_bytes()
-        for defect in ("backend", "reported hash", "staged deck", "stale render", "included netlist"):
+        for defect in ("backend", "no fleet job", "reported hash", "staged deck", "stale render", "included netlist"):
             report = json.loads(original)
             last = report["units"][-1]
             uid = last["id"]
@@ -202,6 +223,8 @@ class Collection(unittest.TestCase):
             expected_netlist = netlist.read_bytes()
             if defect == "backend":
                 report["backend"] = "local"
+            elif defect == "no fleet job":
+                del report["environment"]["remote"]
             elif defect == "reported hash":
                 last["deck_sha256"] = "0" * 64
             elif defect == "included netlist":
@@ -211,11 +234,82 @@ class Collection(unittest.TestCase):
                 if defect == "stale render":
                     last["deck_sha256"] = hashlib.sha256(deck.read_bytes()).hexdigest()
             report_path.write_text(json.dumps(report))
-            with self.subTest(defect=defect), self.assertRaisesRegex(SystemExit, "batch" if defect == "backend" else uid):
+            message = {"backend": "expected a batch fleet report", "no fleet job": "passed without a fleet job ID"}
+            with self.subTest(defect=defect), self.assertRaisesRegex(SystemExit, message.get(defect, uid)):
                 bench.collect(self.runs)
             self.assertEqual(list(self.output.parent.iterdir()), [])
             deck.write_bytes(rendered)
             netlist.write_bytes(expected_netlist)
+
+    def test_both_streams_must_come_from_the_selected_unit(self):
+        run = self.runs[-1]
+        report_path = run / "report.json"
+        original = report_path.read_text()
+        for stream in ("stdout", "stderr"):
+            report = json.loads(original)
+            first, sibling, *_ = report["units"]
+            path = run / first[stream]
+            first[stream] = sibling[stream]
+            report_path.write_text(json.dumps(report))
+            with self.subTest(stream=stream), self.assertRaisesRegex(SystemExit, f"expected {stream}"):
+                bench.collect(self.runs)
+            report_path.write_text(original)
+            backup = path.rename(path.with_suffix(".saved"))
+            path.symlink_to(run / sibling[stream])
+            with self.subTest(symlink=stream), self.assertRaisesRegex(SystemExit, f"expected {stream}"):
+                bench.collect(self.runs)
+            backup.replace(path)
+        self.assertEqual(list(self.output.parent.iterdir()), [])
+
+    def test_cached_rows_require_the_original_report_even_in_a_mixed_retry(self):
+        run = self.runs[-1]
+        report_path = run / "report.json"
+        original = report_path.read_text()
+        report = json.loads(original)
+        cached, fresh, *others = report["units"]
+        report["units"] = [fresh, *others]
+        report_path.write_text(json.dumps(report))
+
+        retry = run.with_name("retry")
+        for unit in (cached, fresh):
+            shutil.copytree(run / unit["id"], retry / unit["id"])
+        (retry / cached["stderr"]).write_text("cached local probe\n")
+        (retry / fresh["stderr"]).write_text("fresh fleet retry\n")
+        cached = {**cached, "resumed": True}
+        fresh = {**fresh, "resumed": False}
+        retry_report = {"mode": "decks", "backend": "batch", "units": [cached],
+                        "environment": {"engine_version": 47,
+                                        "resume": {"resumed_units": 1, "resumed_ids": [cached["id"]]}}}
+        retry_path = retry / "report.json"
+        retry_path.write_text(json.dumps(retry_report))
+        with self.assertRaisesRegex(SystemExit, "1 units did not pass"):
+            bench.collect([*self.runs, retry])
+
+        retry_report["units"].append(fresh)
+        retry_report["environment"]["remote"] = {"job_id": "job-retry"}
+        retry_path.write_text(json.dumps(retry_report))
+        with self.assertRaisesRegex(SystemExit, "1 units did not pass"):
+            bench.collect([*self.runs, retry])
+        self.assertEqual(list(self.output.parent.iterdir()), [])
+
+        report_path.write_text(original)
+        document = bench.collect([*self.runs, retry])
+        self.assertEqual(document["runs"][-1], {"job_ids": ["job-retry"], "passed": 1, "units": 2})
+        self.assertEqual(document["environment"]["fleet"]["job_ids"], ["job-committed", "job-cut", "job-retry"])
+        rows = {r["id"]: r for r in document["records"]}
+        cached_log = gzip.decompress((self.logs / rows[cached["id"]]["log_file"]).read_bytes())
+        self.assertEqual(cached_log, (run / cached["stdout"]).read_bytes())
+        fresh_log = gzip.decompress((self.logs / rows[fresh["id"]]["log_file"]).read_bytes())
+        self.assertTrue(fresh_log.endswith(b"fresh fleet retry\n"))
+
+    def test_replay_rejects_an_altered_recorded_deck_digest(self):
+        bench.collect(self.runs)
+        document = json.loads(self.output.read_text())
+        assert_record_replays(self, document, self.logs)
+        document["records"][0]["deck_sha256"] = "0" * 64
+        self.output.write_text(json.dumps(document))
+        with self.assertRaisesRegex(AssertionError, "recorded deck hash differs"):
+            assert_record_replays(self, json.loads(self.output.read_text()), self.logs)
 
     def test_incomplete_retry_preserves_evidence_and_complete_rerun_supersedes_it(self):
         first = bench.collect(self.runs)
@@ -293,24 +387,7 @@ class Record(unittest.TestCase):
         while bench.record_path(revision + 1).exists():
             revision += 1
         document = json.loads(bench.record_path(revision).read_text())
-        self.assertEqual(document["circuits"], {
-            name: {"netlist_sha256": hashlib.sha256(netlist().encode()).hexdigest()} for name, netlist in bench.CIRCUITS.items()})
-        self.assertEqual(document["inputs"]["committed_file_sha256"],
-                         hashlib.sha256(compare.DESIGN_NETLIST.read_bytes()).hexdigest())
-        self.assertEqual(document["inputs"]["compare_sha256"], hashlib.sha256(Path(compare.__file__).read_bytes()).hexdigest())
-        self.assertEqual(document["inputs"]["option_sha256"], hashlib.sha256(Path(option.__file__).read_bytes()).hexdigest())
-        self.assertEqual([r["id"] for r in document["records"]],
-                         [u["id"] for name in bench.CIRCUITS for u in bench.units(name)])
-        decks = {u["id"]: u["text"] for name in bench.CIRCUITS for u in bench.units(name)}
-        for stored in document["records"]:
-            archive = LOGS / stored.get("log_file", f"{stored['id']}.log.gz")
-            with self.subTest(unit=stored["id"]), gzip.open(archive, "rb") as log:
-                raw = log.read()
-            self.assertEqual(hashlib.sha256(raw).hexdigest(), stored["log_sha256"])
-            fresh = bench.row(stored["id"], raw.decode())
-            self.assertEqual({**fresh, **{k: stored[k] for k in PROVENANCE & stored.keys()}}, stored)
-            self.assertEqual(fresh["deck_sha256"], hashlib.sha256(decks[stored["id"]].encode()).hexdigest())
-        self.assertEqual(document["summary"], bench.summarize(document["records"]))
+        assert_record_replays(self, document, LOGS)
 
 
 if __name__ == "__main__":

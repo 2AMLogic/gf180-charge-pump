@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import sys
@@ -99,7 +100,7 @@ def deck(point, models, rc_squares):
                      f"TD={ENABLE_US:g}u")
     for key, op, node, (lo, hi) in WINDOWS:
         required.append(key)
-        lines.append(f"meas tran {key} {op.upper()} v({node}) from={lo:g}u to={hi:g}")
+        lines.append(f"meas tran {key} {op.upper()} v({node}) from={lo:g}u to={hi:g}u")
     commands = [".control", "set num_threads=1", "set numdgt=10", "save " + " ".join(f"v({n})" for n in NODES),
                 f"tran 0.2n {STOP_US:g}u 0 0.2n", "let end_time = vecmax(time)", "print end_time",
                 *lines, "quit", ".endc", ".end"]
@@ -109,6 +110,8 @@ def deck(point, models, rc_squares):
 
 def timeline(result):
     """First crossings in µs from the start of the EN edge, extrema and final-window averages."""
+    if not math.isclose(result["end_time"], STOP_US * 1e-6, abs_tol=1e-15):
+        raise ValueError(f"sequencing core: incomplete transient, end_time {result['end_time']}")
     return {
         "after_en_us": {key: None if result[f"t_{key}"] is None else (result[f"t_{key}"] - ENABLE_US * 1e-6) * 1e6
                         for key, _, _ in RISES},
