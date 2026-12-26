@@ -87,6 +87,13 @@ def read_caps(spice, report, netmap):
     return caps, totals
 
 
+def schematic_devices(hv):
+    """Flatten the writer's design netlist once: the one device list that counts the nets and binds the terminal check."""
+    return hv.g.flatten(
+        hv.NETLIST.read_text(), "charge_pump_hv", allow_ldmos=True
+    )[1]
+
+
 def schematic_nets(devices):
     """Every net a matched extraction must map: the distinct terminal nets of the flattened schematic."""
     return {net for device in devices for net in device.nets}

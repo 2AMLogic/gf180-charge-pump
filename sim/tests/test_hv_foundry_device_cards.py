@@ -131,12 +131,16 @@ klayout = types.ModuleType("klayout")
 klayout.db = types.ModuleType("klayout.db")
 klayout.db.LayoutVsSchematic = LayoutVsSchematic
 NETS = ["vss", "vdd", "en", "pgood", "vout", *(f"n{i:02d}" for i in range(5, 56))]
+
+
+def schematic_parts():
+    return [types.SimpleNamespace(nets=("vss", net)) for net in NETS]
+
+
 generate = types.ModuleType("generate")
 generate.NETLIST = ROOT / "design/charge_pump_hv.spice"
 generate.g = types.SimpleNamespace(
-    flatten=lambda text, top, allow_ldmos: (
-        None, [types.SimpleNamespace(nets=("vss", net)) for net in NETS], (), (),
-    )
+    flatten=lambda text, top, allow_ldmos: (None, schematic_parts(), (), ())
 )
 with patch.dict(sys.modules, {"klayout": klayout, "generate": generate}), patch.object(sys, "path", list(sys.path)):
     compare = load("compare", ROOT / "sim/hv-variant/compare.py", register=True)
@@ -181,11 +185,11 @@ def compact_inputs(work, nets=NETS):
         (work / name).write_text(json.dumps(report))
 
 
-def write_deck(writer, work, here=None, caps=CAPS, terminals=DEFAULT):
+def write_deck(writer, work, here=None, caps=CAPS, check=DEFAULT):
     totals = {"ground": 1.5e-15, "coupling": 2.5e-16}
     with (
         patch.object(generate, "HERE", here, create=True),
-        patch.object(writer, "verify_terminals", terminals),
+        patch.object(writer, "check_terminals", check),
         patch.object(writer, "read_caps", return_value=(caps, totals)),
         contextlib.redirect_stdout(io.StringIO()),
     ):
@@ -223,6 +227,10 @@ class SharedFoundryDeviceCards(unittest.TestCase):
         (self.work / "lvs.lvsdb").write_text(json.dumps(XREF))
         (self.work / "lvs.log").write_text(MATCH + "\n")
         compact_inputs(self.work)
+        self.circuit_writers = (
+            ("compact", capacitance, None),
+            ("interconnect", interconnect, self.here),
+        )
 
     def test_cards_keep_the_extraction_order(self):
         cards = simulate_extracted.foundry_device_cards(self.work)
@@ -278,19 +286,44 @@ class SharedFoundryDeviceCards(unittest.TestCase):
             write_interconnect(self.work, self.here, caps).splitlines(),
         )
 
-    def test_each_writer_passes_the_extracted_devices_and_lvs_netmap_to_its_terminal_check(self):
+    def test_each_writer_passes_the_extracted_devices_lvs_netmap_and_schematic_to_its_terminal_check(self):
         devices = [{"instance_path": [{"cell": "XCAP_XC0"}, {"cell": "UNIT"}], "nets": {"a": "n05", "b": "n06"}}]
-        terminals = Mock(side_effect=ValueError("Device terminal mismatch at xcap_xc0"))
+        components = schematic_parts()
+        check = Mock(side_effect=ValueError("Device terminal mismatch at xcap_xc0"))
         lvs_path, extract_path = self.work / "project-lvs.json", self.work / "extract.json"
         lvs, extract = (json.loads(path.read_text()) for path in (lvs_path, extract_path))
         netmap = {row["layout"]: row["reference"].lower() for row in lvs["net_correspondence"]}
-        with replaced(extract_path, json.dumps({**extract, "devices": devices})):
-            for name, writer, here in (("compact", capacitance, None), ("interconnect", interconnect, self.here)):
+        with (
+            replaced(extract_path, json.dumps({**extract, "devices": devices})),
+            patch.object(generate.g, "flatten", return_value=(None, components, (), ())),
+        ):
+            for name, writer, here in self.circuit_writers:
                 with self.subTest(writer=name), self.assertRaisesRegex(ValueError, "Device terminal mismatch at xcap_xc0"):
-                    write_deck(writer, self.work, here, terminals=terminals)
-        self.assertEqual(terminals.call_args_list, [call(devices, netmap)] * 2)
+                    write_deck(writer, self.work, here, check=check)
+        self.assertEqual(
+            check.call_args_list,
+            [call(devices, netmap, components, 448), call(devices, netmap, components, self.record["instances"])],
+        )
         self.assertFalse((self.work / "capacitance.spice.gz").exists())
         self.assertFalse((self.work / "capacitance.spice").exists())
+
+    def test_each_writer_flattens_once_per_deck_and_binds_that_list_to_both_checks(self):
+        for name, writer, here in self.circuit_writers:
+            components = schematic_parts()
+            flatten, check = Mock(return_value=(None, components, (), ())), Mock()
+            with (
+                self.subTest(writer=name),
+                patch.object(generate.g, "flatten", flatten),
+                patch.object(writer, "schematic_nets", wraps=writer.schematic_nets) as nets,
+            ):
+                write_deck(writer, self.work, here, check=check)
+                write_deck(writer, self.work, here, check=check)
+            self.assertEqual(
+                flatten.call_args_list,
+                [call(generate.NETLIST.read_text(), "charge_pump_hv", allow_ldmos=True)] * 2,
+            )
+            self.assertIs(nets.call_args.args[0], components)
+            self.assertIs(check.call_args.args[2], components)
 
     def test_the_extraction_cross_check_stops_both_circuit_writers_before_they_write(self):
         lvs_path, extract_path = self.work / "project-lvs.json", self.work / "extract.json"
