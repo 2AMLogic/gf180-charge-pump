@@ -1,17 +1,21 @@
-"""The local start-up and load probes the stage-1 shunt benches share: one deck renderer and one log verifier.
+"""The local start-up and load probes the stage-1 shunt benches share: one deck renderer, one log verifier and one
+local runner.
 
 `shunt-drive` and `shunt-repair` bring their own circuit as bytes, probe identity and ordered measurement list to
-`deck` and `verified`. The saved stress nodes, the timelines, the transient completion check and the detection of
-failed measurements are defined here once (issue #327). Each deck saves the nodes of every terminal pair and reports
-extrema over its entire transient.
+`deck` and `verified`, and their own deck and circuit functions to `run_probes`. The saved stress nodes, the
+timelines, the transient completion check and the detection of failed measurements are defined here once (issue
+#327), as is the worker loop (issue #401). Each deck saves the nodes of every terminal pair and reports extrema over
+its entire transient.
 """
 
 import gzip
 import hashlib
 import importlib.util
 import math
+import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -132,3 +136,27 @@ def verified(corner, kind, circuit, uid, measurements, files):
     for key, nodes in QUOTED.items():
         values[key] = max(extrema[pair][1] for pair in nodes)
     return values
+
+
+def run_probes(destination, items, deck, circuit_text, workers=2, *, flush=False):
+    """Run `(circuit, corner, kind)` probes locally, `workers` at a time, into `destination/<id>/`, printing each ID
+    in `items` order, flushed as printed when `flush` is set. `deck` and `circuit_text` are the bench's. The pinned
+    models are verified once, before any worker starts, and a failed run raises from here."""
+    install = compare.verify_pdk(knee.MODEL_SHA)
+    env = dict(os.environ, PDK_ROOT=str(install.path.parent))
+
+    def run(item):
+        name, corner, kind = item
+        uid = unit(corner, name, kind)
+        folder = Path(destination) / uid
+        folder.mkdir(parents=True, exist_ok=True)
+        text, _ = deck(corner, name, kind)
+        (folder / "charge_pump_hv.spice").write_bytes(circuit_text(name))
+        (folder / "deck.cir").write_text(text)
+        log = compare.run_spice(text, folder, "ngspice", label=uid, env=env)
+        (folder / "log.txt").write_text(log)
+        return uid
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for uid in pool.map(run, items):
+            print(uid, flush=flush)
