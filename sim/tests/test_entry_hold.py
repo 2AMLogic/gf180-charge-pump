@@ -26,10 +26,28 @@ from harness.simgate import requires_pdk  # noqa: E402
 
 RECORD = ACTIVE / "records" / "entry-hold.json"
 LOGS = ACTIVE / "records" / "entry-hold-logs"
-PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version", "log_file"}
+PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version", "log_file", "fleet_run", "fleet_job_id"}
 
 
 def assert_record_replays(test, document, logs):
+    """A qualification record must identify the reporting job for every measurement."""
+    test.assertEqual(document["schema_version"], 3, "qualification requires per-unit fleet provenance")
+    runs = document["runs"]
+    for run in runs:
+        test.assertEqual(len(run["unit_jobs"]), run["passed"])
+        for job in run["unit_jobs"].values():
+            test.assertIn(job, run["job_ids"])
+    for stored in document["records"]:
+        uid = stored["id"]
+        index = stored["fleet_run"]
+        test.assertIs(type(index), int, uid)
+        test.assertIn(index, range(1, len(runs) + 1), uid)
+        test.assertEqual(stored["fleet_job_id"], runs[index - 1]["unit_jobs"][uid], uid)
+    assert_archive_replays(test, document, logs)
+
+
+def assert_archive_replays(test, document, logs):
+    """Reproduce the electrical measurements independently of fleet attribution."""
     test.assertEqual(document["circuits"], {
         name: {"netlist_sha256": hashlib.sha256(netlist().encode()).hexdigest()} for name, netlist in bench.CIRCUITS.items()})
     test.assertEqual(document["inputs"]["committed_file_sha256"],
@@ -236,7 +254,8 @@ class Collection(unittest.TestCase):
                 if defect == "stale render":
                     last["deck_sha256"] = hashlib.sha256(deck.read_bytes()).hexdigest()
             report_path.write_text(json.dumps(report))
-            message = {"backend": "expected a batch fleet report", "no fleet job": "passed without a fleet job ID"}
+            message = {"backend": "expected a batch fleet report",
+                       "no fleet job": "passed without an unambiguous fleet job ID"}
             with self.subTest(defect=defect), self.assertRaisesRegex(SystemExit, message.get(defect, uid)):
                 bench.collect(self.runs)
             self.assertEqual(list(self.output.parent.iterdir()), [])
@@ -268,17 +287,16 @@ class Collection(unittest.TestCase):
         report_path = run / "report.json"
         original = report_path.read_text()
         report = json.loads(original)
-        cached, fresh, *others = report["units"]
-        report["units"] = [fresh, *others]
+        cached, fresh, other_fresh, *others = report["units"]
+        report["units"] = [fresh, other_fresh, *others]
         report_path.write_text(json.dumps(report))
 
         retry = run.with_name("retry")
-        for unit in (cached, fresh):
+        for unit in (cached, fresh, other_fresh):
             shutil.copytree(run / unit["id"], retry / unit["id"])
         (retry / cached["stderr"]).write_text("cached local probe\n")
         (retry / fresh["stderr"]).write_text("fresh fleet retry\n")
         cached = {**cached, "resumed": True}
-        fresh = {**fresh, "resumed": False}
         retry_report = {"mode": "decks", "backend": "batch", "units": [cached],
                         "environment": {"engine_version": 47,
                                         "resume": {"resumed_units": 1, "resumed_ids": [cached["id"]]}}}
@@ -287,8 +305,11 @@ class Collection(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "1 units did not pass"):
             bench.collect([*self.runs, retry])
 
-        retry_report["units"].append(fresh)
-        retry_report["environment"]["remote"] = {"job_id": "job-retry"}
+        retry_report["units"].extend([{**unit, "resumed": False} for unit in (fresh, other_fresh)])
+        retry_report["environment"]["remote"] = {"shards": [
+            {"job_id": "job-retry-other", "unit_ids": [other_fresh["id"]]},
+            {"job_id": "job-retry", "unit_ids": [fresh["id"]]},
+        ]}
         retry_path.write_text(json.dumps(retry_report))
         with self.assertRaisesRegex(SystemExit, "1 units did not pass"):
             bench.collect([*self.runs, retry])
@@ -296,13 +317,40 @@ class Collection(unittest.TestCase):
 
         report_path.write_text(original)
         document = bench.collect([*self.runs, retry])
-        self.assertEqual(document["runs"][-1], {"job_ids": ["job-retry"], "passed": 1, "units": 2})
-        self.assertEqual(document["environment"]["fleet"]["job_ids"], ["job-committed", "job-cut", "job-retry"])
+        self.assertEqual(document["runs"][-1],
+                         {"job_ids": ["job-retry-other", "job-retry"], "passed": 2, "units": 3,
+                          "unit_jobs": {fresh["id"]: "job-retry", other_fresh["id"]: "job-retry-other"}})
+        assert_record_replays(self, document, self.logs)
+        self.assertEqual(document["environment"]["fleet"]["job_ids"],
+                         ["job-committed", "job-cut", "job-retry-other", "job-retry"])
         rows = {r["id"]: r for r in document["records"]}
+        for unit, run_index, job in ((cached, 2, "job-cut"), (fresh, 3, "job-retry"),
+                                     (other_fresh, 3, "job-retry-other")):
+            stored = rows[unit["id"]]
+            self.assertEqual((stored["fleet_run"], stored["fleet_job_id"]), (run_index, job))
         cached_log = gzip.decompress((self.logs / rows[cached["id"]]["log_file"]).read_bytes())
         self.assertEqual(cached_log, (run / cached["stdout"]).read_bytes())
         fresh_log = gzip.decompress((self.logs / rows[fresh["id"]]["log_file"]).read_bytes())
         self.assertTrue(fresh_log.endswith(b"fresh fleet retry\n"))
+
+        rows[fresh["id"]]["fleet_job_id"] = "job-retry-other"
+        with self.assertRaisesRegex(AssertionError, fresh["id"]):
+            assert_record_replays(self, document, self.logs)
+
+    def test_split_report_needs_one_job_for_each_fresh_passing_unit(self):
+        run = self.runs[0]
+        report_path = run / "report.json"
+        report = json.loads(report_path.read_text())
+        first, *others = [unit["id"] for unit in report["units"]]
+        for count in (0, 2):
+            report["environment"]["remote"] = {"shards": [
+                {"job_id": "job-others", "unit_ids": others},
+                *[{"job_id": f"job-{i}", "unit_ids": [first]} for i in range(count)],
+            ]}
+            report_path.write_text(json.dumps(report))
+            with self.subTest(matches=count), self.assertRaisesRegex(SystemExit, f"{first} passed without"):
+                bench.collect(self.runs)
+            self.assertEqual(list(self.output.parent.iterdir()), [])
 
     def test_replay_rejects_an_altered_recorded_deck_digest(self):
         bench.collect(self.runs)
@@ -375,21 +423,22 @@ class Collection(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
-    """The committed record, once a fleet run has been collected: it replays from its logs and names what it ran.
-
-    Until then the record and its logs are both absent; CI refuses a skipped test, so this asserts that
-    state instead of skipping.
-    """
+    """Replay the first archive and require job attribution for any superseding record."""
 
     def test_the_record_replays_from_its_logs_and_names_the_circuits_it_ran(self):
-        if not RECORD.exists():
-            self.assertFalse(LOGS.exists(), "entry-hold logs without a record")
-            return
+        self.assertTrue(RECORD.is_file(), "missing committed entry-hold manifest")
+        self.assertTrue(LOGS.is_dir(), "missing committed entry-hold logs")
+        original = json.loads(RECORD.read_text())
+        self.assertEqual(original["schema_version"], 2)
+        assert_archive_replays(self, original, LOGS)
+        with self.assertRaisesRegex(AssertionError, "qualification requires per-unit fleet provenance"):
+            assert_record_replays(self, original, LOGS)
         revision = 1
         while bench.record_path(revision + 1).exists():
             revision += 1
-        document = json.loads(bench.record_path(revision).read_text())
-        assert_record_replays(self, document, LOGS)
+        if revision > 1:
+            document = json.loads(bench.record_path(revision).read_text())
+            assert_record_replays(self, document, LOGS)
 
 
 if __name__ == "__main__":

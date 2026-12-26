@@ -20,6 +20,10 @@ One deck may run locally as a probe; the set goes to the batch fleet, one reques
         -o DIR/run --report-out DIR/run/report.json
     python3 sim/active-regulation/entry_hold.py collect DIR/run OTHER/run
 
+A ``batch_no_capacity`` refusal is retried without losing the units that ran: copy ``DIR/run``
+aside, re-run the same ``klt sim`` line with ``--resume`` from the same ``-o`` (the reused units
+are reported ``resumed``), and give ``collect`` every copy in which a unit ran on the fleet.
+
 ``collect`` writes the append-only ``records/entry-hold.json`` and ``records/entry-hold-logs/``.
 """
 
@@ -222,17 +226,31 @@ def collect_row(base, ran, rendered, netlist_sha, stage):
             "log_file": f"{uid}.{provenance['log_sha256']}.log.gz"}
 
 
+def fleet_jobs_by_unit(report):
+    """Map units to their reported jobs, retaining overlaps so collection can reject them."""
+    remote = report.get("environment", {}).get("remote") or {}
+    shards = remote.get("shards") or remote.get("fleet")
+    if not shards and not remote.get("split"):
+        return {unit["id"]: [remote.get("job_id")] for unit in report["units"]}
+    jobs = {}
+    for shard in shards or ():
+        for uid in shard.get("unit_ids") or ():
+            jobs.setdefault(uid, []).append(shard.get("job_id"))
+    return jobs
+
+
 def read_runs(run_dirs, stage):
     rows, environment, engines, runs = {}, None, set(), []
     netlist_hashes = {name: hashlib.sha256(netlist().encode()).hexdigest() for name, netlist in CIRCUITS.items()}
     planned = {unit_id(*case): deck(*case) for name in CIRCUITS for case in cases(name)}
-    for run_dir in run_dirs:
+    for run_index, run_dir in enumerate(run_dirs, start=1):
         base = Path(run_dir).resolve()
         report = load_deck_report(base)
         if report.get("backend") != "batch":
             raise SystemExit(f"{base}: expected a batch fleet report")
         job_ids = fleet_provenance(report)["job_ids"]
-        passed = 0
+        unit_jobs = fleet_jobs_by_unit(report)
+        fresh_jobs = {}
         for ran in report["units"]:
             uid = ran["id"]
             if uid not in planned:
@@ -241,20 +259,23 @@ def read_runs(run_dirs, stage):
             # from its original fleet report, even when this retry ran other jobs.
             if ran["status"] != "pass" or ran.get("resumed"):
                 continue
-            if not job_ids:
-                raise SystemExit(f"{base}: {uid} passed without a fleet job ID")
-            rows[uid] = collect_row(base, ran, planned[uid], netlist_hashes[circuit(uid)[0]], stage)
+            jobs = unit_jobs.get(uid, ())
+            if len(jobs) != 1 or not isinstance(jobs[0], str) or not jobs[0].strip():
+                raise SystemExit(f"{base}: {uid} passed without an unambiguous fleet job ID")
+            record = collect_row(base, ran, planned[uid], netlist_hashes[circuit(uid)[0]], stage)
+            rows[uid] = {**record, "fleet_run": run_index, "fleet_job_id": jobs[0]}
             engines.add(rows[uid]["fleet_engine_version"])
-            passed += 1
-        if passed:
+            fresh_jobs[uid] = jobs[0]
+        if fresh_jobs:
             environment = fleet_environment(report, MODEL_SHA, pdk_revision=pdk_pin(), prior=environment)
-        runs.append({"job_ids": job_ids, "passed": passed, "units": len(report["units"])})
+        runs.append({"job_ids": job_ids, "unit_jobs": fresh_jobs,
+                     "passed": len(fresh_jobs), "units": len(report["units"])})
     missing = sorted(planned.keys() - rows.keys())
     if missing:
         raise SystemExit(f"{len(missing)} units did not pass, e.g. {missing[:4]}")
     ordered = [rows[uid] for uid in planned]
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "description": "Start-up of the committed design and of the opt-in EN-low cut on compare.py's decks",
         "spec": {"band_v": list(compare.BAND), "startup_max_s": compare.STARTUP_MAX_S,
                  "s6_bounds_v": {k: v for k, v in compare.S6.items()}},
