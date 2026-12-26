@@ -72,20 +72,13 @@ a generated snapshot of the tracker, not direction.
   and `spec/0004-hv-stress-screen-corners.md` (D1–D3), with disclosed FAILs on
   HV2, HV6 and D2. Approved by Judge; it waits on the reviews and ratification
   listed under Blocked.
-- **#152 / PR #329 — fold the EN-low bias cut into the 5 V generator.** The PR
-  regenerates the 5 V design netlist. The records bound to that netlist go
-  stale with it: the topology-comparison record, the layout record and the
-  item 1 attestation pin its hash, and the 5 V stream generated from it is
-  what items 2–4 and 11 bind. Hash-bound records that do not derive from that
-  netlist, such as the item 9 bench and item 10 hygiene inventories, are
-  outside the change. The PR cannot go green without a scope ruling (see
-  Blocked). The opt-in cut as generated does not qualify: the 20-row
-  [`entry-hold`](sim/active-regulation/records/entry-hold.json) record has
-  `s4_entry_and_hold` pass on 0 of 10 candidate rows (ring released
-  2.39–4.04 µs after EN against windows of 0.9 and 1.9 µs) and 34 and 31 S6
-  classes added on the two timelines, the 3.3 V cells it puts on the raw input
-  among them. A re-sequenced cut is a new candidate for its own record; the
-  design of record is unchanged.
+- **#152 — qualify the EN-low bias cut for the 5 V pump.** PR #329 merged on
+  2026-12-25 and added the opt-in generator. The resulting 470 kΩ candidate
+  failed S4 at all five sentinels on both 10 mA timelines and added 34 short
+  and 31 full S6 exceedance classes relative to the committed circuit at the
+  same conditions. The [entry and hold record](sim/active-regulation/README.md#where-the-delay-goes)
+  documents the startup and terminal stress results. A revised candidate
+  must qualify on the same timelines and stress limits before adoption.
 
 ## Next
 
@@ -190,8 +183,11 @@ characterization refer to one design revision, the one #57 verifies.
   a re-extracted 64-unit layout, and the loaded result with physical wire
   resistance. The `VOUT` pad path also waits on the HV pad decision
   ([README §High-voltage pump](README.md#high-voltage-pump-10-v-devices-run-3)).
-- **PR #329** waits on an operator scope ruling: whether to split the generator
-  change from the regeneration of records, layout and signoff.
+- **#152 adoption** waits on a qualifying candidate. The 470 kΩ option failed
+  startup and added terminal stress at the 10 mA sentinels. A candidate that
+  clears those checks still needs the disable and re-enable screen and the
+  standby grid. Adoption then requires regenerating the default 5 V netlist,
+  layout and affected topology comparison and signoff records.
 - **#3** stays blocked by convention until the tier award is requested.
 - **#45** is an auto-maintained digest, not a work item.
 

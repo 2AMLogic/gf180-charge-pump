@@ -232,7 +232,9 @@ the fleet in that copy to `collect`.
 
 `collect` requires all 20 passing units across the supplied batch reports. Include the
 original batch reports and their output directories for any cached units. From each retry
-the collector takes only units that ran on the fleet during that retry. For each selected
+the collector takes only units that ran on the fleet during that retry. It stores their
+`fleet_job_id` from the matching shard's `unit_ids` or the unsharded report's job ID, and
+`fleet_run` is the one-based index into `runs`. For each selected
 unit, the collector checks the reported deck hash, staged deck bytes and staged
 `charge_pump.spice` against the expected circuit. It reads both output streams from that
 unit's directory and records the contributing fleet job IDs and the hash of each raw log.
@@ -243,63 +245,78 @@ Each row names its log. Earlier manifests and logs remain available.
 
 **The record** ([`entry-hold.json`](records/entry-hold.json), collected 2026-12-26) holds
 the 20 rows: ngspice 47 on `m6i.4xlarge`, 0.2 ns step, 10 mA load, every row with its deck
-hash, netlist hash, fleet job ID and the hash of its raw log. The fleet refused most shards
-for `batch_no_capacity` (`shared_vcpu_budget`); `klt sim --resume` from the same output
-directory re-launched only the units that had not placed and the collector took each row
-from the report of the run that ran it on the fleet, across six runs.
+hash, its circuit's netlist hash and the hash of its raw log. It lists the job IDs for the
+six contributing runs. The original reports are needed to recover the row-to-job links.
+The fleet refused most shards for `batch_no_capacity` (`shared_vcpu_budget`). Retrying with
+`klt sim --resume` from the same output directory reused completed outputs.
 
 | Timeline | Circuit | `s4_entry_and_hold` | `s2_loaded_band` | Band entry after EN | `idle_min` | `hold_min` under 10 mA | `all_max` |
 | --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
 | short (load at 2 µs, stop 4 µs) | committed | 5 of 5 | 5 of 5 | 0.09–0.19 µs | 4.80–5.06 V | 4.62–4.83 V | 4.87–5.10 V |
-| short (load at 2 µs, stop 4 µs) | with cut | **0 of 5** | **0 of 5** | none at `nominal`, `low_line`, `release`; 2.75 µs at `high_cold`, 3.20 µs at `high_hot` | 0 V | −0.80 to −0.64 V | 0 to 5.17 V |
+| short (load at 2 µs, stop 4 µs) | with cut | **0 of 5** | **0 of 5** | none at `nominal`, `low_line`, `release`; 2.75 µs at `high_cold`, 3.20 µs at `high_hot` | −17.5 to +0.9 µV | −0.80 to −0.64 V | 0 to 5.17 V |
 | full (load at 10 µs, stop 24 µs) | committed | 5 of 5 | 5 of 5 | 0.09–0.19 µs | 4.80–5.06 V | 4.62–4.83 V | 4.92–5.36 V |
-| full (load at 10 µs, stop 24 µs) | with cut | **0 of 5** | 4 of 5 (`low_line` fails) | 2.42–7.65 µs, below | 0 V | 4.46–4.82 V | 5.04–5.45 V |
+| full (load at 10 µs, stop 24 µs) | with cut | **0 of 5** | 4 of 5 (`low_line` fails) | 2.42–7.65 µs, below | −11.8 µV to 0.3839 V | 4.46–4.82 V | 5.04–5.45 V |
 
-With the cut, µs after EN reaches half VIN (full timeline; on the short rows the ring
-release and the bias crossings are the same, and the driver rail differs where the early
-load reaches it):
+With the cut, crossing times in µs after EN reaches half VIN. The bias, driver rail, band
+entry, PGOOD and voltage columns are from the full timeline. The short `release` row reaches
+the 4 µs stop before `en_d` crosses half VIN.
 
-| Sentinel | Ring released (`en_d`) | `vbg` at 2.5 V | `ref` at 1 V | `vr` at 1 V | Band entry | PGOOD rise | `vbg` minimum | `hold_min` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `nominal` | 3.08 | 0.93 | 0.91 | 3.14 | 3.97 | 4.03 | −39.3 mV | 4.8160 V |
-| `low_line` | 3.17 | 1.09 | 1.05 | 3.73 | 5.00 | 5.14 | −26.9 mV | 4.4613 V |
-| `release` | 4.04 | 1.64 | 1.57 | 6.03 | 7.65 | 7.79 | −48.8 mV | 4.5873 V |
-| `high_cold` | 2.39 | 0.62 | 0.59 | 2.00 | 2.42 | 2.45 | −43.6 mV | 4.7161 V |
-| `high_hot` | 2.68 | 0.56 | 0.57 | 1.84 | 2.80 | 2.85 | +45.5 mV | 4.7889 V |
+| Sentinel | Short ring release (`en_d`) | Full ring release (`en_d`) | `vbg` at 2.5 V | `ref` at 1 V | `vr` at 1 V | Band entry | PGOOD rise | `vbg` minimum | `hold_min` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `nominal` | 3.08 | 3.08 | 0.93 | 0.91 | 3.14 | 3.97 | 4.03 | −39.3 mV | 4.8160 V |
+| `low_line` | 3.17 | 3.17 | 1.09 | 1.05 | 3.73 | 5.00 | 5.14 | −26.9 mV | 4.4613 V |
+| `release` | none | 4.04 | 1.64 | 1.57 | 6.03 | 7.65 | 7.79 | −48.8 mV | 4.5873 V |
+| `high_cold` | 2.39 | 2.39 | 0.62 | 0.59 | 2.00 | 2.42 | 2.45 | −43.6 mV | 4.7161 V |
+| `high_hot` | 2.68 | 2.68 | 0.56 | 0.57 | 1.84 | 2.80 | 2.85 | +45.5 mV | 4.7889 V |
 
-- **S4 fails on every candidate row.** The bias is ready 0.56–1.64 µs after EN, the ring is
-  released 2.39–4.04 µs after EN, and the band follows 0.03–3.61 µs later. The idle window
-  opens at 2 µs on the full timeline and 1 µs on the short one, so `idle_min` is 0 V in all
-  ten rows; the committed design enters the band within 0.19 µs and holds 4.80–5.06 V.
-- **S2 fails wherever the load lands on the starting output.** On the short timeline the
-  10 mA step arrives at 2 µs on an output still at 0 V, which dips to −0.80 V at `release`;
-  at `nominal`, `low_line` and `release` the ring is not released before the 4 µs stop. On the
-  full timeline `low_line` fails with `hold_min` 4.4613 V: the band is entered at 5.00 µs and
-  the reservoir has 5 µs to charge before the load. The other four full rows hold
-  4.7161–4.8160 V under load, as the committed rows do.
+- **S4 fails on every candidate row.** Every measured ring release occurs after the idle
+  window opens at 1 µs (short) or 2 µs (full) in simulation time. In the seven rows that
+  enter the band, entry follows ring release by 0.03–3.61 µs. The largest cut `idle_min`
+  is 0.383899 V at full `high_hot`. The committed circuit enters the band within 0.19 µs
+  and has `idle_min` of 4.80–5.06 V.
+- **S2 fails on every short candidate row and at full `low_line`.** On the short timeline,
+  VOUT is below 4.5 V at the 2 µs load step for all five sentinels, including 0.383807 V at
+  `high_hot`, and dips to −0.804528 V under load at `release`. At short `nominal` and
+  `low_line`, the ring releases before the 4 µs stop but VOUT never enters the band. Short
+  `release` reaches neither crossing. On the full timeline `low_line` has `hold_min` of
+  4.46131 V. The four passing full rows have `hold_min` of 4.58734–4.81603 V, with the
+  lowest at `release`.
 - **S8 holds.** No row rises through 5.5 V, `s8_release` passes on all ten full rows, and
   the cut's largest VOUT is 5.4463 V at `release` against the committed 5.3629 V. The cut's
   entry overshoot (`idle_max`, 5.04–5.25 V) is above the committed 4.83–5.09 V.
-- **PGOOD stays low until the band** in every row and rises 0.03–0.14 µs after band entry.
-- **S6: the cut adds exceedance classes, and the inherited ones stay.** The committed rows
-  carry five classes each, forward body junction (`db_forward`) on 6 V devices against the
-  0.30 V bound: `xn1.xm`, `xn2.xm`, `xp1.xm`, `xp2.xm` (0.67–0.98 V) and
-  `xosc.xring2.xp.xm` (0.39–0.46 V, four sentinels). Every cut row carries them too, as
-  inherited S6 failures. On top of those, the cut adds **34 classes** on the short timeline
-  and **31** on the full one (the record's `summary.s6_added_by_cut`); 13 and 15 of them are
-  on devices the cut adds:
+- **PGOOD stays low until the band** in every row. In the seven cut rows with a PGOOD
+  rise it follows band entry by 0.029–0.143 µs. PGOOD stays low at short `nominal`,
+  `low_line` and `release`.
+- **S6 fails at every sentinel.** The committed circuit exceeds the 0.30 V forward
+  body-junction limit (`db_forward`) on four 6 V pump devices (`xn1.xm`, `xn2.xm`,
+  `xp1.xm` and `xp2.xm`) and, except at `high_cold`, `xosc.xring2.xp.xm`. The table counts
+  classes shared with the cut at the same sentinel and timeline by device, model and
+  terminal metric.
+
+| Sentinel | Committed short | Shared with cut, short | Committed full | Shared with cut, full |
+| --- | ---: | ---: | ---: | ---: |
+| `nominal` | 5 | 4 | 5 | 3 |
+| `low_line` | 5 | 2 | 5 | 3 |
+| `release` | 5 | 2 | 5 | 3 |
+| `high_cold` | 4 | 4 | 4 | 4 |
+| `high_hot` | 5 | 5 | 5 | 4 |
+
+Compared with those matched baseline rows, the cut adds **34 classes** on the short
+timeline and **31** on the full one (`summary.s6_added_by_cut`). Of these, 13 short and
+15 full classes are on devices added by the cut.
 
 | Group | Terminal pairs | Peak against the 3.63 V bound | Corners |
 | --- | --- | ---: | --- |
 | The EN inverter and the ring delay on the raw input (`xinvn.xn`, `xendel.xn`, `xendel.xp`, `inv3`) | `ds`, `db`, `gb`, `gd`, `gs` | 3.6300–3.6386 V | `high_cold`, `high_hot` |
 | The header and the series switch (`xhdr.xt`, `xsw.xt`) | `ds`, `db`, `sb`, `gs` | 3.6300–3.6736 V | `high_cold`, `high_hot` |
-| Bias blocks whose source moved to `vbg` (`xref.xp1–3`, `xref.xctl`, `xref.xpd`, `xdrv.xerr`, `xdrv.xpass`) | `sb`, `gb`, `gd`, `db`, `ds` | 3.6300–3.6777 V | `high_cold`, `high_hot` |
+| Gated bias devices (`xref.xp1–3`, `xref.xctl`, `xref.xpd`, `xdrv.xerr`) and the driver pass device with its changed gate drive (`xdrv.xpass`) | `sb`, `gb`, `gd`, `db`, `ds` | 3.6300–3.6777 V | `high_cold`, `high_hot` |
 | Forward body junction on the starting shunt clamp and oscillator (`xsh.xclamp.xt`, `xosc.xcompout`, `xosc.xtrueout`, `xosc.xring2.xp`; short timeline only) | `db_forward` | 0.3224–0.8045 V against 0.30 V | all five for `xsh.xclamp.xt` |
 
-The 29 (short) and 31 (full) 3.3 V terminal classes all sit at the 3.63 V input corners,
-where the cut's `inv3` cells see the raw input that the committed design gives only to 6 V
-devices, and the gated bias blocks see the full input across gate and body while `vbg`
-rises. On the short timeline the inherited pump peaks also rise under the load on the
+The 29 short and 31 full new 3.3 V terminal classes occur at the 3.63 V input corners.
+The added `inv3` cells run from raw VIN. The gated bias devices draw from `vbg` with their
+bodies still on VIN. The source and body of `xdrv.xpass` are on VIN in both circuits. The
+cut changes its gate drive through `xsw` and `xpup`. On the short timeline some shared
+forward-junction peaks rise under the load on the
 starting output: `xn1.xm` 0.7353 → 0.8583 V at `nominal`, 0.7373 → 0.9365 V at `high_cold`
 and 0.7209 → 0.7443 V at `high_hot`, `xn2.xm` 0.9757 → 0.9806 V at `high_cold` and
 0.7550 → 0.7606 V at `high_hot`, `xp2.xm` 0.6687 → 0.6856 V at `high_hot`; no inherited
