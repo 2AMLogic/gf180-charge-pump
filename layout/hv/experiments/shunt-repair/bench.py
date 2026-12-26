@@ -260,19 +260,20 @@ def deck(uid):
     """The routed bench's own load or charged-shutdown deck of case `uid` on the macro's routed circuit.
 
     An HV5 case or a light case replaces the load source's current and names its load in the title ngspice
-    echoes, so its log cannot be read as another load's. A shunt case is the light deck with the meters'
-    currents saved and measured, and the long-hold case is the routed load deck's start-up with the load held on.
+    echoes, so its log cannot be read as another load's. A shunt case is the light deck on the metered circuit,
+    which screens that circuit's own pairs: the meters' currents saved and measured beside them. The long-hold
+    case is the routed load deck's start-up with the load held on.
     """
     mode, corner, load = case(uid)
     if mode == "long":
         return long_deck(corner)
-    text = routed.deck(corner, mode, point=point(corner), pairs=pairs())
+    tag = uid.split("-", 1)[0]
+    text = routed.deck(corner, mode, point=point(corner), pairs=metered_pairs() if tag in SHUNT_LOADS else pairs())
     if load is None:
         return text
     if text.count(SIZING_SOURCE) != 1:
         raise ValueError("the routed load deck does not carry the 250 uA source once")
     title, body = text.replace(SIZING_SOURCE, SIZING_SOURCE.replace("250u", load)).split("\n", 1)
-    tag = uid.split("-", 1)[0]
     if tag in SHUNT_LOADS:
         return meter(f"{title} | shunt sweep {load}A\n{body}", shunt_measures())
     return f"{title} | {'hv5' if tag in HV5_LOADS else 'light'} load {load}A\n{body}"
