@@ -24,7 +24,7 @@ MACRO = HV / "experiments/shunt-repair"
 DESIGN = ROOT / "design"
 sys.path.insert(0, str(ROOT))
 from sim.tests.support import FORMER, hv_netlist_of, load, patch_former_design
-from sim.tests.test_hv_screen_corners import OTHER_CIRCUIT_UNIT, reported
+from sim.tests.test_hv_screen_corners import OTHER_CIRCUIT_UNIT, fleet_run, report_as, reported
 
 FORMER_MODELS = {"cap_mim_2f0_m4m5_noshield": 151, "nfet_03v3": 48, "nfet_06v0": 48, "nfet_10v0_asym": 8,
                  "pfet_03v3": 91, "pfet_06v0": 8, "pfet_10v0_asym": 64, "pnp_05p00x05p00": 10,
@@ -526,6 +526,38 @@ class MacroRecords(unittest.TestCase):
                     bench.collect([run], root / "out", "fast-hot")
             self.assertFalse((root / "out").exists())
 
+    def test_a_staged_record_the_replay_refuses_is_not_published(self):
+        """The collector verifies the record it stages, not the one it holds: the fast-hot corner, laid out as the
+        submitting host's run, publishes the committed record to the byte, and malformed JSON, or another engine, at
+        the staged `measurements.json` ends the collection before the rename (issue #405)."""
+        bench = self.bench
+        uid, home = "load-ff_125c", MACRO / "fast-hot"
+        publish = bench.routed.publish
+
+        def malformed(output, logs, document, verify=None):
+            publish(output, logs, "{ not json", verify)
+
+        def other_engine(output, logs, document, verify=None):
+            publish(output, logs, json.dumps({**json.loads(document), "engine": "ngspice 46"}, indent=2) + "\n", verify)
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            run = fleet_run(root / "here", [uid], bench.circuit_text(), bench.deck,
+                            lambda case: gzip.decompress((home / f"{case}.log.gz").read_bytes()))
+            with report_as(run, backend="local"), contextlib.redirect_stdout(io.StringIO()):
+                bench.collect([run], root / "rebuilt", "fast-hot")
+            self.assertEqual((root / "rebuilt/measurements.json").read_bytes(),
+                             (home / "measurements.json").read_bytes())
+            refusals = ((malformed, json.JSONDecodeError, ""),
+                        (other_engine, ValueError, "recorded inputs or case list differ"))
+            for n, (altered, error, message) in enumerate(refusals):
+                output = root / f"refused-{n}"
+                with self.subTest(altered=altered.__name__):
+                    with report_as(run, backend="local"), patch.object(bench.routed, "publish", altered), \
+                            contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(error, message):
+                        bench.collect([run], output, "fast-hot")
+                    self.assertFalse(output.exists(), "a refused collection published its directory")
+
     def test_the_nine_corner_screen_replays_and_the_readme_quotes_it(self):
         """HV2, HV3 and the reverse classes at the nine corners, and HV8's discharge at the five sentinels, on the
         earlier stream's extraction; the rows of the bench's README and of the layout's are the archived logs'."""
@@ -865,8 +897,10 @@ class LightLoad(unittest.TestCase):
                                  {"i10u": "10u", "i0": "0"} if name in ("light", "nominal-light")
                                  else bench.SHUNT_LOADS if name == "shunt" else None)
                 self.assertEqual(document.get("backend"), "local" if name in bench.LOCAL_SETS else None)
-                with self.assertRaisesRegex(ValueError, "^recorded inputs or case list differ"):
-                    bench.check(expected={**document, "results": {}}, name=name)
+                with tempfile.TemporaryDirectory() as temp, self.assertRaisesRegex(
+                        ValueError, "^recorded inputs or case list differ"):
+                    (Path(temp) / "measurements.json").write_text(json.dumps({**document, "results": {}}))
+                    bench.check(Path(temp), name=name)
         self.assertEqual(bench.input_hashes("shunt")["metered_device_and_capacitance_netlist_sha256"],
                          sha256(bench.metered_text()).hexdigest())
         self.assertNotIn("metered_device_and_capacitance_netlist_sha256", bench.input_hashes())

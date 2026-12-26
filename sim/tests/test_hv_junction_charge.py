@@ -63,6 +63,12 @@ def screen():
     return json.loads((bench.SCREEN / "measurements.json").read_text())["results"]
 
 
+def staged(folder, document):
+    """The directory `folder` carrying `document` as its staged `measurements.json`, as `collect` writes it."""
+    (Path(folder) / "measurements.json").write_text(json.dumps(document, indent=2) + "\n")
+    return Path(folder)
+
+
 class JunctionCharge(unittest.TestCase):
     def test_each_deck_is_the_nine_corner_load_deck_with_the_junction_currents_added(self):
         """The stimulus, the transient line and the screen are the landed bench's own; the deck adds its saves, its
@@ -109,6 +115,12 @@ class JunctionCharge(unittest.TestCase):
         self.assertEqual(document["loads_a"], bench.LOADS)
         self.assertEqual(document["device_and_capacitance_netlist_sha256"], repair.input_hashes()[
             "device_and_capacitance_netlist_sha256"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(bench.check(), document)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            bench.main(["report"])
+        self.assertTrue(out.getvalue().endswith("\n".join(bench.report(document)) + "\n"))
 
     def test_the_recorded_250ua_cases_reproduce_the_nine_corner_screen(self):
         """A deck's added saves and measurements move none of the screen's readings: measurements, counts, failures
@@ -318,10 +330,35 @@ class JunctionCharge(unittest.TestCase):
         document["results"].popitem()
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()), \
                 self.assertRaisesRegex(ValueError, "recorded inputs or case list differ"):
-            bench.check(temp, document)
+            bench.check(staged(temp, document))
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()), \
                 self.assertRaisesRegex(ValueError, "recorded inputs differ|inputs or case list"):
-            bench.check(temp, dict(document, backends=dict.fromkeys(document["backends"], "local")))
+            bench.check(staged(temp, dict(document, backends=dict.fromkeys(document["backends"], "local"))))
+
+    def test_a_staged_record_the_replay_refuses_is_not_published(self):
+        """The collector verifies the record it stages, not the one it holds: malformed JSON, or another engine, at
+        the staged `measurements.json` ends the collection before the rename and publishes nothing (issue #405)."""
+        uid = next(case for case, backend in record()["backends"].items() if backend == "batch")
+        publish = bench.routed.publish
+
+        def malformed(output, logs, document, verify=None):
+            publish(output, logs, "{ not json", verify)
+
+        def other_engine(output, logs, document, verify=None):
+            publish(output, logs, json.dumps({**json.loads(document), "engine": "ngspice 46"}, indent=2) + "\n", verify)
+
+        with tempfile.TemporaryDirectory() as temp:
+            run = fleet_run(Path(temp) / "run", [uid], bench.repair.circuit_text(), bench.deck,
+                            lambda case: gzip.decompress((bench.RESULTS / f"{case}.log.gz").read_bytes()))
+            refusals = ((malformed, json.JSONDecodeError, ""),
+                        (other_engine, ValueError, "recorded inputs or case list differ"))
+            for n, (altered, error, message) in enumerate(refusals):
+                output = Path(temp) / f"refused-{n}"
+                with self.subTest(altered=altered.__name__):
+                    with patch.object(bench.routed, "publish", altered), contextlib.redirect_stdout(io.StringIO()), \
+                            self.assertRaisesRegex(error, message):
+                        bench.collect([run], output)
+                    self.assertFalse(output.exists(), "a refused collection published its directory")
 
     def test_collect_binds_single_unit_runs_and_refuses_a_case_two_runs_passed(self):
         """The committed record rebuilds from its archived logs laid out as the single-unit runs the submitting

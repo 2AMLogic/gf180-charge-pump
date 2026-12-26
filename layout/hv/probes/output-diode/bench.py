@@ -474,13 +474,12 @@ def collect(runs, output):
                 "routed_record_deck_sha256": recorded_decks(), "results": dict(sorted(cases.items()))}
     document["verdict"] = verdicts(document)
     document["leakage"] = measure_leakage(document)
-    routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check(staged, document))
+    routed.publish(output, logs, json.dumps(document, indent=2) + "\n", verify=check)
 
 
-def check(directory=RESULTS, expected=None):
+def check(directory=RESULTS):
     """Replay the archived logs of `directory` against the GDS, the decks and the logs, then the rule."""
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in {**routed.input_hashes(), **environment()}.items())
             or set(document["results"]) != CASES or document.get("diode") != diode()
             or document.get("routed_record_deck_sha256") != recorded_decks()):

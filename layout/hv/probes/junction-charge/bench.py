@@ -206,8 +206,7 @@ def read_run(run, cases, backend="batch"):
 
 def archived(directory):
     """The archived logs and backends of the record in `directory`, once `check` has verified that record."""
-    document = json.loads((directory / "measurements.json").read_text())
-    check(directory, document)
+    document = check(directory)
     return ({uid: gzip.decompress((directory / f"{uid}.log.gz").read_bytes()) for uid in document["results"]},
             dict(document["backends"]))
 
@@ -238,16 +237,16 @@ def collect(runs, output, runs_by_case=(), earlier=None):
         raise ValueError("no case passed")
     document = {**input_hashes(), **environment(), "backends": dict(sorted(backends.items())),
                 "results": {uid: score(uid, raw) for uid, raw in sorted(logs.items())}}
-    routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check(staged, document))
+    routed.publish(output, logs, json.dumps(document, indent=2) + "\n", verify=check)
 
 
-def check(directory=None, expected=None):
-    """Replay the archived logs in `directory` against the GDS, the circuit, the decks and the logs."""
+def check(directory=None):
+    """Replay the archived logs in `directory` against the GDS, the circuit, the decks and the logs, and return the
+    record verified."""
     directory = RESULTS if directory is None else directory
-    if expected is None and not (directory / "measurements.json").is_file():
+    if not (directory / "measurements.json").is_file():
         raise ValueError(f"no recorded run in {directory}: `collect` publishes one")
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if any(document.get(k) != v for k, v in {**input_hashes(), **environment()}.items()) \
             or document["engine"] != "ngspice 47" or not document["results"] \
             or document["results"].keys() != document["backends"].keys() \
@@ -269,6 +268,7 @@ def check(directory=None, expected=None):
         if uid in SCREENED and screen_of(measured) != screen_of(screened[SCREENED[uid]]):
             raise ValueError(f"{uid}: the screen's readings differ from the nine-corner record")
     print(f"Verified {len(document['results'])} junction-charge simulations against the GDS, model, decks and logs.")
+    return document
 
 
 def screen_of(row):
@@ -373,9 +373,7 @@ def main(argv=None):
     elif args.command == "check":
         check(args.directory)
     else:
-        document = json.loads((RESULTS / "measurements.json").read_text())
-        check(RESULTS, document)
-        print("\n".join(report(document)))
+        print("\n".join(report(check(RESULTS))))
 
 
 if __name__ == "__main__":
