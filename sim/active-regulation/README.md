@@ -194,18 +194,11 @@ record. It is opt-in: `design/generate_netlist.py`, `design/charge_pump.spice` a
 carry the cut. `standby_generated.py` runs this stimulus on its netlist, and
 `sim/tests/test_en_low_cut.py` compares the option with the `standby.py` overlay.
 
-The cut is not adopted, and has an open sentinel transient regression. One local nominal
-deck (`typical`, 25 °C, 3.3 V) of `sim/topology-compare/compare.py`, run with the option's
-netlist in place of the committed one, gave:
-
-| Timeline | Netlist | PGOOD rise | `hold_min` under 10 mA | `s4_entry_and_hold` |
-| --- | --- | ---: | ---: | --- |
-| short (load at 2 µs, stop 4 µs) | committed | 0.278 µs | 4.816 V | pass |
-| short (load at 2 µs, stop 4 µs) | with cut | never | −0.759 V | fail |
-| full (load at 10 µs, stop 24 µs) | committed | 0.278 µs | 4.815 V | pass |
-| full (load at 10 µs, stop 24 µs) | with cut | 4.13 µs | 4.816 V | fail |
-
-The limits are unchanged. These are single-corner probes, not a record.
+**The cut fails its qualification and is not adopted.** The earlier single-corner probes
+were confirmed by [`entry-hold.json`](records/entry-hold.json), the 20-row fleet record below:
+the option fails `s4_entry_and_hold` at all five sentinels on both timelines and adds S6
+exceedance classes, so neither adoption condition of the issue holds. The design of record is
+unchanged; the limits and windows are `compare.py`'s.
 
 #### Where the delay goes
 
@@ -224,6 +217,19 @@ per circuit:
         -o DIR/run --report-out DIR/run/report.json
     python3 sim/active-regulation/entry_hold.py collect DIR/run OTHER/run
 
+A `batch_no_capacity` refusal leaves the unlaunched shards `submitted, not launched` and the
+units that did run in `DIR/run`. Keep that directory, copy it aside, and retry the same
+request with `--resume` from the same `-o`: finished shards are harvested, only the units
+without a passing `unit.json` are submitted again, and the reused ones are reported
+`resumed`:
+
+    cp -a DIR/run KEEP/run-1
+    klt sim DIR/request.json --backend batch --wait-for-capacity 600 --max-units-per-job 4 \
+        --resume -o DIR/run --report-out DIR/run/report.json
+
+Repeat, copying each finished run aside, and pass every copy that holds a unit which ran on
+the fleet in that copy to `collect`.
+
 `collect` requires all 20 passing units across the supplied batch reports. Include the
 original batch reports and their output directories for any cached units. From each retry
 the collector takes only units that ran on the fleet during that retry. For each selected
@@ -235,11 +241,78 @@ and the first manifest at `records/entry-hold.json`. A differing collection adds
 `entry-hold-2.json`, then `entry-hold-3.json`, with a link to the record it supersedes.
 Each row names its log. Earlier manifests and logs remain available.
 
-**No record is committed.** On 2026-12-26 the fleet ran the option's five sentinel standby
-decks across two submissions, each with the other shard refused for `batch_no_capacity`; a
-retry that resubmitted the whole set discarded those partial run directories, so no log
-survived to collect. A full-design deck also did not finish in an hour of local probing on the
-dispatch host.
+**The record** ([`entry-hold.json`](records/entry-hold.json), collected 2026-12-26) holds
+the 20 rows: ngspice 47 on `m6i.4xlarge`, 0.2 ns step, 10 mA load, every row with its deck
+hash, netlist hash, fleet job ID and the hash of its raw log. The fleet refused most shards
+for `batch_no_capacity` (`shared_vcpu_budget`); `klt sim --resume` from the same output
+directory re-launched only the units that had not placed and the collector took each row
+from the report of the run that ran it on the fleet, across six runs.
+
+| Timeline | Circuit | `s4_entry_and_hold` | `s2_loaded_band` | Band entry after EN | `idle_min` | `hold_min` under 10 mA | `all_max` |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
+| short (load at 2 µs, stop 4 µs) | committed | 5 of 5 | 5 of 5 | 0.09–0.19 µs | 4.80–5.06 V | 4.62–4.83 V | 4.87–5.10 V |
+| short (load at 2 µs, stop 4 µs) | with cut | **0 of 5** | **0 of 5** | none at `nominal`, `low_line`, `release`; 2.75 µs at `high_cold`, 3.20 µs at `high_hot` | 0 V | −0.80 to −0.64 V | 0 to 5.17 V |
+| full (load at 10 µs, stop 24 µs) | committed | 5 of 5 | 5 of 5 | 0.09–0.19 µs | 4.80–5.06 V | 4.62–4.83 V | 4.92–5.36 V |
+| full (load at 10 µs, stop 24 µs) | with cut | **0 of 5** | 4 of 5 (`low_line` fails) | 2.42–7.65 µs, below | 0 V | 4.46–4.82 V | 5.04–5.45 V |
+
+With the cut, µs after EN reaches half VIN (full timeline; on the short rows the ring
+release and the bias crossings are the same, and the driver rail differs where the early
+load reaches it):
+
+| Sentinel | Ring released (`en_d`) | `vbg` at 2.5 V | `ref` at 1 V | `vr` at 1 V | Band entry | PGOOD rise | `vbg` minimum | `hold_min` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `nominal` | 3.08 | 0.93 | 0.91 | 3.14 | 3.97 | 4.03 | −39.3 mV | 4.8160 V |
+| `low_line` | 3.17 | 1.09 | 1.05 | 3.73 | 5.00 | 5.14 | −26.9 mV | 4.4613 V |
+| `release` | 4.04 | 1.64 | 1.57 | 6.03 | 7.65 | 7.79 | −48.8 mV | 4.5873 V |
+| `high_cold` | 2.39 | 0.62 | 0.59 | 2.00 | 2.42 | 2.45 | −43.6 mV | 4.7161 V |
+| `high_hot` | 2.68 | 0.56 | 0.57 | 1.84 | 2.80 | 2.85 | +45.5 mV | 4.7889 V |
+
+- **S4 fails on every candidate row.** The bias is ready 0.56–1.64 µs after EN, the ring is
+  released 2.39–4.04 µs after EN, and the band follows 0.03–3.61 µs later. The idle window
+  opens at 2 µs on the full timeline and 1 µs on the short one, so `idle_min` is 0 V in all
+  ten rows; the committed design enters the band within 0.19 µs and holds 4.80–5.06 V.
+- **S2 fails wherever the load lands on the starting output.** On the short timeline the
+  10 mA step arrives at 2 µs on an output still at 0 V, which dips to −0.80 V at `release`;
+  at `nominal`, `low_line` and `release` the ring is not released before the 4 µs stop. On the
+  full timeline `low_line` fails with `hold_min` 4.4613 V: the band is entered at 5.00 µs and
+  the reservoir has 5 µs to charge before the load. The other four full rows hold
+  4.7161–4.8160 V under load, as the committed rows do.
+- **S8 holds.** No row rises through 5.5 V, `s8_release` passes on all ten full rows, and
+  the cut's largest VOUT is 5.4463 V at `release` against the committed 5.3629 V. The cut's
+  entry overshoot (`idle_max`, 5.04–5.25 V) is above the committed 4.83–5.09 V.
+- **PGOOD stays low until the band** in every row and rises 0.03–0.14 µs after band entry.
+- **S6: the cut adds exceedance classes, and the inherited ones stay.** The committed rows
+  carry five classes each, forward body junction (`db_forward`) on 6 V devices against the
+  0.30 V bound: `xn1.xm`, `xn2.xm`, `xp1.xm`, `xp2.xm` (0.67–0.98 V) and
+  `xosc.xring2.xp.xm` (0.39–0.46 V, four sentinels). Every cut row carries them too, as
+  inherited S6 failures. On top of those, the cut adds **34 classes** on the short timeline
+  and **31** on the full one (the record's `summary.s6_added_by_cut`); 13 and 15 of them are
+  on devices the cut adds:
+
+| Group | Terminal pairs | Peak against the 3.63 V bound | Corners |
+| --- | --- | ---: | --- |
+| The EN inverter and the ring delay on the raw input (`xinvn.xn`, `xendel.xn`, `xendel.xp`, `inv3`) | `ds`, `db`, `gb`, `gd`, `gs` | 3.6300–3.6386 V | `high_cold`, `high_hot` |
+| The header and the series switch (`xhdr.xt`, `xsw.xt`) | `ds`, `db`, `sb`, `gs` | 3.6300–3.6736 V | `high_cold`, `high_hot` |
+| Bias blocks whose source moved to `vbg` (`xref.xp1–3`, `xref.xctl`, `xref.xpd`, `xdrv.xerr`, `xdrv.xpass`) | `sb`, `gb`, `gd`, `db`, `ds` | 3.6300–3.6777 V | `high_cold`, `high_hot` |
+| Forward body junction on the starting shunt clamp and oscillator (`xsh.xclamp.xt`, `xosc.xcompout`, `xosc.xtrueout`, `xosc.xring2.xp`; short timeline only) | `db_forward` | 0.3224–0.8045 V against 0.30 V | all five for `xsh.xclamp.xt` |
+
+The 29 (short) and 31 (full) 3.3 V terminal classes all sit at the 3.63 V input corners,
+where the cut's `inv3` cells see the raw input that the committed design gives only to 6 V
+devices, and the gated bias blocks see the full input across gate and body while `vbg`
+rises. On the short timeline the inherited pump peaks also rise under the load on the
+starting output: `xn1.xm` 0.7353 → 0.8583 V at `nominal`, 0.7373 → 0.9365 V at `high_cold`
+and 0.7209 → 0.7443 V at `high_hot`, `xn2.xm` 0.9757 → 0.9806 V at `high_cold` and
+0.7550 → 0.7606 V at `high_hot`, `xp2.xm` 0.6687 → 0.6856 V at `high_hot`; no inherited
+peak rises on the full timeline. The acceptance condition of zero new or worsened
+exceedances attributable to the cut therefore fails on both timelines.
+
+**Finding.** The opt-in cut as generated does not qualify for adoption: `s4_entry_and_hold`
+passes on 0 of 10 candidate rows against 10 of 10 baseline rows, and the cut adds 34 and 31
+S6 classes on the two timelines. The cause is the sequencing: the 470 kΩ RC holds the ring
+2.39–4.04 µs after EN where `compare.py`'s windows need the band within 0.9 µs (short) and
+1.9 µs (full) of EN, and the 3.3 V devices it places on the raw input exceed their rating at
+3.63 V. A disable and re-enable screen of the generated netlist (`standby_generated.py`'s
+grid) and the adoption steps behind it are not reached.
 
 [`sequencing_core.py`](sequencing_core.py) isolates the EN inverter, RC, charge diode,
 delayed enable, header, bleed and bandgap with its OTA. An 18.1 kΩ resistor on `vbg`
@@ -283,7 +356,11 @@ only the sequencing resistor. The last column uses `--rc 0.01` as a near-bypass.
   and 3.6971 V across the header. [Spec 0002 §9](../../spec/0002-en-low-standby.md#mechanism-unchanged-cut-standby-measuredjson-zero-load)
 
 `compare.py`'s short timeline needs the band within `0.9 µs` of EN and the full timeline
-within `1.9 µs`. The generated RC misses both by the ring release alone; a 47 kΩ RC would
-release the ring inside both windows and leave the pass-gate release and the deeper undershoot
-to be measured on the full design. The limits stay, and no RC is adopted before the fleet set
-above shows S4, S8 and S6 at the corners. The design of record is unchanged.
+within `1.9 µs`. The record above shows the generated RC misses both at every sentinel by the
+ring release alone, 2.39–4.04 µs after EN. A 47 kΩ RC would release the ring inside both
+windows on the reduced core, and leave the pass-gate release to be measured on the full
+design; it would also deepen the gated rail's undershoot, the `xhdr.xt` and source-body
+mechanism of #155 and spec 0002 §9, and it would not remove the 3.3 V devices the cut places
+on the raw input. The limits stay, and no RC is adopted: the option as generated is recorded
+as failing, and a re-sequenced cut is a new candidate for its own record. The design of
+record is unchanged.
