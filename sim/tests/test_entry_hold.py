@@ -30,6 +30,24 @@ PROVENANCE = {"deck_sha256", "log_sha256", "fleet_engine_version", "log_file", "
 
 
 def assert_record_replays(test, document, logs):
+    """A qualification record must identify the reporting job for every measurement."""
+    test.assertEqual(document["schema_version"], 3, "qualification requires per-unit fleet provenance")
+    runs = document["runs"]
+    for run in runs:
+        test.assertEqual(len(run["unit_jobs"]), run["passed"])
+        for job in run["unit_jobs"].values():
+            test.assertIn(job, run["job_ids"])
+    for stored in document["records"]:
+        uid = stored["id"]
+        index = stored["fleet_run"]
+        test.assertIs(type(index), int, uid)
+        test.assertIn(index, range(1, len(runs) + 1), uid)
+        test.assertEqual(stored["fleet_job_id"], runs[index - 1]["unit_jobs"][uid], uid)
+    assert_archive_replays(test, document, logs)
+
+
+def assert_archive_replays(test, document, logs):
+    """Reproduce the electrical measurements independently of fleet attribution."""
     test.assertEqual(document["circuits"], {
         name: {"netlist_sha256": hashlib.sha256(netlist().encode()).hexdigest()} for name, netlist in bench.CIRCUITS.items()})
     test.assertEqual(document["inputs"]["committed_file_sha256"],
@@ -40,10 +58,6 @@ def assert_record_replays(test, document, logs):
                      [bench.unit_id(*case) for name in bench.CIRCUITS for case in bench.cases(name)])
     for stored in document["records"]:
         uid = stored["id"]
-        if document["schema_version"] >= 3:
-            run = stored["fleet_run"]
-            test.assertIn(run, range(1, len(document["runs"]) + 1), uid)
-            test.assertIn(stored["fleet_job_id"], document["runs"][run - 1]["job_ids"], uid)
         archive = logs / stored.get("log_file", f"{uid}.log.gz")
         raw = gzip.decompress(archive.read_bytes())
         test.assertEqual(hashlib.sha256(raw).hexdigest(), stored["log_sha256"], uid)
@@ -304,7 +318,9 @@ class Collection(unittest.TestCase):
         report_path.write_text(original)
         document = bench.collect([*self.runs, retry])
         self.assertEqual(document["runs"][-1],
-                         {"job_ids": ["job-retry-other", "job-retry"], "passed": 2, "units": 3})
+                         {"job_ids": ["job-retry-other", "job-retry"], "passed": 2, "units": 3,
+                          "unit_jobs": {fresh["id"]: "job-retry", other_fresh["id"]: "job-retry-other"}})
+        assert_record_replays(self, document, self.logs)
         self.assertEqual(document["environment"]["fleet"]["job_ids"],
                          ["job-committed", "job-cut", "job-retry-other", "job-retry"])
         rows = {r["id"]: r for r in document["records"]}
@@ -316,6 +332,10 @@ class Collection(unittest.TestCase):
         self.assertEqual(cached_log, (run / cached["stdout"]).read_bytes())
         fresh_log = gzip.decompress((self.logs / rows[fresh["id"]]["log_file"]).read_bytes())
         self.assertTrue(fresh_log.endswith(b"fresh fleet retry\n"))
+
+        rows[fresh["id"]]["fleet_job_id"] = "job-retry-other"
+        with self.assertRaisesRegex(AssertionError, fresh["id"]):
+            assert_record_replays(self, document, self.logs)
 
     def test_split_report_needs_one_job_for_each_fresh_passing_unit(self):
         run = self.runs[0]
@@ -403,16 +423,22 @@ class Collection(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
-    """Require the committed fleet record and replay its latest revision from the archived logs."""
+    """Replay the first archive and require job attribution for any superseding record."""
 
     def test_the_record_replays_from_its_logs_and_names_the_circuits_it_ran(self):
         self.assertTrue(RECORD.is_file(), "missing committed entry-hold manifest")
         self.assertTrue(LOGS.is_dir(), "missing committed entry-hold logs")
+        original = json.loads(RECORD.read_text())
+        self.assertEqual(original["schema_version"], 2)
+        assert_archive_replays(self, original, LOGS)
+        with self.assertRaisesRegex(AssertionError, "qualification requires per-unit fleet provenance"):
+            assert_record_replays(self, original, LOGS)
         revision = 1
         while bench.record_path(revision + 1).exists():
             revision += 1
-        document = json.loads(bench.record_path(revision).read_text())
-        assert_record_replays(self, document, LOGS)
+        if revision > 1:
+            document = json.loads(bench.record_path(revision).read_text())
+            assert_record_replays(self, document, LOGS)
 
 
 if __name__ == "__main__":

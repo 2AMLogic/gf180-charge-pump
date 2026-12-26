@@ -250,7 +250,7 @@ def read_runs(run_dirs, stage):
             raise SystemExit(f"{base}: expected a batch fleet report")
         job_ids = fleet_provenance(report)["job_ids"]
         unit_jobs = fleet_jobs_by_unit(report)
-        passed = 0
+        fresh_jobs = {}
         for ran in report["units"]:
             uid = ran["id"]
             if uid not in planned:
@@ -265,10 +265,11 @@ def read_runs(run_dirs, stage):
             record = collect_row(base, ran, planned[uid], netlist_hashes[circuit(uid)[0]], stage)
             rows[uid] = {**record, "fleet_run": run_index, "fleet_job_id": jobs[0]}
             engines.add(rows[uid]["fleet_engine_version"])
-            passed += 1
-        if passed:
+            fresh_jobs[uid] = jobs[0]
+        if fresh_jobs:
             environment = fleet_environment(report, MODEL_SHA, pdk_revision=pdk_pin(), prior=environment)
-        runs.append({"job_ids": job_ids, "passed": passed, "units": len(report["units"])})
+        runs.append({"job_ids": job_ids, "unit_jobs": fresh_jobs,
+                     "passed": len(fresh_jobs), "units": len(report["units"])})
     missing = sorted(planned.keys() - rows.keys())
     if missing:
         raise SystemExit(f"{len(missing)} units did not pass, e.g. {missing[:4]}")

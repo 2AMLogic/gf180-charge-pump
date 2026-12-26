@@ -234,7 +234,9 @@ the fleet in that copy to `collect`.
 original batch reports and their output directories for any cached units. From each retry
 the collector takes only units that ran on the fleet during that retry. It stores their
 `fleet_job_id` from the matching shard's `unit_ids` or the unsharded report's job ID, and
-`fleet_run` is the one-based index into `runs`. For each selected
+`fleet_run` is the one-based index into `runs`. Each run's `unit_jobs` preserves the
+fresh passing units and their jobs from that report. Replay checks each row against
+that mapping, including when two jobs in one retry both passed. For each selected
 unit, the collector checks the reported deck hash, staged deck bytes and staged
 `charge_pump.spice` against the expected circuit. It reads both output streams from that
 unit's directory and records the contributing fleet job IDs and the hash of each raw log.
@@ -246,7 +248,9 @@ Each row names its log. Earlier manifests and logs remain available.
 **The record** ([`entry-hold.json`](records/entry-hold.json), collected 2026-12-26) holds
 the 20 rows: ngspice 47 on `m6i.4xlarge`, 0.2 ns step, 10 mA load, every row with its deck
 hash, its circuit's netlist hash and the hash of its raw log. It lists the job IDs for the
-six contributing runs. The original reports are needed to recover the row-to-job links.
+six contributing runs. This schema 2 archive supports electrical replay. Qualification
+still needs a superseding record with the row-to-job links from the original reports
+and staged outputs or a fresh 20-unit fleet collection.
 The fleet refused most shards for `batch_no_capacity` (`shared_vcpu_budget`). Retrying with
 `klt sim --resume` from the same output directory reused completed outputs.
 
