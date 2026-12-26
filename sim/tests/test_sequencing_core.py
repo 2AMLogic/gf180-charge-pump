@@ -23,7 +23,7 @@ MODELS = "$PDK_ROOT/gf180mcuD/libs.tech/ngspice"
 class Core(unittest.TestCase):
     def test_the_core_is_the_option_s_own_devices_with_the_rc_as_the_only_parameter(self):
         point = SENTINEL_POINTS["nominal"]
-        generated, *_ = bench.deck(point, MODELS, 470)
+        generated, pairs, required, _ = bench.deck(point, MODELS, 470)
         for prefix in bench.DEVICES:
             line = next(l for l in option.netlist().splitlines() if l.startswith(prefix + " "))
             if prefix == "xrn":
@@ -49,11 +49,17 @@ class Core(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?m)^meas tran ", generated)), len(bench.RISES) + len(bench.WINDOWS))
         self.assertIn("meas tran ref_end AVG v(ref) from=11.5u to=12u\n", generated)
         self.assertIn("meas tran vbg_end AVG v(vbg) from=11.5u to=12u\n", generated)
+        saved = next(line.split()[1:] for line in generated.splitlines() if line.startswith("save "))
+        self.assertEqual(set(saved), {f"v({node})" for node in (*bench.NODES, *pairs.nodes)})
+        printed = set(re.findall(r"(?m)^print (pair\d+_(?:min|max))$", generated))
+        self.assertEqual(printed, pairs.keys)
+        self.assertTrue(printed <= required)
 
     def test_a_mutated_rc_is_refused(self):
-        netlist = option.netlist().replace("units=470", "units=100")
-        with self.assertRaises(ValueError):
-            bench.core(netlist, 47)
+        for units in ("100", "4700"):
+            netlist = option.netlist().replace("units=470", f"units={units}")
+            with self.subTest(units=units), self.assertRaisesRegex(ValueError, "generated 470 squares"):
+                bench.core(netlist, 47)
         with self.assertRaises(ValueError):
             bench.core(option.netlist().replace("xhdr ", "xhdr2 "), 47)
 
@@ -92,6 +98,21 @@ class Core(unittest.TestCase):
         self.assertLess(fast["vbg_min_v"], slow["vbg_min_v"])
         self.assertLess(slow["vbg_min_v"], 0.0)
         self.assertGreater(fast["vbg_min_v"], -0.2)
+
+    @requires_sim()
+    def test_the_cold_corner_reports_header_drain_source_overstress_at_both_resistor_values(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for rc, peak in ((470, 3.63267), (47, 3.65683)):
+                with self.subTest(rc=rc):
+                    result, _ = bench.probe(rc, vin=3.63, mos="ff", mim="ff", temp=-40,
+                                            keep=Path(folder) / str(rc))
+                    header = [entry for entry in result["exceedances"]
+                              if entry["instance"] == "xhdr.xt" and entry["metric"] == "ds"]
+                    self.assertEqual(len(header), 1)
+                    self.assertEqual(header[0]["model"], "pfet_03v3")
+                    self.assertEqual(header[0]["bound_v"], 3.63)
+                    self.assertGreater(header[0]["value_v"], header[0]["bound_v"])
+                    self.assertAlmostEqual(header[0]["value_v"], peak, delta=0.005)
 
 
 if __name__ == "__main__":

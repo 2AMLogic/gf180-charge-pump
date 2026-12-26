@@ -244,7 +244,9 @@ dispatch host.
 [`sequencing_core.py`](sequencing_core.py) isolates the EN inverter, RC, charge diode,
 delayed enable, header, bleed and bandgap with its OTA. An 18.1 kΩ resistor on `vbg`
 models the driver error amplifier's nominal 182 µA at 3.3 V. The shunt amplifier draws
-from `vr` in the full design. The reduced probe keeps its deck and `ngspice.log`.
+from `vr` in the full design. The reduced probe keeps its deck and `ngspice.log` and reports
+per-device exceedances against the same S6 bounds as the full-design bench over the
+whole transient.
 At `nominal` (typical models, 25 °C, 3.3 V, 0.2 ns step) the following probes vary
 only the sequencing resistor. The last column uses `--rc 0.01` as a near-bypass.
 
@@ -274,8 +276,10 @@ only the sequencing resistor. The last column uses `--rc 0.01` as a near-bypass.
   0.319 and 0.006 µs. Its rail minima are −1.99, −9.02, −17.80 and −119.04 mV.
   At `release` (slow MOS and MIM, 25 °C, 2.97 V) the release times are 4.036, 0.860,
   0.406 and 0.006 µs, and the minima are −1.55, −7.02, −14.74 and −150.69 mV.
-  In the full design this undershoot increases the header's drain-source voltage.
-  The zero-load cold-corner record with the generated RC reached −67.1 mV on `vbg`
+  At the reduced probe's cold corner (fast MOS, MIM, resistor and bipolar models,
+  −40 °C, 3.63 V), the header `xhdr.xt` reaches 3.63267 V peak |Vds| at 470 squares
+  and 3.65683 V at 47 squares. Both exceed the 3.63 V S6 limit. The full-design
+  zero-load cold-corner record with the generated RC reached −67.1 mV on `vbg`
   and 3.6971 V across the header. [Spec 0002 §9](../../spec/0002-en-low-standby.md#mechanism-unchanged-cut-standby-measuredjson-zero-load)
 
 `compare.py`'s short timeline needs the band within `0.9 µs` of EN and the full timeline

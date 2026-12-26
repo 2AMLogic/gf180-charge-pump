@@ -4,8 +4,9 @@
 EN inverter, RC, delayed-enable inverter, header, rail bleed and bandgap with its OTA. A resistor
 loads the gated rail with the driver error amplifier's estimated 182 µA at nominal
 (``spec/0002`` §2). The shunt amplifier draws from the driver rail in the full circuit.
-The probe reports the first threshold crossings after EN, the rail minimum, the reference peak
-and the final-window averages. The sequencing resistor defaults to the generated 470 squares.
+The probe reports the first threshold crossings after EN, the rail minimum, the reference peak,
+the final-window averages and per-device S6 exceedances over the full transient. The sequencing
+resistor defaults to the generated 470 squares.
 
 One deck runs in seconds and is a local probe by design; it is not a record and runs no grid.
 
@@ -31,6 +32,7 @@ sys.path.insert(0, str(ROOT / "design"))
 sys.path.insert(0, str(SIM))
 import generate_netlist_en_low_cut as option  # noqa: E402
 from harness.ngspice_screen import MODEL_SHA, Point, corner_header, read_measurements, run_spice, verify_pdk  # noqa: E402
+from harness.terminal_stress import S6, TerminalPairs, score_stress  # noqa: E402
 
 #: The subcircuits the core keeps from the option's netlist, in netlist order.
 BLOCKS = ("inv3", "poly", "mp3", "mn3", "ota", "bandgap")
@@ -72,10 +74,10 @@ def core(netlist, rc_squares):
         if len(found) != 1:
             raise ValueError(f"the core needs exactly one {prefix} instance")
         return found[0]
-    rc = line("xrn")
-    if rc.count("units=470") != 1:
+    rc, count = re.subn(r"(?<!\S)units=470(?!\S)", f"units={rc_squares:g}", line("xrn"))
+    if count != 1:
         raise ValueError("the RC resistor is not the generated 470 squares")
-    devices = [rc.replace("units=470", f"units={rc_squares:g}")] + [line(p) for p in DEVICES if p != "xrn"]
+    devices = [rc, *(line(p) for p in DEVICES if p != "xrn")]
     dut = [*devices, "xref vdd vbg ref vss bandgap"]
     return [*[blocks(text)[name] for name in BLOCKS],
             *(" ".join("0" if t == "vss" else t for t in l.split()) for l in dut)]
@@ -88,7 +90,10 @@ def point_of(vin=3.30, mos="typical", mim="typical", temp=25):
 
 
 def deck(point, models, rc_squares):
-    """One self-contained deck: ``(text, required, optional)``."""
+    """One self-contained deck: ``(text, pairs, required, optional)``."""
+    circuit = core(None, rc_squares)
+    pairs = TerminalPairs.of("\n".join(circuit), reverse_pnp=True)
+    saved = sorted(set(NODES).union(pairs.nodes))
     vin = point.vin
     stimulus = [f"vinput vdd 0 {vin:g}",
                 f"ven en 0 pwl(0 0 {ENABLE_US:g}u 0 {ENABLE_US + 0.002:g}u {vin:g})", f"rl vbg 0 {BIAS_LOAD_OHMS:.6g}"]
@@ -101,11 +106,11 @@ def deck(point, models, rc_squares):
     for key, op, node, (lo, hi) in WINDOWS:
         required.append(key)
         lines.append(f"meas tran {key} {op.upper()} v({node}) from={lo:g}u to={hi:g}u")
-    commands = [".control", "set num_threads=1", "set numdgt=10", "save " + " ".join(f"v({n})" for n in NODES),
+    commands = [".control", "set num_threads=1", "set numdgt=10", "save " + " ".join(f"v({n})" for n in saved),
                 f"tran 0.2n {STOP_US:g}u 0 0.2n", "let end_time = vecmax(time)", "print end_time",
-                *lines, "quit", ".endc", ".end"]
-    text = "\n".join([*corner_header("EN-low cut: sequencing core", point, models), *core(None, rc_squares), *stimulus, *commands])
-    return text + "\n", {"end_time", *required}, optional
+                *lines, *pairs.lines, "quit", ".endc", ".end"]
+    text = "\n".join([*corner_header("EN-low cut: sequencing core", point, models), *circuit, *stimulus, *commands])
+    return text + "\n", pairs, {"end_time", *required} | pairs.keys, optional
 
 
 def timeline(result):
@@ -121,15 +126,18 @@ def timeline(result):
 
 
 def probe(rc_squares=470, vin=3.30, mos="typical", mim="typical", temp=25, keep=None):
-    """Run one corner locally and return ``(timeline, folder)``."""
+    """Run one corner locally and return ``(timing and exceedances, folder)``."""
     point = point_of(vin, mos, mim, temp)
     models = str(verify_pdk(MODEL_SHA).model_lib.parent)
-    text, required, optional = deck(point, models, rc_squares)
+    text, pairs, required, optional = deck(point, models, rc_squares)
     folder = Path(keep) if keep else Path(tempfile.mkdtemp(prefix="sequencing-core-"))
     folder.mkdir(parents=True, exist_ok=True)
     log = run_spice(text, folder, shutil.which("ngspice"), label=f"sequencing core {point.key()} rc {rc_squares:g}")
     (folder / "ngspice.log").write_text(log)
-    return timeline(read_measurements(log, required, optional)), folder
+    measurements = read_measurements(log, required, optional)
+    result = timeline(measurements)
+    result["exceedances"] = score_stress(pairs, measurements, S6)["exceedances"]
+    return result, folder
 
 
 def main(argv=None):

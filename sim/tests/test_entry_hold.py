@@ -22,6 +22,7 @@ import compare  # noqa: E402
 import entry_hold as bench  # noqa: E402
 import generate_netlist as generator  # noqa: E402
 import generate_netlist_en_low_cut as option  # noqa: E402
+from harness.simgate import requires_pdk  # noqa: E402
 
 RECORD = ACTIVE / "records" / "entry-hold.json"
 LOGS = ACTIVE / "records" / "entry-hold-logs"
@@ -102,10 +103,11 @@ class Decks(unittest.TestCase):
                         self.assertEqual(required & set(optional), set())
                         self.assertTrue(pairs.keys <= printed)
 
+    @requires_pdk()
     def test_the_option_s_decks_include_the_option_not_the_committed_file(self):
         for unit in bench.units("cut"):
             self.assertEqual(unit["inputs"], ["decks/charge_pump.spice"])
-        with __import__("tempfile").TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder:
             request = bench.render(Path(folder) / "req", "cut")
             self.assertEqual(len(request["decks"]), 10)
             self.assertEqual((Path(folder) / "req" / "decks" / "charge_pump.spice").read_text(), option.netlist())
