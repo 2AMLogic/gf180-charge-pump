@@ -482,8 +482,10 @@ Can the circuit hold 9.50 V at 10 µA and below inside every device limit, and
 at what area? The study is
 [`sim/hv-variant/experiments/set-point-9v5`](../sim/hv-variant/experiments/set-point-9v5/README.md);
 it changes no netlist and no row. **Status: complete (2026-12-27, third
-pass):** the nine-corner fleet screen has run, 36 decks on the pinned
-models, collected with every log in the study's `results/record.json` and
+pass):** the nine-corner fleet screen has run, 36 decks on ngspice 47.
+The submitting host verified the pinned model hashes. The fleet selected
+its image by `models.pdk` and returned no runner model hashes for comparison.
+The study collected every log in the study's `results/record.json` and
 replayed by its `bench.py check`; the first two passes (2026-12-24) recorded
 the first-order figures and the eight single-corner probes while the batch
 fleet refused every launch (`batch_no_capacity`: the shared vCPU budget held
@@ -563,12 +565,13 @@ are pending fleet capacity.
 widens it.** Unclamped, the committed circuit holds 8.35920–9.02470 V at
 10 µA over the nine corners (`ff_125c` lowest, `release` highest) and 9.50 V
 nowhere; at `nominal` it settles at 8.64665–8.84197 V, 0.12–0.16 V above the
-pre-repair probe, with no reverse exceedance. The divider squares alone hold
-8.43138–9.03982 V and 9.50 V nowhere, the clamp never engaging, and at
-`sf_m40c` their raised stage-1 tap and clock rail push `xdut.xn1.xm`
+pre-repair probe, with no reverse exceedance. With only the divider squares
+changed, VOUT settles at 8.43138–9.03982 V, below the estimated clamp balance
+at each corner. At `sf_m40c` the raised stage-1 tap and clock rail push
+`xdut.xn1.xm`
 gate-to-body and `xdut.xn2.xm` drain-to-body to 6.04626 V against the 6.0 V
 MOS name-plate: two reverse exceedances on a corner no probe had covered. The
-fourth-stage candidate at 8.0 × ref holds 9.50 V at three corners
+fourth-stage candidate at 8.0 × ref meets the settled floor at three corners
 (`low_line` +0.08208 V, `release` +0.09081 V and `high_hot` +0.00103 V at
 the settled minimum) and misses it at six, by 0.03432 V at `nominal`,
 0.11992 V at `ff_125c`, 0.12466 V at `sf_m40c`, 0.16934 V at `ff_25c`,
@@ -586,7 +589,10 @@ at 1.19778 V at `sf_m40c` on `xdut.xp11.xm`.
 **Verdict on the nine-corner screen (third pass): no.** Set point alone does
 not reach 9.5 V at any corner. The smallest change that reaches it at any
 corner, the fourth stage behind the 70:10 clamp, does not reach it at every
-corner at either load, and a higher ratio is not shown to fit: closing
+corner at either load in the 18–20 µs settled window. Only `low_line` and
+`release` stay above 9.50 V throughout the 10–20 µs hold at 10 µA. At
+`high_hot` VOUT dips to 9.49913 V at 10.022 µs before settling to a minimum
+of 9.50103 V. A higher ratio is not shown to fit. Closing
 `high_cold` needs 0.30936 V more held output, a ratio of 8.151 or above by
 the first-order window, while the candidate's start-up peak already leaves
 21.56 mV to the drain name-plate, less than the shortfall at every corner

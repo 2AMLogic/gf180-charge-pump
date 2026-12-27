@@ -1,13 +1,14 @@
 # Study: a 9.5 V set point at 10 µA (issue #369)
 
 Status: **complete, 2026-12-27, third pass.** The nine-corner fleet screen has
-run: 36 decks on the batch fleet (ngspice 47 on the pinned models), collected in
+run: 36 decks on the batch fleet (ngspice 47), collected in
 `results/record.json` with every log archived under `results/logs` and replayed
 by `bench.py check` (8 probes, 36 fleet logs). The verdict is below. The first
 two passes (2026-12-24) recorded the first-order figures and the eight
 single-corner probes while the fleet refused every launch (`batch_no_capacity`,
-limit `shared_vcpu_budget`); this pass launched ten of its eleven shards within
-a capacity wait and resumed the eleventh after three refused retry passes.
+limit `shared_vcpu_budget`). The submitting host verified the pinned model
+hashes. The fleet selected its image by `models.pdk` and reported no runner
+model hashes for comparison.
 Nothing here lands in the macro. The committed generator,
 `design/charge_pump_hv.spice` (SHA-256
 `9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36`) and every
@@ -97,12 +98,13 @@ is not this limit: a fourth stage supplies it.
 ## Fleet screen
 
 The nine-corner record: the 36 decks on the batch fleet, engine 47 on every
-unit, three to four decks to a shard, each the committed 24 µs timeline at the
+unit, each following the committed 24 µs timeline at the
 0.2 ns step with the full HV6 screen. Submitted as one `klt sim` batch request
 per family with `--wait-for-capacity 600`. Every log is archived under
 `results/logs` and replays from `results/record.json` (`bench.py check`).
 Settled is 18–20 µs at the load, zero-load is the 2–10 µs idle window, the
-release window is 20–20.5 µs and the largest output is over the whole run.
+release window is 20–21 µs and the largest output is over the whole run.
+For example, `ratio-release-i10u` peaks at 8.97370 V at 20.5544 µs.
 
 ### Unregulated headroom: `base` at 10 µA
 
@@ -135,9 +137,9 @@ release window is 20–20.5 µs and the largest output is over the whole run.
   `ff_125c` and 8.38159 V at `high_cold`; `release` settles highest, at
   8.83551–9.02470 V. Every corner is 0.66449–1.14080 V under the floor at the
   settled minimum. The largest output anywhere is 9.09339 V at `sf_m40c`, on
-  the `xdut.xp10.xm` well, 0.90661 V under the 10.0 V name-plate; the start-up
-  peak adds 0.007–0.145 V over the settled output and every corner stays under
-  the 9.5 V ceiling.
+  the `xdut.xp10.xm` well, 0.90661 V under the 10.0 V name-plate; the whole-run
+  peak exceeds the settled maximum by up to 0.26788 V there (9.09339 −
+  8.82551 V). Every corner stays under the 9.5 V ceiling.
 - **This is the re-measurement the issue asked for.** At `nominal` the circuit
   settles at 8.64665–8.84197 V, 0.12–0.16 V above the 8.529–8.681 V the
   pre-repair probe recorded on `61f53006ee4c`. At `high_cold` the fleet deck
@@ -183,9 +185,10 @@ release window is 20–20.5 µs and the largest output is over the whole run.
   `sf_m40c`; every corner stays under the 9.5 V ceiling, by 0.17854–0.83248 V.
   The change is not monotone in the output: against `base` it lowers `low_line`
   by 0.088 V at the settled minimum and raises `high_cold` by 0.188 V.
-- **The output clamp never engages; the pump's headroom is the limit.** At
+- **Settled output falls below the estimated clamp balance.** At
   8.0 × ref the first-order balances are 9.3–9.9 V, above every settled output,
-  so the deck reads the three-stage chain's own output impedance. Set point
+  consistent with limited pump headroom. This comparison cannot establish
+  shunt current during start-up. Set point
   alone does not reach 9.5 V at any of the nine corners.
 - **Two reverse exceedances at `sf_m40c`: the 6 V MOS name-plate is exceeded.**
   `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body reach 6.04626 V
@@ -254,16 +257,17 @@ release window is 20–20.5 µs and the largest output is over the whole run.
 | `s4-fs_m40c-i0` | 5.13887–5.39981 | 6.48824–7.11283 | 8.01223–8.54933 | 1.19362 | 0.16955 | 243.5 | 33.20 | 9.67737 | 5.79301 | 5.59561 |
 | `s4-sf_m40c-i0` | 5.19237–5.44673 | 6.66054–7.22231 | 8.11537–8.57754 | 1.19802 | 0.13329 | 229.3 | 33.88 | 9.97844 | 5.80611 | 5.69652 |
 
-- **The fourth stage holds 9.50 V at three corners and misses it at six, at
-  10 µA and at zero load alike.** At 10 µA it holds at `low_line` (+0.08208 V
+- **The settled minimum meets 9.50 V at three corners and misses it at six, at
+  10 µA and at zero load alike.** At 10 µA it passes at `low_line` (+0.08208 V
   over the floor at the settled minimum), `release` (+0.09081 V) and `high_hot`
   (+0.00103 V, a millivolt), and misses at `nominal` (−0.03432 V), `ff_125c`
   (−0.11992 V), `sf_m40c` (−0.12466 V), `ff_25c` (−0.16934 V), `fs_m40c`
   (−0.21291 V) and `high_cold` (−0.30936 V); settled 9.19064–9.76349 V. The
   zero-load decks settle at 9.19067–9.77837 V and hold or miss at the same
   corners, within 0.01492 V of the 10 µA decks at the settled minimum and
-  0.00006 V at the largest output: 10 µA is a negligible part of the shunt's
-  current, so the load does not move the hold.
+  0.00006 V at the largest output. Over the full 10–20 µs hold at 10 µA,
+  only `low_line` and `release` stay above 9.50 V. At `high_hot` the output
+  dips to 9.49913 V at 10.022 µs before settling to a minimum of 9.50103 V.
 - **The four full-deck probes reproduce in the fleet.** `nominal`, `low_line`,
   `release` and `ff_125c` match the archived probes to the digit, as the short
   probe's `high_cold` does (9.19066–9.34784 V against 9.19064–9.34779 V).
@@ -272,12 +276,15 @@ release window is 20–20.5 µs and the largest output is over the whole run.
   `xdut.xsh2.xclamp_hi.xm` drain-to-body and the `xdut.xp11.xm` well, the
   nearest pair at every corner. The peak sits 0.01492–0.46982 V above the
   settled maximum and does not follow the reference: `low_line`, the sentinel
-  with the highest reference, starts lowest (9.77841 V, 15 mV over settled) and
-  `sf_m40c`, whose reference is 36 mV under `nominal`'s, starts highest.
+  with the highest reference, peaks at 9.77841 V at 10 µA. The lowest peak
+  is 9.58406 V at `ff_125c`. The highest is at `sf_m40c`, whose reference
+  is 10.28 mV below `nominal`'s (1.20830 − 1.19802 V).
 - **Release adds nothing.** The release window's maximum is 0.0001–0.008 V
-  under the zero-load window's at every corner. The start-up transient is the
-  largest output at eight corners and the zero-load window at `low_line`.
-- **Over the proposed HV3 ceiling at eight of nine corners.** The largest
+  under the zero-load window's at every corner. Start-up sets the peak at eight
+  corners. At `low_line` the loaded deck peaks at 1.78050 µs before the idle
+  window, and the zero-load deck peaks at 22.956 µs, after the scheduled
+  release edge.
+- **Over the proposed HV3 ceiling at all nine corners at both loads.** The largest
   output exceeds 9.5 V by 0.08406–0.47844 V in every deck; the settled maximum
   exceeds it at six corners, by up to 0.27837 V at `low_line`, and stays under
   at `high_cold`, `ff_25c` and `fs_m40c`. HV3 is not edited and this is not a
@@ -301,16 +308,18 @@ release window is 20–20.5 µs and the largest output is over the whole run.
   holds 8.35920–9.02470 V at 10 µA over the nine corners; with the divider
   squares alone, 8.43138–9.03982 V. Neither holds 9.50 V at any corner.
 - **The smallest change that reaches 9.5 V at any corner, a fourth stage behind
-  the 70:10 clamp, does not reach it at every corner.** It holds at `low_line`,
-  `release` and `high_hot` and misses at six, by up to 0.30936 V at `high_cold`,
-  at 10 µA and at zero load.
+  the 70:10 clamp, does not reach it at every corner.** The settled minimum
+  passes at `low_line`, `release` and `high_hot` and misses at six, by up to 0.30936 V at `high_cold`,
+  at 10 µA and at zero load. Only `low_line` and `release` pass throughout the
+  10–20 µs hold at 10 µA. At `high_hot` VOUT dips to 9.49913 V at 10.022 µs.
 - **A higher ratio is not shown to fit.** Closing `high_cold` needs 0.30936 V
   more held output, and the first-order window puts the ratio at 8.151 or
   above. The candidate's start-up peak already leaves 21.56 mV to the 10.0 V
   drain name-plate at `sf_m40c` and 21.99 mV at `release`, less than the
   shortfall at every corner that misses, and at 8.2 × ref the first-order
-  largest output is 10.06815 V at `low_line`. No deck here measures a higher
-  ratio: this is the window's statement, not a measurement.
+  held estimate at `low_line` is 10.06815 V after subtracting the offset.
+  The transient bound uses 8.2 × 1.23387 V + 0.29460 V = 10.41233 V.
+  Both are estimates. No deck here measures a higher ratio.
 - **Every one of the 36 decks exceeds the 0.30 V forward body-junction bound**,
   0.79826–1.19778 V on the candidate, so an unqualified yes is not available
   whichever ratio holds. The divider-only candidate also exceeds the 6.0 V MOS
@@ -326,7 +335,7 @@ release window is 20–20.5 µs and the largest output is over the whole run.
 
 ## Local probes
 
-Single corners on this host, ngspice 47 on the pinned models, as a debug probe
+Single corners on this host, ngspice 47, as a debug probe
 and never as the matrix: the 9 µs short timeline (EN at 100 ns, load at 4 µs,
 settled 7–8 µs) at a 0.4 ns step. They are not the nine-corner record, and the
 0.4 ns step reads the switching peaks low; the full-deck probes below repeat
@@ -355,8 +364,8 @@ within 0.1 mV and `ratio-high_cold-i10u` within 0.3 mV.
   controls, 0.92 V under the floor.
 - **Divider squares alone add 0.19 V at `high_cold` and stay under 9.5 V.**
   The 8.0 × ref clamp, the 4.6 × ref tap and the 2.5 × ref clock rail settle at
-  8.56999–8.77658 V, 0.72 V under the floor at the settled maximum, with the
-  clamp never engaging (its balance there is near 9.3 V). The stage-1 plate
+  8.56999–8.77658 V, 0.72 V under the floor at the settled maximum, below
+  the estimated clamp balance near 9.3 V. The stage-1 plate
   and `v1` rise with the tap and the clock: the 6 V MOS peak is 5.88815 V and
   the MIM plate peak 5.77102 V, 112 mV and 229 mV under their name-plates at
   this corner. The committed circuit's stage-1 peak is at `high_hot`
@@ -449,7 +458,7 @@ the other eight corners of the baseline and of the divider-only candidate, and
 any other ratio await the nine-corner screen.
 
 The nine-corner screen (Fleet screen, above) confirms this verdict: it adds
-`high_hot` as a third corner that holds, by a millivolt, and `sf_m40c` as a
+`high_hot` as a third settled pass, by a millivolt, and `sf_m40c` as a
 second corner within 22 mV of the name-plate, 0.43 mV tighter than `release`.
 Any other ratio is still not measured.
 
@@ -471,10 +480,19 @@ On 2026-12-27 (16:30–18:11Z) the fleet admitted the screen: `klt sim
 --list-jobs` showed a 640 vCPU budget with 224–464 vCPU in use and reservations
 at most minutes old, so the refusals were ordinary contention. The three lists
 went in as blocking batch runs with `--wait-for-capacity 600`, one process per
-family. Ten of the eleven shards launched within their first capacity wait or
-a retry pass; `base` shard 2 (`ff_125c`, `fs_m40c`, `sf_m40c`) exhausted the
+family. The launch account reports eleven shards of three or four decks.
+`base` shard 2 (`ff_125c`, `fs_m40c`, `sf_m40c`) exhausted the
 run's three retry passes and was launched by `--resume` on the same run
-directory, which reused the six finished units. Every unit ran on engine 47.
+directory, which reused the six finished units. The collected record retains
+nine distinct job IDs across the 36 passing units. The submission code caps each job
+at four decks. The backend label of nine decks per job comes from
+`fleet_environment` in `sim/harness/ngspice_screen.py`. It divides the first
+report's unit count by its listed job count, rounding up, then keeps that
+label while merging later job IDs. For a resumed nine-deck list, nine units
+and one reported job ID give nine decks per job even if six units were
+reused on resume. The archive lacks a deck-to-job mapping and retry history,
+so the nine IDs cannot independently verify the reported shard count or
+identify the resumed job.
 
 ```sh
 python3 sim/hv-variant/experiments/set-point-9v5/bench.py render /tmp/sp95/base --family base
