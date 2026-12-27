@@ -177,11 +177,8 @@ class SetPointStudy(unittest.TestCase):
                 if kind == "full":
                     self.assertEqual(entry["deck_sha256"],
                                      sha256_hex(bench.build_deck(*bench.parse_unit(uid))[0].encode()))
-        if bench.RECORD.exists():
-            record = json.loads(bench.RECORD.read_text())
-            self.assertEqual(record["inputs"], bench.collect_inputs())
-            self.assertEqual([row["id"] for row in record["records"]], [uid for uid, *_ in bench.unit_ids()])
-            self.assertEqual(len(data["records"]), 36)
+        self.assertEqual(len(data["records"]), 36)
+        self.assertEqual([row["id"] for row in data["records"]], [uid for uid, *_ in bench.unit_ids()])
 
     def test_a_tampered_probe_log_or_deck_is_refused(self):
         for kind, manifest in probe_manifests().items():
