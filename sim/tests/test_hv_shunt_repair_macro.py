@@ -1040,6 +1040,128 @@ class LightLoad(unittest.TestCase):
             for phrase in unrun:
                 self.assertNotIn(phrase, text)
 
+    def test_the_light_set_replays_and_the_readmes_quote_it(self):
+        """The nine-corner light set of issue #367 replays from its archived fleet logs: 10 uA and no external load
+        hold the band at every corner with no reverse exceedance and the forward miss in every case, each start-up
+        and reverse-class peak is the 250 uA deck's own, `low_line` is no longer the lowest corner at 10 uA but `ff`,
+        125 C is, the fleet's `nominal` rows repeat the submitting host's, and both READMEs print the archived
+        figures and name the lowest corner."""
+        bench = self.bench
+        readme, layout = (MACRO / "README.md").read_text(), (HV / "README.md").read_text()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            bench.check(name="light")
+            bench.report(name="light")
+        lines = out.getvalue().splitlines()
+        # the page tables the set as `report` prints it, each load under its own caption
+        tables = [line for line in lines if line.startswith("|")]
+        self.assertEqual((len(tables), lines.count("10 µA external load, on from 10 to 20 us:"),
+                          lines.count("0 µA external load, on from 10 to 20 us:")), (20, 1, 1))
+        for line in tables:
+            self.assertIn(line, readme)
+        self.assertEqual([bench.spelled(corner) for corner in bench.SCREENED],
+                         ["`nominal`", "`low_line`", "`release`", "`high_cold`", "`high_hot`", "`ff`, 25 °C",
+                          "`ff`, 125 °C", "`fs`, −40 °C", "`sf`, −40 °C"])
+        self.assertEqual(sorted(bench.ADDED_LABELS), sorted(bench.ADDED))
+        record = json.loads((MACRO / "light/measurements.json").read_text())
+        self.assertEqual((record["loads"], sorted(record["results"])), (bench.LIGHT_LOADS, sorted(bench.LIGHT_CASES)))
+        self.assertEqual((record["gds_sha256"], "backend" in record), (EARLIER_DIGEST, False))
+        rows = record["results"]
+        local = json.loads((MACRO / "nominal-light/measurements.json").read_text())["results"]
+        screen = json.loads((MACRO / "corners/measurements.json").read_text())["results"]
+        shunt = json.loads((MACRO / "shunt/measurements.json").read_text())["results"]
+        pairs = bench.pairs()
+
+        def peaks(raw):
+            return pairs.extrema(bench.compare.read_measurements(raw.decode(), pairs.keys))
+
+        for uid, row in rows.items():
+            corner = uid.split("-", 1)[1]
+            m = row["measurements"]
+            with self.subTest(case=uid):
+                self.assertGreater(m["hold_min"], 8.0)
+                self.assertLess(m["hold_max"], 9.0)
+                self.assertLess(m["all_max"], 9.5)
+                self.assertEqual((row["reverse_exceedances"], row["reverse_failures"], row["forward_exceedances"]),
+                                 (0, [], 113))
+                self.assertGreater(row["worst_forward"]["value_v"], 0.3)
+                # the load is off until 10 us, so the start-up peak is the 250 uA deck's own, and its plate and tap
+                # peaks are too to the printed digit
+                sized = peaks(gzip.decompress((MACRO / "corners" / f"load-{corner}.log.gz").read_bytes()))
+                light = peaks(gzip.decompress((MACRO / "light" / f"{uid}.log.gz").read_bytes()))
+                self.assertEqual(m["all_max"], screen[f"load-{corner}"]["measurements"]["all_max"])
+                for node in ("c1a", "c1b", "v1"):
+                    self.assertEqual(f"{light[(f'xdut.{node}', '0')][1]:.5f}", f"{sized[(f'xdut.{node}', '0')][1]:.5f}")
+                self.assertLess(max(light[(f"xdut.{node}", "0")][1] for node in ("c1a", "c1b")), 6.0)
+        loaded = {corner: rows[f"i10u-{corner}"]["measurements"] for corner in bench.SCREENED}
+        unloaded = {corner: rows[f"i0-{corner}"]["measurements"] for corner in bench.SCREENED}
+        sized = {corner: screen[f"load-{corner}"]["measurements"] for corner in bench.SCREENED}
+
+        def lowest(holds):
+            return min(bench.SCREENED, key=lambda corner: holds[corner]["hold_min"])
+
+        def highest(holds):
+            return max(bench.SCREENED, key=lambda corner: holds[corner]["hold_max"])
+
+        # the lowest corner at 250 uA is not the lowest at 10 uA nor at no external load
+        self.assertEqual((lowest(sized), lowest(loaded), lowest(unloaded), highest(loaded), highest(unloaded)),
+                         ("low_line", "ff_125c", "ff_125c", "release", "release"))
+        order = sorted(bench.SCREENED, key=lambda corner: loaded[corner]["hold_min"])
+        self.assertEqual((order.index("low_line"), order.index("ff_125c")), (3, 0))
+        gap = f"{1e3 * (loaded['low_line']['hold_min'] - loaded['ff_125c']['hold_min']):.0f} mV"
+        lifts = {corner: 1e3 * (loaded[corner]["hold_min"] - sized[corner]["hold_min"]) for corner in bench.SCREENED}
+        self.assertEqual((min(lifts, key=lifts.get), max(lifts, key=lifts.get)), ("sf_m40c", "low_line"))
+        # the load's effect from no external load to 10 uA
+        drops = {corner: unloaded[corner]["hold_min"] - loaded[corner]["hold_min"] for corner in bench.SCREENED}
+        self.assertEqual(max(drops, key=drops.get), "low_line")
+        others = sorted(drops[corner] for corner in bench.SCREENED if corner != "low_line")
+        moves = max(abs(unloaded[c]["hold_max"] - loaded[c]["hold_max"]) for c in bench.SCREENED)
+        ripples = [m["settled_max"] - m["settled_min"] for m in (*loaded.values(), *unloaded.values())]
+        ripple_moves = max(abs((loaded[c]["settled_max"] - loaded[c]["settled_min"])
+                               - (unloaded[c]["settled_max"] - unloaded[c]["settled_min"])) for c in bench.SCREENED)
+        # the fleet's `nominal` rows are the submitting host's, and its `low_line` row the metered circuit's
+        for tag in ("i10u", "i0"):
+            self.assertEqual(rows[f"{tag}-nominal"]["measurements"], local[f"{tag}-nominal"]["measurements"])
+        self.assertLess(max(abs(shunt["s10u-low_line"]["measurements"][k] - loaded["low_line"][k])
+                            for k in ("hold_min", "hold_max", "settled_min", "settled_max")), 5e-4)
+        band = (f"{loaded[lowest(loaded)]['hold_min']:.5f}–{loaded[highest(loaded)]['hold_max']:.5f} V at 10 µA",
+                f"{unloaded[lowest(unloaded)]['hold_min']:.5f}–{unloaded[highest(unloaded)]['hold_max']:.5f} V")
+        plate = max(peaks(gzip.decompress((MACRO / "light" / f"i10u-{corner}.log.gz").read_bytes()))[(f"xdut.{n}", "0")][1]
+                    for corner in bench.SCREENED for n in ("c1a", "c1b"))
+        self.assertEqual(f"{plate:.5f}", "5.92328")
+        for text in (readme, layout):
+            self.assertIn(f"**{band[0]}**", text)
+            self.assertIn(band[1], text)
+            self.assertIn(f"{loaded['low_line']['hold_min']:.5f} V", text)
+            self.assertIn(f"{gap} above `ff`, 125 °C", text)
+            self.assertIn(f"{lifts['low_line']:.0f} mV", text)
+            self.assertIn(f"falls by {1e3 * drops['low_line']:.2f} mV at `low_line` and by {1e3 * others[0]:.2f}–"
+                          f"{1e3 * others[-1]:.2f} mV", text)
+            self.assertIn("--set light", text)
+        self.assertIn("**`low_line` is not the lowest corner at 10 µA.**", readme)
+        self.assertIn("`low_line`, the lowest corner at 250 µA, is not the lowest at 10 µA", layout)
+        self.assertIn("at `low_line` and `nominal` and not at `ff`, 125 °C, the lowest corner at 10 µA", layout)
+        self.assertIn("the [archived logs](light/measurements.json)", readme)
+        self.assertIn("[Nine corners at 10 µA and no external load](experiments/shunt-repair/light/measurements.json)", layout)
+        for corner in bench.SCREENED:
+            a, b = loaded[corner], unloaded[corner]
+            self.assertIn(f"| {bench.spelled(corner)} | {a['hold_min']:.5f}–{a['hold_max']:.5f} | "
+                          f"{a['settled_min']:.5f}–{a['settled_max']:.5f} | {b['hold_min']:.5f}–{b['hold_max']:.5f} | "
+                          f"{b['settled_min']:.5f}–{b['settled_max']:.5f} | 0 | 113 |", layout)
+        worst = max(rows.values(), key=lambda row: row["worst_forward"]["value_v"])
+        self.assertEqual((worst["worst_forward"]["instance"], sum(r["forward_exceedances"] for r in rows.values())),
+                         ("xdut.xm148", 2034))
+        for text in (readme, layout):
+            self.assertIn(f"the worst {worst['worst_forward']['value_v']:.5f} V on `{worst['worst_forward']['instance']}` "
+                          f"at `sf`, −40 °C", text)
+        self.assertIn(f"113 exceedances in each of the 18 cases, 2034 over the set", readme)
+        self.assertIn(f"the maximum moves by at most {1e3 * moves:.2f} mV", readme)
+        self.assertIn(f"{1e3 * min(ripples):.2f}–{1e3 * max(ripples):.2f} mV over the set, by at most "
+                      f"{1e3 * ripple_moves:.2f} mV", readme)
+        self.assertIn(f"plates peak at {plate:.5f} V at `sf`, −40 °C, {1e3 * (6.0 - plate):.0f} mV under the 6.0 V class", readme)
+        self.assertIn("**Forward body junctions fail the 0.30 V screen at every corner at both loads,**", readme)
+        self.assertIn("**The light load held long, and metered, where it is lowest.**", readme)
+        self.assertIn("at 10 µA the lowest hold is at `ff`, 125 °C", readme)
+
     def test_report_refuses_a_set_it_has_no_table_for_and_its_command_offers_only_the_others(self):
         bench = self.bench
         for name in sorted(set(bench.SETS) - set(bench.REPORTED)):

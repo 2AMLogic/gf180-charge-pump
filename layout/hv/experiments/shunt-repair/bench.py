@@ -23,10 +23,11 @@ Three sets answer the light load of issue #367 (part of #366), on the same circu
 10 uA, the OTP limiter's current, and no external load at the nine corners, replacing the 250 uA source alone.
 `shunt` is the same deck on a metered circuit: a zero-volt source in each shunt's return, the output shunt
 (`shunt2`) and the stage-1 shunt (`shunt1`), with the external load swept over 0-10 uA at `low_line` and
-`nominal`. `long-hold` holds 10 uA from 10 us to 40 us at `low_line`, the corner with the lowest hold, and at
+`nominal`. `long-hold` holds 10 uA from 10 us to 40 us at `low_line`, the corner with the lowest hold at 250 uA, and at
 `nominal`, and reads each 6 us window: the drift between successive windows of a longer settled run. `nominal-light`
 is the two light loads at `nominal` alone; it and the long hold ran as single units on the submitting host, as
-`fast-hot` did.
+`fast-hot` did. At 10 uA and at no external load the lowest hold of the `light` record is at `ff`, 125 C, not at
+`low_line`.
 
 `render` writes the fleet request; `collect` binds one or more fleet runs to the GDS, the circuit, the decks
 and the logs; `check` replays the record against them. `--set loads` selects the HV5 cases and `loads/`,
@@ -82,14 +83,14 @@ LIGHT_CASES = {f"{tag}-{corner}" for tag in LIGHT_LOADS for corner in SCREENED}
 #: The light loads at `nominal` alone, a set of its own for a host whose fleet has no capacity, as `fast-hot` is.
 NOMINAL_LIGHT_CASES = {f"{tag}-nominal" for tag in LIGHT_LOADS}
 #: The external load swept over 0-10 uA on the metered circuit, which stands in for the array's leakage building
-#: up, at the corner with the lowest hold and at the typical one.
+#: up, at the corner with the lowest hold at 250 uA and at the typical one.
 SHUNT_LOADS = {"s0": "0", "s2p5u": "2.5u", "s5u": "5u", "s7p5u": "7.5u", "s10u": "10u"}
 SHUNT_CORNERS = ("low_line", "nominal")
 SHUNT_CASES = {f"{tag}-{corner}" for tag in SHUNT_LOADS for corner in SHUNT_CORNERS}
 #: The longer settled run: 10 uA held from 10 us to `LONG_STOP_S`, read over successive `LONG_WINDOW_S` windows,
-#: at the corner with the lowest hold, where no shunt conducts at 10 uA, and at `nominal`, where the output sits at
-#: the output shunt's knee. The fleet's whole-job ceiling stays at 3600 s, and the longest 24 us deck took 1386 s
-#: there, so 40 us is the longer run that fits it.
+#: at the corner with the lowest hold at 250 uA, where no shunt conducts at 10 uA, and at `nominal`, where the
+#: output sits at the output shunt's knee. The fleet's whole-job ceiling stays at 3600 s, and the longest 24 us
+#: deck took 1386 s there, so 40 us is the longer run that fits it.
 LONG_CORNERS = ("low_line", "nominal")
 LONG_CASES = {f"long-{corner}" for corner in LONG_CORNERS}
 LONG_LOAD = "10u"
@@ -470,6 +471,17 @@ def check(directory=None, name="corners"):
 
 # The sets `report` has a table for.
 REPORTED = ("light", "nominal-light", "shunt", "long-hold")
+#: How the READMEs spell the four added corners in the light tables, by the ids the record keys them under.
+ADDED_LABELS = {"ff_25c": ("ff", "25 °C"), "ff_125c": ("ff", "125 °C"), "fs_m40c": ("fs", "−40 °C"),
+                "sf_m40c": ("sf", "−40 °C")}
+
+
+def spelled(corner):
+    """The corner as the READMEs' tables name it: a sentinel by its id, an added one by process and temperature."""
+    if corner in ADDED_LABELS:
+        process, temperature = ADDED_LABELS[corner]
+        return f"`{process}`, {temperature}"
+    return f"`{corner}`"
 
 
 def report(directory=None, name="light"):
@@ -492,7 +504,7 @@ def report(directory=None, name="light"):
                     continue
                 row = rows[f"{tag}-{corner}"]
                 m, worst = row["measurements"], row["worst_forward"]
-                print(f"| `{corner}` | {m['hold_min']:.5f}–{m['hold_max']:.5f} | {m['settled_min']:.5f}–{m['settled_max']:.5f} | "
+                print(f"| {spelled(corner)} | {m['hold_min']:.5f}–{m['hold_max']:.5f} | {m['settled_min']:.5f}–{m['settled_max']:.5f} | "
                       f"{1e3 * (m['settled_max'] - m['settled_min']):.2f} | {m['all_max']:.5f} | "
                       f"{row['reverse_exceedances']} | {worst['value_v']:.5f} on `{worst['instance']}` |")
     elif name == "shunt":
