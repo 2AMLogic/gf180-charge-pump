@@ -8,8 +8,15 @@ _None yet._
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #413**: study(369): nine-corner fleet screen for the 9.5 V set point — verdict: no
+- **Issue #369** (closed): Study: can the HV pump hold 9.5 V at 10 µA and below within device limits, and at what area?
+
 ### 2026-12-26
 
+- **PR #411**: refactor(hv): flatten the HV schematic once per capacitance deck
+- **PR #407**: refactor(hv): verify the staged record in three HV collectors
 - **PR #406**: fix(hv): compose the quarter-slot precheck die from the archived macro
 - **PR #403**: sim(active-regulation): record the EN-low cut's sentinel entry and hold on the fleet (Part of #152)
 - **PR #402**: refactor(hv): share the shunt benches' local ngspice runner
@@ -17,6 +24,8 @@ _None yet._
 - **PR #400**: feat(hv): measure forward junction charge at the last four 10 µA corners (18 of 18 cases)
 - **PR #398**: feat(hv): measure forward junction charge at 10 µA in the release corner
 - **PR #396**: fix(hv): screen the metered circuit's own pairs in the shunt sweep and record the sweep (Part of #367)
+- **Issue #409** (closed): Flatten the HV schematic once per capacitance deck
+- **Issue #405** (closed): Use staged measurements for shunt-repair, junction-charge, and output-diode replay
 - **Issue #404** (closed): Use the archived macro directly for quarter-slot precheck replay
 - **Issue #401** (closed): Share the local ngspice runner for the shunt drive and repair probes
 - **Issue #368** (closed): HV pump forward body junction: measure the current and the charge injected over a programming session
