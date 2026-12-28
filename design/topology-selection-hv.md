@@ -481,12 +481,16 @@ block. None of these is assumed here.
 Can the circuit hold 9.50 V at 10 µA and below inside every device limit, and
 at what area? The study is
 [`sim/hv-variant/experiments/set-point-9v5`](../sim/hv-variant/experiments/set-point-9v5/README.md);
-it changes no netlist and no row. **Status: partial (2026-12-24, second
-pass):** the first-order figures, four short single-corner probes and four
-full-deck single-corner probes are recorded, and the nine-corner fleet screen
-is rendered but has not run, because the batch fleet refused every launch on
-both passes (`batch_no_capacity`: the shared vCPU budget held past its limit
-by launch reservations, no instance running).
+it changes no netlist and no row. **Status: complete (2026-12-27, third
+pass):** the nine-corner fleet screen has run, 36 decks on ngspice 47.
+The submitting host verified the pinned model hashes. The fleet selected
+its image by `models.pdk` and returned no runner model hashes for comparison.
+The study collected every log in the study's `results/record.json` and
+replayed by its `bench.py check`; the first two passes (2026-12-24) recorded
+the first-order figures and the eight single-corner probes while the batch
+fleet refused every launch (`batch_no_capacity`: the shared vCPU budget held
+past its limit by launch reservations, no instance running). The verdict is
+at the end of this section.
 
 **Set point alone does not reach 9.5 V.** With its output shunt removed, the
 committed circuit settles at 8.38160–8.58157 V at 10 µA at `high_cold` (a 9 µs
@@ -557,11 +561,56 @@ candidate's four unprobed corners, its zero-load decks, the other eight
 corners of the baseline and of the divider-only candidate, and any other ratio
 are pending fleet capacity.
 
+**The nine-corner screen (third pass, 2026-12-27) confirms the verdict and
+widens it.** Unclamped, the committed circuit holds 8.35920–9.02470 V at
+10 µA over the nine corners (`ff_125c` lowest, `release` highest) and 9.50 V
+nowhere; at `nominal` it settles at 8.64665–8.84197 V, 0.12–0.16 V above the
+pre-repair probe, with no reverse exceedance. With only the divider squares
+changed, VOUT settles at 8.43138–9.03982 V, below the estimated clamp balance
+at each corner. At `sf_m40c` the raised stage-1 tap and clock rail push
+`xdut.xn1.xm`
+gate-to-body and `xdut.xn2.xm` drain-to-body to 6.04626 V against the 6.0 V
+MOS name-plate: two reverse exceedances on a corner no probe had covered. The
+fourth-stage candidate at 8.0 × ref meets the settled floor at three corners
+(`low_line` +0.08208 V, `release` +0.09081 V and `high_hot` +0.00103 V at
+the settled minimum) and misses it at six, by 0.03432 V at `nominal`,
+0.11992 V at `ff_125c`, 0.12466 V at `sf_m40c`, 0.16934 V at `ff_25c`,
+0.21291 V at `fs_m40c` and 0.30936 V at `high_cold`; settled
+9.19064–9.76349 V at 10 µA and 9.19067–9.77837 V at zero load, the zero-load
+decks within 0.015 V of the 10 µA decks at every corner. Its start-up peak
+is 9.97844 V at `sf_m40c`, which now sets the drain margin at 21.56 mV to
+the 10.0 V name-plate, 0.43 mV tighter than `release`; the release transient
+adds nothing above the zero-load window; the largest output exceeds the
+9.5 V HV3 ceiling in every deck, by 0.08406–0.47844 V. It records
+0 reverse exceedances in all 18 decks (6 V MOS peak 5.80611 V, MIM plate
+5.70183 V) and 116–133 forward body-junction exceedances in each, peaking
+at 1.19778 V at `sf_m40c` on `xdut.xp11.xm`.
+
+**Verdict on the nine-corner screen (third pass): no.** Set point alone does
+not reach 9.5 V at any corner. The smallest change that reaches it at any
+corner, the fourth stage behind the 70:10 clamp, does not reach it at every
+corner at either load in the 18–20 µs settled window. Only `low_line` and
+`release` stay above 9.50 V throughout the 10–20 µs hold at 10 µA. At
+`high_hot` VOUT dips to 9.49913 V at 10.022 µs before settling to a minimum
+of 9.50103 V. A higher ratio is not shown to fit. Closing
+`high_cold` needs 0.30936 V more held output, a ratio of 8.151 or above by
+the first-order window, while the candidate's start-up peak already leaves
+21.56 mV to the drain name-plate, less than the shortfall at every corner
+that misses. Every one of the 36 decks exceeds the 0.30 V forward
+body-junction bound (0.79826–1.19778 V on the candidate, deeper than the
+committed circuit's 1.00951 V), so an unqualified yes is not available
+whichever ratio holds. That the candidate misses the floor at six corners
+and exceeds the junction bound everywhere does not depend on an unconfirmed
+rating; that its start-up peak fits under the drain name-plate, and that
+the divider-only candidate fails at `sf_m40c`, does (gap 2), and the
+junction bound's disposition is #147's. The area stands: 0.660043 mm² for
+the fourth stage (+29.2 %), 0.510728 mm² for the divider alone.
+
 ## Open gaps from the current 42-case screen
 
 1. **All 20 load transients exceed the 0.30 V forward body-junction bound.** The 2,012 exceedances peak at 1.00951 V on `xdut.xn2.xm`. The auxiliary Schottky well-bias pump cleared the bound in five 250 µA schematic runs, but its pumped cathodes use NCOMP in DNWELL outside Dualgate/LVPWELL, which foundry rule DF.15b assigns to the 3.3 V supply. Three Schottky-free trials at nominal supply and 250 µA also exceeded the bound. The worst MOS forward junction reached 1.282 V with cross-coupled 10 V PMOS well switches, 0.696 V with vertical PNP well charging, and 0.877 V with a 6 V input doubler driving bipolar output stages. Both bipolar circuits tied the vertical PNP collectors to substrate. The December 5 operator ruling on #147 keeps the HV6 junction limit at 0.30 V with zero exceedances; qualifying a design against it remains open. [Archived circuits and measurements](https://github.com/2AMLogic/gf180-charge-pump/blob/4a3c2e11bdb88c4960ed167a46627bc2cae65696/sim/hv-variant/experiments/well-bias/README.md#schottky-free-circuit-trials)
 2. **The 10 V, 6 V and MIM screening bounds await foundry confirmation.** Across the 20 load transients on `9673ae94b829`, the 10 V drain-to-body peak is 8.91487 V (1.085 V below 10.0 V), the 10 V gate-to-body and MIM-plate peaks are 5.75005 V (250.0 mV below 6.0 V), and the 6 V MOS reverse peak is 5.84188 V (158.1 mV below 6.0 V). In the full-pump controls, drain-to-body reaches 8.91557 V in `hv-release-disable`, gate-to-body reaches 5.75065 V in `hv-high_hot-disable`, and the MIM plate differential reaches 5.75065 V in `hv-high_hot-disable`. The forced-output clamp bench drives VOUT to 9.5 V at every sentinel. Its upper clamp transistor (`xsh.xclamp_hi.xm`) reaches 9.50000 V drain-to-body, leaving 0.500 V to the 10.0 V screening bound.
-3. **Antifuse C1 target and area mismatch.** The consumer C1 working contract (`gf180-antifuse#639`) asks for 9.50–9.70 V at ≤10 µA within 0.030 mm² and ≤50 µA disabled external-VPP backfeed, whereas this three-stage circuit settles at 8.52901–8.68101 V at 10 µA even with its output shunt removed (a probe on `61f53006ee4c`, before the reference bypass) and occupies 0.510685 mm² first-order (`0.279180 mm²` in MIM pitch alone). The set-point study of issue #369 (above) records the re-measured headroom, the output clamp's ratio window and the fourth stage's area.
+3. **Antifuse C1 target and area mismatch.** The consumer C1 working contract (`gf180-antifuse#639`) asks for 9.50–9.70 V at ≤10 µA within 0.030 mm² and ≤50 µA disabled external-VPP backfeed, whereas this three-stage circuit settles at 8.52901–8.68101 V at 10 µA even with its output shunt removed (a probe on `61f53006ee4c`, before the reference bypass) and occupies 0.510685 mm² first-order (`0.279180 mm²` in MIM pitch alone). The set-point study of issue #369 (above) records the re-measured headroom over the nine corners, the output clamp's ratio window, the fourth stage's area and its verdict: no netlist studied holds 9.50 V at every corner inside every bound.
 4. **Standby is the ungated 0.3955–0.8600 mA across corners** (`0.6086 mA` nominal), not `#144`'s gated figure; charged-output shutdown reaches ≤0.1 V within 13.654–30.521 µs and holds ≤0.04018 V over 100–150 µs.
 5. **Efficiency, idle current and ripple are reported, not gated** (`1.54–4.73 %`, `14.31–37.33 mA` zero-load input current, `174.89–229.41 mV` ripple at 0.25 mA and `240.40 mV` across all four loads).
 6. **Layout, DRC, LVS and precheck** for the 10 V Run 3 macro are tracked separately under `#210`.

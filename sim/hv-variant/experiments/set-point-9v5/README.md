@@ -1,13 +1,16 @@
 # Study: a 9.5 V set point at 10 µA (issue #369)
 
-Status: **partial, 2026-12-24, second pass.** The first-order figures, four
-short single-corner probes and four full-deck single-corner probes below are
-recorded. The nine-corner fleet screen (`results/record.json`) is planned and
-rendered but **has not run**: the batch fleet refused every launch on both
-passes (`batch_no_capacity`, limit `shared_vcpu_budget`: 512–960 vCPU reserved
-against a 224 vCPU budget with no instance running, the oldest reservation
-27 h old). Nothing here lands in the macro. The
-committed generator, `design/charge_pump_hv.spice` (SHA-256
+Status: **complete, 2026-12-27, third pass.** The nine-corner fleet screen has
+run: 36 decks on the batch fleet (ngspice 47), collected in
+`results/record.json` with every log archived under `results/logs` and replayed
+by `bench.py check` (8 probes, 36 fleet logs). The verdict is below. The first
+two passes (2026-12-24) recorded the first-order figures and the eight
+single-corner probes while the fleet refused every launch (`batch_no_capacity`,
+limit `shared_vcpu_budget`). The submitting host verified the pinned model
+hashes. The fleet selected its image by `models.pdk` and reported no runner
+model hashes for comparison.
+Nothing here lands in the macro. The committed generator,
+`design/charge_pump_hv.spice` (SHA-256
 `9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36`) and every
 record bound to them are unchanged.
 
@@ -87,18 +90,259 @@ largest output under the 10.0 V name-plate at `low_line` allows at most
 **7.866**. No single ratio does both. At 8.0 the first-order hold is 9.32145 V
 at `high_cold`, under the floor; at 8.2 it is 9.55855 V there and 10.06815 V at
 `low_line`, over the name-plate. The four added corners' references are not in
-the committed record; the fleet screen measures them. The pump's own headroom
+the committed record; the fleet screen measures them at 1.19650 V
+(`ff_25c`), 1.20440 V (`ff_125c`), 1.19362 V (`fs_m40c`) and 1.19802 V
+(`sf_m40c`), all under `nominal`'s 1.20830 V. The pump's own headroom
 is not this limit: a fourth stage supplies it.
+
+## Fleet screen
+
+The nine-corner record: the 36 decks on the batch fleet, engine 47 on every
+unit, each following the committed 24 µs timeline at the
+0.2 ns step with the full HV6 screen. Submitted as one `klt sim` batch request
+per family with `--wait-for-capacity 600`. Every log is archived under
+`results/logs` and replays from `results/record.json` (`bench.py check`).
+Settled is 18–20 µs at the load, zero-load is the 2–10 µs idle window, the
+release window is 20–21 µs and the largest output is over the whole run.
+For example, `ratio-release-i10u` peaks at 8.97370 V at 20.5544 µs.
+
+### Unregulated headroom: `base` at 10 µA
+
+| Unit | Settled VOUT (V) | Zero-load VOUT (V) | Largest anywhere (V) | Over 9.50 V floor / under 10.0 V drain (V) | Reverse exceedances | Forward body-junction peak (V) |
+| --- | --- | --- | --- | --- | ---: | --- |
+| `base-nominal-i10u` | 8.64665–8.84197 | 8.65029–8.84940 | 8.94612 | −0.85335 / +1.05388 | 0 | 0.94144 (`xdut.xp3.xm`, `db_forward`) |
+| `base-low_line-i10u` | 8.51919–8.74498 | 8.52849–8.75299 | 8.75299 | −0.98081 / +1.24701 | 0 | 0.81760 (`xdut.xp3.xm`, `db_forward`) |
+| `base-release-i10u` | 8.83551–9.02470 | 8.84218–9.03185 | 9.03185 | −0.66449 / +0.96815 | 0 | 0.94793 (`xdut.xp3.xm`, `db_forward`) |
+| `base-high_cold-i10u` | 8.38159–8.58154 | 8.38400–8.58683 | 8.68933 | −1.11841 / +1.31067 | 0 | 1.01078 (`xdut.xn2.xm`, `db_forward`) |
+| `base-high_hot-i10u` | 8.53988–8.71362 | 8.54351–8.72070 | 8.85890 | −0.96012 / +1.14110 | 0 | 0.81023 (`xdut.xp3.xm`, `db_forward`) |
+| `base-ff_25c-i10u` | 8.41320–8.61451 | 8.41603–8.62004 | 8.68825 | −1.08680 / +1.31175 | 0 | 0.93737 (`xdut.xn2.xm`, `db_forward`) |
+| `base-ff_125c-i10u` | 8.35920–8.55895 | 8.36266–8.56473 | 8.60260 | −1.14080 / +1.39740 | 0 | 0.81748 (`xdut.xp3.xm`, `db_forward`) |
+| `base-fs_m40c-i10u` | 8.50687–8.71648 | 8.51146–8.72540 | 8.73341 | −0.99313 / +1.26659 | 0 | 1.00951 (`xdut.xn2.xm`, `db_forward`) |
+| `base-sf_m40c-i10u` | 8.65262–8.82551 | 8.65509–8.83184 | 9.09339 | −0.84738 / +0.90661 | 0 | 1.02208 (`xdut.xp3.xm`, `db_forward`) |
+
+| Unit | v1 (V) | v2 (V) | v3 (V) | ref (V) | Ripple (V) | Clock (MHz) | VIN current (mA) | 10 V drain peak (V) | 6 V MOS peak (V) | MIM plate peak (V) |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base-nominal-i10u` | 5.22432–5.50996 | 6.80607–7.48930 | — | 1.20821 | 0.19532 | 214.5 | 23.86 | 2.90563 | 5.78483 | 5.69157 |
+| `base-low_line-i10u` | 5.16779–5.48631 | 6.70546–7.43076 | — | 1.23393 | 0.22578 | 142.3 | 13.94 | 3.08508 | 5.53878 | 5.48880 |
+| `base-release-i10u` | 5.26936–5.55807 | 6.91819–7.57086 | — | 1.22154 | 0.18919 | 148.7 | 15.17 | 3.12351 | 5.61946 | 5.56019 |
+| `base-high_cold-i10u` | 5.06333–5.35503 | 6.58232–7.29570 | — | 1.18556 | 0.19995 | 344.2 | 36.85 | 2.68335 | 5.77008 | 5.66233 |
+| `base-high_hot-i10u` | 5.26338–5.52707 | 6.83609–7.48192 | — | 1.20945 | 0.17374 | 165.5 | 21.89 | 2.68744 | 5.85058 | 5.75600 |
+| `base-ff_25c-i10u` | 5.14576–5.43787 | 6.65234–7.35777 | — | 1.19645 | 0.20131 | 298.1 | 32.80 | 2.69021 | 5.79063 | 5.67365 |
+| `base-ff_125c-i10u` | 5.19841–5.48647 | 6.67008–7.35630 | — | 1.20436 | 0.19975 | 249.0 | 28.47 | 2.68680 | 5.75727 | 5.64518 |
+| `base-fs_m40c-i10u` | 5.13493–5.39446 | 6.61351–7.31928 | — | 1.19351 | 0.20961 | 243.5 | 28.29 | 3.20776 | 5.82968 | 5.65108 |
+| `base-sf_m40c-i10u` | 5.17621–5.44883 | 6.83492–7.50290 | — | 1.19789 | 0.17289 | 229.4 | 28.53 | 2.65025 | 5.91557 | 5.82984 |
+
+- **The committed circuit, unclamped, holds 8.35920–9.02470 V at 10 µA over the
+  nine corners and 9.50 V nowhere.** The settled minimum is 8.35920 V at
+  `ff_125c` and 8.38159 V at `high_cold`; `release` settles highest, at
+  8.83551–9.02470 V. Every corner is 0.66449–1.14080 V under the floor at the
+  settled minimum. The largest output anywhere is 9.09339 V at `sf_m40c`, on
+  the `xdut.xp10.xm` well, 0.90661 V under the 10.0 V name-plate; the whole-run
+  peak exceeds the settled maximum by up to 0.26788 V there (9.09339 −
+  8.82551 V). Every corner stays under the 9.5 V ceiling.
+- **This is the re-measurement the issue asked for.** At `nominal` the circuit
+  settles at 8.64665–8.84197 V, 0.12–0.16 V above the 8.529–8.681 V the
+  pre-repair probe recorded on `61f53006ee4c`. At `high_cold` the fleet deck
+  reproduces the short probe, 8.38160–8.58157 V, within 0.1 mV.
+- **No reverse exceedance at any corner.** The 6 V MOS peak is 5.91557 V at
+  `sf_m40c` (84 mV under 6.0 V) and the MIM plate peak 5.82984 V. Every corner
+  exceeds the forward body-junction bound: 0.81023–1.02208 V against 0.30 V,
+  84–101 exceedances each, on `xdut.xp3.xm` except at `high_cold`, `ff_25c` and
+  `fs_m40c` (`xdut.xn2.xm`, 1.00951 V at `fs_m40c`, the committed circuit's own
+  peak figure). The deepest, 1.02208 V at `sf_m40c`, is on a corner the
+  committed 42-case screen does not carry.
+
+### Divider squares alone: `ratio` at 10 µA
+
+| Unit | Settled VOUT (V) | Zero-load VOUT (V) | Largest anywhere (V) | Over 9.50 V floor / under 10.0 V drain (V) | Reverse exceedances | Forward body-junction peak (V) |
+| --- | --- | --- | --- | --- | ---: | --- |
+| `ratio-nominal-i10u` | 8.83973–9.03982 | 8.84307–9.04986 | 9.16027 | −0.66027 / +0.83973 | 0 | 0.94024 (`xdut.xp3.xm`, `db_forward`) |
+| `ratio-low_line-i10u` | 8.43138–8.65816 | 8.44097–8.66747 | 8.66752 | −1.06862 / +1.33248 | 0 | 0.90216 (`xdut.xp10.xm`, `db_forward`) |
+| `ratio-release-i10u` | 8.77603–8.96635 | 8.78338–8.97363 | 8.97370 | −0.72397 / +1.02630 | 0 | 1.08592 (`xdut.xp10.xm`, `db_forward`) |
+| `ratio-high_cold-i10u` | 8.56997–8.77654 | 8.57227–8.78402 | 8.90937 | −0.93003 / +1.09063 | 0 | 1.01215 (`xdut.xn2.xm`, `db_forward`) |
+| `ratio-high_hot-i10u` | 8.72538–8.90534 | 8.72900–8.91474 | 9.06075 | −0.77462 / +0.93925 | 0 | 0.82366 (`xdut.xp7.xm`, `db_forward`) |
+| `ratio-ff_25c-i10u` | 8.59713–8.80457 | 8.59984–8.81215 | 8.90042 | −0.90287 / +1.09958 | 0 | 0.94015 (`xdut.xn2.xm`, `db_forward`) |
+| `ratio-ff_125c-i10u` | 8.52953–8.73579 | 8.53301–8.74366 | 8.79975 | −0.97047 / +1.20025 | 0 | 0.81904 (`xdut.xp3.xm`, `db_forward`) |
+| `ratio-fs_m40c-i10u` | 8.69845–8.91327 | 8.70270–8.92541 | 8.94018 | −0.80155 / +1.05982 | 0 | 1.01119 (`xdut.xn2.xm`, `db_forward`) |
+| `ratio-sf_m40c-i10u` | 8.85601–9.03439 | 8.85837–9.04317 | 9.32146 | −0.64399 / +0.67854 | 2 | 1.01930 (`xdut.xp7.xm`, `db_forward`) |
+
+| Unit | v1 (V) | v2 (V) | v3 (V) | ref (V) | Ripple (V) | Clock (MHz) | VIN current (mA) | 10 V drain peak (V) | 6 V MOS peak (V) | MIM plate peak (V) |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ratio-nominal-i10u` | 5.33056–5.62940 | 6.95754–7.66150 | — | 1.20827 | 0.20009 | 225.6 | 26.20 | 9.16027 | 5.88377 | 5.80045 |
+| `ratio-low_line-i10u` | 5.14334–5.45672 | 6.64695–7.37360 | — | 1.23401 | 0.22677 | 142.3 | 14.25 | 8.66752 | 5.51179 | 5.45970 |
+| `ratio-release-i10u` | 5.25489–5.53946 | 6.87766–7.53365 | — | 1.22161 | 0.19032 | 149.1 | 15.49 | 8.97370 | 5.60638 | 5.54168 |
+| `ratio-high_cold-i10u` | 5.16962–5.47193 | 6.73345–7.46924 | — | 1.18560 | 0.20656 | 360.1 | 40.61 | 8.90937 | 5.88843 | 5.77096 |
+| `ratio-high_hot-i10u` | 5.37569–5.64711 | 6.98447–7.65264 | — | 1.20951 | 0.17996 | 173.4 | 24.21 | 9.06075 | 5.97177 | 5.88200 |
+| `ratio-ff_25c-i10u` | 5.25517–5.55644 | 6.80036–7.52701 | — | 1.19649 | 0.20744 | 311.5 | 36.05 | 8.90042 | 5.90751 | 5.78979 |
+| `ratio-ff_125c-i10u` | 5.30919–5.60581 | 6.81012–7.51633 | — | 1.20439 | 0.20626 | 259.4 | 31.20 | 8.79975 | 5.88361 | 5.76591 |
+| `ratio-fs_m40c-i10u` | 5.24437–5.51383 | 6.76500–7.48971 | — | 1.19359 | 0.21482 | 257.6 | 31.42 | 8.94018 | 5.94799 | 5.77585 |
+| `ratio-sf_m40c-i10u` | 5.28704–5.56682 | 6.99605–7.68609 | — | 1.19797 | 0.17838 | 241.3 | 31.79 | 9.32146 | 6.04626 | 5.95619 |
+
+- **Divider squares alone hold 8.43138–9.03982 V at 10 µA and 9.50 V nowhere.**
+  The settled minimum is 8.43138 V at `low_line` and 8.52953 V at `ff_125c`;
+  `nominal` settles highest, at 8.83973–9.03982 V. Every corner is
+  0.64399–1.06862 V under the floor. The largest output is 9.32146 V at
+  `sf_m40c`; every corner stays under the 9.5 V ceiling, by 0.17854–0.83248 V.
+  The change is not monotone in the output: against `base` it lowers `low_line`
+  by 0.088 V at the settled minimum and raises `high_cold` by 0.188 V.
+- **Settled output falls below the estimated clamp balance.** At
+  8.0 × ref the first-order balances are 9.3–9.9 V, above every settled output,
+  consistent with limited pump headroom. This comparison cannot establish
+  shunt current during start-up. Set point
+  alone does not reach 9.5 V at any of the nine corners.
+- **Two reverse exceedances at `sf_m40c`: the 6 V MOS name-plate is exceeded.**
+  `xdut.xn1.xm` gate-to-body and `xdut.xn2.xm` drain-to-body reach 6.04626 V
+  against 6.0 V. The raised stage-1 tap (4.6 × ref) and clock rail (2.5 × ref)
+  lift `v1` to 5.56682 V there and the stage-1 plate with it. The 6 V MOS peak
+  sits on `xdut.xn2.xm` at every corner, 5.51179 V at `low_line` to 6.04626 V
+  at `sf_m40c`, with 5.97177 V at `high_hot` and 5.94799 V at `fs_m40c` within
+  60 mV of the name-plate. The short probe's 5.88815 V at `high_cold` reads
+  5.88843 V on the fleet deck; no probe had covered `sf_m40c`, and the short
+  probes' note that the committed circuit's stage-1 peak sits at `high_hot` is
+  where this candidate comes second-nearest. The MIM plate peak is 5.95619 V at
+  `sf_m40c`, 44 mV under.
+- Every corner exceeds the forward body-junction bound, 0.81904–1.08592 V with
+  100–101 exceedances each, on `xdut.xn2.xm`, `xp3.xm`, `xp7.xm` or `xp10.xm` by
+  corner.
+
+### The fourth stage: `s4` at 10 µA
+
+| Unit | Settled VOUT (V) | Zero-load VOUT (V) | Largest anywhere (V) | Over 9.50 V floor / under 10.0 V drain (V) | Reverse exceedances | Forward body-junction peak (V) |
+| --- | --- | --- | --- | --- | ---: | --- |
+| `s4-nominal-i10u` | 9.46568–9.62185 | 9.46578–9.63008 | 9.90525 | −0.03432 / +0.09475 | 0 | 1.04945 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-low_line-i10u` | 9.58208–9.76349 | 9.59699–9.77839 | 9.77841 | +0.08208 / +0.22159 | 0 | 0.79826 (`xdut.xn2.xm`, `db_forward`) |
+| `s4-release-i10u` | 9.59081–9.74226 | 9.59098–9.74920 | 9.97801 | +0.09081 / +0.02199 | 0 | 1.05237 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-high_cold-i10u` | 9.19064–9.34779 | 9.19067–9.35447 | 9.67779 | −0.30936 / +0.32221 | 0 | 1.17185 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-high_hot-i10u` | 9.50103–9.63938 | 9.50118–9.64784 | 9.87818 | +0.00103 / +0.12182 | 0 | 0.85677 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-ff_25c-i10u` | 9.33066–9.49122 | 9.33071–9.49694 | 9.70242 | −0.16934 / +0.29758 | 0 | 1.02725 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-ff_125c-i10u` | 9.38008–9.54167 | 9.38177–9.54917 | 9.58406 | −0.11992 / +0.41594 | 0 | 0.82531 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-fs_m40c-i10u` | 9.28709–9.45663 | 9.28718–9.46637 | 9.67737 | −0.21291 / +0.32263 | 0 | 1.13831 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-sf_m40c-i10u` | 9.37534–9.50862 | 9.37551–9.51801 | 9.97844 | −0.12466 / +0.02156 | 0 | 1.19778 (`xdut.xp11.xm`, `db_forward`) |
+
+| Unit | v1 (V) | v2 (V) | v3 (V) | ref (V) | Ripple (V) | Clock (MHz) | VIN current (mA) | 10 V drain peak (V) | 6 V MOS peak (V) | MIM plate peak (V) |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `s4-nominal-i10u` | 5.23017–5.50820 | 6.67615–7.26450 | 8.15109–8.65761 | 1.20830 | 0.15617 | 214.3 | 28.56 | 9.90525 | 5.73704 | 5.63155 |
+| `s4-low_line-i10u` | 5.10592–5.40727 | 6.61764–7.25198 | 8.14888–8.70771 | 1.23403 | 0.18141 | 141.2 | 17.22 | 9.77841 | 5.47119 | 5.41051 |
+| `s4-release-i10u` | 5.13282–5.40755 | 6.65569–7.22470 | 8.21851–8.71160 | 1.22164 | 0.15144 | 147.8 | 19.52 | 9.97801 | 5.50627 | 5.43346 |
+| `s4-high_cold-i10u` | 5.07589–5.35453 | 6.45529–7.06367 | 7.90063–8.41078 | 1.18562 | 0.15715 | 344.1 | 43.00 | 9.67779 | 5.73292 | 5.60415 |
+| `s4-high_hot-i10u` | 5.28046–5.52139 | 6.73199–7.28246 | 8.13739–8.61510 | 1.20955 | 0.13835 | 165.5 | 26.13 | 9.87818 | 5.79977 | 5.70183 |
+| `s4-ff_25c-i10u` | 5.15803–5.43503 | 6.55481–7.16141 | 7.98606–8.50692 | 1.19650 | 0.16056 | 298.1 | 38.40 | 9.70242 | 5.75619 | 5.62574 |
+| `s4-ff_125c-i10u` | 5.21366–5.47946 | 6.60877–7.19946 | 7.99838–8.52295 | 1.20440 | 0.16159 | 249.1 | 33.42 | 9.58406 | 5.72935 | 5.60270 |
+| `s4-fs_m40c-i10u` | 5.13887–5.39981 | 6.48823–7.11281 | 8.01220–8.54930 | 1.19362 | 0.16955 | 243.5 | 33.20 | 9.67737 | 5.79301 | 5.59561 |
+| `s4-sf_m40c-i10u` | 5.19237–5.44673 | 6.66053–7.22230 | 8.11536–8.57752 | 1.19802 | 0.13328 | 229.3 | 33.88 | 9.97844 | 5.80611 | 5.69652 |
+
+### The fourth stage: `s4` at zero load
+
+| Unit | Settled VOUT (V) | Zero-load VOUT (V) | Largest anywhere (V) | Over 9.50 V floor / under 10.0 V drain (V) | Reverse exceedances | Forward body-junction peak (V) |
+| --- | --- | --- | --- | --- | ---: | --- |
+| `s4-nominal-i0` | 9.46594–9.62173 | 9.46578–9.63008 | 9.90525 | −0.03406 / +0.09475 | 0 | 1.04945 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-low_line-i0` | 9.59700–9.77837 | 9.59699–9.77839 | 9.77847 | +0.09700 / +0.22153 | 0 | 0.79826 (`xdut.xn2.xm`, `db_forward`) |
+| `s4-release-i0` | 9.59090–9.74235 | 9.59098–9.74920 | 9.97801 | +0.09090 / +0.02199 | 0 | 1.05237 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-high_cold-i0` | 9.19067–9.34783 | 9.19067–9.35447 | 9.67779 | −0.30933 / +0.32221 | 0 | 1.17185 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-high_hot-i0` | 9.50116–9.63951 | 9.50118–9.64784 | 9.87818 | +0.00116 / +0.12182 | 0 | 0.85677 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-ff_25c-i0` | 9.33071–9.49129 | 9.33071–9.49694 | 9.70242 | −0.16929 / +0.29758 | 0 | 1.02725 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-ff_125c-i0` | 9.38177–9.54334 | 9.38177–9.54917 | 9.58406 | −0.11823 / +0.41594 | 0 | 0.82531 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-fs_m40c-i0` | 9.28714–9.45669 | 9.28718–9.46637 | 9.67737 | −0.21286 / +0.32263 | 0 | 1.13831 (`xdut.xp11.xm`, `db_forward`) |
+| `s4-sf_m40c-i0` | 9.37537–9.50866 | 9.37551–9.51801 | 9.97844 | −0.12463 / +0.02156 | 0 | 1.19778 (`xdut.xp11.xm`, `db_forward`) |
+
+| Unit | v1 (V) | v2 (V) | v3 (V) | ref (V) | Ripple (V) | Clock (MHz) | VIN current (mA) | 10 V drain peak (V) | 6 V MOS peak (V) | MIM plate peak (V) |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `s4-nominal-i0` | 5.23089–5.50819 | 6.67626–7.26430 | 8.15135–8.65761 | 1.20830 | 0.15579 | 214.3 | 28.56 | 9.90525 | 5.73704 | 5.63155 |
+| `s4-low_line-i0` | 5.10922–5.41046 | 6.62440–7.25841 | 8.15891–8.71758 | 1.23403 | 0.18137 | 141.2 | 17.20 | 9.77847 | 5.47119 | 5.41051 |
+| `s4-release-i0` | 5.13283–5.40756 | 6.65572–7.22474 | 8.21857–8.71165 | 1.22164 | 0.15145 | 147.8 | 19.51 | 9.97801 | 5.50627 | 5.43346 |
+| `s4-high_cold-i0` | 5.07589–5.35453 | 6.45530–7.06369 | 7.90065–8.41081 | 1.18562 | 0.15715 | 344.1 | 43.00 | 9.67779 | 5.73292 | 5.60415 |
+| `s4-high_hot-i0` | 5.28046–5.52139 | 6.73203–7.28250 | 8.13747–8.61518 | 1.20955 | 0.13835 | 165.5 | 26.13 | 9.87818 | 5.79977 | 5.70183 |
+| `s4-ff_25c-i0` | 5.15839–5.43500 | 6.55495–7.16131 | 7.98607–8.50698 | 1.19650 | 0.16058 | 298.1 | 38.40 | 9.70242 | 5.75619 | 5.62574 |
+| `s4-ff_125c-i0` | 5.21366–5.47946 | 6.60931–7.20000 | 7.99939–8.52399 | 1.20440 | 0.16157 | 249.1 | 33.41 | 9.58406 | 5.72935 | 5.60270 |
+| `s4-fs_m40c-i0` | 5.13887–5.39981 | 6.48824–7.11283 | 8.01223–8.54933 | 1.19362 | 0.16955 | 243.5 | 33.20 | 9.67737 | 5.79301 | 5.59561 |
+| `s4-sf_m40c-i0` | 5.19237–5.44673 | 6.66054–7.22231 | 8.11537–8.57754 | 1.19802 | 0.13329 | 229.3 | 33.88 | 9.97844 | 5.80611 | 5.69652 |
+
+- **The settled minimum meets 9.50 V at three corners and misses it at six, at
+  10 µA and at zero load alike.** At 10 µA it passes at `low_line` (+0.08208 V
+  over the floor at the settled minimum), `release` (+0.09081 V) and `high_hot`
+  (+0.00103 V, a millivolt), and misses at `nominal` (−0.03432 V), `ff_125c`
+  (−0.11992 V), `sf_m40c` (−0.12466 V), `ff_25c` (−0.16934 V), `fs_m40c`
+  (−0.21291 V) and `high_cold` (−0.30936 V); settled 9.19064–9.76349 V. The
+  zero-load decks settle at 9.19067–9.77837 V and hold or miss at the same
+  corners, within 0.01492 V of the 10 µA decks at the settled minimum and
+  0.00006 V at the largest output. Over the full 10–20 µs hold at 10 µA,
+  only `low_line` and `release` stay above 9.50 V. At `high_hot` the output
+  dips to 9.49913 V at 10.022 µs before settling to a minimum of 9.50103 V.
+- **The four full-deck probes reproduce in the fleet.** `nominal`, `low_line`,
+  `release` and `ff_125c` match the archived probes to the digit, as the short
+  probe's `high_cold` does (9.19066–9.34784 V against 9.19064–9.34779 V).
+- **`sf_m40c` now sets the drain margin: 21.56 mV.** Its start-up peak is
+  9.97844 V, 0.43 mV tighter than `release`'s 9.97801 V (21.99 mV), both on
+  `xdut.xsh2.xclamp_hi.xm` drain-to-body and the `xdut.xp11.xm` well, the
+  nearest pair at every corner. The peak sits 0.01492–0.46982 V above the
+  settled maximum and does not follow the reference: `low_line`, the sentinel
+  with the highest reference, peaks at 9.77841 V at 10 µA. The lowest peak
+  is 9.58406 V at `ff_125c`. The highest is at `sf_m40c`, whose reference
+  is 10.28 mV below `nominal`'s (1.20830 − 1.19802 V).
+- **Release adds nothing.** The release window's maximum is 0.0001–0.008 V
+  under the zero-load window's at every corner. Start-up sets the peak at eight
+  corners. At `low_line` the loaded deck peaks at 1.78050 µs before the idle
+  window, and the zero-load deck peaks at 22.956 µs, after the scheduled
+  release edge.
+- **Over the HV3 ceiling at all nine corners at both loads.** The largest
+  output exceeds 9.5 V by 0.08406–0.47844 V in every deck; the settled maximum
+  exceeds it at six corners, by up to 0.27837 V at `low_line`, and stays under
+  at `high_cold`, `ff_25c` and `fs_m40c`. HV3 is not edited and this is not a
+  device-rating failure.
+- **No reverse exceedance in any of the 18 decks.** The 6 V MOS peak is
+  5.80611 V at `sf_m40c` and the MIM plate peak 5.70183 V at `high_hot`, both
+  under 6.0 V.
+- **Every deck exceeds the forward body-junction bound, deeper than any
+  probe.** 116–133 exceedances per deck, 0.79826–1.19778 V against 0.30 V, on
+  `xdut.xp11.xm` (the new stage-4 input switch) at every corner but `low_line`
+  (`xdut.xn2.xm`). The deepest is 1.19778 V at `sf_m40c`, against the probes'
+  1.05237 V and the committed circuit's 1.00951 V.
+- **The first-order window reads the settled output high by 33–149 mV** at the
+  five sentinels (9.82138 V carried against 9.67278 V measured at `low_line`),
+  and mis-ranks the peaks as the second pass found. The candidate draws
+  17.22–43.00 mA from VIN to deliver 10 µA.
+
+### Verdict (third pass): no
+
+- **Set point alone does not reach 9.5 V.** Unclamped, the committed circuit
+  holds 8.35920–9.02470 V at 10 µA over the nine corners; with the divider
+  squares alone, 8.43138–9.03982 V. Neither holds 9.50 V at any corner.
+- **The smallest change that reaches 9.5 V at any corner, a fourth stage behind
+  the 70:10 clamp, does not reach it at every corner.** The settled minimum
+  passes at `low_line`, `release` and `high_hot` and misses at six, by up to 0.30936 V at `high_cold`,
+  at 10 µA and at zero load. Only `low_line` and `release` pass throughout the
+  10–20 µs hold at 10 µA. At `high_hot` VOUT dips to 9.49913 V at 10.022 µs.
+- **A higher ratio is not shown to fit.** Closing `high_cold` needs 0.30936 V
+  more held output, and the first-order window puts the ratio at 8.151 or
+  above. The candidate's start-up peak already leaves 21.56 mV to the 10.0 V
+  drain name-plate at `sf_m40c` and 21.99 mV at `release`, less than the
+  shortfall at every corner that misses, and at 8.2 × ref the first-order
+  held estimate at `low_line` is 10.06815 V after subtracting the offset.
+  The transient bound uses 8.2 × 1.23387 V + 0.29460 V = 10.41233 V.
+  Both are estimates. No deck here measures a higher ratio.
+- **Every one of the 36 decks exceeds the 0.30 V forward body-junction bound**,
+  0.79826–1.19778 V on the candidate, so an unqualified yes is not available
+  whichever ratio holds. The divider-only candidate also exceeds the 6.0 V MOS
+  name-plate at `sf_m40c` (6.04626 V).
+- **What depends on an unconfirmed rating.** The 10 V drain, 6 V MOS and MIM
+  figures are name-plates, not foundry ratings (gap 2 of the design record).
+  That the candidate misses the floor at six corners and exceeds the junction
+  bound everywhere does not depend on them; that its start-up peak fits under
+  the drain name-plate, and that the divider-only candidate fails at `sf_m40c`,
+  does. The junction bound's disposition is issue #147's. The area is
+  0.660043 mm² for the fourth stage (+29.2 % over the present 0.510685 mm²
+  estimate) and 0.510728 mm² for the divider alone.
 
 ## Local probes
 
-Single corners on this host, ngspice 47 on the pinned models, as a debug probe
+Single corners on this host, ngspice 47, as a debug probe
 and never as the matrix: the 9 µs short timeline (EN at 100 ns, load at 4 µs,
 settled 7–8 µs) at a 0.4 ns step. They are not the nine-corner record, and the
 0.4 ns step reads the switching peaks low; the full-deck probes below repeat
 `nominal` at the fleet's own settings and add three corners. Each deck and log
 is archived under `results/probes` and replays from `results/probes.json`
-(`bench.py check`).
+(`bench.py check`). The fleet screen above reproduces `s4-high_cold-i10u`
+within 0.1 mV and `ratio-high_cold-i10u` within 0.3 mV.
 
 | Unit | Settled VOUT (V) | Zero-load VOUT (V) | Largest anywhere (V) | Over 9.50 V floor / under 10.0 V drain (V) | Reverse exceedances | Forward body-junction peak (V) |
 | --- | --- | ---: | ---: | --- | ---: | ---: |
@@ -120,8 +364,8 @@ is archived under `results/probes` and replays from `results/probes.json`
   controls, 0.92 V under the floor.
 - **Divider squares alone add 0.19 V at `high_cold` and stay under 9.5 V.**
   The 8.0 × ref clamp, the 4.6 × ref tap and the 2.5 × ref clock rail settle at
-  8.56999–8.77658 V, 0.72 V under the floor at the settled maximum, with the
-  clamp never engaging (its balance there is near 9.3 V). The stage-1 plate
+  8.56999–8.77658 V, 0.72 V under the floor at the settled maximum, below
+  the estimated clamp balance near 9.3 V. The stage-1 plate
   and `v1` rise with the tap and the clock: the 6 V MOS peak is 5.88815 V and
   the MIM plate peak 5.77102 V, 112 mV and 229 mV under their name-plates at
   this corner. The committed circuit's stage-1 peak is at `high_hot`
@@ -150,6 +394,7 @@ would run (`deck_sha256` in `results/probes-full.json`). They are still not the
 nine-corner record. Every required measurement resolved in each, and each took
 15–24 min of one core here (two at a time) against the 3400 s unit timeout.
 Each deck and log is archived under `results/probes-full` (`bench.py check`).
+The fleet screen above reproduces all four to the digit.
 
 | Unit | Settled VOUT (V) | Zero-load VOUT (V) | Largest anywhere (V) | Over 9.50 V floor / under 10.0 V drain (V) | Reverse exceedances | Forward body-junction peak (V) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -212,7 +457,12 @@ ratio holds. The candidate's four unprobed corners and its zero-load decks,
 the other eight corners of the baseline and of the divider-only candidate, and
 any other ratio await the nine-corner screen.
 
-## Fleet screen: not run
+The nine-corner screen (Fleet screen, above) confirms this verdict: it adds
+`high_hot` as a third settled pass, by a millivolt, and `sf_m40c` as a
+second corner within 22 mV of the name-plate, 0.43 mV tighter than `release`.
+Any other ratio is still not measured.
+
+## Fleet screen: how it ran
 
 `render` writes one deck list per family (9, 9 and 18 decks). On 2026-12-24
 each `klt sim --backend batch --submit-only --wait-for-capacity 600` ended with
@@ -224,21 +474,38 @@ cancelled when each pass ended. The second pass (09:19–09:52Z) submitted the
 reserved by launch reservations, the oldest 27 h old, and `ratio` and `s4` were
 not submitted. A waiting budget cannot drain a ledger held past its limit. A
 shard left submitted and not launched is cancelled by id (`klt sim --cancel
-<job id>`), the recovery that works for a job that never launched. Run the
-screen when the fleet has capacity:
+<job id>`), the recovery that works for a job that never launched.
+
+On 2026-12-27 (16:30–18:11Z) the fleet admitted the screen: `klt sim
+--list-jobs` showed a 640 vCPU budget with 224–464 vCPU in use and reservations
+at most minutes old, so the refusals were ordinary contention. The three lists
+went in as blocking batch runs with `--wait-for-capacity 600`, one process per
+family. The launch account reports eleven shards of three or four decks.
+`base` shard 2 (`ff_125c`, `fs_m40c`, `sf_m40c`) exhausted the
+run's three retry passes and was launched by `--resume` on the same run
+directory, which reused the six finished units. The collected record retains
+nine distinct job IDs across the 36 passing units. The submission code caps each job
+at four decks. The backend label of nine decks per job comes from
+`fleet_environment` in `sim/harness/ngspice_screen.py`. It divides the first
+report's unit count by its listed job count, rounding up, then keeps that
+label while merging later job IDs. For a resumed nine-deck list, nine units
+and one reported job ID give nine decks per job even if six units were
+reused on resume. The archive lacks a deck-to-job mapping and retry history,
+so the nine IDs cannot independently verify the reported shard count or
+identify the resumed job.
 
 ```sh
 python3 sim/hv-variant/experiments/set-point-9v5/bench.py render /tmp/sp95/base --family base
 klt sim /tmp/sp95/base/request.json --backend batch --wait-for-capacity 600 \
     -o /tmp/sp95/base/run --report-out /tmp/sp95/base/run/report.json
-python3 sim/hv-variant/experiments/set-point-9v5/bench.py collect /tmp/sp95/base/run
+python3 sim/hv-variant/experiments/set-point-9v5/bench.py collect \
+    /tmp/sp95/base/run /tmp/sp95/ratio/run /tmp/sp95/s4/run
 python3 sim/hv-variant/experiments/set-point-9v5/bench.py check
 ```
 
 `collect` takes the three run directories in any order and replays a unit no
 run passed from `results/logs` once its row still names the current deck.
-`results/record.json` then carries the nine-corner tables the issue's first two
-acceptance criteria ask for.
+`results/record.json` carries the nine-corner tables above.
 
 ## Reproduce
 
