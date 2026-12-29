@@ -43,7 +43,7 @@ a generated snapshot of the tracker, not direction.
 - **Spec.** PR #262 carries `Status: RATIFIED` for the [Run 3 HV1–HV9 rows](spec/hv-variant.md)
   and [D1–D3 decisions](spec/0004-hv-stress-screen-corners.md). Ratification takes effect
   when the PR merges. Under the December 5 ruling on #147, these records disclose
-  FAILs on HV2, HV6 and D2. The other [indexed records](spec/README.md) remain proposed.
+  FAILs on HV2, HV6, HV8 and D2. The other [indexed records](spec/README.md) remain proposed.
 - **Signoff.** The committed grader report counts 7 of 11 T1 items met (1–4
   and 9–11) with no tier awarded; items 5–8 are unmet
   ([report](signoff/block-manifest.signoff.json), tracker #3).

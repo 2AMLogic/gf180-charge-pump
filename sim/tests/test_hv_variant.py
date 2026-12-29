@@ -838,6 +838,8 @@ class Record(unittest.TestCase):
         self.assertIn(f"{summary['forward_exceedances']:,} exceedances", forward[1])
         self.assertIn(f"{summary['forward_junction_max_v']:.5f} V", forward[1])
         self.assertIn(f"{summary['all_max_v']:.5f} V", rows["HV3"][4])
+        release_idle = next(r for r in data["records"] if r["id"] == "hv-release-en_low")
+        self.assertIn(f"{release_idle['measurements']['all_max']:.5f} V", rows["HV3"][4])
         self.assertIn(f"{compare.area((FORMER / 'charge_pump_hv.spice').read_text())['pump_total_mm2']:.6f} mm²", rows["HV9"][4])
 
         probes = ROOT / "layout/hv/probes"
@@ -931,6 +933,30 @@ class Record(unittest.TestCase):
         self.assertIn("0.030 mm²", text)
         self.assertIn("later-run integration target", text.lower())
         self.assertIn("#211", text)
+
+    def test_hv8_cold_start_from_an_unpowered_circuit_is_disclosed_as_a_fail(self):
+        probes = ROOT / "layout/hv/probes"
+        subprocess.run([sys.executable, str(probes / "cold-start/bench.py"), "check"], check=True, capture_output=True)
+        cold = json.loads((probes / "cold-start/measurements.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        vpp = json.loads((probes / "external-vpp/results.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        text = RECORD_SPEC.read_text()
+        self.assertEqual(cold["design_netlist_sha256"], former_record()["inputs"]["design_netlist_sha256"])
+        (table,) = self._tables_under(text, "### Disclosed FAILs and Run 3 disposition")
+        (row,) = (r for r in table[1:] if r[0] == "HV8 cold start, EN low")
+        for case in ("ramp", "uic"):
+            measured = cold["cases"][case]["measurements"]
+            self.assertGreater(measured["idle_max"], compare.OFF_MAX_V, case)
+            self.assertIn(f"{measured['idle_max']:.5f} V", row[1])
+            self.assertIn(f"{measured['vout_9p5us']:.5f} V", row[1])
+        for column, name in ((1, "schematic-uic"), (2, "backfeed-extracted")):
+            sample = vpp["cases"][name]["measurements"]["vout_en_low_idle"]
+            self.assertGreater(sample, compare.OFF_MAX_V, name)
+            self.assertIn("**FAIL**", row[column])
+            self.assertIn(f"{sample:.6f} V", row[column])
+        (rows,) = self._tables_under(text, "## 4. Run 3 specification rows")
+        (hv8,) = (r for r in rows[1:] if r[0] == "HV8")
+        self.assertIn("**FAIL** at `nominal`", hv8[4])
+        self.assertIn(f"{cold['cases']['ramp']['measurements']['idle_max']:.5f} V", hv8[4])
 
     def test_reproduction_recipes_name_the_netlist_each_one_simulates(self):
         recipes = RECORD_SPEC.read_text().split("## Reproduce\n")[1]
