@@ -10,7 +10,7 @@ the market review apply before operator ratification (CLAUDE.md, Ratification).
 This record implements the 2026-12-05 operator ruling on #147 (following the
 #211 ruling of 2026-12-04: targets may be ratified before the pump meets them,
 with full qualification required before design signoff): the three-stage HV
-pump is submitted to Run 3 as a **standalone demonstrator**, all limits stay in
+pump is the Run 3 **standalone demonstrator** target, all limits stay in
 the rows without relaxation, every measured miss is recorded as a **disclosed
 FAIL**, and the antifuse C1 contract is recorded as a **later-run integration
 target** rather than a Run 3 row. Design evidence:
@@ -24,7 +24,7 @@ The three-stage circuit uses eight flying plates per phase in stage one, ten per
 
 | Layout revision | GDS SHA-256 | Outline with five ports | Area | Routed evidence |
 | --- | --- | --- | ---: | --- |
-| [December 16 Run 3 macro](../layout/hv/probes/former-macro/record.json) | `38102cdc…` | 831.31 × 1014.03 µm | 0.842973 mm² | §4 quotes this macro's [250 µA sentinel holds and stress results](../layout/hv/probes/routed-corners/results/measurements.json) alongside the schematic sweep on netlist `b1df6722412c…`. HV9 reports its outline. |
+| [December 16 macro](../layout/hv/probes/former-macro/record.json) | `38102cdc…` | 831.31 × 1014.03 µm | 0.842973 mm² | §4 quotes this macro's [250 µA sentinel holds and stress results](../layout/hv/probes/routed-corners/results/measurements.json) alongside the schematic sweep on netlist `b1df6722412c…`. HV9 reports its outline. |
 | [Stage-1 repair, north-edge `vout`](../layout/hv/probes/north-vout/record.json) | `9d74d6ae…` | 831.31 × 1034.25 µm | 0.859782 mm² | The [nine-corner holds and stress results](../layout/hv/experiments/shunt-repair/corners/measurements.json) in 0004 §8 use this extraction. |
 | [Current macro, west-edge `vout`](../layout/hv/record.json) | `f80a1a6a…` | 838.71 × 1034.25 µm | 0.867436 mm² | The [block DRC and LVS checks](../layout/hv/verification.json) were repeated after #374 moved the port. The [startup probes](../layout/hv/probes/screen-corners/west-vout/measurements.json) use the west-port extraction. The nine-corner loaded screen predates the move. |
 
@@ -38,11 +38,18 @@ records these figures and the HV5 load points on that macro.
 
 ## 1. Run 3 scope
 
-A second pump beside the 5 V design, `design/charge_pump_hv.spice` (routed
-macro `layout/hv/charge_pump_hv.gds`), sharing its generator, bandgap,
-driver-rail LDO, error amplifier, oscillator and clock drivers, submitted to
-Run 3 as a **standalone demonstrator** targeting **8.0–9.0 V at 0.25 mA**
-(HV2). All device-stress and electrical limits remain in the rows without
+The 2026-12-05 operator ruling selected a second pump beside the 5 V design,
+sharing its generator, bandgap, driver-rail LDO, error amplifier, oscillator
+and clock drivers, as the Run 3 **standalone demonstrator** target:
+**8.0–9.0 V at 0.25 mA** (HV2). The December 16 evidence baseline is GDS
+`38102cdc` with schematic netlist `b1df6722412c`. The live
+`design/charge_pump_hv.spice` and `layout/hv/charge_pump_hv.gds` carry the
+later stage-1 repair and port move ([Which macro](#which-macro)). The
+[2026-12-25 ruling](https://github.com/2AMLogic/gf180-charge-pump/issues/271#issuecomment-8069628541)
+keeps Run 3 as certified in release A.5 and records that the repaired macro
+needs a bay at least 1034.25 µm tall on the next die. This record makes no claim
+about which stream was submitted; that belongs to the assembly record.
+All device-stress and electrical limits remain in the rows without
 waiver or relaxation; measured exceedances on schematic and routed-capacitance
 simulations are explicitly recorded as **disclosed FAILs** in §4. The antifuse
 C1 integration contract and pad-removal budget are recorded in §2 as a
@@ -390,6 +397,27 @@ later run (§2). Ripple, efficiency and idle current are reported, not gated,
 for the Run 3 standalone demonstrator.
 
 ## Reproduce
+
+**December 16 schematic evidence (§4, netlist `b1df6722412c…`).** Commit
+`e43dc4d5b9f9` holds that netlist, its bench and the schematic record that is
+archived here as
+[`hv-variant.json.gz`](../layout/hv/probes/former-macro/hv-variant.json.gz).
+Run the recipe from a checkout of that commit:
+
+    git worktree add --detach /tmp/pump-hv-dec16 e43dc4d5b9f9
+    cd /tmp/pump-hv-dec16
+    python3 design/generate_netlist.py --hv --check
+    python3 sim/hv-variant/compare.py figures   # the archived record's figures
+    python3 sim/hv-variant/compare.py render /tmp/pump-hv-dec16-run
+    klt sim /tmp/pump-hv-dec16-run/request.json --backend batch --wait-for-capacity 600 \
+        --max-units-per-job 4 -o /tmp/pump-hv-dec16-run/run \
+        --report-out /tmp/pump-hv-dec16-run/run/report.json
+    python3 sim/hv-variant/compare.py collect /tmp/pump-hv-dec16-run/run
+    python3 sim/hv-variant/compare.py figures   # the re-run's figures
+
+**Replay of the #271 repair (netlist `9673ae94b829…`).** From the current tree
+the same bench simulates the repaired circuit, so its figures differ from the
+December 16 ones:
 
     python3 design/generate_netlist.py --hv --check
     python3 sim/hv-variant/compare.py render /tmp/pump-hv

@@ -932,6 +932,16 @@ class Record(unittest.TestCase):
         self.assertIn("later-run integration target", text.lower())
         self.assertIn("#211", text)
 
+    def test_reproduction_recipes_name_the_netlist_each_one_simulates(self):
+        recipes = RECORD_SPEC.read_text().split("## Reproduce\n")[1]
+        frozen, live = recipes.split("**Replay of the #271 repair")
+        with gzip.open(FORMER / "hv-variant.json.gz", "rt") as archive:
+            bound = json.load(archive)["inputs"]["design_netlist_sha256"]
+        self.assertEqual(bound, sha256_hex((FORMER / "charge_pump_hv.spice").read_bytes()))
+        self.assertIn(f"`{bound[:12]}…`", frozen)
+        self.assertIn("git worktree add --detach /tmp/pump-hv-dec16 e43dc4d5b9f9", frozen)
+        self.assertIn(f"`{sha256_hex(NETLIST.read_bytes())[:12]}…`", live)
+
 
 if __name__ == "__main__":
     unittest.main()
