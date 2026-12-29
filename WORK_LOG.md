@@ -8,6 +8,16 @@ _None yet._
 
 ## Entries
 
+### 2026-12-29
+
+- **Issue #152** (closed): Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout
+
+### 2026-12-28
+
+- **PR #415**: study(367): record the nine-corner light load at 10 µA and no external load
+- **Issue #366** (closed): OTP load case for gf180-tiny10-mcu: hold the output at 10 µA and below for seconds to hours, within device limits
+- **Issue #367** (closed): HV pump light load: nine corners at 10 µA and zero load, and a long-hold statement
+
 ### 2026-12-27
 
 - **PR #413**: study(369): nine-corner fleet screen for the 9.5 V set point — verdict: no
