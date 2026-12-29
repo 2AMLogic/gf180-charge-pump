@@ -193,7 +193,7 @@ Operating figures at the 0.25 mA sizing load (`hv-<sentinel>-i0p25`) together wi
 
 Band entry into 8.0–9.0 V is 0.135–0.357 µs after the EN half-supply crossing, inside HV4's 10 µs bound. PGOOD asserts at 8.101–8.306 V during startup and stays ≥ 2.659 V throughout the 10.000–20.000 µs loaded hold at every sentinel. Settled peak-to-peak ripple at 0.25 mA is 174.89–229.41 mV (240.40 mV maximum across all four loads).
 
-**PGOOD asserts above the 8.0 V floor during start-up at every sentinel.** The lowest trip is 8.101 V, at `high_hot`, and the record's `pgood_low_until_8v` check passes in all 20 load cases. On the netlist before the repair (`b1df6722412c`) PGOOD rose at `high_hot` with VOUT at 7.98417 V, 15.8 mV under the floor, in the same start-up. The repair changes the clock drive, the stage-1 switches and the output divider together, and which of them moved the trip is not isolated. The slow-ramp trips did not move, and no HV row gates the start-up trip.
+**PGOOD asserts above the 8.0 V floor during start-up at every sentinel.** The lowest trip is 8.101 V, at `high_hot`, and the record's `pgood_low_until_8v` check passes in all 20 load cases. On the netlist before the repair (`b1df6722412c`) PGOOD rose at `high_hot` with VOUT at 7.98417 V, 15.8 mV under the floor, in the same start-up. The repair changes the clock drive, the stage-1 switches and the output divider together, and which of them moved the trip is not isolated. The slow-ramp trips did not move. [Run 3 scope](../spec/hv-variant.md#1-run-3-scope) excludes PGOOD readiness.
 
 ### Current open-clamp negative control
 
@@ -750,7 +750,7 @@ forward_junction_max_v = 1.00951
 max_mim_plate_v = 5.75005
 ```
 
-`spec/hv-variant.md` still quotes the sweep before the reference bypass: neither issue #260 nor issue #271 refreshes its figures, which move through the record's own review. The three cells that name the output divider changed with the circuit ([`0006`](../spec/0006-hv-output-divider.md)).
+[The Run 3 record](../spec/hv-variant.md#4-run-3-specification-rows) quotes the eight-unit sweep below for December 16 and the 62:10 repair's routed peak for comparison. [`0006`](../spec/0006-hv-output-divider.md) proposes the divider change.
 
 ## Edge-inclusive 42-case sweep with the eight-unit reference bypass (`b1df6722412c`)
 

@@ -1,0 +1,1663 @@
+{
+  "gds_sha256": "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
+  "engine": "ngspice 47",
+  "wire_resistance": "ideal",
+  "wire_capacitance_corner": "nominal",
+  "pdk_model_hashes": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "tstop_s": 1.2e-06,
+  "probes": [
+    {
+      "id": "nominal-bypass8-plain",
+      "corner": "nominal",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "3ed2cd8730e748cccdcc96f427a87fb337dee5fde4d1d8dd2197ab7a6386cf1f",
+      "log_sha256": "6d5ef341b9032c30764fd9aee69bad50528c2055707df59aa9c00511e9a27cc7",
+      "measurements": {
+        "ref": {
+          "max": 1.22446,
+          "at": 4.18519e-07,
+          "late_max": 1.21875
+        },
+        "xref_vf": {
+          "max": 0.726183,
+          "at": 4.18586e-07,
+          "late_max": 0.725899
+        },
+        "vr": {
+          "max": 3.10266,
+          "at": 3.79153e-07,
+          "late_max": 3.08576
+        },
+        "clka": {
+          "max": 3.05048,
+          "at": 3.79225e-07,
+          "late_max": 3.02822
+        },
+        "clkb": {
+          "max": 3.06256,
+          "at": 1.25776e-07,
+          "late_max": 3.03389
+        },
+        "c1a": {
+          "max": 5.73155,
+          "at": 4.18154e-07,
+          "late_max": 5.59202
+        },
+        "c1b": {
+          "max": 5.78385,
+          "at": 4.1525e-07,
+          "late_max": 5.64314
+        },
+        "v1": {
+          "max": 5.7254,
+          "at": 4.15414e-07,
+          "late_max": 5.56064
+        },
+        "v2": {
+          "max": 7.60039,
+          "at": 4.21973e-07,
+          "late_max": 7.43904
+        },
+        "out": {
+          "max": 8.91651,
+          "at": 4.21927e-07,
+          "late_max": 8.7295
+        }
+      }
+    },
+    {
+      "id": "low_line-bypass8-plain",
+      "corner": "low_line",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "a91ffafb59200ace5e8b17d32aa5e6bf49f97aabf54d3d1aac2c5183913fcc0b",
+      "log_sha256": "edb129f6582b1887a4dcc986a2a3308ae60c9c798afd641c631c3a85b5e136e9",
+      "measurements": {
+        "ref": {
+          "max": 1.24804,
+          "at": 5.91536e-07,
+          "late_max": 1.24479
+        },
+        "xref_vf": {
+          "max": 0.570931,
+          "at": 5.91736e-07,
+          "late_max": 0.570772
+        },
+        "vr": {
+          "max": 2.96143,
+          "at": 1.01028e-07,
+          "late_max": 2.95324
+        },
+        "clka": {
+          "max": 2.93137,
+          "at": 3.89427e-07,
+          "late_max": 2.93073
+        },
+        "clkb": {
+          "max": 3.00438,
+          "at": 3.4359e-07,
+          "late_max": 2.99274
+        },
+        "c1a": {
+          "max": 5.40662,
+          "at": 1.19073e-06,
+          "late_max": 5.40662
+        },
+        "c1b": {
+          "max": 5.44021,
+          "at": 1.19916e-06,
+          "late_max": 5.44021
+        },
+        "v1": {
+          "max": 5.4163,
+          "at": 1.19935e-06,
+          "late_max": 5.4163
+        },
+        "v2": {
+          "max": 7.26158,
+          "at": 1.19935e-06,
+          "late_max": 7.26158
+        },
+        "out": {
+          "max": 8.53779,
+          "at": 1.19931e-06,
+          "late_max": 8.53779
+        }
+      }
+    },
+    {
+      "id": "release-bypass8-plain",
+      "corner": "release",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "3c06d4ed806d34e3102c2964957c503e78de0cc4904881736e4d46bd31d8d752",
+      "log_sha256": "0c33f2d31e70911acd2fbd21a2238212b2bdec0cb468a4af6b693473b23af7d8",
+      "measurements": {
+        "ref": {
+          "max": 1.23398,
+          "at": 5.27775e-07,
+          "late_max": 1.23163
+        },
+        "xref_vf": {
+          "max": 0.730493,
+          "at": 5.28144e-07,
+          "late_max": 0.730378
+        },
+        "vr": {
+          "max": 2.95446,
+          "at": 7.16191e-07,
+          "late_max": 2.95439
+        },
+        "clka": {
+          "max": 2.9351,
+          "at": 7.63381e-07,
+          "late_max": 2.93482
+        },
+        "clkb": {
+          "max": 3.01629,
+          "at": 3.7461e-07,
+          "late_max": 3.00911
+        },
+        "c1a": {
+          "max": 5.48803,
+          "at": 9.28872e-07,
+          "late_max": 5.48771
+        },
+        "c1b": {
+          "max": 5.54495,
+          "at": 9.55261e-07,
+          "late_max": 5.54324
+        },
+        "v1": {
+          "max": 5.50281,
+          "at": 9.27354e-07,
+          "late_max": 5.50213
+        },
+        "v2": {
+          "max": 7.42932,
+          "at": 9.27354e-07,
+          "late_max": 7.42738
+        },
+        "out": {
+          "max": 8.85224,
+          "at": 9.27316e-07,
+          "late_max": 8.84816
+        }
+      }
+    },
+    {
+      "id": "high_cold-bypass8-plain",
+      "corner": "high_cold",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "b007e4b2d53bb2a01aefff34457947a061f600a03fd7e4efc4ebe74831d568c0",
+      "log_sha256": "1a709687f4fb5af8dd45689dbd54a197d96450597e174b28019578ea86335811",
+      "measurements": {
+        "ref": {
+          "max": 1.20441,
+          "at": 2.74633e-07,
+          "late_max": 1.1952
+        },
+        "xref_vf": {
+          "max": 0.82775,
+          "at": 2.74677e-07,
+          "late_max": 0.827275
+        },
+        "vr": {
+          "max": 3.10977,
+          "at": 1.14885e-07,
+          "late_max": 3.03823
+        },
+        "clka": {
+          "max": 3.00689,
+          "at": 1.1894e-07,
+          "late_max": 2.9644
+        },
+        "clkb": {
+          "max": 3.01155,
+          "at": 1.1693e-07,
+          "late_max": 2.94079
+        },
+        "c1a": {
+          "max": 5.73046,
+          "at": 2.74307e-07,
+          "late_max": 5.46441
+        },
+        "c1b": {
+          "max": 5.77633,
+          "at": 2.72525e-07,
+          "late_max": 5.50897
+        },
+        "v1": {
+          "max": 5.70356,
+          "at": 2.72617e-07,
+          "late_max": 5.39568
+        },
+        "v2": {
+          "max": 7.44559,
+          "at": 2.76825e-07,
+          "late_max": 7.25389
+        },
+        "out": {
+          "max": 8.67819,
+          "at": 2.80993e-07,
+          "late_max": 8.48297
+        }
+      }
+    },
+    {
+      "id": "high_hot-bypass8-plain",
+      "corner": "high_hot",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "5a504aa987641c1a3a96d7679dc84b306c8773e96fc454c83de928b35078bbb1",
+      "log_sha256": "1a14c9da907f921640c3b3a7626b932dcd3e32034a632b764b8640928d0e79e7",
+      "measurements": {
+        "ref": {
+          "max": 1.22363,
+          "at": 5.28041e-07,
+          "late_max": 1.21935
+        },
+        "xref_vf": {
+          "max": 0.564026,
+          "at": 5.28204e-07,
+          "late_max": 0.563811
+        },
+        "vr": {
+          "max": 3.14538,
+          "at": 1.27366e-07,
+          "late_max": 3.10249
+        },
+        "clka": {
+          "max": 3.0552,
+          "at": 1.27366e-07,
+          "late_max": 3.03346
+        },
+        "clkb": {
+          "max": 3.06614,
+          "at": 1.23342e-07,
+          "late_max": 3.01772
+        },
+        "c1a": {
+          "max": 5.82463,
+          "at": 5.27741e-07,
+          "late_max": 5.61847
+        },
+        "c1b": {
+          "max": 5.85663,
+          "at": 5.23918e-07,
+          "late_max": 5.65309
+        },
+        "v1": {
+          "max": 5.80257,
+          "at": 5.24177e-07,
+          "late_max": 5.57482
+        },
+        "v2": {
+          "max": 7.64023,
+          "at": 5.3249e-07,
+          "late_max": 7.48093
+        },
+        "out": {
+          "max": 8.79364,
+          "at": 5.40747e-07,
+          "late_max": 8.63956
+        }
+      }
+    },
+    {
+      "id": "ff_25c-bypass8-plain",
+      "corner": "ff_25c",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "c7dde6e4f43b82d3128c5ca1fbf0f85fb6ece2df0d009c7435295cb54ea2d9f1",
+      "log_sha256": "9e5528a992be4a1fe9422ce76b5ce6e61771dc7fbe45af9ed86d37a06b45173e",
+      "measurements": {
+        "ref": {
+          "max": 1.21535,
+          "at": 3.00802e-07,
+          "late_max": 1.20581
+        },
+        "xref_vf": {
+          "max": 0.725459,
+          "at": 3.00869e-07,
+          "late_max": 0.724975
+        },
+        "vr": {
+          "max": 3.16891,
+          "at": 1.16464e-07,
+          "late_max": 3.07954
+        },
+        "clka": {
+          "max": 3.06702,
+          "at": 1.16464e-07,
+          "late_max": 3.00215
+        },
+        "clkb": {
+          "max": 3.02676,
+          "at": 1.14105e-07,
+          "late_max": 2.96094
+        },
+        "c1a": {
+          "max": 5.7758,
+          "at": 3.00611e-07,
+          "late_max": 5.5557
+        },
+        "c1b": {
+          "max": 5.80343,
+          "at": 2.98405e-07,
+          "late_max": 5.58982
+        },
+        "v1": {
+          "max": 5.72669,
+          "at": 2.98527e-07,
+          "late_max": 5.47842
+        },
+        "v2": {
+          "max": 7.46948,
+          "at": 3.03354e-07,
+          "late_max": 7.33652
+        },
+        "out": {
+          "max": 8.67721,
+          "at": 3.08144e-07,
+          "late_max": 8.54838
+        }
+      }
+    },
+    {
+      "id": "ff_125c-bypass8-plain",
+      "corner": "ff_125c",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "fa95f25e3ec41e8508c18c15779c95c162594e22cba5f8b6087944c48386745e",
+      "log_sha256": "f08223aab028093b430f9db2c3dfeab3b0582451912a86ecfd0b5a61273cd5cf",
+      "measurements": {
+        "ref": {
+          "max": 1.22278,
+          "at": 3.45059e-07,
+          "late_max": 1.21351
+        },
+        "xref_vf": {
+          "max": 0.563228,
+          "at": 3.45139e-07,
+          "late_max": 0.562758
+        },
+        "vr": {
+          "max": 3.1937,
+          "at": 1.18953e-07,
+          "late_max": 3.11408
+        },
+        "clka": {
+          "max": 3.08735,
+          "at": 1.18953e-07,
+          "late_max": 3.03051
+        },
+        "clkb": {
+          "max": 3.04773,
+          "at": 1.1612e-07,
+          "late_max": 2.95967
+        },
+        "c1a": {
+          "max": 5.77036,
+          "at": 3.44874e-07,
+          "late_max": 5.61396
+        },
+        "c1b": {
+          "max": 5.78225,
+          "at": 3.42158e-07,
+          "late_max": 5.6289
+        },
+        "v1": {
+          "max": 5.70291,
+          "at": 3.42353e-07,
+          "late_max": 5.52717
+        },
+        "v2": {
+          "max": 7.42064,
+          "at": 3.53873e-07,
+          "late_max": 7.32507
+        },
+        "out": {
+          "max": 8.55959,
+          "at": 3.59595e-07,
+          "late_max": 8.4666
+        }
+      }
+    },
+    {
+      "id": "fs_m40c-bypass8-plain",
+      "corner": "fs_m40c",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "35326f155ceb7324ec618cae6c2e427157c637fe27f0af4a465b1ea3cffa90c8",
+      "log_sha256": "3207246f8d9457997b13aa984209758614a23bbdffc21b9b401ba44342c99b7a",
+      "measurements": {
+        "ref": {
+          "max": 1.20999,
+          "at": 3.46184e-07,
+          "late_max": 1.20429
+        },
+        "xref_vf": {
+          "max": 0.827967,
+          "at": 3.46231e-07,
+          "late_max": 0.827678
+        },
+        "vr": {
+          "max": 3.13457,
+          "at": 1.20005e-07,
+          "late_max": 3.0636
+        },
+        "clka": {
+          "max": 3.05186,
+          "at": 1.20005e-07,
+          "late_max": 3.00564
+        },
+        "clkb": {
+          "max": 3.06477,
+          "at": 1.1714e-07,
+          "late_max": 3.00767
+        },
+        "c1a": {
+          "max": 5.76488,
+          "at": 3.05174e-07,
+          "late_max": 5.55333
+        },
+        "c1b": {
+          "max": 5.81457,
+          "at": 3.02799e-07,
+          "late_max": 5.61428
+        },
+        "v1": {
+          "max": 5.68239,
+          "at": 3.02892e-07,
+          "late_max": 5.43468
+        },
+        "v2": {
+          "max": 7.29531,
+          "at": 4.0684e-07,
+          "late_max": 7.22813
+        },
+        "out": {
+          "max": 8.6952,
+          "at": 4.06828e-07,
+          "late_max": 8.59409
+        }
+      }
+    },
+    {
+      "id": "sf_m40c-bypass8-plain",
+      "corner": "sf_m40c",
+      "units": 8,
+      "control": null,
+      "circuit_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+      "deck_sha256": "90c9b5f19830fa5a8bd2921fe36efed62960244bf0aa93f57c9e41cbda9bb430",
+      "log_sha256": "29aff01bf4b6189b1ed1e33b19486fa0892696f63a2b4c9f5b29c8650790f4b8",
+      "measurements": {
+        "ref": {
+          "max": 1.21316,
+          "at": 4.12035e-07,
+          "late_max": 1.20865
+        },
+        "xref_vf": {
+          "max": 0.830764,
+          "at": 4.12081e-07,
+          "late_max": 0.830535
+        },
+        "vr": {
+          "max": 3.08139,
+          "at": 1.28145e-07,
+          "late_max": 3.05421
+        },
+        "clka": {
+          "max": 3.01594,
+          "at": 3.93992e-07,
+          "late_max": 2.99506
+        },
+        "clkb": {
+          "max": 3.05696,
+          "at": 1.3119e-07,
+          "late_max": 3.01733
+        },
+        "c1a": {
+          "max": 5.86603,
+          "at": 4.11618e-07,
+          "late_max": 5.52183
+        },
+        "c1b": {
+          "max": 5.92279,
+          "at": 4.09078e-07,
+          "late_max": 5.58562
+        },
+        "v1": {
+          "max": 5.87111,
+          "at": 4.09225e-07,
+          "late_max": 5.49887
+        },
+        "v2": {
+          "max": 7.79918,
+          "at": 4.15246e-07,
+          "late_max": 7.42938
+        },
+        "out": {
+          "max": 9.05309,
+          "at": 4.15191e-07,
+          "late_max": 8.62778
+        }
+      }
+    },
+    {
+      "id": "nominal-bypass32-plain",
+      "corner": "nominal",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "8ae2fc3bd6ff2949326cb38f26d8eee5293a2b7687c5768a6026e26e9f8fc9bb",
+      "log_sha256": "9ada7dc22028fb048ff7253ce022f0388f2f60fe6e2c614724106aac6252d90e",
+      "measurements": {
+        "ref": {
+          "max": 1.21269,
+          "at": 4.14278e-07,
+          "late_max": 1.21217
+        },
+        "xref_vf": {
+          "max": 0.725595,
+          "at": 4.14349e-07,
+          "late_max": 0.725568
+        },
+        "vr": {
+          "max": 3.09655,
+          "at": 1.28968e-07,
+          "late_max": 3.07303
+        },
+        "clka": {
+          "max": 3.03251,
+          "at": 1.29035e-07,
+          "late_max": 3.0154
+        },
+        "clkb": {
+          "max": 3.06165,
+          "at": 1.25789e-07,
+          "late_max": 3.01923
+        },
+        "c1a": {
+          "max": 5.69616,
+          "at": 4.07648e-07,
+          "late_max": 5.56568
+        },
+        "c1b": {
+          "max": 5.74819,
+          "at": 4.10984e-07,
+          "late_max": 5.61647
+        },
+        "v1": {
+          "max": 5.68453,
+          "at": 4.11147e-07,
+          "late_max": 5.53175
+        },
+        "v2": {
+          "max": 7.53552,
+          "at": 4.17785e-07,
+          "late_max": 7.40051
+        },
+        "out": {
+          "max": 8.84229,
+          "at": 4.17757e-07,
+          "late_max": 8.6855
+        }
+      }
+    },
+    {
+      "id": "low_line-bypass32-plain",
+      "corner": "low_line",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "e13d807d50117414addf94a4aedf4e6cdc9bb57b4e4025f13b9ed7431f2608ab",
+      "log_sha256": "37591a7b7e5c363174342c9e4418a662c39927546e292a9ab02d5bb600f54a90",
+      "measurements": {
+        "ref": {
+          "max": 1.23813,
+          "at": 6.22364e-07,
+          "late_max": 1.2379
+        },
+        "xref_vf": {
+          "max": 0.570443,
+          "at": 6.22764e-07,
+          "late_max": 0.570432
+        },
+        "vr": {
+          "max": 2.96143,
+          "at": 1.01028e-07,
+          "late_max": 2.95313
+        },
+        "clka": {
+          "max": 2.93143,
+          "at": 1.16391e-06,
+          "late_max": 2.93143
+        },
+        "clkb": {
+          "max": 3.00287,
+          "at": 3.64233e-07,
+          "late_max": 2.99369
+        },
+        "c1a": {
+          "max": 5.40649,
+          "at": 1.1708e-06,
+          "late_max": 5.40649
+        },
+        "c1b": {
+          "max": 5.44036,
+          "at": 1.09769e-06,
+          "late_max": 5.44036
+        },
+        "v1": {
+          "max": 5.41615,
+          "at": 1.1896e-06,
+          "late_max": 5.41615
+        },
+        "v2": {
+          "max": 7.26138,
+          "at": 1.17941e-06,
+          "late_max": 7.26138
+        },
+        "out": {
+          "max": 8.53733,
+          "at": 1.18955e-06,
+          "late_max": 8.53733
+        }
+      }
+    },
+    {
+      "id": "release-bypass32-plain",
+      "corner": "release",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "1601fbf5ccbf923d1e7a5277d7d2b1dc96da461b37e969a2bf81ba30569d815a",
+      "log_sha256": "fca54f381d8233619aac72edb24d6bfd9e21eefd92ac295f34c05256c1da8481",
+      "measurements": {
+        "ref": {
+          "max": 1.22503,
+          "at": 6.3206e-07,
+          "late_max": 1.22489
+        },
+        "xref_vf": {
+          "max": 0.730051,
+          "at": 6.32382e-07,
+          "late_max": 0.730044
+        },
+        "vr": {
+          "max": 2.95371,
+          "at": 1.19535e-06,
+          "late_max": 2.95371
+        },
+        "clka": {
+          "max": 2.93387,
+          "at": 7.64766e-07,
+          "late_max": 2.93357
+        },
+        "clkb": {
+          "max": 3.01259,
+          "at": 3.56175e-07,
+          "late_max": 3.00772
+        },
+        "c1a": {
+          "max": 5.48382,
+          "at": 7.89996e-07,
+          "late_max": 5.47358
+        },
+        "c1b": {
+          "max": 5.53802,
+          "at": 7.88232e-07,
+          "late_max": 5.52715
+        },
+        "v1": {
+          "max": 5.49788,
+          "at": 7.88389e-07,
+          "late_max": 5.48339
+        },
+        "v2": {
+          "max": 7.41898,
+          "at": 7.79014e-07,
+          "late_max": 7.38714
+        },
+        "out": {
+          "max": 8.83858,
+          "at": 7.696e-07,
+          "late_max": 8.78952
+        }
+      }
+    },
+    {
+      "id": "high_cold-bypass32-plain",
+      "corner": "high_cold",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "c16ed9a41e531a0c71c262f4f9f08023213a924ced1abbb436fc908756503e16",
+      "log_sha256": "ffa8076eb7aac1ad41a00a4889af9b85eb7b7249e52d9ce8ce0d3c21d6270394",
+      "measurements": {
+        "ref": {
+          "max": 1.19061,
+          "at": 2.75859e-07,
+          "late_max": 1.18978
+        },
+        "xref_vf": {
+          "max": 0.827036,
+          "at": 2.7591e-07,
+          "late_max": 0.826992
+        },
+        "vr": {
+          "max": 3.10483,
+          "at": 1.14893e-07,
+          "late_max": 3.02542
+        },
+        "clka": {
+          "max": 3.00238,
+          "at": 1.14839e-07,
+          "late_max": 2.95225
+        },
+        "clkb": {
+          "max": 3.00979,
+          "at": 1.16937e-07,
+          "late_max": 2.9297
+        },
+        "c1a": {
+          "max": 5.68529,
+          "at": 2.71604e-07,
+          "late_max": 5.44159
+        },
+        "c1b": {
+          "max": 5.72923,
+          "at": 2.73773e-07,
+          "late_max": 5.48678
+        },
+        "v1": {
+          "max": 5.64252,
+          "at": 2.73853e-07,
+          "late_max": 5.37269
+        },
+        "v2": {
+          "max": 7.36653,
+          "at": 2.78132e-07,
+          "late_max": 7.22209
+        },
+        "out": {
+          "max": 8.59163,
+          "at": 2.78105e-07,
+          "late_max": 8.44768
+        }
+      }
+    },
+    {
+      "id": "high_hot-bypass32-plain",
+      "corner": "high_hot",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "282ddfacc2b689eba1c14b998a580bda5dc3a25c0c280cf656129259a5260377",
+      "log_sha256": "4a39b9c58c5ab364152a12ba0ec36ac7cabfe9decb3fd0ecadff98ce2693e452",
+      "measurements": {
+        "ref": {
+          "max": 1.21344,
+          "at": 5.30538e-07,
+          "late_max": 1.21303
+        },
+        "xref_vf": {
+          "max": 0.563512,
+          "at": 5.30628e-07,
+          "late_max": 0.563491
+        },
+        "vr": {
+          "max": 3.14148,
+          "at": 1.27429e-07,
+          "late_max": 3.08694
+        },
+        "clka": {
+          "max": 3.05423,
+          "at": 1.27429e-07,
+          "late_max": 3.01873
+        },
+        "clkb": {
+          "max": 3.06095,
+          "at": 1.23358e-07,
+          "late_max": 3.00363
+        },
+        "c1a": {
+          "max": 5.78405,
+          "at": 5.21925e-07,
+          "late_max": 5.59146
+        },
+        "c1b": {
+          "max": 5.81617,
+          "at": 5.26353e-07,
+          "late_max": 5.6264
+        },
+        "v1": {
+          "max": 5.75931,
+          "at": 5.26612e-07,
+          "late_max": 5.54744
+        },
+        "v2": {
+          "max": 7.58511,
+          "at": 5.3501e-07,
+          "late_max": 7.44482
+        },
+        "out": {
+          "max": 8.72956,
+          "at": 5.34943e-07,
+          "late_max": 8.59799
+        }
+      }
+    },
+    {
+      "id": "ff_25c-bypass32-plain",
+      "corner": "ff_25c",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "ddc9f961a97a3d4c6d13bac4b00695f57922d8c61fab3256653c9f4e693a8976",
+      "log_sha256": "af53d4fecf9f65b09bf5970a6eda6f63e68803e682dcc45ab61013e801fce2ad",
+      "measurements": {
+        "ref": {
+          "max": 1.2016,
+          "at": 3.0222e-07,
+          "late_max": 1.2007
+        },
+        "xref_vf": {
+          "max": 0.724759,
+          "at": 3.02285e-07,
+          "late_max": 0.724713
+        },
+        "vr": {
+          "max": 3.16345,
+          "at": 1.16482e-07,
+          "late_max": 3.06716
+        },
+        "clka": {
+          "max": 3.0627,
+          "at": 1.16482e-07,
+          "late_max": 2.99054
+        },
+        "clkb": {
+          "max": 3.02257,
+          "at": 1.1411e-07,
+          "late_max": 2.95011
+        },
+        "c1a": {
+          "max": 5.72074,
+          "at": 2.97312e-07,
+          "late_max": 5.53458
+        },
+        "c1b": {
+          "max": 5.76053,
+          "at": 2.99759e-07,
+          "late_max": 5.56979
+        },
+        "v1": {
+          "max": 5.67205,
+          "at": 2.99885e-07,
+          "late_max": 5.45658
+        },
+        "v2": {
+          "max": 7.3971,
+          "at": 3.04789e-07,
+          "late_max": 7.30686
+        },
+        "out": {
+          "max": 8.58876,
+          "at": 3.09655e-07,
+          "late_max": 8.51523
+        }
+      }
+    },
+    {
+      "id": "ff_125c-bypass32-plain",
+      "corner": "ff_125c",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "44bd1644bd5f44af7e4582719d5584cf4ee02677ef2b146adca75c0485e4bb6d",
+      "log_sha256": "be34c099573699a6b2897d637f419eadca87e55a8571fa12cd86e8fb988b5ec1",
+      "measurements": {
+        "ref": {
+          "max": 1.20952,
+          "at": 3.46676e-07,
+          "late_max": 1.20864
+        },
+        "xref_vf": {
+          "max": 0.562556,
+          "at": 3.46758e-07,
+          "late_max": 0.56251
+        },
+        "vr": {
+          "max": 3.18783,
+          "at": 1.19e-07,
+          "late_max": 3.10274
+        },
+        "clka": {
+          "max": 3.08238,
+          "at": 1.19e-07,
+          "late_max": 3.01966
+        },
+        "clkb": {
+          "max": 3.04949,
+          "at": 1.16145e-07,
+          "late_max": 2.94916
+        },
+        "c1a": {
+          "max": 5.72101,
+          "at": 3.4067e-07,
+          "late_max": 5.59408
+        },
+        "c1b": {
+          "max": 5.7352,
+          "at": 3.43745e-07,
+          "late_max": 5.60997
+        },
+        "v1": {
+          "max": 5.64768,
+          "at": 3.43911e-07,
+          "late_max": 5.50671
+        },
+        "v2": {
+          "max": 7.34873,
+          "at": 3.49728e-07,
+          "late_max": 7.29838
+        },
+        "out": {
+          "max": 8.47932,
+          "at": 3.55531e-07,
+          "late_max": 8.43593
+        }
+      }
+    },
+    {
+      "id": "fs_m40c-bypass32-plain",
+      "corner": "fs_m40c",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "03a6a82928e190e47b716cd9dadbb9ecc4ad22b73d6f23d8870120bb9e72ff94",
+      "log_sha256": "8f7c8a09791d62a3dec333eee59b322bd586482017ff67e4990b65f910a4a3d3",
+      "measurements": {
+        "ref": {
+          "max": 1.19791,
+          "at": 3.65931e-07,
+          "late_max": 1.19748
+        },
+        "xref_vf": {
+          "max": 0.82735,
+          "at": 3.65969e-07,
+          "late_max": 0.827328
+        },
+        "vr": {
+          "max": 3.12843,
+          "at": 1.20016e-07,
+          "late_max": 3.04772
+        },
+        "clka": {
+          "max": 3.04766,
+          "at": 1.20016e-07,
+          "late_max": 2.99222
+        },
+        "clkb": {
+          "max": 3.05584,
+          "at": 1.22835e-07,
+          "late_max": 2.99242
+        },
+        "c1a": {
+          "max": 5.7155,
+          "at": 3.01514e-07,
+          "late_max": 5.52516
+        },
+        "c1b": {
+          "max": 5.78442,
+          "at": 3.04391e-07,
+          "late_max": 5.58375
+        },
+        "v1": {
+          "max": 5.6358,
+          "at": 3.04479e-07,
+          "late_max": 5.40475
+        },
+        "v2": {
+          "max": 7.22427,
+          "at": 4.15759e-07,
+          "late_max": 7.18805
+        },
+        "out": {
+          "max": 8.61303,
+          "at": 4.0988e-07,
+          "late_max": 8.54849
+        }
+      }
+    },
+    {
+      "id": "sf_m40c-bypass32-plain",
+      "corner": "sf_m40c",
+      "units": 32,
+      "control": null,
+      "circuit_sha256": "e7378e088cfcceadd66b4c22856d16478d08eecd14c9f11c4d5563692ebf7d7e",
+      "deck_sha256": "3c97a4b719e3efd338a855e364d7561f1ea7079f3e47596f758698aa142dba4a",
+      "log_sha256": "90b3e3768260c7b0ebfab7a52a5cc7f49e5c6ed1fe6cfe030693cd363aa1c0b3",
+      "measurements": {
+        "ref": {
+          "max": 1.20189,
+          "at": 4.14061e-07,
+          "late_max": 1.20141
+        },
+        "xref_vf": {
+          "max": 0.830189,
+          "at": 4.14108e-07,
+          "late_max": 0.830164
+        },
+        "vr": {
+          "max": 3.07706,
+          "at": 1.28162e-07,
+          "late_max": 3.03652
+        },
+        "clka": {
+          "max": 3.0098,
+          "at": 1.28162e-07,
+          "late_max": 2.97834
+        },
+        "clkb": {
+          "max": 3.05248,
+          "at": 1.31215e-07,
+          "late_max": 3.00269
+        },
+        "c1a": {
+          "max": 5.81815,
+          "at": 4.13423e-07,
+          "late_max": 5.4899
+        },
+        "c1b": {
+          "max": 5.88678,
+          "at": 4.11078e-07,
+          "late_max": 5.55461
+        },
+        "v1": {
+          "max": 5.83001,
+          "at": 4.11224e-07,
+          "late_max": 5.46747
+        },
+        "v2": {
+          "max": 7.73617,
+          "at": 4.17323e-07,
+          "late_max": 7.38536
+        },
+        "out": {
+          "max": 8.98043,
+          "at": 4.17267e-07,
+          "late_max": 8.5783
+        }
+      }
+    },
+    {
+      "id": "nominal-bypass64-plain",
+      "corner": "nominal",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "d85a9c7a34a8a1e746a204af9bc1be78da1737f8e0efc2eeded0dce62a494ae9",
+      "log_sha256": "22d0785784a7f8a727c29eab690de2f51a5ebfc7f93676d175690f683dedf141",
+      "measurements": {
+        "ref": {
+          "max": 1.21045,
+          "at": 4.14711e-07,
+          "late_max": 1.21029
+        },
+        "xref_vf": {
+          "max": 0.725481,
+          "at": 4.14782e-07,
+          "late_max": 0.725473
+        },
+        "vr": {
+          "max": 3.09579,
+          "at": 1.28978e-07,
+          "late_max": 3.06926
+        },
+        "clka": {
+          "max": 3.03231,
+          "at": 1.29046e-07,
+          "late_max": 3.01148
+        },
+        "clkb": {
+          "max": 3.05895,
+          "at": 1.25773e-07,
+          "late_max": 3.01503
+        },
+        "c1a": {
+          "max": 5.69049,
+          "at": 4.08047e-07,
+          "late_max": 5.55801
+        },
+        "c1b": {
+          "max": 5.73969,
+          "at": 4.11424e-07,
+          "late_max": 5.6088
+        },
+        "v1": {
+          "max": 5.67418,
+          "at": 4.04923e-07,
+          "late_max": 5.52335
+        },
+        "v2": {
+          "max": 7.52243,
+          "at": 4.18226e-07,
+          "late_max": 7.38912
+        },
+        "out": {
+          "max": 8.82944,
+          "at": 4.18198e-07,
+          "late_max": 8.67264
+        }
+      }
+    },
+    {
+      "id": "low_line-bypass64-plain",
+      "corner": "low_line",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "b6b8a3542715c719605d96962532c852407f10a9273555cc6f01af55edb0a82d",
+      "log_sha256": "b9f5c6686a9d0941d09fa370b03e52f601ff480d97c48de5d6ea76751071cdd7",
+      "measurements": {
+        "ref": {
+          "max": 1.23608,
+          "at": 6.73535e-07,
+          "late_max": 1.23603
+        },
+        "xref_vf": {
+          "max": 0.570342,
+          "at": 6.73735e-07,
+          "late_max": 0.570339
+        },
+        "vr": {
+          "max": 2.96143,
+          "at": 1.01028e-07,
+          "late_max": 2.9531
+        },
+        "clka": {
+          "max": 2.9315,
+          "at": 1.15384e-06,
+          "late_max": 2.9315
+        },
+        "clkb": {
+          "max": 3.00243,
+          "at": 3.74481e-07,
+          "late_max": 2.99352
+        },
+        "c1a": {
+          "max": 5.40634,
+          "at": 1.19127e-06,
+          "late_max": 5.40634
+        },
+        "c1b": {
+          "max": 5.44139,
+          "at": 9.14459e-07,
+          "late_max": 5.44013
+        },
+        "v1": {
+          "max": 5.41608,
+          "at": 1.19988e-06,
+          "late_max": 5.41608
+        },
+        "v2": {
+          "max": 7.2611,
+          "at": 1.19988e-06,
+          "late_max": 7.2611
+        },
+        "out": {
+          "max": 8.5372,
+          "at": 1.19984e-06,
+          "late_max": 8.5372
+        }
+      }
+    },
+    {
+      "id": "release-bypass64-plain",
+      "corner": "release",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "b2b4a94cccda285d10cecdd0795f76f7813d7b7f3b01d4316cbf54a74b1faabe",
+      "log_sha256": "b3a26f3e52bbe3d685e5633b87bfc3251546d04a49e41d3b838a5f87db3d032f",
+      "measurements": {
+        "ref": {
+          "max": 1.2233,
+          "at": 7.63673e-07,
+          "late_max": 1.22326
+        },
+        "xref_vf": {
+          "max": 0.729965,
+          "at": 7.64027e-07,
+          "late_max": 0.729963
+        },
+        "vr": {
+          "max": 2.95318,
+          "at": 1.19616e-06,
+          "late_max": 2.95318
+        },
+        "clka": {
+          "max": 2.93305,
+          "at": 7.27591e-07,
+          "late_max": 2.93268
+        },
+        "clkb": {
+          "max": 3.01229,
+          "at": 3.46804e-07,
+          "late_max": 3.00618
+        },
+        "c1a": {
+          "max": 5.48211,
+          "at": 7.71613e-07,
+          "late_max": 5.47033
+        },
+        "c1b": {
+          "max": 5.53829,
+          "at": 7.79217e-07,
+          "late_max": 5.5231
+        },
+        "v1": {
+          "max": 5.49596,
+          "at": 7.70008e-07,
+          "late_max": 5.47974
+        },
+        "v2": {
+          "max": 7.41508,
+          "at": 7.60622e-07,
+          "late_max": 7.37857
+        },
+        "out": {
+          "max": 8.83321,
+          "at": 7.51199e-07,
+          "late_max": 8.77597
+        }
+      }
+    },
+    {
+      "id": "high_cold-bypass64-plain",
+      "corner": "high_cold",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "ed45d68ee53457625eb8eb61e039fbf76078b36ff8dbd8f03fad16d08e554d6a",
+      "log_sha256": "2b11c5d553644f1985eebe5d98cc9f1fe0355e26334e81ba9669e4edd2ce7c7e",
+      "measurements": {
+        "ref": {
+          "max": 1.18809,
+          "at": 2.76075e-07,
+          "late_max": 1.18786
+        },
+        "xref_vf": {
+          "max": 0.826903,
+          "at": 2.76128e-07,
+          "late_max": 0.82689
+        },
+        "vr": {
+          "max": 3.10398,
+          "at": 1.14894e-07,
+          "late_max": 3.02075
+        },
+        "clka": {
+          "max": 3.00158,
+          "at": 1.1484e-07,
+          "late_max": 2.94764
+        },
+        "clkb": {
+          "max": 3.00887,
+          "at": 1.16939e-07,
+          "late_max": 2.9253
+        },
+        "c1a": {
+          "max": 5.67823,
+          "at": 2.71812e-07,
+          "late_max": 5.43325
+        },
+        "c1b": {
+          "max": 5.71818,
+          "at": 2.73991e-07,
+          "late_max": 5.47848
+        },
+        "v1": {
+          "max": 5.62862,
+          "at": 2.7407e-07,
+          "late_max": 5.36428
+        },
+        "v2": {
+          "max": 7.35093,
+          "at": 2.78375e-07,
+          "late_max": 7.21066
+        },
+        "out": {
+          "max": 8.57665,
+          "at": 2.78332e-07,
+          "late_max": 8.43471
+        }
+      }
+    },
+    {
+      "id": "high_hot-bypass64-plain",
+      "corner": "high_hot",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "35ebb234db51ff3ad7c78115022cff0968a6c319f1d6f0285c84fec0fdfbf5f9",
+      "log_sha256": "6309250705d2d5216bbd65e228015a647221f3698efa1767fbd783254c08c94e",
+      "measurements": {
+        "ref": {
+          "max": 1.21145,
+          "at": 5.31011e-07,
+          "late_max": 1.21132
+        },
+        "xref_vf": {
+          "max": 0.56341,
+          "at": 5.31102e-07,
+          "late_max": 0.563404
+        },
+        "vr": {
+          "max": 3.14075,
+          "at": 1.27431e-07,
+          "late_max": 3.08216
+        },
+        "clka": {
+          "max": 3.05354,
+          "at": 1.27431e-07,
+          "late_max": 3.01435
+        },
+        "clkb": {
+          "max": 3.06168,
+          "at": 1.23357e-07,
+          "late_max": 2.99734
+        },
+        "c1a": {
+          "max": 5.77727,
+          "at": 5.22366e-07,
+          "late_max": 5.5837
+        },
+        "c1b": {
+          "max": 5.80806,
+          "at": 5.26812e-07,
+          "late_max": 5.61345
+        },
+        "v1": {
+          "max": 5.75016,
+          "at": 5.27072e-07,
+          "late_max": 5.53981
+        },
+        "v2": {
+          "max": 7.57467,
+          "at": 5.35493e-07,
+          "late_max": 7.43458
+        },
+        "out": {
+          "max": 8.718,
+          "at": 5.35423e-07,
+          "late_max": 8.58689
+        }
+      }
+    },
+    {
+      "id": "ff_25c-bypass64-plain",
+      "corner": "ff_25c",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "7b0eebe16a8b4a15fc3c5f6dc5362f5017777b42f9570d8e3c230259dd4dcc9e",
+      "log_sha256": "b4dff04a5fbe15e9395f0906116b60deaa637aab56cce0f72ce9fbafc3014030",
+      "measurements": {
+        "ref": {
+          "max": 1.19904,
+          "at": 3.0245e-07,
+          "late_max": 1.19878
+        },
+        "xref_vf": {
+          "max": 0.724627,
+          "at": 3.02564e-07,
+          "late_max": 0.724613
+        },
+        "vr": {
+          "max": 3.16249,
+          "at": 1.16485e-07,
+          "late_max": 3.06233
+        },
+        "clka": {
+          "max": 3.06183,
+          "at": 1.16485e-07,
+          "late_max": 2.98559
+        },
+        "clkb": {
+          "max": 3.02192,
+          "at": 1.14111e-07,
+          "late_max": 2.9458
+        },
+        "c1a": {
+          "max": 5.71369,
+          "at": 2.97484e-07,
+          "late_max": 5.52622
+        },
+        "c1b": {
+          "max": 5.75168,
+          "at": 3.00027e-07,
+          "late_max": 5.56146
+        },
+        "v1": {
+          "max": 5.65928,
+          "at": 3.00142e-07,
+          "late_max": 5.44815
+        },
+        "v2": {
+          "max": 7.38252,
+          "at": 3.05054e-07,
+          "late_max": 7.29595
+        },
+        "out": {
+          "max": 8.57178,
+          "at": 3.09933e-07,
+          "late_max": 8.50297
+        }
+      }
+    },
+    {
+      "id": "ff_125c-bypass64-plain",
+      "corner": "ff_125c",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "aeae3c0d136537b951417dedf4a4ee8c119cccfe1076afcc72e7e852a516d70c",
+      "log_sha256": "106b5da5fb4d5635825ec8816d09e974ce58863f89518a65ceac8e7bc0f67294",
+      "measurements": {
+        "ref": {
+          "max": 1.20697,
+          "at": 3.4696e-07,
+          "late_max": 1.20673
+        },
+        "xref_vf": {
+          "max": 0.562425,
+          "at": 3.47041e-07,
+          "late_max": 0.562412
+        },
+        "vr": {
+          "max": 3.18685,
+          "at": 1.19001e-07,
+          "late_max": 3.09806
+        },
+        "clka": {
+          "max": 3.08148,
+          "at": 1.19001e-07,
+          "late_max": 3.0157
+        },
+        "clkb": {
+          "max": 3.04878,
+          "at": 1.16144e-07,
+          "late_max": 2.94485
+        },
+        "c1a": {
+          "max": 5.71285,
+          "at": 3.40958e-07,
+          "late_max": 5.58592
+        },
+        "c1b": {
+          "max": 5.72466,
+          "at": 3.44041e-07,
+          "late_max": 5.602
+        },
+        "v1": {
+          "max": 5.63801,
+          "at": 3.38367e-07,
+          "late_max": 5.49827
+        },
+        "v2": {
+          "max": 7.33604,
+          "at": 3.50046e-07,
+          "late_max": 7.28752
+        },
+        "out": {
+          "max": 8.46355,
+          "at": 3.5585e-07,
+          "late_max": 8.42367
+        }
+      }
+    },
+    {
+      "id": "fs_m40c-bypass64-plain",
+      "corner": "fs_m40c",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "3cd68e7b0fab4580c7575ec2fd66d841eaa4df1acab1c5c386d670ef6a664c70",
+      "log_sha256": "fe907b2e3789baee65f8312e8b916ebbe520d4743fb050d68a595807e96d34f3",
+      "measurements": {
+        "ref": {
+          "max": 1.1957,
+          "at": 4.19188e-07,
+          "late_max": 1.19558
+        },
+        "xref_vf": {
+          "max": 0.827235,
+          "at": 4.19234e-07,
+          "late_max": 0.82723
+        },
+        "vr": {
+          "max": 3.12734,
+          "at": 1.20019e-07,
+          "late_max": 3.04307
+        },
+        "clka": {
+          "max": 3.04666,
+          "at": 1.20019e-07,
+          "late_max": 2.98777
+        },
+        "clkb": {
+          "max": 3.05471,
+          "at": 1.2284e-07,
+          "late_max": 2.98812
+        },
+        "c1a": {
+          "max": 5.71085,
+          "at": 3.01477e-07,
+          "late_max": 5.5171
+        },
+        "c1b": {
+          "max": 5.77455,
+          "at": 3.04679e-07,
+          "late_max": 5.57553
+        },
+        "v1": {
+          "max": 5.62232,
+          "at": 3.04783e-07,
+          "late_max": 5.39623
+        },
+        "v2": {
+          "max": 7.21083,
+          "at": 4.16337e-07,
+          "late_max": 7.17666
+        },
+        "out": {
+          "max": 8.5975,
+          "at": 4.10455e-07,
+          "late_max": 8.5355
+        }
+      }
+    },
+    {
+      "id": "sf_m40c-bypass64-plain",
+      "corner": "sf_m40c",
+      "units": 64,
+      "control": null,
+      "circuit_sha256": "a69dd7d904992230faae628e2b7cea2cd3e11ecc97e818839e4efc5aef1607c3",
+      "deck_sha256": "d1d8b0b6cc80e3da4c31071a5fe9616782e38cd8c1f5aa17044e0126768ef6a1",
+      "log_sha256": "7b48eb05f8247b255a7083afd11966a8f0b19dab5c6805fb802cc82f69388334",
+      "measurements": {
+        "ref": {
+          "max": 1.19984,
+          "at": 4.1441e-07,
+          "late_max": 1.19967
+        },
+        "xref_vf": {
+          "max": 0.830083,
+          "at": 4.14471e-07,
+          "late_max": 0.830074
+        },
+        "vr": {
+          "max": 3.07632,
+          "at": 1.28165e-07,
+          "late_max": 3.03231
+        },
+        "clka": {
+          "max": 3.00923,
+          "at": 1.28165e-07,
+          "late_max": 2.97437
+        },
+        "clkb": {
+          "max": 3.05169,
+          "at": 1.3122e-07,
+          "late_max": 2.99876
+        },
+        "c1a": {
+          "max": 5.81224,
+          "at": 4.08313e-07,
+          "late_max": 5.48211
+        },
+        "c1b": {
+          "max": 5.88224,
+          "at": 4.11415e-07,
+          "late_max": 5.54709
+        },
+        "v1": {
+          "max": 5.82179,
+          "at": 4.11568e-07,
+          "late_max": 5.45964
+        },
+        "v2": {
+          "max": 7.72335,
+          "at": 4.17705e-07,
+          "late_max": 7.37471
+        },
+        "out": {
+          "max": 8.96611,
+          "at": 4.17638e-07,
+          "late_max": 8.56643
+        }
+      }
+    }
+  ]
+}

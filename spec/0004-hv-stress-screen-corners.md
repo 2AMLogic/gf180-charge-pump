@@ -21,15 +21,15 @@ open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`.
 0.842973 mm²). The repaired macro's nine-corner results in §8 were measured on
 the [north-edge `vout` stream](../layout/hv/probes/north-vout/README.md) (GDS
 `9d74d6ae…`). The [current layout](../layout/hv/record.json) (GDS `f80a1a6a…`,
-0.867436 mm²) has `vout` on the west edge. The nine-corner screen predates
-that move. [Outline of each revision](hv-variant.md#which-macro)
+0.867436 mm²) has `vout` on the west edge. The nine-corner loaded screen predates
+that move. The startup probes in §5 use the west-port extraction. [Outline of each revision](hv-variant.md#which-macro)
 
 ## 1. Decisions
 
 | # | Decision | Status |
 | --- | --- | --- |
 | D1 | The four 3.63 V corners outside the sentinel set — `ff` at 25 °C, `ff` at 125 °C, `fs` at −40 °C and `sf` at −40 °C — join the corners HV6 screens. No HV6 claim covers fewer than these nine corners. | RATIFIED |
-| D2 | The reference bypass carries the count that #263's sizing rule gives on all nine corners: **64 40 × 40 µm units**, the fewest swept count that keeps every screened corner at least 100 mV under the 6.0 V class. Its thinnest margin is **104.0 mV at `fs`, −40 °C**. | RATIFIED |
+| D2 | Require **at least 100 mV** between the larger stage-1 plate peak and 6.0 V at each of the nine corners (#263). The design target is **64 40 × 40 µm units**, the smallest count tested that met the rule on the earlier routing. Check the count on the committed routing (§5) and verify the margin on a re-extracted 64-unit layout before signoff. | RATIFIED |
 | D3 | The output rows — HV2, HV3, HV5 and HV7 in [`hv-variant.md`](hv-variant.md) — screen the same nine corners. No output-row claim covers fewer. §8 records the nine-corner pass of the repaired macro, the HV2 failures of the macro before it at `low_line` and at `ff`, 125 °C, 3.63 V, and the HV5 load points still unrun at the four added corners. Carry each measured miss into the 2026-12-16 Run 3 record as a disclosed HV2 FAIL. | RATIFIED |
 
 D3 records the 2026-12-06 selection on #271. The bypass study in §§2–5 used
@@ -129,9 +129,12 @@ millivolts.
   margin is at `fs` or `sf`, −40 °C at every count, never at a sentinel.
 - **Eight units clear the bound at all nine corners** and keep the rule at
   seven. At the two cold fast corners they leave 50.4 mV and 84.4 mV.
-- **64 units keep the rule at all nine**, with 104.0 mV to spare at `fs`,
-  −40 °C and at least 159.2 mV everywhere else. 32 units leave 95.7 mV there.
-  Counts from 33 to 63 were not swept.
+- **64 units keep the rule at all nine** on the 448-device model.
+  The smallest margin to 6.0 V is **104.0 mV at `fs`, −40 °C**,
+  just 4.0 mV above the required reserve. The other corners leave at least
+  159.2 mV. At `fs`, −40 °C, 32 units leave 95.7 mV. Counts from 33 to 63
+  were not swept. The sweep establishes the smallest passing count among
+  those tested.
 - **The rule is met, not bettered.** At `fs`, −40 °C each doubling of the
   count halves what the bypass removes, towards a peak of about 5.89 V: no
   count of this bypass leaves much more than 110 mV at that corner. The rest
@@ -144,10 +147,44 @@ D2 sets the reference bypass at 64 units. The committed netlist (`xdec` with
 `m=8`) and the routed macro from #273 use eight units. This count mismatch is
 a [disclosed D2 FAIL](hv-variant.md#disclosed-fails-and-run-3-disposition)
 on the December 16 Run 3 macro. The 64-unit sizing result comes from the
-earlier routing. Qualification requires a 64-unit layout and verification
-of the 100 mV sizing margin across all nine corners on that layout's extraction.
+earlier routing. At eight units the minimum margin changes from 50.4 mV
+in that study to 64.9 mV on December 16 and 76.7 mV on the north-port
+repair. All three fall short of D2 even with ideal conductors. The west-port probes below recheck the
+count on the committed routing. Any change to the 64-unit target requires
+a decision record. Verify the 100 mV margin on the re-extracted
+64-unit layout at all nine corners with physical wire resistance.
 [Schematic netlist](../design/charge_pump_hv.spice) ·
 [Landed extraction](../layout/hv/extracted.spice)
+
+### West-port startup probes
+
+The [west-port extraction](../layout/hv/probes/screen-corners/README.md#west-port-startup-probes)
+on GDS `f80a1a6a…` uses all 549 foundry device cards and 378 routed
+capacitors with ideal conductors. The [local ngspice 47 record](../layout/hv/probes/screen-corners/west-vout/measurements.json)
+repeats the 1.2 µs startup probes across all nine corners. The eight-unit
+column uses the installed bypass. The other columns add 40 × 40 µm MIM
+units between `ref` and `vss` on the same wiring. Each entry is the margin
+in mV from the higher of the two stage-1 plate peaks to 6.0 V.
+
+| Corner | 8 units | 32 units | 64 units |
+| --- | ---: | ---: | ---: |
+| `nominal` | 216.1 | 251.8 | 260.3 |
+| `low_line` | 559.8 | 559.6 | 558.6 |
+| `release` | 455.0 | 462.0 | 461.7 |
+| `high_cold` | 223.7 | 270.8 | 281.8 |
+| `high_hot` | 143.4 | 183.8 | 191.9 |
+| `ff`, 25 °C | 196.6 | 239.5 | 248.3 |
+| `ff`, 125 °C | 217.7 | 264.8 | 275.3 |
+| `fs`, −40 °C | 185.4 | 215.6 | 225.5 |
+| `sf`, −40 °C | 77.2 | 113.2 | 117.8 |
+
+The limiting corner is now `sf`, −40 °C. The eight installed units leave
+77.2 mV there, 22.8 mV short of the sizing requirement. **32 units are the
+smallest count tested that meets the rule on this routing**, with 113.2 mV
+at that corner. The 64-unit substitution leaves 117.8 mV. These probes
+stop before the load step. The 64-unit target stands pending a separate
+decision. Qualification requires a new layout and extraction with physical
+wire resistance at all nine corners.
 
 ## 6. Bounds and five-sentinel rows
 
@@ -165,16 +202,18 @@ of the 100 mV sizing margin across all nine corners on that layout's extraction.
   three added corners and two sentinels. §4 records the bypass substitutions
   on that extraction. §8 identifies the evidence on the landed extraction.
 - **Landed sentinel stress.** The eight-unit bypass landed in #273 clears
-  the earlier reverse exceedances at all five sentinels. [Run 3 disposition](hv-variant.md#disclosed-fails-and-run-3-disposition)
+  the earlier reverse exceedances at all five sentinels with ideal conductors. Reverse stress with physical wire resistance remains open. [Run 3 disposition](hv-variant.md#disclosed-fails-and-run-3-disposition)
 
 ## 7. Ratification
 
-D1 sets the HV6 corner column to nine corners. D2 sets the bypass count to
+D1 sets the HV6 corner column to nine corners. D2 requires 100 mV of headroom and sets the bypass target at
 64 units. Section 5 discloses the eight-unit implementation and the
 verification due on the 64-unit layout. D3 sets the HV2, HV3, HV5 and HV7
 columns to nine corners. Section 8 records the landed 24 µs measurements at all
 four added corners. The low-line and fast-hot HV2 failures of the macro before the repair remain disclosed.
-The other HV5 load points at the added corners remain open.
+The twelve HV5 points at the four added corners remain open. The
+[`added-loads` bench](../layout/hv/experiments/shunt-repair/README.md#reuse)
+covers 0.1, 0.5 and 1.0 mA at each corner on the north-port repair.
 
 The ratifying PR updates its status line or the individual rows before
 distinct EE and market reviewers evaluate that head. Operator ratification
@@ -187,7 +226,7 @@ S9 grid, the spec row HV2 is sized for is the output under load at the worst
 corner, and a screen that leaves out a supported corner does not screen the
 worst case. The output rows therefore take the same nine corners as HV6.
 
-**The repaired macro passes HV2 and HV3 at all nine corners at 250 µA.** On its own
+**The north-port repair passes HV2 and HV3 at all nine corners at 250 µA with ideal conductors.** On its own
 549 foundry device cards and routed capacitance (GDS `9d74d6ae…`, circuit `020c1b9a…`),
 with ideal conductors, it holds **8.09258–8.75048 V** over the whole 10–20 µs hold: the
 lowest at `low_line`, the highest at `release`. `ff`, 125 °C and 3.63 V holds
@@ -249,7 +288,7 @@ batch fleet in ngspice 47, four jobs of one case at 805–1293 s:
   `sf`, −40 °C, 738 mV under the ceiling, against 8.68731 V on the landed
   sentinels.
 - **No device exceeds a reverse bound at the four added corners on the landed
-  macro.** The larger stage-1 plate peaks at 5.93513 V at `fs`, −40 °C, 64.9 mV
+  macro with ideal conductors.** The larger stage-1 plate peaks at 5.93513 V at `fs`, −40 °C, 64.9 mV
   under the 6.0 V class, and the tap at 5.63838 V at `sf`, −40 °C. The forward
   body-junction miss stands as at the sentinels: 88–104 exceedances per case,
   the worst 0.98742 V on `XM258` against 0.30 V.

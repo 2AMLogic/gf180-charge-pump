@@ -576,10 +576,36 @@ class DecisionRecord(unittest.TestCase):
         ]
         self.assertEqual([(row[1].strip(), row[-2].strip()) for row in decisions],
                          [("D1", "RATIFIED"), ("D2", "RATIFIED"), ("D3", "RATIFIED")])
+        d2 = decisions[1][2]
+        self.assertIn("at least 100 mV", d2)
+        self.assertIn("smallest count tested", d2)
+        self.assertIn("committed routing", d2)
+        self.assertIn("Counts from 33 to 63 were not swept", " ".join(spec.split()))
+        self.assertIn("physical wire resistance", spec)
         d3 = decisions[2][2]
         self.assertIn("disclosed HV2 FAIL", d3)
         self.assertIn("2026-12-16", d3)
         self.assertIn("[disclosed D2 FAIL](hv-variant.md#disclosed-fails-and-run-3-disposition)", spec)
+
+    def test_west_port_bypass_margins_match_all_probes(self):
+        directory = self.screen.WEST_RESULTS
+        self.screen.check_west(directory)
+        record = json.loads((directory / "measurements.json").read_text())
+        self.assertEqual(record["wire_resistance"], "ideal")
+        self.assertEqual(record["gds_sha256"], sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        probes = {row["id"]: row["measurements"] for row in record["probes"]}
+        section = self.spec.split("### West-port startup probes")[1].split("## 6.")[0]
+        for corner in self.screen.SCREENED:
+            margins = [margin_v(corner, units, probes) for units in self.screen.WEST_UNITS]
+            self.assertIn(f"| {label(corner)} | " + " | ".join(margins) + " |", section)
+        passing = [units for units in self.screen.WEST_UNITS
+                   if all(BOUND_V - peak(probes[f"{corner}-bypass{units}-plain"]) >= MARGIN_V
+                          for corner in self.screen.SCREENED)]
+        self.assertEqual(passing, [32, 64])
+        self.assertIn(f"{min(passing)} units are the", section)
+        self.assertIn("1.2 µs", section)
+        self.assertIn("ideal conductors", section)
+        self.assertIn("physical wire resistance", " ".join(section.split()))
 
     def test_the_record_s_figures_are_the_records_s(self):
         """The count, its thinnest margin, the screen table and the margin table are read from the fleet records."""

@@ -245,10 +245,11 @@ class SentinelSimulation(unittest.TestCase):
         self.assertEqual(row["exceedances"], [])
 
     @requires_sim(_can_simulate)
-    def test_pgood_comparator_trips_above_the_program_floor(self):
+    def test_pgood_slow_ramp_trips_below_the_program_floor(self):
         row, _ = compare.run_unit("pgood_dc-nominal")
         self.assertGreaterEqual(row["derived"]["pgood_fall_v"], compare.BAND[0] - 0.6)
         self.assertGreaterEqual(row["derived"]["pgood_rise_v"], row["derived"]["pgood_fall_v"])
+        self.assertLess(row["derived"]["pgood_rise_v"], compare.BAND[0])
         self.assertEqual(row["exceedances"], [])
 
 
@@ -847,7 +848,9 @@ class Record(unittest.TestCase):
         self.assertIn(peak["instance"], forward[2])
         self.assertIn("**FAIL**", forward[2])
         self.assertEqual(sum(r["reverse_exceedances"] for r in loads), 0)
-        self.assertIn("**PASS**, 0 reverse exceedances", reverse[2])
+        self.assertIn("**PASS with ideal conductors**, 0 reverse exceedances", reverse[2])
+        self.assertIn("physical wire resistance", reverse[3])
+        self.assertNotIn("resolves #260", reverse[3])
 
         probe_record = json.loads((probes / "shunt-knee/probes/measurements.json").read_text(),
                                   object_pairs_hook=no_duplicate_keys)
@@ -862,6 +865,7 @@ class Record(unittest.TestCase):
         added = json.loads((probes / "routed-corners/added/measurements.json").read_text(),
                            object_pairs_hook=no_duplicate_keys)
         self.assertEqual(added["gds_sha256"], routed["gds_sha256"])
+        self.assertEqual({routed["wire_resistance"], added["wire_resistance"]}, {"ideal"})
         landed_hold = added["results"]["load-ff_125c"]["measurements"]
         self.assertIn(f"{landed_hold['hold_min']:.5f}–{landed_hold['hold_max']:.5f} V", fast_hot_row)
         self.assertIn("10–20 µs", fast_hot_row)
@@ -884,9 +888,40 @@ class Record(unittest.TestCase):
         self.assertFalse(early["derived"]["checks"]["pgood_low_until_8v"])
         self.assertIn(f"{early['measurements']['vout_at_pgood']:.5f} V", section)
         self.assertIn("pgood_low_until_8v", section)
+        scope = text.split("## 1. Run 3 scope")[1].split("## 2.")[0]
+        self.assertIn("No HV1–HV9 or D1–D3 row is statistical", scope)
+        self.assertIn("T1 item 6 remains open", scope)
+        self.assertIn("PGOOD readiness is outside Run 3 scope", scope)
+        self.assertIn(f"{(compare.BAND[0] - low_line['hold_min']) * 1000:.1f} mV below", hold[2])
+        cold = routed["results"]["load-high_cold"]["measurements"]
+        self.assertIn(f"{(cold['hold_min'] - compare.BAND[0]) * 1000:.1f} mV", scope)
+        repaired = record()["summary"]
+        self.assertEqual(summary["pgood_dc"], repaired["pgood_dc"])
+        lo, hi = repaired["pgood_dc"]["rise_v"]
+        self.assertLess(hi, compare.BAND[0])
+        self.assertIn(f"{lo:.5f}–{hi:.5f} V", section)
+        self.assertIn(f"{min(repaired['pgood_threshold_v'].values()):.5f} V", section)
+
+        north = json.loads((ROOT / "layout/hv/experiments/shunt-repair/corners/measurements.json").read_text())
+        self.assertEqual(north["wire_resistance"], "ideal")
+        peaks = {key: row["measurements"]["all_max"] for key, row in north["results"].items()
+                 if key.startswith("load-")}
+        worst = max(peaks, key=peaks.get)
+        self.assertIn(f"{peaks[worst]:.5f} V** at `{worst.removeprefix('load-')}`", rows["HV3"][4])
+        self.assertIn(f"{compare.CEILING_V - peaks[worst]:.5f} V below the ceiling", rows["HV3"][4])
+        for sweep in (data, record()):
+            ripple = [r["measurements"]["ripple_pp"] * 1e3 for r in sweep["records"]
+                      if r["variant"] == "load" and r["load_a"] == 0.00025]
+            self.assertIn(f"{min(ripple):.2f}–{max(ripple):.2f} mV", rows["HV7"][4])
+        standby = [r["standby_input_a"] * 1e3 for r in summary["en_low_by_corner"].values()]
+        self.assertIn(f"{min(standby):.4f}–{max(standby):.4f} mA", rows["HV8"][4])
 
         # Antifuse C1 contract stays a later-run integration target, not a Run 3 row.
-        self.assertIn("9.50–9.70 V", text)
+        target = text.split("## 2. Target source")[1].split("## 3.")[0]
+        self.assertIn("9.50–9.70 V at ≤ 10 µA", target)
+        self.assertIn("disputed **1.8 mA** switched load", target)
+        self.assertIn("provisional", target)
+        self.assertIn("1.8 mA case remains unmeasured", " ".join(target.split()))
         self.assertIn("0.030 mm²", text)
         self.assertIn("later-run integration target", text.lower())
         self.assertIn("#211", text)
