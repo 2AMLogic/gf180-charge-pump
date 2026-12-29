@@ -11,8 +11,9 @@ inside device ratings, on extracted parasitics, and from there to the T1
 checklist and silicon measurement. Its second job is to file every
 klayout-tools friction it meets as a generic issue against the tool.
 
-Status as of 2026-12-21, `main` @ `12d0316`. This file orders the work. It is
-not evidence: the results of record live in [`README.md`](README.md),
+The design baseline is `main` at `12d0316` (2026-12-21), with the later
+layout and Run 3 spec decisions cited below. This file orders the work.
+The results of record live in [`README.md`](README.md),
 [`spec/`](spec/README.md), [`design/`](design/topology-selection-hv.md),
 [`layout/`](layout/README.md), [`layout/hv/`](layout/hv/README.md),
 [`sim/`](sim/README.md) and [`signoff/`](signoff/README.md). `WORK_PLAN.md` is
@@ -27,22 +28,22 @@ a generated snapshot of the tracker, not direction.
   ([README §Status](README.md#status), [layout records](layout/README.md)).
 - **High-voltage pump.** The routed `CHARGE_PUMP_HV` macro is on `main`:
   838.71 × 1034.25 µm including five ports, foundry and project LVS matching
-  549 devices, 57 nets and five pins. `vout` leaves alone on the west edge (#374); the
-  routed-capacitance and precheck records were measured on the stream before that move. It carries the stage-1 repair of #271 and
+  549 devices, 57 nets and five pins. `vout` leaves alone on the west edge (#374).
+  The nine-corner loaded screen and precheck predate that move. The macro carries the stage-1 repair of #271 and
   is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Run 3 stays as certified in
   release A.5; on the next die the macro needs a bay at least 1034.25 µm tall
   (operator ruling of 2026-12-25, #271). Precheck 1.8.2 reports six PFET markers
   (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
   ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
 - **HV electrical results, with routed capacitance and ideal conductors.**
-  Nine corners hold 8.09258–8.75048 V at 250 µA with no reverse exceedance.
+  The north-port repair holds 8.09258–8.75048 V at 250 µA across nine corners with no reverse exceedance.
   The forward body junction reaches 1.00287 V against 0.30 V. The loaded
   voltage with physical wire resistance is unverified
   ([layout/hv §Nine corners](layout/hv/README.md#nine-corners-with-routed-capacitance)).
-- **Spec.** Every record in [`spec/`](spec/README.md) is `Status: proposed`;
-  nothing is ratified. The operator ruled on 2026-12-05 that the Run 3 limits
-  stay in the rows and the measured misses are recorded as disclosed FAILs
-  (#147). The ratification PR for those rows is open (#262).
+- **Spec.** PR #262 carries `Status: RATIFIED` for the [Run 3 HV1–HV9 rows](spec/hv-variant.md)
+  and [D1–D3 decisions](spec/0004-hv-stress-screen-corners.md). Ratification takes effect
+  when the PR merges. Under the December 5 ruling on #147, these records disclose
+  FAILs on HV2, HV6 and D2. The other [indexed records](spec/README.md) remain proposed.
 - **Signoff.** The committed grader report counts 7 of 11 T1 items met (1–4
   and 9–11) with no tier awarded; items 5–8 are unmet
   ([report](signoff/block-manifest.signoff.json), tracker #3).
@@ -68,10 +69,6 @@ a generated snapshot of the tracker, not direction.
     [measured](layout/hv/README.md#load-line-at-the-five-sentinels).
   - the review and ratification of the 62:10 output divider,
     [`spec/0006`](spec/0006-hv-output-divider.md).
-- **#147 / PR #262 — ratify the Run 3 HV rows.** `spec/hv-variant.md` (HV1–HV9)
-  and `spec/0004-hv-stress-screen-corners.md` (D1–D3), with disclosed FAILs on
-  HV2, HV6 and D2. Approved by Judge; it waits on the reviews and ratification
-  listed under Blocked.
 - **#152 — qualify the EN-low bias cut for the 5 V pump.** PR #329 merged on
   2026-12-25 and added the opt-in generator. The resulting 470 kΩ candidate
   failed S4 at all five sentinels on both 10 mA timelines and added 34 short
@@ -94,10 +91,12 @@ Whichever pump is selected, the layout, the extraction and the final
 characterization refer to one design revision, the one #57 verifies.
 
 - **If the HV pump is selected**, that revision includes the layout changes
-  still owed. The stage-1 repair (#271) is in the macro; D2 is not: the
-  spec sizes the reference bypass at 64 units and the landed macro has eight,
-  and design signoff needs the 100 mV margin verified at all nine corners on a
-  re-extracted 64-unit layout (PR #262). The HV stream at that revision is
+  still owed. The stage-1 repair (#271) is in the macro. On the west-port
+  extraction with ideal conductors, the eight installed bypass units leave
+  77.2 mV at `sf`, −40 °C. D2 requires at least 100 mV at every corner.
+  Design signoff requires verifying that margin at all nine corners on a
+  re-extracted layout with the 64-unit design target and physical wire resistance
+  ([0004 §5](spec/0004-hv-stress-screen-corners.md#5-the-bypass-count)). The HV stream at that revision is
   then the one item 2 binds and #59 extracts.
 - **If the 5 V pump is selected**, the met items already describe it, #57 and
   #58 as re-scoped do not, and its rows are unratified and amend a record
@@ -105,7 +104,7 @@ characterization refer to one design revision, the one #57 verifies.
 
 1. **#57 — item 5.** Verify the pump of record against each ratified row at
    that row's own ratified conditions, not one corner count for every row. In
-   the HV rows as PR #262 proposes them, D1 gives HV6 nine corners and D3 gives
+   the Run 3 HV rows, D1 gives HV6 nine corners and D3 gives
    HV2, HV3, HV5 and HV7 nine; HV4 and HV8 keep their five sentinel corners;
    HV1 and HV9 have no corner set (input range, reported area). A five-corner
    result satisfies a five-corner row. Record HV2 and HV6 as `fail` with the
@@ -143,12 +142,12 @@ characterization refer to one design revision, the one #57 verifies.
 
 ## Blocked and waiting
 
-- **PR #262** waits on distinct EE and market reviews of its current head, then
-  operator ratification and a green `2am/ratification` status. A new push
-  restarts the reviews ([CLAUDE.md](CLAUDE.md)).
-- **#57, #58, #59, #60** wait on #262: there are no ratified rows to verify
-  against until it merges. They also wait on the design of record for the
-  tier request (open direction question 2): #57 and #58 target the HV
+- **PR #262** requires distinct EE and market reviews on the final head,
+  operator ratification and a green `2am/ratification` status before merge.
+  A new push restarts the reviews ([CLAUDE.md](CLAUDE.md)).
+- **#57, #58, #59, #60** can use the Run 3 HV rows once #262 merges.
+  They also depend on the choice of design for the tier request (open
+  direction question 2). #57 and #58 target the HV
   schematic while the stream item 2 binds is the 5 V one, and #59 and #60
   need one design revision across all of them. #59 also waits on #57, and #60
   on #57 and #59. If the HV pump is selected, #59 and #60 further wait on the
@@ -173,7 +172,7 @@ characterization refer to one design revision, the one #57 verifies.
     ([direction](https://github.com/2AMLogic/gf180-charge-pump/issues/210#issuecomment-7451752654)).
     Whether the die was submitted with the HV macro on it is not recorded
     either.
-  - **The ratified Run 3 rows** (PR #262, above).
+  - **Run 3 specification.** Merging #262 satisfies this dependency for #210.
 
   The stress disposition is not on that list. It was given on 2026-12-05
   (#147): the limits stay and the measured misses are disclosed FAILs. It did

@@ -151,6 +151,7 @@ python3 layout/hv/probes/screen-corners/bench.py check
 For the west-port probes, set `PDK_ROOT` to the parent of the pinned GF180D
 installation. Run `python3 layout/hv/probes/screen-corners/bench.py west /tmp/west-probes`
 to write a fresh archive from the committed model. The destination must be new.
+The 27 probes run one at a time by default. Add `--jobs 2` to run up to two ngspice processes at once.
 Use the pinned extraction tools in a scratch copy of `layout/hv/`.
 
 ```sh

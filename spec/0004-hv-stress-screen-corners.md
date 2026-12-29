@@ -143,18 +143,18 @@ millivolts.
 - **Area.** Eight units add 0.0112 mm² over the routed capacitor, 1.3 % of the
   macro; 64 add 0.1008 mm², 11.8 %.
 
-D2 sets the reference bypass at 64 units. The committed netlist (`xdec` with
-`m=8`) and the routed macro from #273 use eight units. This count mismatch is
+D2 sets the reference-bypass design target at 64 units. The December 16 schematic
+(`xdec` with `m=8`) and the #273 extraction both use eight. Their implementation
+leaves 64.9 mV of margin on the December 16 routing at `fs`, −40 °C,
 a [disclosed D2 FAIL](hv-variant.md#disclosed-fails-and-run-3-disposition)
-on the December 16 Run 3 macro. The 64-unit sizing result comes from the
-earlier routing. At eight units the minimum margin changes from 50.4 mV
-in that study to 64.9 mV on December 16 and 76.7 mV on the north-port
-repair. All three fall short of D2 even with ideal conductors. The west-port probes below recheck the
+against the 100 mV requirement. With eight units the earlier routing left
+50.4 mV and the north-port repair left 76.7 mV, all with ideal conductors.
+The west-port probes below recheck the
 count on the committed routing. Any change to the 64-unit target requires
 a decision record. Verify the 100 mV margin on the re-extracted
 64-unit layout at all nine corners with physical wire resistance.
-[Schematic netlist](../design/charge_pump_hv.spice) ·
-[Landed extraction](../layout/hv/extracted.spice)
+[December 16 schematic netlist](../layout/hv/probes/former-macro/charge_pump_hv.spice) ·
+[December 16 extraction](../layout/hv/probes/former-macro/extracted.spice)
 
 ### West-port startup probes
 

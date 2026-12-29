@@ -215,6 +215,34 @@ class SameBench(unittest.TestCase):
     def setUp(self):
         self.screen = load_screen()
 
+    def test_west_jobs_controls_workers_and_reproduces_the_record(self):
+        screen = self.screen
+        archive = screen.WEST_RESULTS
+
+        def archived_log(deck, work, tool, *, label, env):
+            return gzip.decompress((archive / f"{label}.log.gz").read_bytes()).decode()
+
+        for options, workers in (([], 1), (["--jobs", "2"], 2)):
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "west"
+                with (patch.object(screen.compare, "verify_pdk") as pdk,
+                      patch.object(screen.compare, "run_spice", archived_log),
+                      patch.object(screen, "ThreadPoolExecutor", wraps=screen.ThreadPoolExecutor) as pool):
+                    pdk.return_value.path = Path(tmp) / "gf180mcuD"
+                    screen.main(["west", str(output), *options])
+                pool.assert_called_once_with(max_workers=workers)
+                self.assertEqual((output / "measurements.json").read_bytes(),
+                                 (archive / "measurements.json").read_bytes())
+
+    def test_west_rejects_nonpositive_jobs_before_simulating(self):
+        for jobs in ("0", "-1"):
+            with self.subTest(jobs=jobs), patch.object(self.screen, "run_west") as run:
+                with contextlib.redirect_stderr(io.StringIO()) as usage, self.assertRaises(SystemExit) as error:
+                    self.screen.main(["west", "unused", "--jobs", jobs])
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn("--jobs must be positive", usage.getvalue())
+                run.assert_not_called()
+
     def test_each_deck_is_the_routed_load_deck_at_an_added_corner(self):
         """The corner head differs; the 10 V models, the screen and the stimulus are the routed bench's own."""
         screen, compare = self.screen, self.screen.compare

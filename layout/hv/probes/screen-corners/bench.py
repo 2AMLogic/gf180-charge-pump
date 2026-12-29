@@ -264,7 +264,7 @@ def west_record(circuit, logs):
             "probes": probes}
 
 
-def run_west(directory):
+def run_west(directory, jobs=1):
     """Repeat the local probes on the archived west-port extraction with the pinned models."""
     install = compare.verify_pdk(MODEL_SHA)
     env = dict(os.environ, PDK_ROOT=str(install.path.parent))
@@ -280,7 +280,7 @@ def run_west(directory):
             raw = compare.run_spice(deck, work, "ngspice", label=uid, env=env)
         return uid, raw.encode()
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
         logs = dict(pool.map(run, [(corner, units) for corner in SCREENED for units in WEST_UNITS]))
     document = west_record(circuit, logs)
     files = {f"{uid}.log.gz": raw for uid, raw in logs.items()}
@@ -321,6 +321,7 @@ def main(argv=None):
         reader.add_argument("--output", type=Path, required=True)
     west = commands.add_parser("west", help="run the west-port start-up probes locally")
     west.add_argument("directory", type=Path)
+    west.add_argument("--jobs", type=int, default=1, help="number of simultaneous ngspice probes (default: 1)")
     commands.add_parser("check", help="replay the archived records against the circuits, decks and logs")
     args = parser.parse_args(argv)
     if args.command == "render":
@@ -328,7 +329,9 @@ def main(argv=None):
     elif args.command == "sweep":
         render_sweep(args.directory)
     elif args.command == "west":
-        run_west(args.directory)
+        if args.jobs < 1:
+            west.error("--jobs must be positive")
+        run_west(args.directory, args.jobs)
     elif args.command == "collect":
         collect(runs_of(args.runs), args.output)
     elif args.command == "collect-sweep":

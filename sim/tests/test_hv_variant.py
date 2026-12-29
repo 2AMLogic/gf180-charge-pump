@@ -522,7 +522,11 @@ class Record(unittest.TestCase):
         history = spec.split("## Historical five-corner results before the reference bypass", 1)[1]
         history = history.split("\n## ", 1)[0]
         self.assertIn("netlist SHA-256 `61f53006ee4c", history)
-        archived = SELECTION.read_text().split(
+        selection = SELECTION.read_text()
+        (current_heading,) = re.findall(r"^## (Five-corner schematic results[^\n]+)$", selection, re.MULTILINE)
+        fragment = current_heading.lower().replace(" ", "-")
+        self.assertIn(f"(../design/{SELECTION.name}#{fragment})", history)
+        archived = selection.split(
             "## Edge-inclusive 42-case sweep before the reference bypass (`61f53006ee4c`)", 1)[1]
         figures = dict(line.split(" = ") for line in archived.split("```text\n", 1)[1].split("```", 1)[0].splitlines())
         self.assertIn(f"**{figures['all_max_v']} V**", history)
@@ -823,7 +827,9 @@ class Record(unittest.TestCase):
         extracted = (FORMER / "extracted.spice").read_text()
         bypass_pattern = r"^XC\d+ ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u$"
         landed_units = len(re.findall(bypass_pattern, extracted, re.MULTILINE))
-        self.assertIn(f"**FAIL**, {landed_units} of the required 64 bypass units", bypass[2])
+        self.assertIn("**FAIL**", bypass[2])
+        self.assertIn(f"{landed_units} installed bypass units", bypass[2])
+        self.assertIn("at least 100 mV", bypass[2])
         self.assertIn("verify the 100 mV sizing margin across all nine corners", bypass[3])
         data = former_record()
         summary = data["summary"]
