@@ -243,6 +243,40 @@ class SameBench(unittest.TestCase):
                 self.assertIn("--jobs must be positive", usage.getvalue())
                 run.assert_not_called()
 
+    def test_west_refuses_a_gds_and_circuit_from_different_extractions(self):
+        """The north and west routings share their device cards, so only the pinned pair tells them apart."""
+        screen = self.screen
+        north = HV / "probes/north-vout"
+        circuits = {"north": gzip.decompress((HV / "capacitance.spice.gz").read_bytes()).decode(),
+                    "west": gzip.decompress((screen.WEST_RESULTS / "capacitance.spice.gz").read_bytes()).decode()}
+        cards = [[line for line in text.splitlines() if line.startswith("X")] for text in circuits.values()]
+        self.assertEqual(*cards)
+        for stream, source, circuit in (("north", north, "west"), ("west", HV, "north")):
+            with self.subTest(stream=stream, circuit=circuit), tempfile.TemporaryDirectory() as tmp:
+                layout = Path(tmp)
+                for name in ("charge_pump_hv.gds", "record.json"):
+                    shutil.copy(source / name, layout / name)
+                shutil.copy(HV / "extracted.spice", layout / "extracted.spice")
+                archive = layout / "probes/screen-corners/west-vout"
+                shutil.copytree(screen.WEST_RESULTS, archive)
+                (archive / "capacitance.spice.gz").write_bytes(gzip.compress(circuits[circuit].encode()))
+                with (patch.object(screen, "HERE", archive.parent), patch.object(screen, "WEST_RESULTS", archive),
+                      patch.object(screen.compare, "verify_pdk") as pdk,
+                      patch.object(screen.compare, "run_spice") as spice):
+                    pdk.return_value.path = layout / "gf180mcuD"
+                    with self.assertRaisesRegex(ValueError, "not the pair of one extraction"):
+                        screen.run_west(layout / "output")
+                    with self.assertRaisesRegex(ValueError, "not the pair of one extraction"):
+                        screen.check_west(archive)
+                    spice.assert_not_called()
+
+    def test_check_requires_every_archive(self):
+        for name in ("RESULTS", "SWEEP_RESULTS", "WEST_RESULTS"):
+            with self.subTest(archive=name), tempfile.TemporaryDirectory() as tmp:
+                with (patch.object(self.screen, name, Path(tmp) / "absent"),
+                      contextlib.redirect_stdout(io.StringIO()), self.assertRaises(FileNotFoundError)):
+                    self.screen.main(["check"])
+
     def test_each_deck_is_the_routed_load_deck_at_an_added_corner(self):
         """The corner head differs; the 10 V models, the screen and the stimulus are the routed bench's own."""
         screen, compare = self.screen, self.screen.compare

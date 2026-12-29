@@ -38,6 +38,10 @@ RESULTS = HERE / "results"
 SWEEP_RESULTS = HERE / "sweep"
 WEST_RESULTS = HERE / "west-vout"
 WEST_UNITS = (8, 32, 64)
+#: The west-port stream and the routed-capacitance circuit of its one extraction. The device cards alone do
+#: not tell routings apart, so both are pinned together: a new stream needs a new extraction and new pins.
+WEST_GDS_SHA256 = "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad"
+WEST_CIRCUIT_SHA256 = "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389"
 #: The four 3.63 V corners outside the sentinel set, as `../reference-decap` probes them.
 CORNERS = bypass.EXTRA_CORNERS
 #: The circuits the screen records: as routed, with the bypass sized on the sentinels, and with the count
@@ -231,13 +235,15 @@ def west_model(circuit, units):
     return circuit.replace(".ends charge_pump_hv", cards + ".ends charge_pump_hv")
 
 
-def west_record(circuit, logs):
-    """Bind every start-up probe to the current GDS, foundry cards and routed capacitance."""
+def west_inputs(circuit):
+    """Accept only the current GDS and the circuit of its own extraction; return the GDS hash."""
     hv = HERE.parents[1]
     gds_hash = sha256((hv / "charge_pump_hv.gds").read_bytes()).hexdigest()
     layout = json.loads((hv / "record.json").read_text())
     if layout["gds_sha256"] != gds_hash:
         raise ValueError("west-port stream differs from the layout record")
+    if (gds_hash, sha256(circuit.encode()).hexdigest()) != (WEST_GDS_SHA256, WEST_CIRCUIT_SHA256):
+        raise ValueError("west-port stream and circuit are not the pair of one extraction")
     cards = [line for line in circuit.splitlines() if line.startswith("X")]
     foundry = (hv / "extracted.spice").read_text().splitlines()
     if cards != [line for line in foundry if line.startswith("X")]:
@@ -245,6 +251,12 @@ def west_record(circuit, logs):
     bypass_card = " ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u"
     if len(cards) != 549 or sum(line.endswith(bypass_card) for line in cards) != 8:
         raise ValueError("expected 549 devices and eight reference bypass units")
+    return gds_hash
+
+
+def west_record(circuit, logs):
+    """Bind every start-up probe to the current GDS, foundry cards and routed capacitance."""
+    gds_hash = west_inputs(circuit)
     if len(logs) != len(WEST_UNITS) * len(SCREENED):
         raise ValueError("incomplete west-port probe set")
     probes = []
@@ -269,6 +281,7 @@ def run_west(directory, jobs=1):
     install = compare.verify_pdk(MODEL_SHA)
     env = dict(os.environ, PDK_ROOT=str(install.path.parent))
     circuit = gzip.decompress((WEST_RESULTS / "capacitance.spice.gz").read_bytes()).decode()
+    west_inputs(circuit)
 
     def run(case):
         corner, units = case
@@ -338,10 +351,8 @@ def main(argv=None):
         collect_sweep(runs_of(args.runs), args.output)
     else:
         check(RESULTS)
-        if SWEEP_RESULTS.exists():
-            check_sweep(SWEEP_RESULTS)
-        if WEST_RESULTS.exists():
-            check_west(WEST_RESULTS)
+        check_sweep(SWEEP_RESULTS)
+        check_west(WEST_RESULTS)
 
 
 if __name__ == "__main__":

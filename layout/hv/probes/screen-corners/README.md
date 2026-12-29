@@ -133,7 +133,7 @@ the 10 µs load step.
 
 ## Reproduce
 
-`render DIRECTORY` writes the three four-case fleet requests and `sweep DIRECTORY` the eight nine-probe requests, into `DIRECTORY/bypass<N>/request.json` each; give them separate directories, since both name a folder `bypass0`, `bypass8` and `bypass64`. Submit each with `klt sim REQUEST --backend batch --wait-for-capacity 600 -o RUN`, then collect the runs. `check` replays the three committed directories against their GDS files, circuits, decks and logs:
+`render DIRECTORY` writes the three four-case fleet requests and `sweep DIRECTORY` the eight nine-probe requests, into `DIRECTORY/bypass<N>/request.json` each; give them separate directories, since both name a folder `bypass0`, `bypass8` and `bypass64`. Submit each with `klt sim REQUEST --backend batch --wait-for-capacity 600 -o RUN`, then collect the runs. `check` replays the three committed directories against their GDS files, circuits, decks and logs, and fails if any of them is missing:
 
 ```sh
 python3 layout/hv/probes/screen-corners/bench.py render /tmp/screen-records
@@ -151,6 +151,8 @@ python3 layout/hv/probes/screen-corners/bench.py check
 For the west-port probes, set `PDK_ROOT` to the parent of the pinned GF180D
 installation. Run `python3 layout/hv/probes/screen-corners/bench.py west /tmp/west-probes`
 to write a fresh archive from the committed model. The destination must be new.
+`west` and `check` accept the GDS and circuit only as the pair `bench.py` pins from one extraction,
+so after a reroute, extract the new stream and update the model and both hashes together.
 The 27 probes run one at a time by default. Add `--jobs 2` to run up to two ngspice processes at once.
 Use the pinned extraction tools in a scratch copy of `layout/hv/`.
 
