@@ -217,13 +217,13 @@ def check_added(directory=ADDED_RESULTS):
     check(directory, {**input_hashes(), **added_environment()}, ADDED_CASES)
 
 
-def publish(output, logs, document, verify=None):
+def publish(output, logs, document, verify):
     """Expose the compressed `logs` as `<uid>.log.gz` and `document` as `output` by one rename, after `verify` accepts
     the staged directory."""
     publish_files(output, {f"{uid}.log.gz": raw for uid, raw in logs.items()}, document, verify)
 
 
-def publish_files(output, files, document, verify=None):
+def publish_files(output, files, document, verify):
     """Expose the compressed `files` under their own names and `document` as `output` by one rename, after `verify`
     accepts the staged directory: the one writer behind every collector's archive."""
     output = Path(output)
@@ -235,8 +235,7 @@ def publish_files(output, files, document, verify=None):
         for name, blob in files.items():
             (staged / name).write_bytes(gzip.compress(blob, mtime=0))
         (staged / "measurements.json").write_text(document)
-        if verify is not None:
-            verify(staged)
+        verify(staged)
         staged.rename(output)
 
 
@@ -275,7 +274,12 @@ def read_report(run, cases, backend="batch"):
             yield unit
 
 
-def collect(runs, output, cases=CASES, environment=None, verify=None):
+def collect(runs, output, cases=CASES, environment=None):
+    """Collect the batch `runs` of `cases` into `output`, once `check` accepts it as staged.
+
+    Replay checks the extra fields in `environment` alongside the computed input hashes.
+    """
+    environment = environment or {}
     model = gzip.decompress(NETLIST.read_bytes())
     sha = sha256(model).hexdigest()
     found = {}
@@ -293,17 +297,18 @@ def collect(runs, output, cases=CASES, environment=None, verify=None):
     if found.keys() != cases:
         raise ValueError(f"incomplete cases: {sorted(cases - found.keys())}")
     result = {
-        **input_hashes(), **WIRE_MODEL, **(environment or {}),
+        **input_hashes(), **WIRE_MODEL, **environment,
         "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": compare.ALL_MODEL_SHA,
         "results": dict(sorted(found.items())),
     }
     # Publish the complete directory only after all the deck bindings and measurements verify.
-    publish(output, logs, json.dumps(result, indent=2) + "\n", verify)
+    publish(output, logs, json.dumps(result, indent=2) + "\n",
+            verify=lambda staged: check(staged, {**environment, **input_hashes()}, cases))
 
 
 def collect_added(runs, output):
-    """Collect the added corners' batch `runs` into `output`, once `check_added` accepts it as staged."""
-    collect([(run, ("load",)) for run in runs], output, ADDED_CASES, added_environment(), check_added)
+    """Collect the added corners' batch `runs` into `output`."""
+    collect([(run, ("load",)) for run in runs], output, ADDED_CASES, added_environment())
 
 
 if __name__ == "__main__":
