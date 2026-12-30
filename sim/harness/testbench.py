@@ -32,10 +32,9 @@ scope rule rather than a ban. A *top-level* (global) assignment --
 ``.param vdd_val=1.0``, in any letter case, several assignments per
 directive, or split across ``+`` continuation lines -- competes with the
 definition the harness emits ahead of the fragment include, so it is
-rejected by :func:`validate_netlist` at load time (before inputs are
-frozen, evidence reserved or a worker launched) and again by
-``runner.compose_deck`` (so a hand-built Testbench cannot compose competing
-definitions either), with the fragment path and the offending line.
+rejected by :func:`validate_netlist` at load time (before evidence is
+reserved or a worker launched) and again by ``runner.compose_deck`` (so a
+hand-built Testbench cannot compose competing definitions either), with the fragment path and the offending line.
 Everything else keeps working: ordinary custom parameters, *uses* of the
 reserved names in expressions or comments (``.param ratio='vdd_val/2'``
 reads the harness's value -- that is the intended use), and
@@ -101,7 +100,6 @@ import json
 import math
 import os
 import re
-import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -204,8 +202,8 @@ CHECK_KEYS = (
 
 #: Every top-level key a ``tb.json`` manifest may carry. Anything else is a
 #: typo (``temperaturs_c``, ``chekcs``, ``corner``) that would otherwise fall
-#: back to a default silently, so :func:`load` rejects it before freezing
-#: inputs, reserving evidence or launching a simulator. Block-specific
+#: back to a default silently, so :func:`load` rejects it before
+#: reserving evidence or launching a simulator. Block-specific
 #: metadata belongs in the ``evidence`` block (``evidence.from_manifest``); a
 #: block whose loader intentionally reads more top-level keys passes them as
 #: ``load(..., extra_keys=(...))`` (or wraps ``load`` with a fixed set).
@@ -385,7 +383,7 @@ def validate_fragment_param_ownership(tb: Testbench) -> None:
     name, naming the fragment path and each offending line.
 
     Called from :func:`validate_netlist` (hence by :func:`load`, before
-    inputs are frozen, evidence reserved or a worker launched) and again by
+    evidence is reserved or a worker launched) and again by
     ``runner.compose_deck``, so neither a loaded nor a hand-built
     Testbench can compose competing definitions of the quantities the
     recorded PVT tuple claims to control. The captured netlist bytes are
@@ -460,16 +458,12 @@ class Testbench:
     options: tuple[str, ...] = ()
     evidence: evidence_mod.BaseExtensions = field(default_factory=evidence_mod.BaseExtensions)
     #: The exact bytes of ``tb.json`` / the netlist fragment that :func:`load`
-    #: parsed and validated (product#229). Every hash, snapshot and frozen
-    #: copy derives from these, never from a later read of the live files.
+    #: parsed and validated (product#229). Every hash and snapshot
+    #: derives from these, never from a later read of the live files.
     #: ``None`` only for a hand-built Testbench, which falls back to reading
     #: the live file.
     manifest_bytes: bytes | None = field(default=None, repr=False, compare=False)
     netlist_bytes: bytes | None = field(default=None, repr=False, compare=False)
-    #: Run-owned immutable copies written by :func:`freeze`; ``None`` until
-    #: then. When set, composed decks include ``frozen_netlist``.
-    frozen_netlist: Path | None = field(default=None, repr=False, compare=False)
-    frozen_manifest: Path | None = field(default=None, repr=False, compare=False)
 
     @property
     def experiment(self) -> str:
@@ -494,54 +488,12 @@ class Testbench:
         return self.manifest_bytes
 
     @property
-    def include_path(self) -> Path:
-        """What composed decks ``.include``: the frozen copy once
-        :func:`freeze` has run, else the live fragment."""
-        return self.frozen_netlist if self.frozen_netlist is not None else self.netlist
-
-    @property
     def netlist_sha256(self) -> str:
         return hashlib.sha256(self.captured_netlist()).hexdigest()
 
     @property
     def manifest_sha256(self) -> str:
         return hashlib.sha256(self.captured_manifest()).hexdigest()
-
-    def _frozen_ref(self, path: Path | None) -> str:
-        """``path`` relative to the experiment directory (POSIX form), or
-        ``""`` if there is no frozen copy or it lies outside that directory
-        (e.g. disposable scratch) -- never an absolute host path."""
-        if path is None:
-            return ""
-        try:
-            return (
-                Path(os.path.abspath(path))
-                .relative_to(Path(os.path.abspath(self.experiment_dir)))
-                .as_posix()
-            )
-        except ValueError:
-            return ""
-
-    def provenance(self) -> dict:
-        frozen = {}
-        manifest_ref = self._frozen_ref(self.frozen_manifest)
-        netlist_ref = self._frozen_ref(self.frozen_netlist)
-        if manifest_ref and netlist_ref:
-            frozen = {"frozen_manifest": manifest_ref, "frozen_netlist": netlist_ref}
-        return {
-            **frozen,
-            "name": self.name,
-            "description": self.description,
-            "claim": self.claim,
-            "experiment": self.experiment,
-            "directory": self.directory.name,
-            "netlist": self.netlist.name,
-            "netlist_sha256": self.netlist_sha256,
-            "netlist_provenance": self.netlist_provenance,
-            "manifest_sha256": self.manifest_sha256,
-            "nominal_supply_v": self.nominal_supply_v,
-            "supply_tolerance": self.supply_tolerance,
-        }
 
 
 def _require(manifest: dict, key: str, path: Path):
@@ -667,7 +619,7 @@ def _manifest_corners(manifest: dict, path: Path) -> tuple[str, ...]:
     means a non-empty JSON array of non-blank corner / corner-set names --
     an empty array or a bare string is refused here rather than silently
     running some other matrix. Whether each name is *registered* is checked
-    when the CLI resolves the selection (corners.resolve_corners), so a
+    when the selection is resolved (corners.resolve_corners), so a
     block's own ``register_corner_set()`` calls are honoured.
     """
     if "corners" not in manifest:
@@ -744,8 +696,8 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
     if not manifest_path.is_file():
         raise FileNotFoundError(f"no {MANIFEST_NAME} in {directory}")
 
-    # Capture once (product#229): parsing, validation, hashes, the frozen copy
-    # and the snapshot all use these bytes, so a concurrent edit of the live
+    # Capture once (product#229): parsing, validation, hashes and the snapshot all
+    # use these bytes, so a concurrent edit of the live
     # files cannot make them disagree.
     manifest_bytes = manifest_path.read_bytes()
     try:
@@ -841,41 +793,6 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
     return tb
 
 
-def _write_frozen(path: Path, data: bytes) -> None:
-    """Exclusively create ``path`` with ``data``, verify it, make it read-only."""
-    with open(path, "xb") as fh:
-        fh.write(data)
-    if hashlib.sha256(path.read_bytes()).digest() != hashlib.sha256(data).digest():
-        raise OSError(f"{path}: frozen copy does not match the captured bytes")
-    try:  # best effort; not every platform/filesystem honours it
-        os.chmod(path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
-    except OSError:
-        pass
-
-
-def freeze(tb: Testbench, directory: str | Path) -> Path:
-    """Write the captured manifest and netlist fragment into ``directory``
-    (created if missing; files are created exclusively, never overwritten) and
-    point ``tb`` at them: every deck composed afterwards includes the frozen
-    fragment, so editing the original files mid-run changes nothing.
-
-    Call before launching any point, with a directory this run alone owns.
-    Returns the directory (absolute). Raises OSError
-    on failure.
-    """
-    out = Path(os.path.abspath(directory))
-    out.mkdir(parents=True, exist_ok=True)
-    netlist_dst = out / tb.netlist.name
-    manifest_dst = out / MANIFEST_NAME
-    if netlist_dst == manifest_dst:  # a fragment literally named tb.json
-        raise OSError(f"{tb.netlist}: fragment name collides with {MANIFEST_NAME}")
-    _write_frozen(manifest_dst, tb.captured_manifest())
-    _write_frozen(netlist_dst, tb.captured_netlist())
-    tb.frozen_manifest = manifest_dst
-    tb.frozen_netlist = netlist_dst
-    return out
-
-
 def validate_netlist(tb: Testbench) -> None:
     """Reject fragments that try to own what the harness owns.
 
@@ -883,7 +800,7 @@ def validate_netlist(tb: Testbench) -> None:
     ``.end`` or a hardcoded ``.temp 27`` that silently pins every corner to
     room temperature. The same goes for a top-level ``.param`` assignment
     to a reserved PVT name (see :func:`validate_fragment_param_ownership`
-    for the scope rule): load runs this before anything is frozen,
+    for the scope rule): load runs this before anything is
     reserved or launched.
 
     Directives are matched by the spellings ngspice honors
@@ -907,15 +824,3 @@ def validate_netlist(tb: Testbench) -> None:
             "corner libs, temperature and control block:\n" + "\n".join(problems)
         )
     validate_fragment_param_ownership(tb)
-
-
-def discover(root: str | Path) -> list[Path]:
-    """Every experiment directory under ``root`` that owns a testbench.
-
-    Looks for ``<root>/<experiment-slug>/testbench/tb.json`` and returns the
-    ``<experiment-slug>`` directories, sorted.
-    """
-    root = Path(root)
-    return sorted(
-        p.parent.parent for p in root.glob(f"*/{TESTBENCH_DIRNAME}/{MANIFEST_NAME}")
-    )

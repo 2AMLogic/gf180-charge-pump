@@ -135,7 +135,7 @@ points, so a caller must check reconciliation and `n_ok` as well as
   rule** (product#287): a *top-level* assignment to one of the three
   harness-owned names (`vdd_val` / `vdd_nom` / `temp_c` — any letter case,
   several assignments per directive, split across `+` continuation lines)
-  is rejected when the manifest loads, before anything is frozen,
+  is rejected when the manifest loads, before anything is
   reserved or launched — and again at deck composition, so a hand-built
   Testbench cannot bypass it — naming the fragment path and line, because
   it competes with the definition the harness emits ahead of the fragment

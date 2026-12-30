@@ -159,7 +159,7 @@ def compose_deck(
     lines += [
         "",
         "* ---- testbench ------------------------------------------------------",
-        f'.include "{absolute_path(tb.include_path)}"',
+        f'.include "{absolute_path(tb.netlist)}"',
         "",
         "* ---- measurement ----------------------------------------------------",
         ".control",
