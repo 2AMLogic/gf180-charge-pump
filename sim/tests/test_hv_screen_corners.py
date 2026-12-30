@@ -698,11 +698,9 @@ class FleetCollection(unittest.TestCase):
                 self.assertRebuilds(collect, runs, archive, self.root / name / "restored")
 
     def test_a_staged_document_the_standalone_check_rejects_is_not_published(self):
-        """With only the engine of the staged `measurements.json` changed, each screen collector refuses before the
-        rename and publishes nothing; the same runs collected unaltered reproduce the committed archive."""
+        """With only the engine of the staged `measurements.json` changed, each collector refuses before the rename
+        and publishes nothing; the same runs collected unaltered reproduce the committed archive."""
         for name, collect, runs, archive in self.paths:
-            if name not in ("screen", "sweep"):
-                continue
             folder = self.root / name / "staged"
             folder.mkdir()
             with self.subTest(path=name, staged="another engine"), altered_engine(self.screen, "ngspice 46"):
@@ -711,7 +709,10 @@ class FleetCollection(unittest.TestCase):
                     collect(runs, output)
                 self.assertFalse(output.exists(), "a rejected collection published its directory")
             with self.subTest(path=name, staged="the collector's document"):
-                self.assertRebuilds(collect, runs, archive, folder / "published")
+                self.assertRebuilds(collect, runs, archive, output)
+            with self.subTest(path=name, destination="exists"):
+                with self.assertRaisesRegex(ValueError, "^output already exists: "):
+                    collect(runs, output)
 
     def test_an_unknown_unit_in_a_run_is_refused_by_name_before_publication_however_it_ran(self):
         """A unit of another circuit appended to the last run, failed or passed, makes each collector name it and

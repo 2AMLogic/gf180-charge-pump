@@ -979,11 +979,11 @@ class Probes(unittest.TestCase):
                 self.assertFalse(output.exists(), "a rejected collection published its directory")
 
     def test_the_log_publisher_keys_its_logs_and_takes_a_str_destination_like_the_writer(self):
-        """`publish` keeps its signature: each log is written as `<uid>.log.gz` beside the document, under a `str`
+        """`publish` keys its logs: each is written as `<uid>.log.gz` beside the document, under a `str`
         destination as under a `Path`."""
         bench = self.bench
         with tempfile.TemporaryDirectory() as tmp:
-            bench.routed.publish(tmp + "/logs", {"a": b"first", "b": b"second"}, "{}\n")
+            bench.routed.publish(tmp + "/logs", {"a": b"first", "b": b"second"}, "{}\n", verify=lambda staged: None)
             published = {p.name: p.read_bytes() for p in Path(tmp, "logs").iterdir()}
         self.assertEqual(sorted(published), ["a.log.gz", "b.log.gz", "measurements.json"])
         self.assertEqual({name: gzip.decompress(blob) for name, blob in published.items() if name != "measurements.json"},
