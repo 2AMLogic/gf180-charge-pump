@@ -177,13 +177,13 @@ def collect(run, output, name="candidate"):
     document = {**input_hashes(), **environment(name), "screen": "load", "circuit": name,
                 "results": dict(sorted(results.items()))}
     routed.publish(output, logs, json.dumps(document, indent=2) + "\n",
-                   verify=lambda staged: check(name, staged, document))
+                   verify=lambda staged: check(name, staged))
 
 
-def check(name="candidate", directory=None, expected=None):
+def check(name="candidate", directory=None):
     """Replay the archived load logs of circuit `name` against its GDS, circuit, the decks and the logs."""
     directory = RESULTS[name] if directory is None else directory
-    document = json.loads((directory / "measurements.json").read_text()) if expected is None else expected
+    document = json.loads((directory / "measurements.json").read_text())
     if (any(document.get(k) != v for k, v in {**input_hashes(), **environment(name), "circuit": name}.items())
             or document["engine"] != "ngspice 47" or set(document["results"]) != cases(name)):
         raise ValueError("recorded inputs or case list differ")

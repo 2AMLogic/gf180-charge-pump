@@ -275,8 +275,11 @@ def read_report(run, cases, backend="batch"):
 
 
 def collect(runs, output, cases=CASES, environment=None):
-    """Collect the batch `runs` of `cases` into `output`, once `check` accepts it as staged. `environment` holds the
-    fields the record names beyond the input hashes; `check` expects them too."""
+    """Collect the batch `runs` of `cases` into `output`, once `check` accepts it as staged.
+
+    Replay checks the extra fields in `environment` alongside the computed input hashes.
+    """
+    environment = environment or {}
     model = gzip.decompress(NETLIST.read_bytes())
     sha = sha256(model).hexdigest()
     found = {}
@@ -294,13 +297,13 @@ def collect(runs, output, cases=CASES, environment=None):
     if found.keys() != cases:
         raise ValueError(f"incomplete cases: {sorted(cases - found.keys())}")
     result = {
-        **input_hashes(), **WIRE_MODEL, **(environment or {}),
+        **input_hashes(), **WIRE_MODEL, **environment,
         "engine": "ngspice 47", "pdk_model_hashes_on_submit_host": compare.ALL_MODEL_SHA,
         "results": dict(sorted(found.items())),
     }
     # Publish the complete directory only after all the deck bindings and measurements verify.
     publish(output, logs, json.dumps(result, indent=2) + "\n",
-            verify=lambda staged: check(staged, {**input_hashes(), **(environment or {})}, cases))
+            verify=lambda staged: check(staged, {**environment, **input_hashes()}, cases))
 
 
 def collect_added(runs, output):
