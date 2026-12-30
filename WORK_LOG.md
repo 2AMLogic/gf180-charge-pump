@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #417**: refactor(sim): remove the helpers left uncalled by the run CLI removal
+- **Issue #397** (closed): Simplify sim harness: remove the helpers left uncalled after the run CLI removal
+
 ### 2026-12-29
 
 - **Issue #152** (closed): Fold the EN-low bias cut into design/generate_netlist.py and regenerate the layout
