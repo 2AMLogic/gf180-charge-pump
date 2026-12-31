@@ -10,9 +10,9 @@ from types import ModuleType
 LIVE = Path(__file__).resolve().parents[1] / "hv-variant/compare.py"
 
 
-def load_compare(archive, name="archived_hv_compare"):
+def load_compare(archive, name="archived_hv_compare", *, source=None):
     design = archive / "design"
-    source = design / "compare.py"
+    source = design / "compare.py" if source is None else source
     compare = ModuleType(name)
     # Resolve harness imports and the original results directory as in the measured checkout.
     compare.__file__ = str(LIVE)

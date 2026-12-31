@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -118,6 +119,30 @@ class PhysicalDeviceComparison(unittest.TestCase):
         bench.check_probe(bench.HERE / "baseline-high-cold-uic", archive=bench.BASELINE)
         bench.check_probe()
 
+    def test_candidate_and_release_regenerate_the_schematics_of_their_respective_streams(self):
+        bench.check_schematic_streams()
+        for name in ("baseline", "schematic"):
+            path = bench.NETLISTS[name]
+            subprocess.run([sys.executable, path.with_name("generate_netlist.py"), "--hv", "--check"],
+                           check=True, capture_output=True)
+        with patch.dict(bench.NETLISTS, schematic=bench.NETLISTS["baseline"]):
+            with self.assertRaisesRegex(ValueError, "schematic and layout differ"):
+                bench.check_schematic_streams()
+        self.assertEqual(bench.compare.RECORD.parent, bench.HERE / "schematic")
+        self.assertEqual(bench.routed.compare.RECORD.parent, bench.BASELINE / "schematic")
+
+    def test_nominal_load_logs_replay_and_cannot_be_rebound_to_an_old_circuit(self):
+        bench.check_loaded()
+        circuit = "extracted"
+        archive = bench.ACTIVE_PROBE / circuit
+        raw = gzip.decompress((archive / "ngspice.log.gz").read_bytes())
+        deck = bench.active_probe_deck(circuit)[0].encode()
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "result"
+            with self.assertRaisesRegex(ValueError, "different deck or circuit"):
+                bench.publish_active_probe(circuit, destination, raw, deck, bench.netlist_bytes("baseline_extracted"))
+            self.assertFalse(destination.exists())
+
     def test_matching_lvs_names_distinguish_inherited_and_new_violations(self):
         names = bench.extracted_names()
         before = json.loads((bench.HERE / "baseline-high-cold-uic/measurements.json").read_text())["exceedances"]
@@ -128,14 +153,52 @@ class PhysicalDeviceComparison(unittest.TestCase):
         different_devices = [row for row in before if row["instance"] in same_number]
         self.assertEqual(bench.stress_added(different_devices, after, names), after)
 
-    def test_routed_shutdown_controls_use_the_pre_change_circuit(self):
-        controls = {corner: (deck, include, model) for uid, _, corner, _, deck, include, model in bench.routed_specs()
-                    if uid.startswith("baseline-")}
-        self.assertEqual(controls.keys(), bench.compare.SENTINELS.keys())
-        for deck, include, model in controls.values():
-            self.assertEqual(model, bench.netlist_bytes("baseline_extracted"))
-            self.assertIn(f'.include "{include}"', deck)
-            self.assertNotEqual(include, "charge_pump_hv.spice")
+    def test_routed_grid_pairs_load_and_disable_with_the_correct_baseline(self):
+        specs = list(bench.routed_specs())
+        self.assertEqual(len(specs), 33)
+        corners = set(bench.compare.SENTINELS) | set(bench.routed.ADDED)
+        for mode, control_corners in (("load", corners), ("shutdown", set(bench.compare.SENTINELS))):
+            rows = [row for row in specs if row[1] == mode]
+            for baseline in (False, True):
+                selected = [row for row in rows if row[0].startswith("baseline-") == baseline]
+                self.assertEqual({row[2] for row in selected}, control_corners)
+                for _, _, _, _, deck, include, model in selected:
+                    self.assertIn(f'.include "{include}"', deck)
+                    self.assertEqual(model, bench.netlist_bytes("baseline_extracted" if baseline else "extracted"))
+                    if mode == "load":
+                        self.assertIn("meas tran input_current AVG i(vinput)", deck)
+                        self.assertIn("meas tran a_fall WHEN a50=0", deck)
+                        vector = bench.active_load.pullup_vector(bench.netlist_bytes("extracted"))
+                        self.assertEqual(vector in deck, not baseline)
+
+    def test_active_load_delivered_power_and_signed_clock_overlap(self):
+        log = """input_current = -0.001
+output_mean = 8.5
+pullup_current = 0.00005
+a_high = 1.805e-5
+a_fall = 1.8101e-5
+b_low = 1.8098e-5
+b_rise = 1.8100e-5
+b_high = 1.8103e-5
+b_fall = 1.8150e-5
+a_low = 1.8151e-5
+a_rise = 1.8152e-5
+a_next_high = 1.8155e-5
+"""
+        row = bench.active_load.metrics(log, 3.3, gated=True)
+        self.assertAlmostEqual(row["efficiency_fraction"], 8.5 * 250e-6 / (3.3 * 1e-3))
+        self.assertEqual(row["en_pullup_current_a"], 50e-6)
+        for key, expected_ns in (("clka_rise_10_90_s", 4), ("clkb_rise_10_90_s", 5),
+                                 ("a_to_b_gap_50_s", -1), ("b_to_a_gap_50_s", 2)):
+            self.assertAlmostEqual(row[key] * 1e9, expected_ns)
+        with self.assertRaisesRegex(ValueError, "pullup_current"):
+            bench.active_load.metrics(log.replace("pullup_current", "missing"), 3.3, gated=True)
+        missing = log.replace("a_next_high = 1.8155e-5", "")
+        with self.assertRaisesRegex(ValueError, "missing clock measurements"):
+            bench.active_load.metrics(missing, 3.3, gated=True)
+        stalled = missing + " meas tran a_next_high when a90=0 rise=1 td=1.815e-5 failed!\n"
+        self.assertEqual(bench.active_load.metrics(stalled, 3.3, gated=True)["unmeasured_clock_edges"],
+                         ["a_next_high"])
 
 
 class RoutedDecks(unittest.TestCase):

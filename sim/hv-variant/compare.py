@@ -81,8 +81,9 @@ from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import FORWARD_METRICS, S6, TERMINALS, TerminalPairs, max_metric, score_stress
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump_hv.spice"
-# The two preceding schematic matrices are archived under their respective design revisions.
-RECORD = ROOT / "layout/hv/probes/cold-start-repair/schematic/hv-variant.json"
+#: The live design's record (64-unit reference bypass, #425). The records under ``HERE / "records"`` belong to the
+#: eight-unit revision; only ``layout/hv/probes/bypass8-west-vout/replay.py`` reads or writes them.
+RECORD = ROOT / "layout" / "hv" / "probes" / "bypass64" / "schematic" / "hv-variant.json"
 LOGS = RECORD.parent / "logs"
 PDK_REV = pdk_pin().removeprefix("open_pdks ")
 HV_MODELS = "smbb000149.ngspice"
@@ -355,7 +356,7 @@ def build_deck(sentinel, variant, load_a, timeline=None, point=None):
 # --------------------------------------------------------------- stress screen
 
 
-def stress(pairs, result, *, all_instances=False):
+def stress(pairs, result):
     """Remove the printed extrema from ``result`` and score them against the class bounds.
 
     Every MOSFET's six terminal pairs are scored against its family's bounds
@@ -365,8 +366,7 @@ def stress(pairs, result, *, all_instances=False):
     """
     drain, gate = S6_BOUNDS["10v0_asym_drain"], S6_BOUNDS["10v0_asym_gate"]
     scored = score_stress(pairs, result, {**S6, "10v0_asym": gate}, families=FAMILIES,
-                          label_bounds={"10v0_asym": dict.fromkeys(("ds", "db"), drain)}, well_bounds=WELL_BOUND,
-                          all_instances=all_instances)
+                          label_bounds={"10v0_asym": dict.fromkeys(("ds", "db"), drain)}, well_bounds=WELL_BOUND)
     return {**scored, "max_mim_v": list(scored["max_mim_v"]), "max_pnp_eb_v": list(scored["max_pnp_eb_v"]),
             "max_pnp_be_v": list(scored["max_pnp_be_v"])}
 

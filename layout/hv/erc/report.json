@@ -8,7 +8,7 @@
   "pdk": null,
   "findings_only": true,
   "gate_role": "poly",
-  "gate_count": 35,
+  "gate_count": 34,
   "antenna_tables_omitted": false,
   "gates": [],
   "nets": [
@@ -135,18 +135,18 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:e7d52d4d25308d9228f5ca83990ebb7ff0c7f6f1ce59d5c0ed0c65548dc3d683",
+      "content_hash": "sha256:7c2eb8b7de4065628335ec99eab5043e9602f3f81e162bdfdbe90c5697444bcc",
       "role": "layout"
     },
     "spec": {
-      "content_hash": "sha256:a2b57b775dc65a8020455ae5219439050f3ecc040c48d7a042b923f92bccc814"
+      "content_hash": "sha256:f039a46ad2ffc73e2eecfded71b10bbe0166a6e4e02807a1f8d7cd72488947d4"
     },
     "devices": [
       {
         "name": "ppolyf_u_1k",
         "body_layer": "30/0",
         "on": "poly",
-        "body_area_um2": 20266.85,
+        "body_area_um2": 20186.85,
         "source": "deck",
         "superseded_by": null
       },
@@ -188,20 +188,6 @@
         "id": "100830,330810,108290,343920",
         "ties": [
           "vdd_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "106080,1174350,112880,1219990",
-        "ties": [
-          "vout_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "120600,1174350,127400,1219990",
-        "ties": [
-          "vout_wells"
         ]
       },
       {
@@ -290,6 +276,34 @@
       },
       {
         "kind": "well",
+        "id": "436020,1082710,442820,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "450540,1082710,457340,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "465060,1082710,471860,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "479580,1082710,486380,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
         "id": "489670,57560,554780,65020",
         "ties": [
           "vdd_wells"
@@ -304,6 +318,41 @@
       },
       {
         "kind": "well",
+        "id": "503200,1082710,510000,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "517720,1082710,524520,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "532240,1082710,539040,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "546760,1082710,553560,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "569580,1082710,576380,1128350",
+        "ties": [
+          "vout_wells"
+        ]
+      },
+      {
+        "kind": "well",
         "id": "578360,10580,659200,101360",
         "ties": [
           "vdd_wells"
@@ -311,98 +360,49 @@
       },
       {
         "kind": "well",
-        "id": "581920,1085110,588720,1130750",
+        "id": "584100,1082710,590900,1128350",
         "ties": [
           "vout_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "596440,1085110,603240,1130750",
+        "id": "598620,1082710,605420,1128350",
         "ties": [
           "vout_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "610960,1085110,617760,1130750",
+        "id": "613140,1082710,619940,1128350",
         "ties": [
           "vout_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "625480,1085110,632280,1130750",
+        "id": "768720,1082710,775520,1128350",
         "ties": [
           "vout_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "649100,1085110,655900,1130750",
+        "id": "783240,1082710,790040,1128350",
         "ties": [
           "vout_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "663620,1085110,670420,1130750",
+        "id": "797760,1082710,804560,1128350",
         "ties": [
           "vout_wells"
         ]
       },
       {
         "kind": "well",
-        "id": "678140,1085110,684940,1130750",
-        "ties": [
-          "vout_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "692660,1085110,699460,1130750",
-        "ties": [
-          "vout_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "715480,1085110,722280,1130750",
-        "ties": [
-          "vout_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "730000,1085110,736800,1130750",
-        "ties": [
-          "vout_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "744520,1085110,751320,1130750",
-        "ties": [
-          "vout_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "759040,1085110,765840,1130750",
-        "ties": [
-          "vout_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "77040,1174350,83840,1219990",
-        "ties": [
-          "vout_wells"
-        ]
-      },
-      {
-        "kind": "well",
-        "id": "91560,1174350,98360,1219990",
+        "id": "812280,1082710,819080,1128350",
         "ties": [
           "vout_wells"
         ]
@@ -431,10 +431,10 @@
     ]
   },
   "compact": {
-    "gate_count": 35,
-    "antenna_levels_skipped": 175,
-    "antenna_reference_levels": 35,
-    "floating_gate_checked": 35,
+    "gate_count": 34,
+    "antenna_levels_skipped": 170,
+    "antenna_reference_levels": 34,
+    "floating_gate_checked": 34,
     "skipped_reason": "findings_only"
   }
 }

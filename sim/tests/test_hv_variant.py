@@ -793,10 +793,7 @@ class Record(unittest.TestCase):
             (FORMER, layouts / "probes/routed-corners/results/measurements.json"),
             (layouts / "probes/north-vout", layouts / "experiments/shunt-repair/corners/measurements.json"),
             (layouts / "probes/bypass8-west-vout", layouts / "probes/screen-corners/west-vout/measurements.json"),
-            (layouts / "probes/bypass64", layouts / "probes/bypass64/results/measurements.json"),
-            (layouts / "probes/cold-start-repair/high-cold-uic",
-             layouts / "probes/cold-start-repair/high-cold-uic/measurements.json"),
-            (layouts, layouts / "probes/cold-start-repair/combined-high-cold-uic/measurements.json"),
+            (layouts, layouts / "probes/bypass64/results/measurements.json"),
         )
         self.assertEqual(len(table) - 1, len(streams))
         for row, (directory, evidence) in zip(table[1:], streams):

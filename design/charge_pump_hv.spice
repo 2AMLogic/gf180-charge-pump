@@ -165,20 +165,10 @@ cr2 r2 vss {wire_c}
 xtime0 r0 vss cap_mim_2f0_m4m5_noshield c_length={delay_side} c_width={delay_side}
 xtime1 r1 vss cap_mim_2f0_m4m5_noshield c_length={delay_side} c_width={delay_side}
 xtime2 r2 vss cap_mim_2f0_m4m5_noshield c_length={delay_side} c_width={delay_side}
-* Both clocks park low with EN low (issue #422): NOR gates, not inverters.
-xoffr vr en_n vss hpoly units=60
-xoffn en_n en vss vss n6 w=8u
-xsensena buf r0 vss vss mn3 width=10u len=.28u
-xsensenb buf en_n vss vss mn3 width=10u len=.28u
-xsensepa sensem en_n vr vr mp3 width=20u len=.28u copies=2
-xsensepb buf r0 sensem vr mp3 width=20u len=.28u copies=2
-xkeep vr sensem vss hpoly units=20
+xsense r0 buf vr vss inv3
 xtrue buf a1 vr vss inv3 copies=5
 xtrueout a1 clk vr vss inv3 copies=24
-xcompna ib buf vss vss mn3 width=10u len=.28u
-xcompnb ib en_n vss vss mn3 width=10u len=.28u
-xcomppa compm en_n vr vr mp3 width=20u len=.28u copies=2
-xcomppb ib buf compm vr mp3 width=20u len=.28u copies=2
+xcomp buf ib vr vss inv3
 xcomp2 ib b1 vr vss inv3 copies=5
 xcompout b1 clkb vr vss inv3 copies=24
 .ends

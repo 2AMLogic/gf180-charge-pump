@@ -215,12 +215,11 @@ class SharedReadMatchedExtraction(unittest.TestCase):
                         ):
                             self.read(schematic)
 
-    def test_the_archived_and_current_netlists_count_their_own_nets(self):
+    def test_the_former_and_landed_netlists_count_56_and_57_nets(self):
         flatten = load("hv_generate_layout", HV.parent / "generate_layout.py", register=True).flatten
         for label, path, count in (
             ("former", HV / "probes/former-macro/charge_pump_hv.spice", 56),
-            ("pre-cold-start", HV / "probes/bypass8-west-vout/design/charge_pump_hv.spice", 57),
-            ("current", ROOT / "design/charge_pump_hv.spice", 60),
+            ("landed", ROOT / "design/charge_pump_hv.spice", 57),
         ):
             with self.subTest(label):
                 devices = flatten(path.read_text(), "charge_pump_hv", allow_ldmos=True)[1]

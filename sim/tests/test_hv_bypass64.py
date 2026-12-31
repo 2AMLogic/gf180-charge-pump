@@ -65,17 +65,13 @@ class Revisions(unittest.TestCase):
     ARCHIVE = "sim/hv-variant/records"
     REPLAY = "layout/hv/probes/bypass8-west-vout/replay.py"
 
-    def test_full_live_collection_preserves_both_predecessor_archives(self):
+    def test_full_live_collection_leaves_the_eight_unit_archive_byte_identical(self):
         with tempfile.TemporaryDirectory() as temp:
             checkout, run = Path(temp) / "checkout", Path(temp) / "run"
             for part in ("design", "sim", "layout/hv/probes/bypass8-west-vout", "layout/hv/probes/bypass64"):
                 shutil.copytree(ROOT / part, checkout / part, ignore=shutil.ignore_patterns("__pycache__"))
             schematic = checkout / "layout/hv/probes/bypass64/schematic"
             record = json.loads((schematic / "hv-variant.json").read_text())
-            # Use the real 64-unit inputs in the scratch checkout so its fixture logs
-            # and rendered decks describe the same circuit.
-            for name in ("generate_netlist.py", "charge_pump_hv.spice"):
-                shutil.copy(schematic.parent / "design" / name, checkout / "design" / name)
             units = []
             for row in record["records"]:
                 uid = row["id"]
@@ -87,19 +83,15 @@ class Revisions(unittest.TestCase):
                                    "sys.stdout.write(c['build_deck'](*c['parse_unit'](sys.argv[1]))[0])", uid)
                 (run / uid / f"{uid}.cir").write_text(deck)
                 shutil.copy(checkout / "design/charge_pump_hv.spice", run / uid)
-                units.append({"id": uid, "status": "pass", "engine_version": row["fleet_engine_version"], "deck_sha256": sha256_hex(deck.encode()),
+                units.append({"id": uid, "status": "pass", "engine_version": 47, "deck_sha256": sha256_hex(deck.encode()),
                               "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"})
             (run / "report.json").write_text(json.dumps({
                 "mode": "decks", "backend": "batch", "units": units,
                 "environment": {"engine": "ngspice", "engine_version": "47",
                                 "remote": {"provider": "aws-batch-fleet", "job_ids": ["job"]}}}))
             archive = self.files(checkout / self.ARCHIVE)
-            bypass64 = self.files(schematic)
             self.python(checkout, "sim/hv-variant/compare.py", "collect", str(run))
             self.assertEqual(self.files(checkout / self.ARCHIVE), archive)
-            self.assertEqual(self.files(schematic), bypass64)
-            current = checkout / "layout/hv/probes/cold-start-repair/schematic/hv-variant.json"
-            self.assertEqual(json.loads(current.read_text())["records"], record["records"])
             self.python(checkout, self.REPLAY, "variant", "collect")
             self.assertEqual(self.files(checkout / self.ARCHIVE), archive)
 

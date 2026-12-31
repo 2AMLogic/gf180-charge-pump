@@ -2,9 +2,9 @@
 
 Four circuits run the same ten cases (EN low, zero load, 10 us, 0.2 ns):
 
-* ``baseline``: the 64-unit schematic before the clock change (``../bypass64/design/charge_pump_hv.spice``);
+* ``baseline``: the 64-unit schematic before the clock change (the released ``design/charge_pump_hv.spice``);
 * ``baseline_extracted``: the corresponding 64-unit foundry device cards and routed capacitance;
-* ``schematic``: ``design/charge_pump_hv.spice``;
+* ``schematic``: the candidate under this probe's ``design/``;
 * ``extracted``: the foundry device cards and routed capacitance of the changed layout
   (``capacitance.spice.gz``). Its conductors are ideal: no wire resistance is modelled.
 
@@ -22,7 +22,7 @@ Every deck screens every MOS terminal pair, MIM plate, bipolar and well over the
     python3 bench.py check-probe    # replay the single local extracted high_cold/uic probe
 
 The ``routed`` set re-runs, on the changed layout's extraction, the loaded 250 uA transient at the nine corners
-(HV2 and HV3), the five zero-load enable times (HV4) and the five charged-output disables (HV8), plus matching pre-change disable controls, using
+(HV2 and HV3), the five zero-load enable times (HV4) and the five charged-output disables (HV8), plus matched pre-change load and disable controls, using
 the decks of ``../routed-corners``; ``render-routed``, ``collect-routed`` and ``check-routed`` are its three commands.
 """
 
@@ -39,12 +39,20 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT / "sim/hv-variant"))
-import compare  # noqa: E402
-from harness.archived_hv import load_compare, replay_schematic  # noqa: E402
+sys.path.insert(0, str(ROOT / "sim"))
+sys.path.insert(0, str(HERE))
+import active_load  # noqa: E402
+from harness.archived_hv import LIVE, load_compare, replay_schematic  # noqa: E402
 
 _SPEC = importlib.util.spec_from_file_location("routed_corners_bench", HERE.parent / "routed-corners/bench.py")
 routed = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(routed)
+
+# Use the normal matrix renderer in an isolated module. Its collector hashes
+# this candidate generator and writes only under the experiment.
+compare = load_compare(HERE, source=LIVE)
+compare.RECORD = HERE / "schematic/hv-variant.json"
+compare.LOGS = compare.RECORD.parent / "logs"
 
 RECORD = HERE / "measurements.json"
 LOGS = HERE / "logs"
@@ -53,9 +61,9 @@ PRIOR_PROBE = HERE / "high-cold-uic"
 BASELINE = HERE.parent / "bypass64"
 CAPACITANCE_SOURCE = HERE / "capacitance.source.json"
 NETLISTS = {
-    "baseline": BASELINE / "design/charge_pump_hv.spice",
+    "baseline": ROOT / "design/charge_pump_hv.spice",
     "baseline_extracted": BASELINE / "capacitance.spice.gz",
-    "schematic": ROOT / "design/charge_pump_hv.spice",
+    "schematic": HERE / "design/charge_pump_hv.spice",
     "extracted": HERE / "capacitance.spice.gz",
 }
 CASES = ("ramp", "uic")
@@ -109,27 +117,39 @@ def build_deck(circuit, sentinel, case, *, model=None):
     return deck.replace("quit\n", "meas tran vout_9p5us FIND v(out) AT=9.5u\nquit\n"), pairs
 
 
+def instance_exceedances(pairs, values):
+    """Screen every physical instance using the same HV limits as the schematic matrix."""
+    drain = compare.S6_BOUNDS["10v0_asym_drain"]
+    gate = compare.S6_BOUNDS["10v0_asym_gate"]
+    return compare.score_stress(
+        pairs, values, {**compare.S6, "10v0_asym": gate}, families=compare.FAMILIES,
+        label_bounds={"10v0_asym": dict.fromkeys(("ds", "db"), drain)},
+        well_bounds=compare.WELL_BOUND, all_instances=True,
+    )["exceedances"]
+
+
 def read(circuit, sentinel, case, log, *, model=None):
     deck, pairs = build_deck(circuit, sentinel, case, model=model)
     values = compare.read_measurements(log, {*MEASURED, *pairs.keys})
     if values["end_time"] < TSTOP_S * (1 - 1e-6):
         raise ValueError(f"{circuit}-{sentinel}-{case}: the transient stopped at {values['end_time']:g} s")
-    scored = compare.stress(pairs, values, all_instances=True)
+    exceedances = instance_exceedances(pairs, values)
     return {
         "deck_sha256": sha256(deck.encode()).hexdigest(),
         "log_sha256": sha256(log.encode()).hexdigest(),
         "measurements": {key: values[key] for key in MEASURED},
         "hv8_voltage_pass": values["idle_max"] <= compare.OFF_MAX_V,
-        "hv6_clean": not scored["exceedances"],
-        "exceedances": scored["exceedances"],
+        "hv6_clean": not exceedances,
+        "exceedances": exceedances,
     }
 
 
 def extracted_stream(model, *, archive=None):
     source_path = CAPACITANCE_SOURCE if archive is None else archive / "capacitance.source.json"
-    layout = HERE.parents[1] if archive is None else archive
+    layout = HERE if archive is None else archive
     model_key = "netlist_sha256"
     if archive == BASELINE:
+        layout = HERE.parents[1]
         source_path = archive / "results/measurements.json"
         model_key = "device_and_capacitance_netlist_sha256"
     source = json.loads(source_path.read_text(), object_pairs_hook=compare.no_duplicate_keys)
@@ -137,6 +157,15 @@ def extracted_stream(model, *, archive=None):
     if (gds_sha, sha256(model).hexdigest()) != (source["gds_sha256"], source[model_key]):
         raise ValueError("routed capacitance and current GDS do not match the extraction record")
     return gds_sha
+
+
+def check_schematic_streams():
+    """A cold-start grid compares the schematics used to build these two GDS files."""
+    for name, layout in (("baseline", HERE.parents[1]), ("schematic", HERE)):
+        record = json.loads((layout / "record.json").read_text())
+        if (record["netlist_sha256"] != sha256(netlist_bytes(name)).hexdigest()
+                or record["gds_sha256"] != sha256((layout / "charge_pump_hv.gds").read_bytes()).hexdigest()):
+            raise ValueError(f"{name}: schematic and layout differ from the build record")
 
 
 def cold_hashes():
@@ -184,6 +213,7 @@ def record_of(logs):
 
 
 def render(destination):
+    check_schematic_streams()
     extracted_stream(netlist_bytes("extracted"))
     extracted_stream(netlist_bytes("baseline_extracted"), archive=BASELINE)
     destination = Path(destination)
@@ -253,6 +283,7 @@ def archive(run_dirs, decks, output, logs_dir, renderer, expected_hashes):
 
 
 def collect(*run_dirs):
+    check_schematic_streams()
     models = {name: netlist_bytes(name) for name in NETLISTS}
     decks = {uid: (build_deck(circuit, sentinel, case)[0].encode(), f"{circuit}.spice", models[circuit])
              for uid, circuit, sentinel, case in units()}
@@ -271,6 +302,7 @@ ROUTED_LOAD = "iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)"
 def routed_units():
     for corner in (*compare.SENTINELS, *routed.ADDED):
         yield f"load-{corner}", "load", corner
+        yield f"baseline-load-{corner}", "load", corner
     for corner in compare.SENTINELS:
         yield f"entry-{corner}", "entry", corner
         yield f"shutdown-{corner}", "shutdown", corner
@@ -279,7 +311,7 @@ def routed_units():
 
 def routed_pairs(circuit="extracted"):
     text = netlist_bytes(circuit).decode()
-    layout = BASELINE if circuit == "baseline_extracted" else HERE.parents[1]
+    layout = HERE.parents[1] if circuit == "baseline_extracted" else HERE
     record = json.loads((layout / "record.json").read_text())
     models = record["instances_by_model"]
     inventory = (sum(n for m, n in models.items() if m.startswith(("nfet", "pfet"))),
@@ -287,8 +319,11 @@ def routed_pairs(circuit="extracted"):
     return routed.circuit_pairs(text, inventory)
 
 
-def routed_deck(mode, corner, pairs, include="charge_pump_hv.spice"):
+def routed_deck(mode, corner, pairs, include="charge_pump_hv.spice", *, gated=True):
     deck = routed.deck(corner, "load" if mode == "entry" else mode, pairs=pairs)
+    if mode == "load":
+        pullup = active_load.pullup_vector(netlist_bytes("extracted")) if gated else None
+        deck = active_load.instrument(deck, pullup=pullup)
     if mode == "entry":
         if deck.count(ROUTED_LOAD) != 1:
             raise ValueError("expected a single 250 uA load stimulus")
@@ -302,11 +337,12 @@ def routed_deck(mode, corner, pairs, include="charge_pump_hv.spice"):
     return deck.replace('.include "charge_pump_hv.spice"', f'.include "{include}"')
 
 
-def routed_read(mode, corner, log, pairs, deck):
+def routed_read(mode, corner, log, pairs, deck, *, gated=True):
     row = {"deck_sha256": sha256(deck.encode()).hexdigest(),
            "log_sha256": sha256(log.encode()).hexdigest(),
            **routed.read_case(corner, "load" if mode == "entry" else mode, log, pairs=pairs)}
     if mode == "load":
+        row["active_load"] = active_load.metrics(log, routed.corner_point(corner).vin, gated=gated)
         hold = row["measurements"]
         row["hv2_pass"] = compare.BAND[0] <= hold["hold_min"] <= hold["hold_max"] <= compare.BAND[1]
         row["hv3_pass"] = hold["all_max"] <= compare.CEILING_V
@@ -321,7 +357,7 @@ def routed_read(mode, corner, log, pairs, deck):
             row["hv4_pass"] = False
     if mode == "shutdown":
         measurements = compare.read_measurements(log, set(pairs.keys))
-        row["exceedances"] = compare.stress(pairs, measurements, all_instances=True)["exceedances"]
+        row["exceedances"] = instance_exceedances(pairs, measurements)
         row["hv6_clean"] = not row["exceedances"]
     return row
 
@@ -339,12 +375,12 @@ def routed_specs():
         baseline = uid.startswith("baseline-")
         circuit = "baseline_extracted" if baseline else "extracted"
         include = "baseline_extracted.spice" if baseline else "charge_pump_hv.spice"
-        deck = routed_deck(mode, corner, pairs[circuit], include)
+        deck = routed_deck(mode, corner, pairs[circuit], include, gated=not baseline)
         yield uid, mode, corner, pairs[circuit], deck, include, models[circuit]
 
 
 def routed_record(logs):
-    cases = {uid: routed_read(mode, corner, logs[uid], pairs, deck)
+    cases = {uid: routed_read(mode, corner, logs[uid], pairs, deck, gated=not uid.startswith("baseline-"))
              for uid, mode, corner, pairs, deck, _, _ in routed_specs()}
     names = extracted_names()
     for corner in compare.SENTINELS:
@@ -412,6 +448,68 @@ def check_probe(folder=PROBE, *, archive=None):
     print("Verified the local extracted high_cold/uic probe against its GDS, circuit, deck and log.")
 
 
+ACTIVE_PROBE = HERE / "active-nominal"
+
+
+def active_probe_deck(circuit):
+    if circuit not in ("extracted", "baseline_extracted"):
+        raise ValueError("choose extracted or baseline_extracted")
+    pairs = routed_pairs(circuit)
+    return routed_deck("load", "nominal", pairs, gated=circuit == "extracted"), pairs
+
+
+def active_probe_record(circuit, raw):
+    deck, pairs = active_probe_deck(circuit)
+    model = netlist_bytes(circuit)
+    baseline = circuit == "baseline_extracted"
+    if (re.findall(rb"^ngspice-(\S+) done\s*$", raw, re.MULTILINE) != [b"47"]
+            or re.findall(rb"^Circuit: [^\r\n]+", raw, re.MULTILINE) != [b"Circuit: " + deck.splitlines()[0].lower().encode()]):
+        raise ValueError(f"{circuit}: expected a completed nominal load probe with ngspice 47")
+    return {
+        "engine": "ngspice 47", "backend": "local",
+        "pdk_revision": compare.pdk_pin(), "pdk_model_hashes": compare.ALL_MODEL_SHA,
+        "gds_sha256": extracted_stream(model, archive=BASELINE if baseline else None),
+        "netlist_sha256": sha256(model).hexdigest(), "extracted_conductors": "ideal",
+        "corner": routed.corner_point("nominal").key(), "load_a": 250e-6,
+        "settled_window_s": [18e-6, 20e-6],
+        **routed_read("load", "nominal", raw.decode(), pairs, deck, gated=not baseline),
+    }
+
+
+def check_active_probe(circuit, folder):
+    raw = gzip.decompress((folder / "ngspice.log.gz").read_bytes())
+    stored = json.loads((folder / "measurements.json").read_text(), object_pairs_hook=compare.no_duplicate_keys)
+    if active_probe_record(circuit, raw) != stored:
+        raise ValueError(f"{circuit}: nominal loaded probe differs from its inputs or measurements")
+
+
+def publish_active_probe(circuit, destination, raw, deck, model):
+    """Bind the result to the inputs staged for ngspice before publishing it."""
+    record = active_probe_record(circuit, raw)
+    if (record["deck_sha256"] != sha256(deck).hexdigest()
+            or record["netlist_sha256"] != sha256(model).hexdigest()):
+        raise ValueError(f"{circuit}: nominal loaded probe used a different deck or circuit")
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    routed.publish_files(destination, {"ngspice.log.gz": raw}, json.dumps(record, indent=2, allow_nan=False) + "\n",
+                         lambda staged: check_active_probe(circuit, staged))
+
+
+def probe_loaded(circuit, destination):
+    """Run one local diagnostic and write its verified record to a new directory."""
+    deck, _ = active_probe_deck(circuit)
+    with circuit_netlist(circuit) as model:
+        log = compare.probe_unit(deck, model, "charge_pump_hv.spice", compare.ALL_MODEL_SHA,
+                                 label=f"{circuit} nominal active load")
+        publish_active_probe(circuit, destination, log.encode(), deck.encode(), model.read_bytes())
+
+
+def check_loaded():
+    for circuit in ("baseline_extracted", "extracted"):
+        check_active_probe(circuit, ACTIVE_PROBE / circuit)
+    print("Verified both nominal loaded probes against their GDS, circuits, decks and logs.")
+
+
 def check_prior_grid():
     folder = HERE / "pre-keeper"
     models = {
@@ -448,10 +546,10 @@ def schematic_disable_stress():
                 log_path = directory / "logs" / row.get("log_file", f"{row['id']}.log.gz")
                 log = gzip.decompress(log_path.read_bytes()).decode()
                 values = compare.read_measurements(log, pairs.keys)
-                failures[row["sentinel"]] = compare.stress(pairs, values, all_instances=True)["exceedances"]
+                failures[row["sentinel"]] = instance_exceedances(pairs, values)
         return failures
 
-    before = disabled(load_compare(BASELINE), BASELINE / "schematic")
+    before = disabled(routed.compare, BASELINE / "schematic")
     after = disabled(compare, compare.RECORD.parent)
     if before.keys() != compare.SENTINELS.keys() or after.keys() != before.keys():
         raise ValueError("incomplete schematic charged-disable screen")
@@ -459,6 +557,7 @@ def schematic_disable_stress():
 
 
 def check():
+    check_schematic_streams()
     verify_archive(RECORD, LOGS, record_of, cold_hashes(), {uid for uid, *_ in units()})
 
 
@@ -472,9 +571,14 @@ if __name__ == "__main__":
         "collect-routed": collect_routed,
         "check-routed": check_routed,
         "check-probe": check_probe,
+        "probe-loaded": probe_loaded,
+        "check-loaded": check_loaded,
         "check-prior-probe": lambda: check_probe(PRIOR_PROBE, archive=PRIOR_PROBE),
         "check-baseline-probe": lambda: check_probe(HERE / "baseline-high-cold-uic", archive=BASELINE),
         "check-prior-grid": check_prior_grid,
+        "render-schematic": compare.render,
+        "collect-schematic": compare.collect,
+        "check-schematic": lambda: replay_schematic(compare, compare.RECORD.parent),
         "schematic-disable-stress": schematic_disable_stress,
     }
     try:

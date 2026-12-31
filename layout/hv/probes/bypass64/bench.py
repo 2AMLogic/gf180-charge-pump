@@ -28,13 +28,11 @@ _SPEC = importlib.util.spec_from_file_location("routed_corners_bench", HERE.pare
 routed = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = routed
 _SPEC.loader.exec_module(routed)
-from harness.archived_hv import load_compare, replay_schematic
-
-compare = load_compare(HERE)
+compare = routed.compare
 
 CIRCUIT = HERE / "capacitance.spice.gz"
 RESULTS = HERE / "results"
-STREAM = HERE / "charge_pump_hv.gds"
+STREAM = HV / "charge_pump_hv.gds"
 #: The stream and the routed-capacitance circuit of its one extraction; a new stream needs both again.
 GDS_SHA256 = "7c2eb8b7de4065628335ec99eab5043e9602f3f81e162bdfdbe90c5697444bcc"
 CIRCUIT_SHA256 = "371faca04abf32f3f537577fd277c5e0ab982ef4890101f8aa0cc589c1a52d09"
@@ -62,7 +60,7 @@ def inputs():
     if (gds, sha256(text).hexdigest()) != (GDS_SHA256, CIRCUIT_SHA256):
         raise ValueError("stream and circuit are not the pair of one extraction")
     cards = [line for line in text.decode().splitlines() if line.startswith("X")]
-    if cards != [line for line in (HERE / "extracted.spice").read_text().splitlines() if line.startswith("X")]:
+    if cards != [line for line in (HV / "extracted.spice").read_text().splitlines() if line.startswith("X")]:
         raise ValueError("circuit differs from the foundry device cards")
     if sum(line.endswith(BYPASS_CARD) for line in cards) != BYPASS_UNITS:
         raise ValueError(f"expected {BYPASS_UNITS} reference bypass units")
@@ -134,7 +132,32 @@ def check(directory=RESULTS):
 
 
 def check_schematic(directory=HERE / "schematic"):
-    data = replay_schematic(compare, directory)
+    """Bind the matrix record to the committed design and replay every row from its deck and archived log."""
+    data = json.loads((directory / "hv-variant.json").read_text())
+    expected = {"design_netlist_sha256": compare.digest(compare.DESIGN_NETLIST),
+                "generator_sha256": compare.digest(compare.ROOT / "design" / "generate_netlist.py"),
+                "compare_sha256": compare.digest(Path(compare.__file__)),
+                "model_sha256": compare.ALL_MODEL_SHA, "hv_design": compare.HV}
+    differs = sorted(k for k in expected.keys() | data["inputs"].keys() if data["inputs"].get(k) != expected.get(k))
+    if differs:
+        raise ValueError(f"the matrix record's inputs differ from the committed design: {', '.join(differs)}")
+    pdk = data["environment"]["pdk"]
+    if (pdk["variant"], pdk["revision"], pdk["model_sha256"]) != (
+            compare.PDK_VARIANT, compare.PDK_REV, compare.ALL_MODEL_SHA):
+        raise ValueError("the matrix was not run on the pinned PDK models")
+    if [row["id"] for row in data["records"]] != [uid for uid, *_ in compare.unit_ids()]:
+        raise ValueError("the record does not carry every unit")
+    for row in data["records"]:
+        raw = gzip.decompress((directory / "logs" / row.get("log_file", f"{row['id']}.log.gz")).read_bytes())
+        deck_text, *_ = compare.build_deck(*compare.parse_unit(row["id"]))
+        replayed = compare.record_from_log(row["id"], raw.decode())
+        if (row["deck_sha256"] != sha256(deck_text.encode()).hexdigest()
+                or row["log_sha256"] != sha256(raw).hexdigest()
+                or any(row[key] != value for key, value in json.loads(json.dumps(replayed)).items()
+                       if key != "deck_sha256")):
+            raise ValueError(f"{row['id']}: the record does not replay from its deck and log")
+    if json.loads(json.dumps(compare.summarize(data["records"]))) != data["summary"]:
+        raise ValueError("the stored summary does not replay")
     print(f"Verified {len(data['records'])} schematic simulations against the netlist, decks and logs.")
 
 

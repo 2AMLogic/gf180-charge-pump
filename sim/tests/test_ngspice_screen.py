@@ -929,31 +929,22 @@ class PerUnit(unittest.TestCase):
 
     def test_run_unit_probes_through_the_shared_helper_with_its_own_netlist_and_models(self):
         """Each driver's ``run_unit`` hands ``probe_unit`` its netlist, its copy name and its model hashes."""
-        baseline = SIM.parent / "layout/hv/probes/bypass64"
-        for directory, unit, model_key, copy_name in (
-            (COMPARE, "cross_coupled-nominal", "MODEL_SHA", "charge_pump.spice"),
-            (HV, "hv-nominal-i0p25", "ALL_MODEL_SHA", "charge_pump_hv.spice"),
+        for directory, unit, archive, models, copy_name in (
+            (COMPARE, "cross_coupled-nominal", lambda compare, row: COMPARE_LOGS / f"{row['id']}.log.gz",
+             lambda compare: compare["MODEL_SHA"], "charge_pump.spice"),
+            (HV, "hv-nominal-i0p25", lambda compare, row: compare["archive_path"](row),
+             lambda compare: compare["ALL_MODEL_SHA"], "charge_pump_hv.spice"),
         ):
-            with self.subTest(driver=directory.name), contextlib.ExitStack() as stack:
+            with self.subTest(driver=directory.name):
                 compare = load_script(directory / "compare.py")
-                record = compare["RECORD"]
-                logs = COMPARE_LOGS
-                if directory == HV:
-                    # Exercise the live driver using the exact input whose measurements the spy returns.
-                    record = baseline / "schematic/hv-variant.json"
-                    logs = record.parent / "logs"
-                    stack.enter_context(patch.dict(compare["run_unit"].__globals__,
-                                                   DESIGN_NETLIST=baseline / "design" / copy_name))
-                row = next(r for r in json.loads(record.read_text())["records"] if r["id"] == unit)
-                with gzip.open(logs / row.get("log_file", f"{unit}.log.gz"), "rt") as log:
+                row = next(r for r in json.loads(compare["RECORD"].read_text())["records"] if r["id"] == unit)
+                with gzip.open(archive(compare, row), "rt") as log:
                     archived = log.read()
                 seen = {}
 
                 def spy(deck, folder, ngspice, *, label, env):
                     seen.update(deck_sha256=hashlib.sha256(deck.encode()).hexdigest(),
                                 copies=[p.name for p in folder.iterdir()], label=label)
-                    if directory == HV:
-                        self.assertEqual((folder / copy_name).read_bytes(), (baseline / "design" / copy_name).read_bytes())
                     return archived
 
                 no_simulator = patch.object(ngspice_screen.subprocess, "run", side_effect=AssertionError("real run"))
@@ -962,7 +953,7 @@ class PerUnit(unittest.TestCase):
                       as verify,
                       patch.object(ngspice_screen, "run_spice", side_effect=spy), no_simulator):
                     replayed, log = compare["run_unit"](unit)
-                verify.assert_called_once_with(compare[model_key])
+                verify.assert_called_once_with(models(compare))
                 self.assertEqual(seen["deck_sha256"], row["deck_sha256"])
                 self.assertEqual(seen["copies"], [copy_name])
                 self.assertEqual(seen["label"], f"probe {unit}")

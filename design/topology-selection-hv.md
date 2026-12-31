@@ -8,7 +8,7 @@ commit).
 
 The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. Moving eight of the existing plates upstream and changing the intermediate shunt from 33:10 to 35:10 kept all 144 MIM devices. The bandgap's reference bypass, one 26 × 26 µm MIM, became eight 40 × 40 µm units (151 in all) to hold the stage-1 plates under the 6.0 V class of their switches during start-up (issue #260). The stage-1 repair of issue #271, chosen by the operator on 2026-12-22 and landed on 2026-12-23, adds a diode-connected `nfet_06v0` under each of the 40 stage-1 clamp fingers, 24 inverter copies per clock and three times the stage-1 PMOS switch width, drops the stage-1 amplifier's compensation capacitor (149 MIM units) and moves the output divider from 60:10 to 62:10 squares. The five-corner sweep below is rerun on that netlist. Each 10 V finger has its own PDK subcircuit.
 
-Issue #425 raised that bypass to D2's **64 units** (205 MIM devices in the committed netlist). The sweeps and tables below that name eight units are records of the earlier netlists; the evidence before EN-low clock gating is the [nine-corner routed screen and 42-case matrix](../layout/hv/README.md#the-64-unit-reference-bypass).
+Issue #425 raised that bypass to D2's **64 units** (205 MIM devices in the committed netlist). The sweeps and tables below that name eight units are records of the earlier netlists; the current evidence is the [nine-corner routed screen and 42-case matrix](../layout/hv/README.md#the-64-unit-reference-bypass).
 
 Decision: build the variant as a **three-stage cascade of cross-coupled
 doublers on one clock**: the 5 V core's doubler (6 V devices) feeding two
@@ -729,7 +729,7 @@ max_mim_plate_v = 5.55944
 
 ## Edge-inclusive 42-case sweep with the stage-1 shunt repair (`9673ae94b829`)
 
-This eight-unit sweep measures the repair of issue #271, all 42 cases from one fleet submission of six jobs. The sections above quote this sweep. All five corners hold 8.0–9.0 V at 250 µA with zero reverse exceedances, and PGOOD stays low until VOUT is over 8.0 V.
+The current sweep, on the committed netlist: the repair of issue #271, all 42 cases from one fleet submission of six jobs. The sections above quote this sweep. All five corners hold 8.0–9.0 V at 250 µA with zero reverse exceedances, and PGOOD stays low until VOUT is over 8.0 V.
 
 ```text
 sizing_load_ma = 0.25000

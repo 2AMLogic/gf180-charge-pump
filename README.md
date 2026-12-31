@@ -8,15 +8,15 @@ flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
 The pump raises a 3.3 V core supply to program on-die one-time-programmable memory.
 The **5 V pump** settles at **4.934–4.963 V at 10 mA** in nominal schematic simulation. Its compact routed layout has **7.35% open area** inside the device bounds.
 
-The **10 V-device pump** on the #425 stream (before the EN-low clock change) holds **8.09530–8.73955 V at 250 µA** across nine corners, inside the 8–9 V band at every corner. Its smallest margin is 95.30 mV over the floor at 2.97 V and 125 °C. At nominal 3.30 V and 25 °C it settles at **8.46716–8.63321 V** at the same load. These results use 605 foundry-extracted devices, routed capacitance and ideal conductors. The output voltage with physical wire resistance remains unverified. [Nine-corner measurements](layout/hv/probes/bypass64/results/measurements.json) · [Simulation conditions](layout/hv/README.md#the-64-unit-reference-bypass)
+The **10 V-device pump** with the 64-unit reference bypass holds **8.09530–8.73955 V at 250 µA** across nine corners, inside the 8–9 V band at every corner. Its smallest margin is 95.30 mV over the floor at 2.97 V and 125 °C. At nominal 3.30 V and 25 °C it settles at **8.46716–8.63321 V** at the same load. These results use 605 foundry-extracted devices, routed capacitance and ideal conductors. The output voltage with physical wire resistance remains unverified. [Nine-corner measurements](layout/hv/probes/bypass64/results/measurements.json) · [Simulation conditions](layout/hv/README.md#the-64-unit-reference-bypass)
 
 The supplier proposal calls for **8.0–9.0 V at 250 µA**. The antifuse C1 working requirement is **9.50–9.70 V at ≤10 µA**. With the output shunt removed, the nominal schematic settles at **8.529–8.681 V at 10 µA**. [Unclamped simulation](https://github.com/2AMLogic/gf180-charge-pump/blob/bd9849b7fe089ffc03b1f96566cd8f3b91b09015/design/topology-selection-hv.md) · [Antifuse requirement](https://github.com/2AMLogic/gf180-antifuse/issues/639)
 
 ![Routed high-voltage pump with its 18-unit reservoir halves](layout/hv/charge_pump_hv.png)
 
-On that #425 stream at 250 µA the worst routed body junction reaches **1.00352 V forward** at `sf`, −40 °C, against a 0.30 V limit. The forward screen fails at all nine corners. Every screened reverse terminal stress stays under its limit. The stage-1 plates peak at **5.88146 V** at `sf`, −40 °C, against 6.0 V. The archived eight-unit north-port macro discharges below 0.1 V within **30.38 µs** of disable at each of its five sentinels. With 10 V applied externally and the pump disabled, the macro before the stage-1 repair sinks **34.82 mA** against the antifuse fallback budget of **50 µA**. [64-unit terminal stress](layout/hv/README.md#the-64-unit-reference-bypass) · [Eight-unit shutdown](layout/hv/experiments/shunt-repair/corners/measurements.json) · [External VPP bench](layout/hv/probes/external-vpp)
+At 250 µA the worst routed body junction reaches **1.00352 V forward** at `sf`, −40 °C, against a 0.30 V limit. The forward screen fails at all nine corners. Every screened reverse terminal stress stays under its limit. The stage-1 plates peak at **5.88146 V** at `sf`, −40 °C, against 6.0 V. The archived eight-unit north-port macro discharges below 0.1 V within **30.38 µs** of disable at each of its five sentinels. With 10 V applied externally and the pump disabled, the macro before the stage-1 repair sinks **34.82 mA** against the antifuse fallback budget of **50 µA**. [64-unit terminal stress](layout/hv/README.md#the-64-unit-reference-bypass) · [Eight-unit shutdown](layout/hv/experiments/shunt-repair/corners/measurements.json) · [External VPP bench](layout/hv/probes/external-vpp)
 
-The **#422 clock-gated, 64-unit layout** measures **869.28 × 1250.75 µm** including its five ports, with **52.71% functional open area** inside the device bounds. `vout`, the only port above 3.3 V, leaves alone on the west edge and the four 3.3 V ports share the north edge. Foundry and project LVS match all 616 devices, 60 nets and five pins. The published block DRC deck reports six PFET markers. At zero load, the extracted high-cold cold-start probe meets the voltage bound and exceeds the forward-junction limit. The full HV8 grid is pending. [Cold-start measurements](layout/hv/README.md#cold-start-with-en-low-422) [Port spacing](layout/hv/README.md#ports-and-the-vout-spacing) · [Block verification](layout/hv/README.md#physical-verification) · [Run 3 submission status](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
+The **10 V-device layout** measures **869.28 × 1222.75 µm** including its five ports, with **51.92% functional open area** inside the device bounds. `vout`, the only port above 3.3 V, leaves alone on the west edge and the four 3.3 V ports share the north edge. Foundry and project LVS match all 605 devices, 57 nets and five pins. The block's published DRC deck reports six PFET markers. [Port spacing](layout/hv/README.md#ports-and-the-vout-spacing) · [Block verification](layout/hv/README.md#physical-verification) · [Run 3 submission status](https://github.com/2AMLogic/gf180-charge-pump/issues/210)
 
 ## Status
 
@@ -78,10 +78,10 @@ preview. [Release preview and provenance](https://github.com/2AMLogic/gf180-char
 
 ![Routed high-voltage pump with its 18-unit reservoir halves](layout/hv/charge_pump_hv.png)
 
-The clock-gated `CHARGE_PUMP_HV` macro (`e7d52d4d…`) occupies **869.28 × 1250.75 µm**
-(**1.087252 mm²** including its five ports). It fits the standalone
+The 64-unit `CHARGE_PUMP_HV` macro (`7c2eb8b7…`) occupies **869.28 × 1222.75 µm**
+(**1.062912 mm²** including its five ports). It fits the standalone
 1052 × 1647 µm core and exceeds the 850 × 1034 µm Run 3 integration bay by
-**19.28 µm in width and 216.75 µm in height**. The December 25 operator ruling
+**19.28 µm in width and 188.75 µm in height**. The December 25 operator ruling
 keeps Run 3 as certified in release A.5. [HV macro GDS](layout/hv/charge_pump_hv.gds) · [Macro views](layout/hv/README.md#librelane-macro-views) · [Operator ruling](https://github.com/2AMLogic/gf180-charge-pump/issues/271#issuecomment-8069628541)
 
 The archived precheck covers `charge_pump_hv_quarter.oas`, built with the

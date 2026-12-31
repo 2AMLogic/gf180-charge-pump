@@ -303,13 +303,14 @@ def foundry_reference(devices, ports, top):
     return "\n".join([*rows, f".ends {top}", ""])
 
 
-def generate(destination, pdk, *, builder_type=HVBuilder):
+def generate(destination, pdk, *, builder_type=HVBuilder, netlist=None):
     from klayout_tools import gf180mcu_ldmos
 
     pdk_revision = (pdk / "SOURCES").read_text().strip()
     if pdk_revision != "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7":
         raise g.DesignError(f"unexpected layout PDK revision: {pdk_revision}")
-    text = NETLIST.read_text()
+    netlist = NETLIST if netlist is None else netlist
+    text = netlist.read_text()
     root, devices, ports, omitted = g.flatten(text, "charge_pump_hv", allow_ldmos=True)
     builder = builder_type(pdk, g.parse(text)[1])
     builder.build(root, ports)
@@ -367,7 +368,7 @@ def generate(destination, pdk, *, builder_type=HVBuilder):
         "layout_pdk": pdk_revision,
         "cell": top.name,
         "ports": list(ports),
-        "netlist_sha256": g.file_sha256(NETLIST),
+        "netlist_sha256": g.file_sha256(netlist),
         "gds_sha256": g.file_sha256(stream),
         "unit_pcells": [
             {"cell": name, "instances": count}
@@ -392,7 +393,8 @@ def generate(destination, pdk, *, builder_type=HVBuilder):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=HERE)
+    parser.add_argument("--out", type=Path, help="directory containing the build products (default: layout/hv)")
+    parser.add_argument("--netlist", type=Path, help="build an experimental schematic into --out")
     parser.add_argument(
         "--pdk-root",
         type=Path,
@@ -404,9 +406,13 @@ if __name__ == "__main__":
         help="regenerate and compare every build product",
     )
     args = parser.parse_args()
+    if args.netlist is not None and (args.out is None or args.out.resolve() == HERE):
+        parser.error("--netlist requires an --out directory separate from the release macro")
+    if args.out is None:
+        args.out = HERE
     if args.check:
         with tempfile.TemporaryDirectory() as scratch:
-            generate(Path(scratch), args.pdk_root / "gf180mcuD")
+            generate(Path(scratch), args.pdk_root / "gf180mcuD", netlist=args.netlist)
             for output in sorted(Path(scratch).iterdir()):
                 if (
                     not (args.out / output.name).is_file()
@@ -415,4 +421,4 @@ if __name__ == "__main__":
                     raise SystemExit(f"drift in {output.name}")
         print("HV stream, references, LVS request and record reproduce.")
     else:
-        print(json.dumps(generate(args.out, args.pdk_root / "gf180mcuD"), indent=2))
+        print(json.dumps(generate(args.out, args.pdk_root / "gf180mcuD", netlist=args.netlist), indent=2))

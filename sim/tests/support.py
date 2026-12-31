@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 #: The HV macro before the stage-1 shunt repair landed (issue #271), frozen for the records measured on it.
 FORMER = ROOT / "layout/hv/probes/former-macro"
-#: The HV macro before the EN-low clock park landed (issue #422), frozen for the records measured on it.
+#: The eight-unit west-port design used by the archived standby and set-point studies.
 PRIOR = ROOT / "layout/hv/probes/bypass8-west-vout/design"
 #: The committed paths the archived HV patches change, and the frozen copies they were written against.
 FORMER_FILES = {

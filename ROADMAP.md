@@ -26,22 +26,24 @@ a generated snapshot of the tracker, not direction.
   pins, and the curated DRC deck reports zero violations. The native PDK deck
   and extracted-parasitic verification are pending
   ([README §Status](README.md#status), [layout records](layout/README.md)).
-- **High-voltage pump.** The #422 candidate combines EN-low clock gating and the
-  64-unit reference bypass. Its five-port outline is 869.28 × 1250.75 µm.
-  Project and foundry LVS match 616 devices, 60 nets and five pins. It fits
-  the standalone core and exceeds the 850 × 1034 µm Run 3 bay. Release A.5
-  remains the certified Run 3 design. [Layout and checks](layout/hv/README.md)
-- **HV electrical results.** The preceding #425 extraction held
-  8.09530–8.73955 V at 250 µA over nine corners on ideal conductors. The
-  forward-junction peak was 1.00352 V against 0.30 V. Repeating that grid
-  on the clock-gated extraction and including physical wire resistance
-  remain open. [#425 evidence](layout/hv/probes/bypass64/results/measurements.json)
-- **Spec.** PR #262 ratified the [Run 3 HV1–HV9 rows](spec/hv-variant.md)
-  and [D1–D3 decisions](spec/0004-hv-stress-screen-corners.md).
-  Under the December 5 ruling on #147, these records disclose
-  FAILs on HV2, HV6, HV8 and D2. The #422 candidate parks both clocks low while EN is low.
-  HV8 qualification requires the final schematic and extracted cold-start and charged-disable grids.
-  The other [indexed records](spec/README.md) remain proposed.
+- **High-voltage pump.** The routed `CHARGE_PUMP_HV` macro is on `main`:
+  838.71 × 1034.25 µm including five ports, foundry and project LVS matching
+  549 devices, 57 nets and five pins. `vout` leaves alone on the west edge (#374).
+  The nine-corner loaded screen and precheck predate that move. The macro carries the stage-1 repair of #271 and
+  is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Run 3 stays as certified in
+  release A.5; on the next die the macro needs a bay at least 1034.25 µm tall
+  (operator ruling of 2026-12-25, #271). Precheck 1.8.2 reports six PFET markers
+  (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
+  ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
+- **HV electrical results, with routed capacitance and ideal conductors.**
+  The north-port repair holds 8.09258–8.75048 V at 250 µA across nine corners with no reverse exceedance.
+  The forward body junction reaches 1.00287 V against 0.30 V. The loaded
+  voltage with physical wire resistance is unverified
+  ([layout/hv §Nine corners](layout/hv/README.md#nine-corners-with-routed-capacitance)).
+- **Spec.** PR #262 carries `Status: RATIFIED` for the [Run 3 HV1–HV9 rows](spec/hv-variant.md)
+  and [D1–D3 decisions](spec/0004-hv-stress-screen-corners.md). Ratification takes effect
+  when the PR merges. Under the December 5 ruling on #147, these records disclose
+  FAILs on HV2, HV6, HV8 and D2. The other [indexed records](spec/README.md) remain proposed.
 - **Signoff.** The committed grader report counts 7 of 11 T1 items met (1–4
   and 9–11) with no tier awarded; items 5–8 are unmet
   ([report](signoff/block-manifest.signoff.json), tracker #3).
@@ -88,8 +90,9 @@ Whichever pump is selected, the layout, the extraction and the final
 characterization refer to one design revision, the one #57 verifies.
 
 - **If the HV pump is selected**, that revision includes the layout changes
-  still owed. The stage-1 repair (#271) is in the macro. On the #425 extraction the 64 bypass units leave at least 118.5 mV
-  on ideal conductors. The clock-gated candidate needs its own screen. D2 requires at least 100 mV at every corner.
+  still owed. The stage-1 repair (#271) is in the macro. On the west-port
+  extraction with ideal conductors, the eight installed bypass units leave
+  77.2 mV at `sf`, −40 °C. D2 requires at least 100 mV at every corner.
   Design signoff requires verifying that margin at all nine corners on a
   re-extracted layout with the 64-unit design target and physical wire resistance
   ([0004 §5](spec/0004-hv-stress-screen-corners.md#5-the-bypass-count)). The HV stream at that revision is
@@ -125,7 +128,7 @@ characterization refer to one design revision, the one #57 verifies.
   0.030 mm² when the VPP pad is removed. It is recorded as a later-run
   integration target, not a Run 3 row, and needs a new design decision (#147,
   [`spec/hv-variant.md` §2](spec/hv-variant.md)). The landed macro is
-  1.087252 mm².
+  0.867436 mm².
 - **Sharing an external VPP pin.** The disabled pump, measured on the macro
   before #271, sinks 34.82 mA at 10 V against a 50 µA budget, so sharing needs
   isolation
