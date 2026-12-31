@@ -81,8 +81,10 @@ from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import FORWARD_METRICS, S6, TERMINALS, TerminalPairs, max_metric, score_stress
 
 DESIGN_NETLIST = ROOT / "design" / "charge_pump_hv.spice"
-RECORD = HERE / "records" / "hv-variant.json"
-LOGS = HERE / "records" / "logs"
+#: The live design's record (64-unit reference bypass, #425). The records under ``HERE / "records"`` belong to the
+#: eight-unit revision; only ``layout/hv/probes/bypass8-west-vout/replay.py`` reads or writes them.
+RECORD = ROOT / "layout" / "hv" / "probes" / "bypass64" / "schematic" / "hv-variant.json"
+LOGS = RECORD.parent / "logs"
 PDK_REV = pdk_pin().removeprefix("open_pdks ")
 HV_MODELS = "smbb000149.ngspice"
 #: The 10 V device models live in their own PDK file; this is its pinned hash.

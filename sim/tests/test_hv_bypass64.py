@@ -1,6 +1,10 @@
 """The 64-unit reference bypass (issue #425): the landed design, its nine-corner screen and its schematic matrix."""
+import gzip
 import json
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -8,7 +12,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "sim"))
-from sim.tests.support import load  # noqa: E402
+from sim.tests.support import load, sha256_hex  # noqa: E402
 
 HERE = ROOT / "layout/hv/probes/bypass64"
 # The routed bench imports the HV comparison as `compare`, a name other benches also use.
@@ -40,6 +44,76 @@ class Bypass64(unittest.TestCase):
         spec = (ROOT / "spec/hv-variant.md").read_text()
         (row,) = [line for line in spec.splitlines() if line.startswith("| D2 reference bypass |")]
         self.assertIn("NOT PASS", row)
+
+    def test_schematic_record_with_another_revisions_provenance_is_refused(self):
+        record = json.loads((HERE / "schematic/hv-variant.json").read_text())
+        archived = json.loads((ROOT / "sim/hv-variant/records/hv-variant.json").read_text())
+        for key in ("generator_sha256", "hv_design", "compare_sha256", "model_sha256"):
+            mixed = json.loads(json.dumps(record))
+            mixed["inputs"][key] = "0" * 64 if key == "model_sha256" else archived["inputs"][key]
+            if key == "compare_sha256":
+                self.assertNotEqual(mixed["inputs"][key], record["inputs"][key])
+            with self.subTest(key), tempfile.TemporaryDirectory() as temp:
+                (Path(temp) / "hv-variant.json").write_text(json.dumps(mixed))
+                with self.assertRaisesRegex(ValueError, key):
+                    bench.check_schematic(Path(temp))
+
+
+class Revisions(unittest.TestCase):
+    """A live collection and the eight-unit replay each keep to their own record, run in a scratch checkout."""
+
+    ARCHIVE = "sim/hv-variant/records"
+    REPLAY = "layout/hv/probes/bypass8-west-vout/replay.py"
+
+    def test_full_live_collection_leaves_the_eight_unit_archive_byte_identical(self):
+        with tempfile.TemporaryDirectory() as temp:
+            checkout, run = Path(temp) / "checkout", Path(temp) / "run"
+            for part in ("design", "sim", "layout/hv/probes/bypass8-west-vout", "layout/hv/probes/bypass64"):
+                shutil.copytree(ROOT / part, checkout / part, ignore=shutil.ignore_patterns("__pycache__"))
+            schematic = checkout / "layout/hv/probes/bypass64/schematic"
+            record = json.loads((schematic / "hv-variant.json").read_text())
+            units = []
+            for row in record["records"]:
+                uid = row["id"]
+                (run / uid).mkdir(parents=True)
+                log = gzip.decompress((schematic / "logs" / row["log_file"]).read_bytes())
+                (run / uid / "stdout").write_bytes(log)
+                (run / uid / "stderr").write_bytes(b"")
+                deck = self.python(checkout, "-c", "import runpy, sys; c = runpy.run_path('sim/hv-variant/compare.py'); "
+                                   "sys.stdout.write(c['build_deck'](*c['parse_unit'](sys.argv[1]))[0])", uid)
+                (run / uid / f"{uid}.cir").write_text(deck)
+                shutil.copy(checkout / "design/charge_pump_hv.spice", run / uid)
+                units.append({"id": uid, "status": "pass", "engine_version": 47, "deck_sha256": sha256_hex(deck.encode()),
+                              "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr"})
+            (run / "report.json").write_text(json.dumps({
+                "mode": "decks", "backend": "batch", "units": units,
+                "environment": {"engine": "ngspice", "engine_version": "47",
+                                "remote": {"provider": "aws-batch-fleet", "job_ids": ["job"]}}}))
+            archive = self.files(checkout / self.ARCHIVE)
+            self.python(checkout, "sim/hv-variant/compare.py", "collect", str(run))
+            self.assertEqual(self.files(checkout / self.ARCHIVE), archive)
+            self.python(checkout, self.REPLAY, "variant", "collect")
+            self.assertEqual(self.files(checkout / self.ARCHIVE), archive)
+
+    def test_published_eight_unit_commands_run(self):
+        for document, commands in {
+                "spec/0005-hv-standby.md": ("standby check", "standby area"),
+                "sim/hv-variant/experiments/set-point-9v5/README.md": ("set-point check", "set-point area"),
+                "spec/hv-variant.md": ("variant area",)}.items():
+            text = (ROOT / document).read_text()
+            for command in commands:
+                with self.subTest(document=document, command=command):
+                    self.assertIn(command.split()[0], text)
+                    self.assertIn("layout/hv/probes/bypass8-west-vout/replay.py", text)
+                    self.python(ROOT, self.REPLAY, *command.split())
+
+    def python(self, cwd, *argv):
+        result = subprocess.run([sys.executable, *argv], cwd=cwd, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def files(self, folder):
+        return {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
 
 if __name__ == "__main__":

@@ -16,14 +16,13 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
 from sim.tests.support import load, sha256_hex  # noqa: E402
 
+#: The study was measured on the 8-unit reference bypass (issue #425 raised it to 64).
+replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/replay.py")
 with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
     for stem in ("hv_compare", "set_point_bench"):
         sys.modules.pop(stem, None)
-    bench = load("set_point_bench", SIM / "hv-variant/experiments/set-point-9v5/bench.py", register=True)
+    bench = replay.load("set_point_bench", SIM / "hv-variant/experiments/set-point-9v5/bench.py")
 compare = bench.compare
-#: The study was measured on the 8-unit reference bypass (issue #425 raised it to 64).
-replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/replay.py")
-replay.pin(bench)
 
 STUDY = bench.HERE
 DESIGN = ROOT / "design"

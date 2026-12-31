@@ -366,8 +366,8 @@ and a smaller program current are the levers. Producer, on the frozen netlist:
 
     python3 -c "import pathlib, runpy; area = runpy.run_path('sim/hv-variant/compare.py')['area']; print(area(pathlib.Path('layout/hv/probes/former-macro/charge_pump_hv.spice').read_text()))"
 
-`python3 sim/hv-variant/compare.py area` reads the committed netlist, which
-carries the #271 repair, and gives 149 units and **0.510685 mm²**. This section
+`python3 layout/hv/probes/bypass8-west-vout/replay.py variant area` reads the frozen
+eight-unit netlist, which carries the #271 repair, and gives 149 units and **0.510685 mm²**. This section
 keeps the frozen figures because its rows and outline describe the macro
 before that repair ([Which macro](#which-macro)).
 

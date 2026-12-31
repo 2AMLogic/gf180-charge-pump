@@ -158,7 +158,7 @@
   "inputs": {
     "design_netlist_sha256": "648b023779a4ba7a1872ea4f34dbe3606e5ff93637bc1a1b7ce1502cbbfeaec8",
     "generator_sha256": "5f632b431335931f3c1dffe9420182b67a57fa95feca92d7d7432857e57e8ef3",
-    "compare_sha256": "e3267819e524acefcf47d1145f52d6c3d4062414394cd7518165baf562669262",
+    "compare_sha256": "5f490ccc92c450d20bb9b44d4f4ee59ca543aa174d95f1b35906fa8263b4f4c9",
     "model_sha256": {
       "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
       "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",

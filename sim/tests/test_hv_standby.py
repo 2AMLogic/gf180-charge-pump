@@ -17,11 +17,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
 from sim.tests.support import load, sha256_hex
 
-bench = load("hv_standby", SIM / "hv-variant/standby.py", register=True)
-compare = bench.compare
 #: The record was measured on the 8-unit reference bypass (issue #425 raised it to 64).
 replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/replay.py")
-replay.pin(bench)
+bench = replay.load("hv_standby", SIM / "hv-variant/standby.py")
+compare = bench.compare
 from harness.strict_json import no_duplicate_keys
 
 DESIGN = replay.DESIGN

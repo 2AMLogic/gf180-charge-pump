@@ -39,10 +39,14 @@ replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/repla
 
 
 def pin_recorded_design(case):
-    """Point this module's comparison at the recorded design for the duration of `case` (a class or a test)."""
-    names = ("ROOT", "DESIGN_NETLIST", "HV", "TARGET_V")
+    """Point this module's comparison at the recorded design, record, logs and comparison code for the
+    duration of `case` (a class or a test)."""
+    names = ("ROOT", "DESIGN_NETLIST", "HV", "TARGET_V", "RECORD", "LOGS", "__file__")
     saved = [getattr(compare, name) for name in names]
-    replay.pin(compare)
+    with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
+        recorded = replay.load("hv_compare_recorded", replay.LIVE_COMPARE)
+    for name in names:
+        setattr(compare, name, getattr(recorded, name))
     restore = lambda: [setattr(compare, name, value) for name, value in zip(names, saved)]
     case.addClassCleanup(restore) if isinstance(case, type) else case.addCleanup(restore)
 

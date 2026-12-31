@@ -134,8 +134,17 @@ def check(directory=RESULTS):
 def check_schematic(directory=HERE / "schematic"):
     """Bind the matrix record to the committed design and replay every row from its deck and archived log."""
     data = json.loads((directory / "hv-variant.json").read_text())
-    if data["inputs"]["design_netlist_sha256"] != sha256(compare.DESIGN_NETLIST.read_bytes()).hexdigest():
-        raise ValueError("the matrix was not run on the committed netlist")
+    expected = {"design_netlist_sha256": compare.digest(compare.DESIGN_NETLIST),
+                "generator_sha256": compare.digest(compare.ROOT / "design" / "generate_netlist.py"),
+                "compare_sha256": compare.digest(Path(compare.__file__)),
+                "model_sha256": compare.ALL_MODEL_SHA, "hv_design": compare.HV}
+    differs = sorted(k for k in expected.keys() | data["inputs"].keys() if data["inputs"].get(k) != expected.get(k))
+    if differs:
+        raise ValueError(f"the matrix record's inputs differ from the committed design: {', '.join(differs)}")
+    pdk = data["environment"]["pdk"]
+    if (pdk["variant"], pdk["revision"], pdk["model_sha256"]) != (
+            compare.PDK_VARIANT, compare.PDK_REV, compare.ALL_MODEL_SHA):
+        raise ValueError("the matrix was not run on the pinned PDK models")
     if [row["id"] for row in data["records"]] != [uid for uid, *_ in compare.unit_ids()]:
         raise ValueError("the record does not carry every unit")
     for row in data["records"]:
