@@ -108,14 +108,15 @@ MXOSC_XRING2_XP_XM_0 xosc_r2 xosc_r1 vr vr pfet_06v0 L=0.7u W=8u
 CXOSC_XTIME0_0 xosc_r0 vss cap_mim_2f0fF L=8u W=8u C=1.28e-13
 CXOSC_XTIME1_0 xosc_r1 vss cap_mim_2f0fF L=8u W=8u C=1.28e-13
 CXOSC_XTIME2_0 xosc_r2 vss cap_mim_2f0fF L=8u W=8u C=1.28e-13
-MXOSC_XOFF_XN_0 xosc_en_n en vss vss nfet_03v3 L=0.28u W=10u
-MXOSC_XOFF_XP_0 xosc_en_n en vr vr pfet_03v3 L=0.28u W=20u
+RXOSC_XOFFR_XR_0 vr xosc_en_n vss ppolyf_u_1k_6p0 L=60u W=1u R=60000
+MXOSC_XOFFN_XM_0 xosc_en_n en vss vss nfet_06v0 L=0.7u W=8u
 MXOSC_XSENSENA_XT_0 xosc_buf xosc_r0 vss vss nfet_03v3 L=0.28u W=10u
 MXOSC_XSENSENB_XT_0 xosc_buf xosc_en_n vss vss nfet_03v3 L=0.28u W=10u
 MXOSC_XSENSEPA_XT_0 xosc_sensem xosc_en_n vr vr pfet_03v3 L=0.28u W=20u
 MXOSC_XSENSEPA_XT_1 xosc_sensem xosc_en_n vr vr pfet_03v3 L=0.28u W=20u
 MXOSC_XSENSEPB_XT_0 xosc_buf xosc_r0 xosc_sensem vr pfet_03v3 L=0.28u W=20u
 MXOSC_XSENSEPB_XT_1 xosc_buf xosc_r0 xosc_sensem vr pfet_03v3 L=0.28u W=20u
+RXOSC_XKEEP_XR_0 vr xosc_sensem vss ppolyf_u_1k_6p0 L=20u W=1u R=20000
 MXOSC_XTRUE_XN_0 xosc_a1 xosc_buf vss vss nfet_03v3 L=0.28u W=10u
 MXOSC_XTRUE_XN_1 xosc_a1 xosc_buf vss vss nfet_03v3 L=0.28u W=10u
 MXOSC_XTRUE_XN_2 xosc_a1 xosc_buf vss vss nfet_03v3 L=0.28u W=10u

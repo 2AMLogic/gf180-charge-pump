@@ -1,11 +1,11 @@
 {
   "top": "CHARGE_PUMP_HV",
-  "reference_sha256": "sha256:65e4be35e4678683d2d19c79ab40f78ed982e262d88ed3a6c1061a76ec9b7a74",
+  "reference_sha256": "sha256:8c0433191325ec9626472daa2d8ed8e048db9a100ec6da980b04ef4119a4f63e",
   "spec_sha256": "sha256:a92a1d2cc0898b8a7bdd3a9d3e32fb302c32ff83dadd1522cf5078434923b9af",
   "deck_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
   "_comment": "report.json cannot grade vr, v1 and v2: the stream labels no internal net. Each run below adds one Metal1 text per class on a tap contact of that class's first well and declares the class at that net. A clean anchored run means every other well of the class is strapped to the same conductor as its anchor. It does not name the conductor; each net comes from the foundry reference's bulk terminals. anchored_tap_open deletes the tap contacts of each class's second well. anchored_wrong_anchor moves every label onto the next class's anchor.",
   "intact": {
-    "stream_sha256": "sha256:dc9194ea3386236a5b2a9b96151bf514e3176d8a3b01b7b2bc164a064a14c9fd",
+    "stream_sha256": "sha256:0fc4aa609fabe3ec79e415c8b4acd144847b775d58439d35d95c5a713516702d",
     "erc_status": "clean",
     "findings": 0,
     "classes": {
@@ -96,26 +96,25 @@
         "net": "vr",
         "layer": "21/0",
         "wells": [
-          "105380,669620,116020,694730",
-          "105380,701710,116020,726820",
           "116060,589720,122800,614830",
-          "139100,670420,149740,695530",
-          "139100,703310,149740,728420",
-          "167320,674490,180820,681770",
-          "167320,715870,180820,723150",
-          "205300,692520,230410,714860",
-          "227320,724720,234060,749830",
-          "251640,692520,276750,714860",
+          "128700,690740,135980,704240",
+          "128700,711220,135980,724720",
+          "159060,670420,169700,695530",
+          "159060,702510,169700,727620",
+          "159060,734600,169700,759710",
+          "187280,674490,200780,681770",
+          "197040,711800,207680,736910",
+          "225260,692520,250370,714860",
+          "233620,728790,247120,736070",
+          "271600,692520,296710,714860",
           "272120,573730,337230,581190",
           "272920,551190,338030,558650",
-          "297980,707990,348760,757630",
-          "369990,707990,420770,757630",
+          "317940,707990,368720,757630",
           "375310,572930,440420,580390",
           "376110,550390,441220,557850",
+          "389950,707990,440730,757630",
           "52040,573060,59500,598170",
-          "52040,604350,59500,629460",
-          "75820,669620,83100,683120",
-          "75820,690100,83100,703600"
+          "52040,604350,59500,629460"
         ]
       }
     }
@@ -123,8 +122,8 @@
   "anchored": {
     "labels": {
       "vr": [
-        110700,
-        694110
+        120500,
+        600730
       ],
       "v1": [
         246870,
@@ -135,8 +134,8 @@
         1005850
       ]
     },
-    "stream_sha256": "sha256:55045587c90401ad4bbefaf46820996bd83eb310be3dfdff62180dfb8caf51ad",
-    "spec_sha256": "sha256:1d9d545a6d0dc62f82ffbc85e18bfbb8279a10b7f0eecfe50588da24886d36d1",
+    "stream_sha256": "sha256:fecffd6fb773be1836d31e3e804cac4fc492897a925e06480c8a1842128a5822",
+    "spec_sha256": "sha256:e88daa8eb6903aa2c908df12008a516d29f02e4d41812de226516153526a66fc",
     "erc_status": "clean",
     "tied_wells": {
       "bandgap_base": 10,
@@ -144,15 +143,15 @@
       "v2_wells": 16,
       "vdd_wells": 9,
       "vout_wells": 16,
-      "vr_wells": 20
+      "vr_wells": 19
     },
     "findings": []
   },
   "anchored_tap_open": {
     "labels": {
       "vr": [
-        110700,
-        694110
+        120500,
+        600730
       ],
       "v1": [
         246870,
@@ -163,8 +162,8 @@
         1005850
       ]
     },
-    "stream_sha256": "sha256:b26353ad62fc5769230907b81e6d9f98393cd53ad174ca99fd75cd5306986437",
-    "spec_sha256": "sha256:1d9d545a6d0dc62f82ffbc85e18bfbb8279a10b7f0eecfe50588da24886d36d1",
+    "stream_sha256": "sha256:7096edaf99742cfb1604e29fe8dada5da9b1a8ef2306559d8ac14f142073c8f5",
+    "spec_sha256": "sha256:e88daa8eb6903aa2c908df12008a516d29f02e4d41812de226516153526a66fc",
     "erc_status": "violations",
     "tied_wells": {
       "bandgap_base": 10,
@@ -172,7 +171,7 @@
       "v2_wells": 15,
       "vdd_wells": 9,
       "vout_wells": 16,
-      "vr_wells": 19
+      "vr_wells": 18
     },
     "findings": [
       {
@@ -213,10 +212,10 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 105380,
-          "bottom": 701710,
-          "right": 116020,
-          "top": 726820
+          "left": 128700,
+          "bottom": 690740,
+          "right": 135980,
+          "top": 704240
         },
         "islands": null
       }
@@ -225,12 +224,12 @@
       {
         "class": "vr_wells",
         "well_dbu": [
-          105380,
-          701710,
-          116020,
-          726820
+          128700,
+          690740,
+          135980,
+          704240
         ],
-        "contacts": 210
+        "contacts": 88
       },
       {
         "class": "v1_wells",
@@ -265,12 +264,12 @@
         1005850
       ],
       "v2": [
-        110700,
-        694110
+        120500,
+        600730
       ]
     },
-    "stream_sha256": "sha256:66398001a897020844f4362cf7e24c42d2159de90b6161c1e5ed8930dcc39529",
-    "spec_sha256": "sha256:1d9d545a6d0dc62f82ffbc85e18bfbb8279a10b7f0eecfe50588da24886d36d1",
+    "stream_sha256": "sha256:54c46b4fcddfe0e859667a0da4aa1341fb5bfcace01c77b06f5028b3ec3e2db5",
+    "spec_sha256": "sha256:e88daa8eb6903aa2c908df12008a516d29f02e4d41812de226516153526a66fc",
     "erc_status": "violations",
     "tied_wells": {
       "bandgap_base": 10,
@@ -556,10 +555,10 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 75820,
-          "bottom": 690100,
-          "right": 83100,
-          "top": 703600
+          "left": 225260,
+          "bottom": 692520,
+          "right": 250370,
+          "top": 714860
         },
         "islands": null
       },
@@ -571,9 +570,24 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 139100,
+          "left": 128700,
+          "bottom": 690740,
+          "right": 135980,
+          "top": 704240
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vr'",
+        "net": "vr",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vr_wells",
+        "bbox": {
+          "left": 159060,
           "bottom": 670420,
-          "right": 149740,
+          "right": 169700,
           "top": 695530
         },
         "islands": null
@@ -586,144 +600,9 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 105380,
-          "bottom": 669620,
-          "right": 116020,
-          "top": 694730
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 52040,
-          "bottom": 604350,
-          "right": 59500,
-          "top": 629460
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 75820,
-          "bottom": 669620,
-          "right": 83100,
-          "top": 683120
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 297980,
-          "bottom": 707990,
-          "right": 348760,
-          "top": 757630
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 105380,
-          "bottom": 701710,
-          "right": 116020,
-          "top": 726820
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 52040,
-          "bottom": 573060,
-          "right": 59500,
-          "top": 598170
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 139100,
-          "bottom": 703310,
-          "right": 149740,
-          "top": 728420
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 205300,
-          "bottom": 692520,
-          "right": 230410,
-          "top": 714860
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 272120,
-          "bottom": 573730,
-          "right": 337230,
-          "top": 581190
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vr'",
-        "net": "vr",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vr_wells",
-        "bbox": {
-          "left": 167320,
+          "left": 187280,
           "bottom": 674490,
-          "right": 180820,
+          "right": 200780,
           "top": 681770
         },
         "islands": null
@@ -736,10 +615,10 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 167320,
-          "bottom": 715870,
-          "right": 180820,
-          "top": 723150
+          "left": 128700,
+          "bottom": 711220,
+          "right": 135980,
+          "top": 724720
         },
         "islands": null
       },
@@ -751,10 +630,10 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 251640,
-          "bottom": 692520,
-          "right": 276750,
-          "top": 714860
+          "left": 159060,
+          "bottom": 734600,
+          "right": 169700,
+          "top": 759710
         },
         "islands": null
       },
@@ -766,10 +645,10 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 272920,
-          "bottom": 551190,
-          "right": 338030,
-          "top": 558650
+          "left": 233620,
+          "bottom": 728790,
+          "right": 247120,
+          "top": 736070
         },
         "islands": null
       },
@@ -781,10 +660,10 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 376110,
-          "bottom": 550390,
-          "right": 441220,
-          "top": 557850
+          "left": 159060,
+          "bottom": 702510,
+          "right": 169700,
+          "top": 727620
         },
         "islands": null
       },
@@ -811,9 +690,9 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 369990,
+          "left": 389950,
           "bottom": 707990,
-          "right": 420770,
+          "right": 440730,
           "top": 757630
         },
         "islands": null
@@ -826,10 +705,115 @@
         "gate_id": null,
         "layer": "vr_wells",
         "bbox": {
-          "left": 227320,
-          "bottom": 724720,
-          "right": 234060,
-          "top": 749830
+          "left": 52040,
+          "bottom": 604350,
+          "right": 59500,
+          "top": 629460
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vr'",
+        "net": "vr",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vr_wells",
+        "bbox": {
+          "left": 376110,
+          "bottom": 550390,
+          "right": 441220,
+          "top": 557850
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vr'",
+        "net": "vr",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vr_wells",
+        "bbox": {
+          "left": 317940,
+          "bottom": 707990,
+          "right": 368720,
+          "top": 757630
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vr'",
+        "net": "vr",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vr_wells",
+        "bbox": {
+          "left": 197040,
+          "bottom": 711800,
+          "right": 207680,
+          "top": 736910
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vr'",
+        "net": "vr",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vr_wells",
+        "bbox": {
+          "left": 52040,
+          "bottom": 573060,
+          "right": 59500,
+          "top": 598170
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vr'",
+        "net": "vr",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vr_wells",
+        "bbox": {
+          "left": 272920,
+          "bottom": 551190,
+          "right": 338030,
+          "top": 558650
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vr'",
+        "net": "vr",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vr_wells",
+        "bbox": {
+          "left": 271600,
+          "bottom": 692520,
+          "right": 296710,
+          "top": 714860
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vr'",
+        "net": "vr",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vr_wells",
+        "bbox": {
+          "left": 272120,
+          "bottom": 573730,
+          "right": 337230,
+          "top": 581190
         },
         "islands": null
       },

@@ -495,8 +495,10 @@ def _hv_oscillator(d: dict) -> list[str]:
     The shared chain parks ``clkb`` high with EN low, and its 3.3 V buffers
     resolve before the 6 V ring NAND does while the driver rail rises, so ``clka``
     pulsed too. Either edge pumped VOUT from a cold start. The first inverter of
-    each branch becomes a NOR with the inverted EN. That inverter uses 3.3 V
-    devices on ``vr`` so that it resolves as early as the gates it holds.
+    each branch becomes a NOR with the inverted EN. That is a 6 V NMOS under a
+    60 kOhm pull-up to ``vr``: ``en_n`` follows the rail from 0 V with no
+    threshold to wait for, and EN lands on a 6 V gate (a 3.3 V gate reached
+    3.652 V at a 3.63 V input).
     """
     block = _block(_oscillator(d), "oscillator")
 
@@ -511,8 +513,12 @@ def _hv_oscillator(d: dict) -> list[str]:
     gates = {
         "xsense r0 buf vr vss inv3": [
             "* Both clocks park low with EN low (issue #422): NOR gates, not inverters.",
-            "xoff en en_n vr vss inv3",
+            "xoffr vr en_n vss hpoly units=60",
+            "xoffn en_n en vss vss n6 w=8u",
             *nor("sense", "r0", "buf"),
+            # EN low leaves both series PMOS of this gate off; without a path to
+            # vr their middle node holds charge and forward-biases when vr sags.
+            "xkeep vr sensem vss hpoly units=20",
         ],
         "xcomp buf ib vr vss inv3": nor("comp", "buf", "ib"),
     }

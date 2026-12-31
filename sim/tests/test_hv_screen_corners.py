@@ -225,7 +225,9 @@ class SameBench(unittest.TestCase):
         for options, workers in (([], 1), (["--jobs", "2"], 2)):
             with self.subTest(options=options), tempfile.TemporaryDirectory() as tmp:
                 output = Path(tmp) / "west"
-                with (patch.object(screen.compare, "verify_pdk") as pdk,
+                # The west-port stream was replaced by issue #422 and is frozen.
+                with (patch.object(screen, "HERE", PRIOR / "probes/screen-corners"),
+                      patch.object(screen.compare, "verify_pdk") as pdk,
                       patch.object(screen.compare, "run_spice", archived_log),
                       patch.object(screen, "ThreadPoolExecutor", wraps=screen.ThreadPoolExecutor) as pool):
                     pdk.return_value.path = Path(tmp) / "gf180mcuD"

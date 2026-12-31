@@ -28,7 +28,7 @@ a generated snapshot of the tracker, not direction.
   ([README §Status](README.md#status), [layout records](layout/README.md)).
 - **High-voltage pump.** The routed `CHARGE_PUMP_HV` macro is on `main`:
   838.71 × 1037.45 µm including five ports, foundry and project LVS matching
-  559 devices, 60 nets and five pins. `vout` leaves alone on the west edge (#374).
+  560 devices, 60 nets and five pins. `vout` leaves alone on the west edge (#374).
   The precheck predates that move. The macro carries the stage-1 repair of #271 and
   is 3.45 µm taller than the 850 × 1034 µm Run 3 bay (#422 added 3.20 µm). Run 3 stays as certified in
   release A.5; on the next die the macro needs a bay at least 1037.45 µm tall

@@ -46,12 +46,13 @@ xxosc.xring2.xp.xm xosc.r2 xosc.r1 vr vr pfet_06v0 w=8u l=0.7u m=1
 xxosc.xtime0 xosc.r0 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u m=1
 xxosc.xtime1 xosc.r1 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u m=1
 xxosc.xtime2 xosc.r2 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u m=1
-xxosc.xoff.xn xosc.en_n en vss vss nfet_03v3 w=10u l=0.28u m=1
-xxosc.xoff.xp xosc.en_n en vr vr pfet_03v3 w=20u l=0.28u m=1
+xxosc.xoffr.xr vr xosc.en_n vss ppolyf_u_1k_6p0 r_width=1u r_length=60u
+xxosc.xoffn.xm xosc.en_n en vss vss nfet_06v0 w=8u l=0.7u m=1
 xxosc.xsensena.xt xosc.buf xosc.r0 vss vss nfet_03v3 w=10u l=0.28u m=1
 xxosc.xsensenb.xt xosc.buf xosc.en_n vss vss nfet_03v3 w=10u l=0.28u m=1
 xxosc.xsensepa.xt xosc.sensem xosc.en_n vr vr pfet_03v3 w=20u l=0.28u m=2
 xxosc.xsensepb.xt xosc.buf xosc.r0 xosc.sensem vr pfet_03v3 w=20u l=0.28u m=2
+xxosc.xkeep.xr vr xosc.sensem vss ppolyf_u_1k_6p0 r_width=1u r_length=20u
 xxosc.xtrue.xn xosc.a1 xosc.buf vss vss nfet_03v3 w=10u l=0.28u m=5
 xxosc.xtrue.xp xosc.a1 xosc.buf vr vr pfet_03v3 w=20u l=0.28u m=5
 xxosc.xtrueout.xn clka xosc.a1 vss vss nfet_03v3 w=10u l=0.28u m=24

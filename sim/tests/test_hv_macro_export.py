@@ -33,7 +33,7 @@ class HVMacroExportTests(unittest.TestCase):
                 "charge_pump_hv_macro",
                 [0.0, 0.0, 838.71, 1037.45],
                 [25.0, 0.0],
-                559,
+                560,
             ),
             "5v_compact": (
                 "charge_pump_5v_compact_macro",
@@ -119,7 +119,7 @@ class HVMacroExportTests(unittest.TestCase):
         self.assertIn("MACRO charge_pump_hv_macro", lef_text)
         self.assertIn("  CLASS BLOCK ;", lef_text)
         self.assertIn("  SIZE 838.710 BY 1037.450 ;", lef_text)
-        self.assertIn("    ANTENNAGATEAREA 19.600000 ;", lef_text)
+        self.assertIn("    ANTENNAGATEAREA 16.800000 ;", lef_text)
         self.assertIn("LAYER Metal5 ;", lef_text)
 
         # KLayout native LEF parser reads the abstract cleanly without errors.

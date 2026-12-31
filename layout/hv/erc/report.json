@@ -135,7 +135,7 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:dc9194ea3386236a5b2a9b96151bf514e3176d8a3b01b7b2bc164a064a14c9fd",
+      "content_hash": "sha256:0fc4aa609fabe3ec79e415c8b4acd144847b775d58439d35d95c5a713516702d",
       "role": "layout"
     },
     "spec": {
@@ -146,7 +146,7 @@
         "name": "ppolyf_u_1k",
         "body_layer": "30/0",
         "on": "poly",
-        "body_area_um2": 20186.85,
+        "body_area_um2": 20266.85,
         "source": "deck",
         "superseded_by": null
       },
