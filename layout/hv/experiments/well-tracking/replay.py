@@ -100,6 +100,12 @@ def physical():
     if len(network["nets"]) != nets or network["graph_derived_nets"] + network["legacy_nets"] != nets:
         raise ValueError("wire network net coverage differs")
 
+    attempt = record("expanded-attempt.json")
+    provenance = record("graph-lvs.json")["provenance"]
+    if (attempt["gds_sha256"] != gds_hash or attempt["tool_commit"] != provenance["klt_git_commit"]
+            or attempt["klayout"] != provenance["klayout_version"] or attempt["pex_report_bytes"] != 0):
+        raise ValueError("expanded-mesh attempt differs from the archived GDS or extractor")
+
     views = record("macro/views.json")
     if views["source_gds_sha256"] != gds_hash or views["source_spice_sha256"] != build["netlist_sha256"]:
         raise ValueError("macro exports have a different source")
@@ -236,6 +242,8 @@ def main():
     check_submission(schematic)
     check_layout_decks()
     check_wire_probe("cold-startup", screen.STARTUP_ID)
+    check_wire_probe("shutdown", "hv-nominal-disable")
+    check_wire_probe("load", "hv-nominal-i0p25")
     for kind, circuit, gds in (
         ("schematic", schematic, None),
         ("routed", screen.circuit_bytes(LAYOUT / "capacitance.spice.gz"), LAYOUT / "charge_pump_hv.gds"),

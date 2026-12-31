@@ -1,0 +1,17 @@
+{
+  "id": "hv-nominal-i0p25",
+  "status": "timeout",
+  "error": "ngspice status timeout",
+  "deck_sha256": "7a9041418201d9cd8fe96aec2666ef58c95724e48cfd18c45f16cbc73c99b408",
+  "circuit_sha256": "8f4f67ee200fa050f778ade772870ff7d8d1a3a07b6ca6e9c789aaf19185609c",
+  "gds_sha256": "070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+  "log_sha256": "79a9563aa2e0d1e5830aa8d3b9733c139b125f7f52824bda371b091082adabfd",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "last_reported_time_s": 1.82831e-05
+}
