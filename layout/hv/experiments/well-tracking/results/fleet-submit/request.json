@@ -1,0 +1,369 @@
+{
+  "backend": "batch",
+  "engine": "ngspice",
+  "models": {
+    "pdk": "gf180mcuD"
+  },
+  "decks": [
+    {
+      "id": "hv-nominal-i0",
+      "deck": "decks/hv-nominal-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-nominal-i0p1",
+      "deck": "decks/hv-nominal-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-nominal-i0p25",
+      "deck": "decks/hv-nominal-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-nominal-i0p5",
+      "deck": "decks/hv-nominal-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-nominal-i1",
+      "deck": "decks/hv-nominal-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-low_line-i0",
+      "deck": "decks/hv-low_line-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-low_line-i0p1",
+      "deck": "decks/hv-low_line-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-low_line-i0p25",
+      "deck": "decks/hv-low_line-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-low_line-i0p5",
+      "deck": "decks/hv-low_line-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-low_line-i1",
+      "deck": "decks/hv-low_line-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-release-i0",
+      "deck": "decks/hv-release-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-release-i0p1",
+      "deck": "decks/hv-release-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-release-i0p25",
+      "deck": "decks/hv-release-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-release-i0p5",
+      "deck": "decks/hv-release-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-release-i1",
+      "deck": "decks/hv-release-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_cold-i0",
+      "deck": "decks/hv-high_cold-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_cold-i0p1",
+      "deck": "decks/hv-high_cold-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_cold-i0p25",
+      "deck": "decks/hv-high_cold-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_cold-i0p5",
+      "deck": "decks/hv-high_cold-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_cold-i1",
+      "deck": "decks/hv-high_cold-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_hot-i0",
+      "deck": "decks/hv-high_hot-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_hot-i0p1",
+      "deck": "decks/hv-high_hot-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_hot-i0p25",
+      "deck": "decks/hv-high_hot-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_hot-i0p5",
+      "deck": "decks/hv-high_hot-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_hot-i1",
+      "deck": "decks/hv-high_hot-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_25c-i0",
+      "deck": "decks/hv-ff_25c-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_25c-i0p1",
+      "deck": "decks/hv-ff_25c-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_25c-i0p25",
+      "deck": "decks/hv-ff_25c-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_25c-i0p5",
+      "deck": "decks/hv-ff_25c-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_25c-i1",
+      "deck": "decks/hv-ff_25c-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_125c-i0",
+      "deck": "decks/hv-ff_125c-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_125c-i0p1",
+      "deck": "decks/hv-ff_125c-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_125c-i0p25",
+      "deck": "decks/hv-ff_125c-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_125c-i0p5",
+      "deck": "decks/hv-ff_125c-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-ff_125c-i1",
+      "deck": "decks/hv-ff_125c-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-fs_m40c-i0",
+      "deck": "decks/hv-fs_m40c-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-fs_m40c-i0p1",
+      "deck": "decks/hv-fs_m40c-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-fs_m40c-i0p25",
+      "deck": "decks/hv-fs_m40c-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-fs_m40c-i0p5",
+      "deck": "decks/hv-fs_m40c-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-fs_m40c-i1",
+      "deck": "decks/hv-fs_m40c-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-sf_m40c-i0",
+      "deck": "decks/hv-sf_m40c-i0.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-sf_m40c-i0p1",
+      "deck": "decks/hv-sf_m40c-i0p1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-sf_m40c-i0p25",
+      "deck": "decks/hv-sf_m40c-i0p25.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-sf_m40c-i0p5",
+      "deck": "decks/hv-sf_m40c-i0p5.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-sf_m40c-i1",
+      "deck": "decks/hv-sf_m40c-i1.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-nominal-disable",
+      "deck": "decks/hv-nominal-disable.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-low_line-disable",
+      "deck": "decks/hv-low_line-disable.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-release-disable",
+      "deck": "decks/hv-release-disable.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_cold-disable",
+      "deck": "decks/hv-high_cold-disable.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    },
+    {
+      "id": "hv-high_hot-disable",
+      "deck": "decks/hv-high_hot-disable.cir",
+      "inputs": [],
+      "outputs": [],
+      "timeout_s": 3600
+    }
+  ],
+  "options": {
+    "max_workers": 8,
+    "timeout_s": 3600
+  },
+  "batch": {
+    "job_timeout_s": 3600,
+    "capacity_wait_s": 600,
+    "max_units_per_job": 8,
+    "max_concurrent_jobs": 6
+  }
+}

@@ -68,7 +68,7 @@ def island_counts(report):
     return {row["name"]: row["matched_islands"] for row in report["nets"]}
 
 
-def source_wells(layout, top):
+def source_wells(layout, top, *, reference=REFERENCE):
     """Every Nwell and DNwell island with the net it must be tied to.
 
     The net is the bulk terminal of the devices the foundry reference places in the island.
@@ -77,7 +77,7 @@ def source_wells(layout, top):
     from klayout import db
 
     bulk = defaultdict(set)
-    for line in REFERENCE.read_text().splitlines():
+    for line in reference.read_text().splitlines():
         fields = line.split()
         # "M<cell>_<n> d g s b model" and "Q<cell>_<n> c b e model" name the placed cell after the prefix.
         if fields and fields[0][0] in "MQ":
@@ -165,7 +165,7 @@ def um_box(box, dbu):
     return [box.left * dbu, box.bottom * dbu, box.right * dbu, box.top * dbu]
 
 
-def verify_intact(spec, report, expected, dbu):
+def verify_intact(spec, report, expected, dbu, *, unlabelled=UNLABELLED):
     """The report of record: supplies, coverage, and every well island tied or disclosed by name."""
     if {net["name"] for net in spec["nets"]} != set(SUPPLIES) or island_counts(report) != dict.fromkeys(SUPPLIES, 1):
         raise ValueError(f"expected one labelled island per supply, observed {island_counts(report)}")
@@ -183,7 +183,7 @@ def verify_intact(spec, report, expected, dbu):
     if unchecked:
         raise ValueError(f"missing ERC tie coverage for {sorted(unchecked)}")
     disclosed = sorted((spec.get("ties_disclosure") or {}).get("undeclared_classes", []))
-    if disclosed != sorted(UNLABELLED) or coverage["inapplicable"] != [
+    if disclosed != sorted(unlabelled) or coverage["inapplicable"] != [
         {"id": f"erc.missing_tie:{json.dumps([name])}", "reason": "ties_disclosed_unexpressible"}
         for name in disclosed
     ]:
@@ -282,7 +282,8 @@ def open_taps(layout, top, layer, island):
     return len(cuts)
 
 
-def supply_open_control(layout, top, intact, expected, deck_hash, klt=toolchain_pin.KLT):
+def supply_open_control(layout, top, intact, expected, deck_hash, klt=toolchain_pin.KLT, *,
+                        spec=SPEC, reference=REFERENCE):
     """Take the VDD pad off its via: the pad keeps the label and the vdd well taps lose it."""
     (label,) = [
         shape
@@ -300,7 +301,7 @@ def supply_open_control(layout, top, intact, expected, deck_hash, klt=toolchain_
     with tempfile.TemporaryDirectory() as scratch:
         stream = Path(scratch) / "vdd-open.gds"
         write_stream(layout, stream)
-        damaged = run_erc(stream, deck_hash, klt=klt)
+        damaged = run_erc(stream, deck_hash, spec=spec, klt=klt)
     intact_tied, _ = tied_wells(intact)
     open_tied, _ = tied_wells(damaged)
     predicted = sorted(missing_tie("vdd", "vdd_wells", identity) for identity in expected["vdd_wells"]["wells"])
@@ -318,7 +319,7 @@ def supply_open_control(layout, top, intact, expected, deck_hash, klt=toolchain_
             "layer": f"{PAD_VIA[0]}/{PAD_VIA[1]}",
             "bbox_dbu": [box.left, box.bottom, box.right, box.top],
         },
-        "reference_sha256": digest(REFERENCE),
+        "reference_sha256": digest(reference),
         "spec_sha256": intact["provenance"]["spec"]["content_hash"],
         "deck_hash": deck_hash,
         "_comment": (
@@ -342,10 +343,10 @@ def supply_open_control(layout, top, intact, expected, deck_hash, klt=toolchain_
     }
 
 
-def anchored_spec(spec, expected, islands, dbu):
+def anchored_spec(spec, expected, islands, dbu, *, unlabelled=UNLABELLED):
     """The committed spec plus one declared tie per unlabelled class, selected by its source-assigned islands."""
     ties, supplies = [], []
-    for name in UNLABELLED:
+    for name in unlabelled:
         entry = expected[name]
         pair = tuple(int(value) for value in entry["layer"].split("/"))
         ties.append({
@@ -363,7 +364,8 @@ def anchored_spec(spec, expected, islands, dbu):
     return {"stackup": stackup, "vias": spec["vias"], "nets": spec["nets"] + supplies, "ties": spec["ties"] + ties}
 
 
-def well_tie_evidence(spec, intact, expected, islands, dbu, deck_hash, klt=toolchain_pin.KLT):
+def well_tie_evidence(spec, intact, expected, islands, dbu, deck_hash, klt=toolchain_pin.KLT, *,
+                      source_stream=STREAM, reference=REFERENCE, unlabelled=UNLABELLED):
     """Grade the unlabelled classes on copies that name one well tap of each class.
 
     A clean ``anchored`` run means every other well of the class is strapped to the same conductor as that
@@ -371,30 +373,30 @@ def well_tie_evidence(spec, intact, expected, islands, dbu, deck_hash, klt=toolc
     """
     from klayout import db
 
-    layer_of = {name: tuple(int(value) for value in expected[name]["layer"].split("/")) for name in UNLABELLED}
+    layer_of = {name: tuple(int(value) for value in expected[name]["layer"].split("/")) for name in unlabelled}
     # The open-tap control opens the second well, so the first one, the anchor, must not be the only well.
-    if any(len(expected[name]["wells"]) < 2 for name in UNLABELLED):
+    if any(len(expected[name]["wells"]) < 2 for name in unlabelled):
         raise ValueError(
-            f"an unlabelled class has fewer than two wells: {[expected[name]['wells'] for name in UNLABELLED]}"
+            f"an unlabelled class has fewer than two wells: {[expected[name]['wells'] for name in unlabelled]}"
         )
     layout = db.Layout()
-    layout.read(str(STREAM))
+    layout.read(str(source_stream))
     top = layout.cell(TOP_CELL)
     anchors = {}
-    for name in UNLABELLED:
+    for name in unlabelled:
         contacts = tap_contacts(layout, top, islands[layer_of[name]][expected[name]["wells"][0]])
         center = contacts[len(contacts) // 2].center()
         anchors[expected[name]["net"]] = (center.x, center.y)
-    own = {name: name for name in UNLABELLED}
+    own = {name: name for name in unlabelled}
     # Each label moves onto the next class's anchor, so every class is graded against a foreign conductor.
-    rotated = {name: UNLABELLED[(index + 1) % len(UNLABELLED)] for index, name in enumerate(UNLABELLED)}
-    second = [(name, expected[name]["wells"][1]) for name in UNLABELLED]
+    rotated = {name: unlabelled[(index + 1) % len(unlabelled)] for index, name in enumerate(unlabelled)}
+    second = [(name, expected[name]["wells"][1]) for name in unlabelled]
     intact_tied, _ = tied_wells(intact)
     nets = [net["name"] for net in spec["nets"]] + list(anchors)
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
         spec_path = scratch / "anchored-spec.json"
-        spec_path.write_text(json.dumps(anchored_spec(spec, expected, islands, dbu), indent=1))
+        spec_path.write_text(json.dumps(anchored_spec(spec, expected, islands, dbu, unlabelled=unlabelled), indent=1))
         results = {}
         for variant, labels, cut in (
             ("anchored", own, []),
@@ -402,7 +404,7 @@ def well_tie_evidence(spec, intact, expected, islands, dbu, deck_hash, klt=toolc
             ("anchored_wrong_anchor", rotated, []),
         ):
             copy = db.Layout()
-            copy.read(str(STREAM))
+            copy.read(str(source_stream))
             head = copy.cell(TOP_CELL)
             positions = {}
             for name, source in labels.items():
@@ -422,15 +424,15 @@ def well_tie_evidence(spec, intact, expected, islands, dbu, deck_hash, klt=toolc
             write_stream(copy, stream)
             report = run_erc(stream, deck_hash, spec=spec_path, klt=klt)
             tied, unnamed = tied_wells(report)
-            if {name: ids for name, ids in tied.items() if name not in UNLABELLED} != intact_tied:
+            if {name: ids for name, ids in tied.items() if name not in unlabelled} != intact_tied:
                 raise ValueError(f"{variant}: the declared classes changed")
             if variant == "anchored_wrong_anchor":
-                struck = {name: set(expected[name]["wells"]) for name in UNLABELLED}
+                struck = {name: set(expected[name]["wells"]) for name in unlabelled}
                 # A tapped well that reaches a foreign conductor is listed with no named tie.
                 loose = sorted(identity for ids in struck.values() for identity in ids)
             else:
                 # A well with no tap left is reported as a finding and leaves the body list.
-                struck = {name: {identity for cut_name, identity in cut if cut_name == name} for name in UNLABELLED}
+                struck = {name: {identity for cut_name, identity in cut if cut_name == name} for name in unlabelled}
                 loose = []
             predicted = sorted(
                 missing_tie(expected[name]["net"], name, identity) for name, ids in struck.items() for identity in ids
@@ -442,7 +444,7 @@ def well_tie_evidence(spec, intact, expected, islands, dbu, deck_hash, klt=toolc
             if (
                 report["erc_status"] != ("violations" if any(struck.values()) else "clean")
                 or findings(report) != predicted
-                or {name: tied.get(name, []) for name in UNLABELLED} != survivors
+                or {name: tied.get(name, []) for name in unlabelled} != survivors
                 or unnamed != loose
                 or island_counts(report) != dict.fromkeys(nets, 1)
             ):
@@ -459,13 +461,15 @@ def well_tie_evidence(spec, intact, expected, islands, dbu, deck_hash, klt=toolc
             }
             if removed:
                 results[variant]["removed"] = removed
+    nets = [expected[name]["net"] for name in unlabelled]
+    net_names = ", ".join(nets[:-1]) + " and " + nets[-1]
     return {
         "top": TOP_CELL,
-        "reference_sha256": digest(REFERENCE),
+        "reference_sha256": digest(reference),
         "spec_sha256": intact["provenance"]["spec"]["content_hash"],
         "deck_hash": deck_hash,
         "_comment": (
-            "report.json cannot grade vr, v1 and v2: the stream labels no internal net. Each run below adds "
+            f"report.json cannot grade {net_names}: the stream labels no internal net. Each run below adds "
             "one Metal1 text per class on a tap contact of that class's first well and declares the class at "
             "that net. A clean anchored run means every other well of the class is strapped to the same "
             "conductor as its anchor. It does not name the conductor; each net comes from the foundry "

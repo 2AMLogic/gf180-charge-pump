@@ -1,0 +1,243 @@
+{
+  "circuit_sha256": "787b857a71619f34daad5434a98ea420ca1df5c2fa18e775ab1bd01c711d6fa3",
+  "gds_sha256": null,
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice": "47",
+  "backend": "local",
+  "cases": [
+    {
+      "id": "hv-nominal-i0p25",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "load_a": 0.00025,
+      "mode": "load",
+      "deck_sha256": "bbe43365994080d78376a0ff84aaedf4f193ec2c5ab1d5394a75bb71d7df3bcd",
+      "log_sha256": "272737c7b947bfc39038e1dd2a5cd5c61d41d9f9e4fd7341bd668bc4a8703211",
+      "measurements": {
+        "end_time": 2.4e-05,
+        "all_max": 8.64163,
+        "idle_min": 8.48888,
+        "idle_max": 8.64163,
+        "idle_v1_min": 5.2357,
+        "idle_v1_max": 5.48988,
+        "idle_v2_max": 7.41555,
+        "idle_pgood_min": 2.74335,
+        "pgood_high": 3.01437,
+        "ref_v": 1.20837,
+        "t_en_half": 1.01e-07,
+        "t_rise_8v": 8.3633e-07,
+        "t_rise_last_8v": 8.53021e-07,
+        "t_fall_last_8v": 8.52913e-07,
+        "t_pgood": 8.52455e-07,
+        "vout_at_pgood": 8.10148,
+        "idle_input_a": 0.0236302,
+        "hold_min": 8.38415,
+        "hold_max": 8.62978,
+        "hold_pgood_min": 2.7432,
+        "settled_min": 8.38431,
+        "settled_max": 8.533,
+        "ripple_pp": 0.14869,
+        "settled_v1_min": 5.23477,
+        "settled_v1_max": 5.47976,
+        "settled_v2_min": 6.829,
+        "settled_v2_max": 7.34847,
+        "loaded_input_a": 0.0237062,
+        "twenty_clka": 9.32006e-08,
+        "release_min": 8.38651,
+        "release_max": 8.6396,
+        "post_min": 8.49172,
+        "post_max": 8.64013,
+        "post_input_a": 0.0236248
+      },
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "load_on_s": 1e-05,
+        "load_off_s": 2e-05,
+        "tstop_s": 2.4e-05,
+        "idle_window_s": [
+          2e-06,
+          1e-05
+        ],
+        "settle_window_s": [
+          1.8e-05,
+          2e-05
+        ],
+        "release_window_s": [
+          2e-05,
+          2.1e-05
+        ],
+        "post_window_s": [
+          2.1e-05,
+          2.4e-05
+        ]
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0342583352,
+            "xdut.xosc.xonclkb.xt"
+          ],
+          "gd": [
+            3.1659310442,
+            "xdut.xhead.xt"
+          ],
+          "gb": [
+            3.0342583352,
+            "xdut.xosc.xonclkb.xt"
+          ],
+          "ds": [
+            3.070211597,
+            "xdut.xosc.xopclkb.xt"
+          ],
+          "db": [
+            3.09374386,
+            "xdut.xosc.xopclkb.xt"
+          ],
+          "db_forward": [
+            0.1965348145,
+            "xdut.xosc.xonclkb.xt"
+          ],
+          "sb": [
+            2.896471946,
+            "xdut.xosc.xopclk.xt"
+          ],
+          "sb_forward": [
+            0.002859286453,
+            "xdut.xsh1.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.322849398,
+            "xdut.xn1.xm"
+          ],
+          "gd": [
+            5.002988186,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.6982788719,
+            "xdut.xn1.xm"
+          ],
+          "ds": [
+            5.4329099765,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.6982788719,
+            "xdut.xn2.xm"
+          ],
+          "db_forward": [
+            0.1965348145,
+            "xdut.xparkb.xm"
+          ],
+          "sb": [
+            3.3,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.008062183117,
+            "xdut.xosc.xnand1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            3.3077769607,
+            "xdut.xdisc3a.xm"
+          ],
+          "gd": [
+            5.599625648,
+            "xdut.xprimewell3.xm"
+          ],
+          "gb": [
+            5.5816546679,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            5.6087244045,
+            "xdut.xprimewell3.xm"
+          ],
+          "db": [
+            8.910995931,
+            "xdut.xprimewell3.xm"
+          ],
+          "db_forward": [
+            0.15280936798,
+            "xdut.xp10.xm"
+          ],
+          "sb": [
+            4.0470885387,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.23182260201,
+            "xdut.xp10.xm"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          3.3,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.8778982473,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          8.910995931,
+          "xdut.xp10.xm"
+        ]
+      },
+      "max_mim_v": [
+        5.5816546679,
+        "xdut.xv1"
+      ],
+      "max_pnp_eb_v": [
+        0.72552280403,
+        "xdut.xref.xout"
+      ],
+      "max_pnp_be_v": [
+        -0.6717359114,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "inventory": {
+        "mos": 199,
+        "mim": 33,
+        "pnp": 10
+      },
+      "worst_forward": {
+        "value_v": 0.23182260201,
+        "instance": "xdut.xp10.xm",
+        "metric": "sb_forward",
+        "model": "pfet_10v0_asym"
+      },
+      "derived": {
+        "band_entry_us": 0.752021,
+        "idle_power_w": 0.07797965999999999,
+        "eta_pct": 2.7031206898182627,
+        "fclk_mhz": 214.59089319167475,
+        "pgood_threshold_v": 8.10148,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "loaded_band": true,
+          "clamp_ceiling": true,
+          "pgood_low_until_8v": true,
+          "release_ceiling": true
+        },
+        "reverse_pass": true,
+        "forward_exceedances": 0
+      }
+    }
+  ]
+}

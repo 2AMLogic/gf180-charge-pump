@@ -63,7 +63,7 @@ def circuit_pairs(netlist, inventory):
     return pairs
 
 
-def deck(corner, mode, point=None, pairs=None):
+def deck(corner, mode, point=None, pairs=None, *, shutdown_stress=False):
     """The load or charged-shutdown deck at `corner`, a sentinel or one of the four added ones, or at `point`
     when a bench screens another corner; `pairs` screens a circuit other than the landed one (the load case's)."""
     point = point or corner_point(corner)
@@ -86,10 +86,15 @@ def deck(corner, mode, point=None, pairs=None):
             *pairs.lines,
         ])
     elif mode == "shutdown":
+        saved = "save v(out) v(en) i(vinput)"
+        if shutdown_stress:
+            if pairs is None:
+                raise ValueError("shutdown stress requires the circuit's terminal pairs")
+            saved += " " + " ".join(f"v({node})" for node in pairs.nodes if node not in {"en", "out"})
         lines.extend([
             f"ven en 0 pwl(0 0 100n 0 102n {point.vin:g} 1u {point.vin:g} 1.002u 0)",
             ".control", "set num_threads=1", "set numdgt=10",
-            "save v(out) v(en) i(vinput)",
+            saved,
             "tran 0.5n 151.002u 0 1n",
             "meas tran charged_v FIND v(out) at=1u",
             "meas tran off_0p5us FIND v(out) at=1.502u",
@@ -101,6 +106,8 @@ def deck(corner, mode, point=None, pairs=None):
             "meas tran end_hold_max MAX v(out) from=101.002u to=151.002u",
             "meas tran end_supply_current AVG i(vinput) from=101.002u to=151.002u",
         ])
+        if shutdown_stress:
+            lines.extend(["meas tran all_max MAX v(out) from=0 to=151.002u", *pairs.lines])
     else:
         raise ValueError(mode)
     return "\n".join([*lines, "let end_time=vecmax(time)", "print end_time", "quit", ".endc", ".end", ""])

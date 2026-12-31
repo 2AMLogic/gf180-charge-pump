@@ -6,6 +6,8 @@ Before the `vout` port moved to the west edge, the repaired macro held **8.09258
 
 ![Routed charge pump with the repaired stage-1 shunt, rendered from its GDS](charge_pump_hv.png)
 
+The #424 tracked-well experiment has its own west-port stream, circuit, wire models and measurement archive. Its 772 devices occupy a 958.22 × 1249.93 µm standalone outline. [Experimental layout and replay](experiments/well-tracking/README.md)
+
 ## Electrical results
 
 The nominal simulations use the foundry device cards from the published Linux container and run for 24 µs in ngspice 47 at 3.30 V, typical process and 25 °C. The load switches on at 10 µs and releases at 20 µs. Each of the 549 foundry-extracted devices has its own PDK subcircuit call. This preserves each 10 V finger’s drift resistance, terminal capacitance and measured junction geometry. Three clock-wire capacitances and two flying-plate capacitances use the schematic estimates; the nine-corner screen below replaces those five with the routed capacitance. This record is of the landed stream: it was repeated on 2026-12-24 after the ports moved, and no figure moved. [Simulated netlist](extracted.spice) · [Electrical measurements](electrical.json) · [Controlled comparison of 10 V device models](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)

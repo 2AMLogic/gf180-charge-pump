@@ -1,0 +1,1496 @@
+{
+  "gds_sha256": "070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+  "schematic_sha256": "787b857a71619f34daad5434a98ea420ca1df5c2fa18e775ab1bd01c711d6fa3",
+  "circuit_sha256": "8f4f67ee200fa050f778ade772870ff7d8d1a3a07b6ca6e9c789aaf19185609c",
+  "wire_resistance": "KLayout graph with reported fallbacks",
+  "pex_spice_sha256": "1d2de28cfcd31c5c0482669aca83b1ec9f371a980d3a173c896b933dab6f1436",
+  "inputs": {
+    "foundry.json": "d779df4e6201541a99f69b943aaa183e2f910b22cb21c3f4d36b638620f92338",
+    "pex.json": "16611ad69561365fb624eaed242eaf3d548ec2f9451d32d92000f2e69273f991",
+    "graph-lvs.json": "9a979fc5822fa4d5f61a7612e9fe70ca11dd4b30f8c6914465650c86ce4267c3",
+    "graph-devices.json": "9e3a8d8a610488e18a2dd09f9a896a10e84ad9e02007811ae9622f46a31f35a8"
+  },
+  "graph_derived_nets": 31,
+  "legacy_nets": 38,
+  "nets": {
+    "c1a": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "26413 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 26413,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 37,
+      "wire_element_range_ohm": [
+        94.3503507958,
+        232.201451313
+      ],
+      "device_terminals": 37,
+      "distinct_device_nodes": 37,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "c1b": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "26413 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 26413,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 37,
+      "wire_element_range_ohm": [
+        86.8548010216,
+        229.325390462
+      ],
+      "device_terminals": 37,
+      "distinct_device_nodes": 37,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "c2a": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "19363 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 19363,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 47,
+      "wire_element_range_ohm": [
+        125.379292432,
+        386.956948671
+      ],
+      "device_terminals": 47,
+      "distinct_device_nodes": 47,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "c2b": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "19363 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 19363,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 47,
+      "wire_element_range_ohm": [
+        128.540412324,
+        311.763593705
+      ],
+      "device_terminals": 47,
+      "distinct_device_nodes": 47,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "c3a": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "25075 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 25075,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 54,
+      "wire_element_range_ohm": [
+        93.2576182416,
+        282.930054606
+      ],
+      "device_terminals": 54,
+      "distinct_device_nodes": 54,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "c3am": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 0: decomposing it needs up to 107575 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 0
+          }
+        }
+      ],
+      "wire_resistors": 18,
+      "wire_element_range_ohm": [
+        24.4412707682,
+        42.9800062736
+      ],
+      "device_terminals": 18,
+      "distinct_device_nodes": 18,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "c3b": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "25060 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 25060,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 54,
+      "wire_element_range_ohm": [
+        98.341950821,
+        329.278851599
+      ],
+      "device_terminals": 54,
+      "distinct_device_nodes": 54,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "c3bm": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 1: decomposing it needs up to 107575 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 1
+          }
+        }
+      ],
+      "wire_resistors": 18,
+      "wire_element_range_ohm": [
+        2.16833162149,
+        57.3311268961
+      ],
+      "device_terminals": 18,
+      "distinct_device_nodes": 18,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "clka": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "77 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 77,
+            "max_terminals": 64,
+            "raw_terminals": 77,
+            "adjusted_terminals": 77
+          }
+        }
+      ],
+      "wire_resistors": 77,
+      "wire_element_range_ohm": [
+        9.03956194944,
+        33.397224205
+      ],
+      "device_terminals": 77,
+      "distinct_device_nodes": 77,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "clkb": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "77 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 77,
+            "max_terminals": 64,
+            "raw_terminals": 77,
+            "adjusted_terminals": 77
+          }
+        }
+      ],
+      "wire_resistors": 77,
+      "wire_element_range_ohm": [
+        9.47865588862,
+        30.0859172256
+      ],
+      "device_terminals": 77,
+      "distinct_device_nodes": 77,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "com": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 0: decomposing it needs up to 234669 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 0
+          }
+        }
+      ],
+      "wire_resistors": 38,
+      "wire_element_range_ohm": [
+        1.64474852556,
+        72.2453305992
+      ],
+      "device_terminals": 38,
+      "distinct_device_nodes": 38,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "en": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 6,
+      "wire_element_range_ohm": [
+        101.527033964,
+        1946.19444143
+      ],
+      "device_terminals": 4,
+      "distinct_device_nodes": 4,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "enbar": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 0: decomposing it needs up to 24747 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 0
+          }
+        }
+      ],
+      "wire_resistors": 17,
+      "wire_element_range_ohm": [
+        24.1778017345,
+        135.790468347
+      ],
+      "device_terminals": 17,
+      "distinct_device_nodes": 17,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "gdis": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "spreading_mesh_reduced",
+          "message": "the mesh around contacts narrower than their conductor is coarser than wanted, so resistances may read high",
+          "detail": {
+            "coarsened_polygons": 31,
+            "ungraded_polygons": 19,
+            "scale": 8,
+            "limits": [
+              "max_added_cells",
+              "max_cells",
+              "max_nodes"
+            ],
+            "max_added_cells": 2184
+          }
+        }
+      ],
+      "wire_resistors": 105,
+      "wire_element_range_ohm": [
+        1.66895029028,
+        1435663.02048
+      ],
+      "device_terminals": 15,
+      "distinct_device_nodes": 15,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "pgood": {
+      "written": "scalar",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 2,
+      "wire_element_range_ohm": [
+        28.029439161,
+        28.029439161
+      ],
+      "device_terminals": 2,
+      "distinct_device_nodes": 2,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "primectl": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "spreading_mesh_reduced",
+          "message": "the mesh around contacts narrower than their conductor is coarser than wanted, so resistances may read high",
+          "detail": {
+            "coarsened_polygons": 44,
+            "ungraded_polygons": 13,
+            "scale": 4,
+            "limits": [
+              "max_added_cells"
+            ],
+            "max_added_cells": 1927
+          }
+        }
+      ],
+      "wire_resistors": 136,
+      "wire_element_range_ohm": [
+        1.67146796761,
+        59512.4698475
+      ],
+      "device_terminals": 17,
+      "distinct_device_nodes": 17,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "ref": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "5457 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 5457,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 14,
+      "wire_element_range_ohm": [
+        1.21431353852,
+        201.742828997
+      ],
+      "device_terminals": 14,
+      "distinct_device_nodes": 14,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "runrail": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "137 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 137,
+            "max_terminals": 64,
+            "raw_terminals": 137,
+            "adjusted_terminals": 137
+          }
+        }
+      ],
+      "wire_resistors": 137,
+      "wire_element_range_ohm": [
+        2.46581746453,
+        61.2884517579
+      ],
+      "device_terminals": 137,
+      "distinct_device_nodes": 137,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "slew": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "88 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 88,
+            "max_terminals": 64,
+            "raw_terminals": 88,
+            "adjusted_terminals": 88
+          }
+        }
+      ],
+      "wire_resistors": 88,
+      "wire_element_range_ohm": [
+        5.00752664536,
+        230.558662661
+      ],
+      "device_terminals": 88,
+      "distinct_device_nodes": 88,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "v1": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "90 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 90,
+            "max_terminals": 64,
+            "raw_terminals": 90,
+            "adjusted_terminals": 90
+          }
+        }
+      ],
+      "wire_resistors": 90,
+      "wire_element_range_ohm": [
+        17.620830551,
+        87.6487104571
+      ],
+      "device_terminals": 90,
+      "distinct_device_nodes": 90,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "v2": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 1: decomposing it needs up to 48837 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 1
+          }
+        }
+      ],
+      "wire_resistors": 47,
+      "wire_element_range_ohm": [
+        8.41741489579,
+        55.7079881459
+      ],
+      "device_terminals": 47,
+      "distinct_device_nodes": 47,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "v2m": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 1: decomposing it needs up to 48837 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 1
+          }
+        }
+      ],
+      "wire_resistors": 10,
+      "wire_element_range_ohm": [
+        13.9045175318,
+        147.489125834
+      ],
+      "device_terminals": 10,
+      "distinct_device_nodes": 10,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "vdd": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "7161 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 7161,
+            "max_terminals": 64,
+            "raw_terminals": 7161,
+            "adjusted_terminals": 7161
+          }
+        }
+      ],
+      "wire_resistors": 153,
+      "wire_element_range_ohm": [
+        31.0473214927,
+        210.156000712
+      ],
+      "device_terminals": 153,
+      "distinct_device_nodes": 153,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "vout": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 6: decomposing it needs up to 24747 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 6
+          }
+        }
+      ],
+      "wire_resistors": 50,
+      "wire_element_range_ohm": [
+        23.4908270169,
+        56.3152081217
+      ],
+      "device_terminals": 50,
+      "distinct_device_nodes": 50,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "vpre": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "61497 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 61497,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 54,
+      "wire_element_range_ohm": [
+        28.6770497743,
+        88.5090226086
+      ],
+      "device_terminals": 54,
+      "distinct_device_nodes": 54,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "vr": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "10265 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 10265,
+            "max_terminals": 64,
+            "raw_terminals": 10265,
+            "adjusted_terminals": 10265
+          }
+        }
+      ],
+      "wire_resistors": 312,
+      "wire_element_range_ohm": [
+        2.18282888056,
+        31.1656060662
+      ],
+      "device_terminals": 312,
+      "distinct_device_nodes": 312,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "vss": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "30729 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 30729,
+            "max_terminals": 64,
+            "raw_terminals": 30729,
+            "adjusted_terminals": 30729
+          }
+        }
+      ],
+      "wire_resistors": 499,
+      "wire_element_range_ohm": [
+        1.69150628935,
+        46.0894469168
+      ],
+      "device_terminals": 499,
+      "distinct_device_nodes": 499,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "well1": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "2831 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 2831,
+            "max_terminals": 64,
+            "raw_terminals": 2831,
+            "adjusted_terminals": 2831
+          }
+        }
+      ],
+      "wire_resistors": 27,
+      "wire_element_range_ohm": [
+        22.3807605267,
+        67.0714054123
+      ],
+      "device_terminals": 27,
+      "distinct_device_nodes": 27,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "well2": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "3305 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 3305,
+            "max_terminals": 64,
+            "raw_terminals": 3305,
+            "adjusted_terminals": 3305
+          }
+        }
+      ],
+      "wire_resistors": 41,
+      "wire_element_range_ohm": [
+        13.5086974328,
+        73.1181646217
+      ],
+      "device_terminals": 41,
+      "distinct_device_nodes": 41,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "well3": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "4967 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 4967,
+            "max_terminals": 64,
+            "raw_terminals": 4967,
+            "adjusted_terminals": 4967
+          }
+        }
+      ],
+      "wire_resistors": 71,
+      "wire_element_range_ohm": [
+        6.0249487331,
+        89.5130917239
+      ],
+      "device_terminals": 71,
+      "distinct_device_nodes": 71,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "wellpre": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 3: decomposing it needs up to 24747 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 3
+          }
+        }
+      ],
+      "wire_resistors": 25,
+      "wire_element_range_ohm": [
+        12.273360696,
+        65.2237087159
+      ],
+      "device_terminals": 25,
+      "distinct_device_nodes": 25,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "wellpull": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        22.3031129437,
+        779.12198213
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "wpull": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        22.2514852054,
+        922.097984583
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xdrv_fb": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "terminals_disconnected",
+          "message": "terminals fall in 2 disconnected groups; cross-group pairs are null",
+          "detail": {
+            "groups": [
+              [
+                "device@13.9000,13.0800",
+                "device@83.8500,107.6000",
+                "device@97.8900,166.5400"
+              ],
+              [
+                "device@47.8500,107.6000"
+              ]
+            ]
+          }
+        }
+      ],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        189.778276432,
+        356.495402206
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xdrv_pg": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "7049 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 7049,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 43,
+      "wire_element_range_ohm": [
+        15.6130849485,
+        69.7784089178
+      ],
+      "device_terminals": 43,
+      "distinct_device_nodes": 43,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xdrv_xerr_m": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 6,
+      "wire_element_range_ohm": [
+        69.2654342012,
+        308.058961112
+      ],
+      "device_terminals": 4,
+      "distinct_device_nodes": 4,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xdrv_xerr_s": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        110.321496335,
+        170.80994804
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xosc_a1": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "9318 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 9318,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 58,
+      "wire_element_range_ohm": [
+        8.98450740885,
+        35.2799657406
+      ],
+      "device_terminals": 58,
+      "distinct_device_nodes": 58,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xosc_b1": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "9318 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 9318,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 58,
+      "wire_element_range_ohm": [
+        5.41650305683,
+        35.9716531463
+      ],
+      "device_terminals": 58,
+      "distinct_device_nodes": 58,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xosc_buf": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 91,
+      "wire_element_range_ohm": [
+        74.615244146,
+        4198.44563297
+      ],
+      "device_terminals": 14,
+      "distinct_device_nodes": 14,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xosc_ib": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 66,
+      "wire_element_range_ohm": [
+        67.7983165637,
+        2707.82455251
+      ],
+      "device_terminals": 12,
+      "distinct_device_nodes": 12,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xosc_nstack": {
+      "written": "scalar",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 2,
+      "wire_element_range_ohm": [
+        44.8611290533,
+        44.8611290533
+      ],
+      "device_terminals": 2,
+      "distinct_device_nodes": 2,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xosc_r0": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 28,
+      "wire_element_range_ohm": [
+        94.0044863505,
+        1168.4897345
+      ],
+      "device_terminals": 8,
+      "distinct_device_nodes": 8,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xosc_r1": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 10,
+      "wire_element_range_ohm": [
+        110.310603025,
+        877.888200564
+      ],
+      "device_terminals": 5,
+      "distinct_device_nodes": 5,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xosc_r2": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 10,
+      "wire_element_range_ohm": [
+        115.015225988,
+        587.138912567
+      ],
+      "device_terminals": 5,
+      "distinct_device_nodes": 5,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xpg_fb": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "terminals_disconnected",
+          "message": "terminals fall in 2 disconnected groups; cross-group pairs are null",
+          "detail": {
+            "groups": [
+              [
+                "device@792.8400,397.1000",
+                "device@812.6600,398.1600",
+                "device@838.0200,447.5000"
+              ],
+              [
+                "device@812.6600,408.1600"
+              ]
+            ]
+          }
+        }
+      ],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        139.6851612,
+        177.304824128
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xpg_m": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 6,
+      "wire_element_range_ohm": [
+        71.7411094339,
+        295.876829957
+      ],
+      "device_terminals": 4,
+      "distinct_device_nodes": 4,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xpg_pd": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 6,
+      "wire_element_range_ohm": [
+        97.8566742152,
+        398.861870916
+      ],
+      "device_terminals": 4,
+      "distinct_device_nodes": 4,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xpg_s": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        93.7057349183,
+        165.11255554
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xpg_xhi_m": {
+      "written": "scalar",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 2,
+      "wire_element_range_ohm": [
+        44.057118623,
+        44.057118623
+      ],
+      "device_terminals": 2,
+      "distinct_device_nodes": 2,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xref_big": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "801 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 801,
+            "max_terminals": 64
+          }
+        }
+      ],
+      "wire_resistors": 9,
+      "wire_element_range_ohm": [
+        4.45270436781,
+        18.4706657634
+      ],
+      "device_terminals": 9,
+      "distinct_device_nodes": 9,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xref_err": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "5125 nodes / 9049 edges exceed the 5000 / 20000 caps",
+          "detail": {
+            "nodes": 5125,
+            "edges": 9049,
+            "max_nodes": 5000,
+            "max_edges": 20000
+          }
+        }
+      ],
+      "wire_resistors": 6,
+      "wire_element_range_ohm": [
+        17.8391791832,
+        53.5594263147
+      ],
+      "device_terminals": 6,
+      "distinct_device_nodes": 6,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xref_gate": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "role 'metal4' polygon 0: decomposing it needs up to 24747 mesh cells, over this build's 4096-mesh-cell cap (MAX_DECOMPOSITION_CELLS)",
+          "detail": {
+            "role": "metal4",
+            "polygon": 0
+          }
+        }
+      ],
+      "wire_resistors": 8,
+      "wire_element_range_ohm": [
+        9.96416680747,
+        65.0573030524
+      ],
+      "device_terminals": 8,
+      "distinct_device_nodes": 8,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xref_ptat": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "terminals_disconnected",
+          "message": "terminals fall in 2 disconnected groups; cross-group pairs are null",
+          "detail": {
+            "groups": [
+              [
+                "device@111.1200,342.5700",
+                "device@16.3000,227.8200",
+                "device@249.5300,282.6800"
+              ],
+              [
+                "device@189.5300,282.6800"
+              ]
+            ]
+          }
+        }
+      ],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        164.058296071,
+        336.142887851
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xref_small": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "103 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 103,
+            "max_terminals": 64,
+            "raw_terminals": 103,
+            "adjusted_terminals": 103
+          }
+        }
+      ],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        20.6736460619,
+        94.7307926247
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xref_vf": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "101 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 101,
+            "max_terminals": 64
+          }
+        }
+      ],
+      "wire_resistors": 2,
+      "wire_element_range_ohm": [
+        25.4925,
+        25.4925
+      ],
+      "device_terminals": 2,
+      "distinct_device_nodes": 2,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xref_xctl_m": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 6,
+      "wire_element_range_ohm": [
+        68.4697968514,
+        301.916001919
+      ],
+      "device_terminals": 4,
+      "distinct_device_nodes": 4,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xref_xctl_s": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "spreading_mesh_reduced",
+          "message": "the mesh around contacts narrower than their conductor is coarser than wanted, so resistances may read high",
+          "detail": {
+            "coarsened_polygons": 14,
+            "ungraded_polygons": 6,
+            "scale": 8,
+            "limits": [
+              "max_nodes"
+            ],
+            "max_added_cells": 4096
+          }
+        }
+      ],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        107.802287273,
+        189.817666958
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh1_cs": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "120 terminals exceed the 64 cap",
+          "detail": {
+            "terminals": 120,
+            "max_terminals": 64,
+            "raw_terminals": 120,
+            "adjusted_terminals": 120
+          }
+        }
+      ],
+      "wire_resistors": 120,
+      "wire_element_range_ohm": [
+        1.69804564774,
+        55.4900838396
+      ],
+      "device_terminals": 120,
+      "distinct_device_nodes": 120,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh1_fb": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "terminals_disconnected",
+          "message": "terminals fall in 2 disconnected groups; cross-group pairs are null",
+          "detail": {
+            "groups": [
+              [
+                "device@239.2300,593.5000",
+                "device@239.2300,604.0200",
+                "device@309.9800,651.7700"
+              ],
+              [
+                "device@273.9800,651.7700"
+              ]
+            ]
+          }
+        }
+      ],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        117.894376866,
+        287.126300187
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh1_gate": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "6277 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 6277,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 42,
+      "wire_element_range_ohm": [
+        19.4730964645,
+        52.646384254
+      ],
+      "device_terminals": 42,
+      "distinct_device_nodes": 42,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh1_xerr_m": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 6,
+      "wire_element_range_ohm": [
+        69.2654342012,
+        308.058961112
+      ],
+      "device_terminals": 4,
+      "distinct_device_nodes": 4,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh1_xerr_s": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        110.406490784,
+        170.427935716
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh2_cas": {
+      "written": "legacy",
+      "fallback_reason": "graph_too_large",
+      "diagnostics": [
+        {
+          "code": "graph_too_large",
+          "message": "8962 piece nodes exceed the 5000 cap",
+          "detail": {
+            "nodes": 8962,
+            "max_nodes": 5000
+          }
+        }
+      ],
+      "wire_resistors": 9,
+      "wire_element_range_ohm": [
+        14.4101849723,
+        28.9618805684
+      ],
+      "device_terminals": 9,
+      "distinct_device_nodes": 9,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh2_fb": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "terminals_disconnected",
+          "message": "terminals fall in 2 disconnected groups; cross-group pairs are null",
+          "detail": {
+            "groups": [
+              [
+                "device@17.1000,590.1000",
+                "device@206.7900,652.5700",
+                "device@28.0000,602.6200"
+              ],
+              [
+                "device@170.7900,652.5700"
+              ]
+            ]
+          }
+        }
+      ],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        116.31093789,
+        353.826722126
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh2_gate": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [
+        {
+          "code": "spreading_mesh_reduced",
+          "message": "the mesh around contacts narrower than their conductor is coarser than wanted, so resistances may read high",
+          "detail": {
+            "coarsened_polygons": 23,
+            "ungraded_polygons": 13,
+            "scale": 8,
+            "limits": [
+              "max_nodes"
+            ],
+            "max_added_cells": 4096
+          }
+        }
+      ],
+      "wire_resistors": 21,
+      "wire_element_range_ohm": [
+        29.9435799701,
+        2181.33130545
+      ],
+      "device_terminals": 7,
+      "distinct_device_nodes": 7,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh2_xerr_m": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 6,
+      "wire_element_range_ohm": [
+        69.2654342012,
+        308.058961112
+      ],
+      "device_terminals": 4,
+      "distinct_device_nodes": 4,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh2_xerr_s": {
+      "written": "reduced",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 3,
+      "wire_element_range_ohm": [
+        110.406490784,
+        170.427935716
+      ],
+      "device_terminals": 3,
+      "distinct_device_nodes": 3,
+      "terminals_on_base_node": 1,
+      "terminal_pairs_on_same_node": 0
+    },
+    "xsh2_xhi_m": {
+      "written": "scalar",
+      "fallback_reason": null,
+      "diagnostics": [],
+      "wire_resistors": 2,
+      "wire_element_range_ohm": [
+        38.5671186172,
+        38.5671186172
+      ],
+      "device_terminals": 2,
+      "distinct_device_nodes": 2,
+      "terminals_on_base_node": 0,
+      "terminal_pairs_on_same_node": 0
+    }
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "circuit_sha256": "cf3a93707fb9898adbb4d9ac620a3dffa7faa6d36fadb6db67f63b597360d4c0",
+  "gds_sha256": "070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+  "wire_resistance": "ideal",
+  "schematic_sha256": "787b857a71619f34daad5434a98ea420ca1df5c2fa18e775ab1bd01c711d6fa3",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice": "47",
+  "backend": "local",
+  "cases": [
+    {
+      "id": "hv-nominal-disable",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "load_a": 0.0,
+      "mode": "disable",
+      "deck_sha256": "342b0da2b7454460a92d6e1a2daf58d2db80a38fa740de7f87dd496ceea8cec6",
+      "log_sha256": "30be9f7a4f60236e2c3a44bbd40a0c80ce2a1b8fbad0a9ea32af088ff577d5f5",
+      "measurements": {
+        "all_max": 8.42676,
+        "end_time": 0.000151002,
+        "charged_v": 8.38533,
+        "off_0p5us": 5.94831,
+        "off_1us": 4.40214,
+        "off_10us": 0.0341038,
+        "off_50us": 5.16801e-07,
+        "off_100us": 4.30567e-07,
+        "last_crossing_s": 8.71405e-06,
+        "end_hold_max": 4.30566e-07,
+        "end_supply_current": -0.000609477
+      },
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "disable_edge_s": [
+          1e-06,
+          1.002e-06
+        ],
+        "off_window_s": [
+          0.000101002,
+          0.000151002
+        ],
+        "idle_window_s": [
+          8e-07,
+          1e-06
+        ],
+        "tstop_s": 0.000151002
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.1873201097,
+            "xdut.xm317"
+          ],
+          "gd": [
+            3.4337521487,
+            "xdut.xm100"
+          ],
+          "gb": [
+            3.1873336773,
+            "xdut.xm324"
+          ],
+          "ds": [
+            3.187333677,
+            "xdut.xm314"
+          ],
+          "db": [
+            3.176229167,
+            "xdut.xm100"
+          ],
+          "db_forward": [
+            0.168094365,
+            "xdut.xm315"
+          ],
+          "sb": [
+            3.1873336773,
+            "xdut.xm314"
+          ],
+          "sb_forward": [
+            0.05032726618,
+            "xdut.xm62"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.319802504,
+            "xdut.xm457"
+          ],
+          "gd": [
+            5.031771567,
+            "xdut.xm375"
+          ],
+          "gb": [
+            5.6251282477,
+            "xdut.xm457"
+          ],
+          "ds": [
+            5.496918861,
+            "xdut.xm375"
+          ],
+          "db": [
+            5.6251282477,
+            "xdut.xm458"
+          ],
+          "db_forward": [
+            0.20161688213,
+            "xdut.xm201"
+          ],
+          "sb": [
+            3.314883861,
+            "xdut.xm463"
+          ],
+          "sb_forward": [
+            0.059589345,
+            "xdut.xm456"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            3.307235779,
+            "xdut.xm478"
+          ],
+          "gd": [
+            5.238068753,
+            "xdut.xm482"
+          ],
+          "gb": [
+            5.5740755413,
+            "xdut.xm488"
+          ],
+          "ds": [
+            5.3259043794,
+            "xdut.xm522"
+          ],
+          "db": [
+            8.6278206911,
+            "xdut.xm522"
+          ],
+          "db_forward": [
+            0.24499374051,
+            "xdut.xm261"
+          ],
+          "sb": [
+            4.0606355508,
+            "xdut.xm488"
+          ],
+          "sb_forward": [
+            0.17353140214,
+            "xdut.xm221"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          3.3,
+          "xdut.xm1"
+        ],
+        "06v0": [
+          5.78162316,
+          "xdut.xm201"
+        ],
+        "10v0_asym": [
+          8.6278206911,
+          "xdut.xm221"
+        ]
+      },
+      "max_mim_v": [
+        5.5740755413,
+        "xdut.xc754"
+      ],
+      "max_pnp_eb_v": [
+        0.7260218629,
+        "xdut.xq533"
+      ],
+      "max_pnp_be_v": [
+        -0.671735742,
+        "xdut.xq535"
+      ],
+      "exceedances": [],
+      "inventory": {
+        "mos": 525,
+        "mim": 189,
+        "pnp": 10
+      },
+      "worst_forward": {
+        "value_v": 0.24499374051,
+        "instance": "xdut.xm261",
+        "metric": "db_forward",
+        "model": "pfet_10v0_asym"
+      },
+      "derived": {
+        "discharge_to_0p1_us": 7.7120500000000005,
+        "shutdown_pass": true
+      }
+    }
+  ]
+}

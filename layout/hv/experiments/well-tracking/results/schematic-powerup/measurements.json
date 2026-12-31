@@ -1,0 +1,192 @@
+{
+  "circuit_sha256": "787b857a71619f34daad5434a98ea420ca1df5c2fa18e775ab1bd01c711d6fa3",
+  "gds_sha256": null,
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice": "47",
+  "backend": "local",
+  "cases": [
+    {
+      "id": "powerup-nominal",
+      "point": "typical/typical/typical/typical/25C/3.3V",
+      "load_a": 0.0,
+      "mode": "en_low",
+      "deck_sha256": "79a7f6f89367dbdfffa688f7f90861a2ed341c78f69eb7c8b1de1793a150ff20",
+      "log_sha256": "3e200d8a107be1fb01873687981a209116352858b504284fe1c5a8c4e3f1b3e3",
+      "measurements": {
+        "end_time": 1e-05,
+        "all_max": 0.62295,
+        "idle_min": -7.55773e-06,
+        "idle_max": 0.027037,
+        "standby_input_a": 0.000571508,
+        "vout_9p5us": 9.50587e-05
+      },
+      "timeline": {
+        "en_edge_s": [
+          1e-05,
+          1.0002e-05
+        ],
+        "load_on_s": 1000000000.0,
+        "load_off_s": 1000000000.0,
+        "tstop_s": 1e-05,
+        "idle_window_s": [
+          5e-07,
+          1e-05
+        ]
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.8938500025,
+            "xdut.xosc.xcomp2.xn"
+          ],
+          "gd": [
+            3.1510878057,
+            "xdut.xhead.xt"
+          ],
+          "gb": [
+            2.893850052,
+            "xdut.xosc.xopclkb.xt"
+          ],
+          "ds": [
+            3.236201538,
+            "xdut.xref.xp3.xt"
+          ],
+          "db": [
+            3.236201538,
+            "xdut.xref.xp3.xt"
+          ],
+          "db_forward": [
+            0.054080917277,
+            "xdut.xosc.xopclkb.xt"
+          ],
+          "sb": [
+            2.882149142,
+            "xdut.xosc.xopclk.xt"
+          ],
+          "sb_forward": [
+            5.4045045e-05,
+            "xdut.xpg.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.300007121,
+            "xdut.xn2.xm"
+          ],
+          "gd": [
+            3.2985441139,
+            "xdut.xwellon.xm"
+          ],
+          "gb": [
+            3.3,
+            "xdut.xenbar.xp.xm"
+          ],
+          "ds": [
+            3.300715099,
+            "xdut.xwellon.xm"
+          ],
+          "db": [
+            3.300715099,
+            "xdut.xwellon.xm"
+          ],
+          "db_forward": [
+            0.063634601011,
+            "xdut.xp2.xm"
+          ],
+          "sb": [
+            3.3,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.0062028762401,
+            "xdut.xp1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            3.3000072516,
+            "xdut.xdisc3a.xm"
+          ],
+          "gd": [
+            3.3000076373,
+            "xdut.xprimetap2.xm"
+          ],
+          "gb": [
+            3.3,
+            "xdut.xdisc3a.xm"
+          ],
+          "ds": [
+            0.54996080593,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "db": [
+            0.76148825677,
+            "xdut.xprimewell1.xm"
+          ],
+          "db_forward": [
+            0.02854783321,
+            "xdut.xp10.xm"
+          ],
+          "sb": [
+            0.7420498693,
+            "xdut.xprimewell1.xm"
+          ],
+          "sb_forward": [
+            0.01031810184,
+            "xdut.xsh2.xclamp_hi.xm"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          3.3,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          3.3,
+          "xdut.xenbar.xp.xm"
+        ],
+        "10v0_asym": [
+          0.73894455876,
+          "xdut.xp10.xm"
+        ]
+      },
+      "max_mim_v": [
+        3.2971761239,
+        "xdut.xprimedrive"
+      ],
+      "max_pnp_eb_v": [
+        0.78136374025,
+        "xdut.xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -2.2383496e-59,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "inventory": {
+        "mos": 199,
+        "mim": 33,
+        "pnp": 10
+      },
+      "worst_forward": {
+        "value_v": 0.063634601011,
+        "instance": "xdut.xp2.xm",
+        "metric": "db_forward",
+        "model": "pfet_06v0"
+      },
+      "derived": {
+        "standby_power_w": 0.0018859763999999998,
+        "hv8_pass": true
+      },
+      "diagnostic": "EN low with VIN ramped from 0 to 3.3 V in 100 ns"
+    }
+  ]
+}

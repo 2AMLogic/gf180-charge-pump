@@ -1123,3 +1123,8 @@ wire are those of `9d74d6aeea82…`, which stays in
 record were repeated and did not change. The fast-hot condition and the nine corners above were measured before
 the move and not repeated: they stand on that stream's extraction
 ([which stream](../layout/hv/README.md#nine-corners-with-routed-capacitance)).
+
+
+### Tracked PMOS wells and staged precharge (#424)
+
+The next-revision candidate precharges the flying plates while the final clock drivers are parked. Each stage has a separate well rail. The first two wells draw DC bias from a downstream tap. Cross-coupled 10 V PMOS devices charge the third well from its flying plates. Two MIM units and a 100-square resistor connect that well to VOUT so the discharged reservoir can rise behind the well at startup. Separate well and plate discharge paths operate when enable falls. The regulated taps and bandgap use the stage-one repair as the starting point. [Experimental schematic, layout and measurements](../layout/hv/experiments/well-tracking/README.md)

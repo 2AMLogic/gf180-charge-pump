@@ -1,0 +1,224 @@
+{
+  "top": "CHARGE_PUMP_HV",
+  "removed": {
+    "net": "vdd",
+    "layer": "41/0",
+    "bbox_dbu": [
+      9870,
+      1239800,
+      10130,
+      1240060
+    ]
+  },
+  "reference_sha256": "sha256:ca77b5f8816059a8a18bb912c4b803d5c6f0916917812f9be8af257ef8c1a090",
+  "spec_sha256": "sha256:14fa95189c5e155099213424def2748c61b06b229ccafd1b0c4b3dd70260884e",
+  "deck_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+  "_comment": "The stream labels each supply once, on its pad. erc.unconnected_net counts labelled islands, so the orphaned pad keeps the count at one. The vdd well taps leave the labelled island and raise erc.missing_tie.",
+  "intact": {
+    "stream_sha256": "sha256:070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+    "erc_status": "clean",
+    "islands": {
+      "vdd": 1,
+      "vss": 1,
+      "vout": 1
+    },
+    "tied_wells": {
+      "vdd_wells": 12,
+      "vss_wells": 10
+    }
+  },
+  "open": {
+    "stream_sha256": "sha256:b4e44d68f418d70facc124ca89cf086804c9c8aae4cdb87a5012cf87ba18f686",
+    "erc_status": "violations",
+    "islands": {
+      "vdd": 1,
+      "vss": 1,
+      "vout": 1
+    },
+    "tied_wells": {
+      "vss_wells": 10
+    },
+    "findings": [
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 187180,
+          "bottom": 302840,
+          "right": 252290,
+          "top": 311300
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 335220,
+          "bottom": 1097250,
+          "right": 380720,
+          "top": 1117850
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 110990,
+          "bottom": 10580,
+          "right": 191830,
+          "top": 101360
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 107940,
+          "bottom": 315720,
+          "right": 116400,
+          "top": 328830
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 53180,
+          "bottom": 224520,
+          "right": 61640,
+          "top": 237630
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 23100,
+          "bottom": 35020,
+          "right": 88210,
+          "top": 42480
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 22300,
+          "bottom": 57560,
+          "right": 87410,
+          "top": 65020
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 54180,
+          "bottom": 244610,
+          "right": 61640,
+          "top": 257720
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 187180,
+          "bottom": 278500,
+          "right": 252290,
+          "top": 286960
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 107940,
+          "bottom": 335810,
+          "right": 116400,
+          "top": 348920
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 899130,
+          "bottom": 1013190,
+          "right": 906410,
+          "top": 1026690
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 282740,
+          "bottom": 1097250,
+          "right": 328240,
+          "top": 1117850
+        },
+        "islands": null
+      }
+    ]
+  }
+}

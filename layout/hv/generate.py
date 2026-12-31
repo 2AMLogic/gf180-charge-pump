@@ -47,9 +47,16 @@ class HVBuilder(g.Builder):
         core = db.Box()
         for inst in top.each_inst():
             core += inst.bbox()
-        right = core.left - g.to_dbu(VOUT_CLEAR)
+        right = min(core.left - g.to_dbu(VOUT_CLEAR), top.bbox().left + size)
         bottom = core.bottom + g.to_dbu(VOUT_SOUTH)
         box = db.Box(right - size, bottom, right, bottom + size)
+        # The core router brings all ports to the north edge. Rows without a
+        # VOUT trunk there leave a Via2 for a north pad that this macro omits.
+        north = db.Point(pin.x, pin.y)
+        if not any(shape.bbox().contains(north) for shape in top.shapes(self.layer(g.METAL3)).each()):
+            for cut in list(top.shapes(self.layer(g.VIA2)).each()):
+                if cut.bbox().center() == north:
+                    cut.delete()
         sx = pin.x - half
         (spine,) = [
             shape.box
@@ -168,18 +175,22 @@ class HVBuilder(g.Builder):
         marker = self._region(cell, (110, 5)).bbox()
         if marker.width() > g.to_dbu(120):
             self.fold_resistor(cell, marker)
-        sab = self._region(cell, (49, 0)).bbox()
-        if sab.area() < 2_000_000:
-            # Widen the silicide block across the resistor without moving either contact head.
-            half = g.on_grid(math.ceil(1_000_000 / sab.width()) + g.GRID)
-            self._put(
-                cell,
-                (49, 0),
-                db.Box(
-                    sab.left, sab.center().y - half, sab.right, sab.center().y + half
-                ),
-            )
         return super()._land_res(cell, model)
+
+    def _widen_sab(self, cell):
+        """A folded block follows the resistor. Only a short, straight block needs widening."""
+        region = self._region(cell, g.SAB)
+        area = g.to_dbu(g.to_dbu(g.SAB_MIN_AREA))
+        if region.count() != 1:
+            raise g.DesignError(f"{cell.name}: expected one salicide block, found {region}")
+        if region.area() >= area:
+            return
+        sab = region.bbox()
+        if region.area() != sab.area():
+            raise g.DesignError(f"{cell.name}: cannot widen a nonrectangular salicide block")
+        # Preserve the HV stream's extra grid step and the positions of both contact heads.
+        half = g.on_grid(math.ceil(area / (2 * sab.width())) + g.GRID)
+        self._put(cell, g.SAB, db.Box(sab.left, sab.center().y - half, sab.right, sab.center().y + half))
 
     def fold_resistor(self, cell, marker):
         """Preserve the native resistor heads and the length, width and end enclosures of every body layer."""
@@ -262,13 +273,14 @@ def foundry_reference(devices, ports, top):
     return "\n".join([*rows, f".ends {top}", ""])
 
 
-def generate(destination, pdk, *, builder_type=HVBuilder):
+def generate(destination, pdk, *, builder_type=HVBuilder, netlist=None):
     from klayout_tools import gf180mcu_ldmos
 
     pdk_revision = (pdk / "SOURCES").read_text().strip()
     if pdk_revision != "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7":
         raise g.DesignError(f"unexpected layout PDK revision: {pdk_revision}")
-    text = NETLIST.read_text()
+    source = NETLIST if netlist is None else netlist
+    text = source.read_text()
     root, devices, ports, omitted = g.flatten(text, "charge_pump_hv", allow_ldmos=True)
     builder = builder_type(pdk, g.parse(text)[1])
     builder.build(root, ports)
@@ -326,7 +338,7 @@ def generate(destination, pdk, *, builder_type=HVBuilder):
         "layout_pdk": pdk_revision,
         "cell": top.name,
         "ports": list(ports),
-        "netlist_sha256": g.file_sha256(NETLIST),
+        "netlist_sha256": g.file_sha256(source),
         "gds_sha256": g.file_sha256(stream),
         "unit_pcells": [
             {"cell": name, "instances": count}

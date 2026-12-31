@@ -1,0 +1,83 @@
+{
+  "gds_sha256": "070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+  "reference_sha256": "ca77b5f8816059a8a18bb912c4b803d5c6f0916917812f9be8af257ef8c1a090",
+  "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+  "deck_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+  "host_klayout": "KLayout 0.30.13",
+  "native_drc": {
+    "markers": 6,
+    "rule_counts": {
+      "DF.13_MV": 3,
+      "MDN.17": 3
+    }
+  },
+  "native_lvs": {
+    "devices": {
+      "Match": 772
+    },
+    "nets": {
+      "Match": 69
+    },
+    "pins": {
+      "Match": 5
+    },
+    "status": "match"
+  },
+  "native_ldmos_junctions": {
+    "status": "match",
+    "parameters": [
+      "L_um",
+      "W_um",
+      "AD_um2",
+      "PD_um",
+      "AS_um2",
+      "PS_um"
+    ],
+    "groups": [
+      {
+        "model": "nfet_10v0_asym",
+        "fingers": 56,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      },
+      {
+        "model": "pfet_10v0_asym",
+        "fingers": 80,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      }
+    ]
+  },
+  "native_vout_open": {
+    "devices": {
+      "Match": 772
+    },
+    "nets": {
+      "Match": 69
+    },
+    "pins": {
+      "Match": 5
+    },
+    "status": "mismatch"
+  },
+  "artifacts": {
+    "drc.lyrdb": "d2f2b9ef1fddc7ad31a86400905145b7264bcab81a48d22aef8768e9e4be357a",
+    "lvs.log": "cad8ae698e89521512dcd560c85af7fba529c337d9ca1ce32b5dba7ec81f0773",
+    "lvs.lvsdb": "c47a2fff5c2a186bc84bb542655d90c5caade1ee72e5e61e58c5e0534f4fc294",
+    "lvs.spice": "058826f49cef42805c9243a53a18402cf26e3ad1521f4a90f9f0ce181d55d53f",
+    "vout-open.gds": "dab7a6f3d03dd5fae653230b9d0dd710f8df833f2ecb13fd6bfdb585ca2e2baf",
+    "vout-open.lvsdb": "aea5164b04d37ac588d96b476d00c583dfdff250905fc69888d5dfcc432eeef1"
+  }
+}

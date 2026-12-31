@@ -1,0 +1,354 @@
+{
+  "schema_version": 2,
+  "file": {
+    "path": "layout/hv/experiments/well-tracking/layout/charge_pump_hv.gds",
+    "scope": "repo"
+  },
+  "spec": "layout/hv/experiments/well-tracking/layout/erc-spec.json",
+  "pdk": null,
+  "findings_only": true,
+  "gate_role": "poly",
+  "gate_count": 39,
+  "antenna_tables_omitted": false,
+  "gates": [],
+  "nets": [
+    {
+      "name": "vdd",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "vss",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "vout",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    }
+  ],
+  "erc_findings": [],
+  "erc_finding_count": 0,
+  "erc_status": "clean",
+  "status": "not_checked",
+  "coverage": {
+    "scope": "antenna",
+    "schema_version": 1,
+    "known": true,
+    "checked": [],
+    "skipped": [
+      {
+        "id": "antenna:[\"levels\"]",
+        "reason": "findings_only"
+      }
+    ],
+    "inapplicable": [
+      {
+        "id": "antenna:[\"gate_reference_levels\"]",
+        "reason": "gate_reference_level"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": true,
+    "nothing_checked_reasons": [
+      "findings_only",
+      "gate_reference_level"
+    ]
+  },
+  "erc_coverage": {
+    "scope": "connectivity",
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "erc.floating_gate:[]",
+      "erc.missing_tie:[\"substrate\"]",
+      "erc.missing_tie:[\"vdd_wells\"]",
+      "erc.missing_tie:[\"vss_wells\"]",
+      "erc.net_connectivity:[\"vdd\"]",
+      "erc.net_connectivity:[\"vout\"]",
+      "erc.net_connectivity:[\"vss\"]",
+      "erc.supply_short",
+      "erc.supply_short.substrate"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "erc.missing_tie:[\"vr_wells\"]",
+        "reason": "ties_disclosed_unexpressible"
+      },
+      {
+        "id": "erc.missing_tie:[\"well1_wells\"]",
+        "reason": "ties_disclosed_unexpressible"
+      },
+      {
+        "id": "erc.missing_tie:[\"well2_wells\"]",
+        "reason": "ties_disclosed_unexpressible"
+      },
+      {
+        "id": "erc.missing_tie:[\"well3_wells\"]",
+        "reason": "ties_disclosed_unexpressible"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "missing_tie_checked": true,
+    "checked_by_assertion": [],
+    "checked_by_well_assertion": [
+      "erc.missing_tie:[\"substrate\"]",
+      "erc.missing_tie:[\"vdd_wells\"]",
+      "erc.missing_tie:[\"vss_wells\"]"
+    ],
+    "layers_in_stream_without_declaration": [],
+    "well_assertion_coverage": []
+  },
+  "ties_disclosure": {
+    "reason": "The five-port stream has no labels on its internal well rails.",
+    "kind": "unexpressible",
+    "undeclared_classes": [
+      "vr_wells",
+      "well1_wells",
+      "well2_wells",
+      "well3_wells"
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "released": true
+    },
+    "input": {
+      "content_hash": "sha256:070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+      "role": "layout"
+    },
+    "spec": {
+      "content_hash": "sha256:14fa95189c5e155099213424def2748c61b06b229ccafd1b0c4b3dd70260884e"
+    },
+    "devices": [
+      {
+        "name": "ppolyf_u_1k",
+        "body_layer": "30/0",
+        "on": "poly",
+        "body_area_um2": 24465.85,
+        "source": "deck",
+        "superseded_by": null
+      },
+      {
+        "name": "cap_mim_2f0_m4m5_noshield",
+        "body_layer": "75/0",
+        "on": null,
+        "body_area_um2": 0.0,
+        "source": "deck",
+        "superseded_by": null
+      },
+      {
+        "name": "cap_mim_2f0_m4m5_noshield",
+        "body_layer": "41/0",
+        "on": "via4",
+        "body_area_um2": 33738.2136,
+        "source": "deck",
+        "superseded_by": null
+      }
+    ],
+    "net_exclusions": [],
+    "label_layers": [
+      {
+        "name": "metal5",
+        "label_layer": "81/10",
+        "label_text_count": 5
+      }
+    ],
+    "substrate_bodies": [
+      {
+        "kind": "substrate",
+        "id": "vsubs",
+        "ties": [
+          "substrate"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "107940,315720,116400,328830",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "107940,335810,116400,348920",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "110990,10580,191830,101360",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "187180,278500,252290,286960",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "187180,302840,252290,311300",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "22300,57560,87410,65020",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "23100,35020,88210,42480",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "27840,223130,34640,229930",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "27840,236260,34640,243060",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "27840,249390,34640,256190",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "27840,262520,34640,269320",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "27840,275650,34640,282450",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "282740,1097250,328240,1117850",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "335220,1097250,380720,1117850",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "52980,283040,59780,289840",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "52980,296170,59780,302970",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "52980,309300,59780,316100",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "52980,322430,59780,329230",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "52980,335560,59780,342360",
+        "ties": [
+          "vss_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "53180,224520,61640,237630",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "54180,244610,61640,257720",
+        "ties": [
+          "vdd_wells"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "899130,1013190,906410,1026690",
+        "ties": [
+          "vdd_wells"
+        ]
+      }
+    ]
+  },
+  "compact": {
+    "gate_count": 39,
+    "antenna_levels_skipped": 195,
+    "antenna_reference_levels": 39,
+    "floating_gate_checked": 39,
+    "skipped_reason": "findings_only"
+  }
+}

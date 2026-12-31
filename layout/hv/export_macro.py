@@ -780,7 +780,11 @@ def export_macro(
     """Export ``<macro_name>.{gds,lef,v,lib,spice}`` into ``destination`` and return metadata."""
     if variant not in VARIANTS:
         raise ValueError(f"Unknown variant {variant!r}; choose from {sorted(VARIANTS)}")
-    spec = VARIANTS[variant]
+    return export_views(destination, VARIANTS[variant], macro_name=macro_name)
+
+
+def export_views(destination: Path, spec: VariantSpec, *, macro_name: str | None = None) -> dict:
+    """Export a pinned source stream, schematic and boundary using one consistent macro name."""
     target_name = macro_name or spec.default_macro_name
 
     src_sha = file_sha256(spec.source_gds)
@@ -897,7 +901,7 @@ def export_macro(
 
     public_pins = [{k: v for k, v in pin.items() if k != "box_dbu"} for pin in pins]
     return {
-        "variant": variant,
+        "variant": spec.key,
         "macro_name": target_name,
         "source_gds": str(spec.source_gds.relative_to(ROOT)),
         "source_gds_sha256": src_sha,

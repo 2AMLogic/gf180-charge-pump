@@ -18,11 +18,11 @@ HERE = Path(__file__).resolve().parent
 TECH = "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech"
 
 
-def disconnect_vout(path):
+def disconnect_vout(path, *, source=None):
     from klayout import db
 
     layout = db.Layout()
-    layout.read(str(HERE / "charge_pump_hv.gds"))
+    layout.read(str(source or HERE / "charge_pump_hv.gds"))
     cell = layout.top_cell()
     (label,) = (
         s.text
@@ -73,18 +73,19 @@ def native(scratch, name, runset, options):
     return log.read_text()
 
 
-def compare(scratch, name, stream):
+def compare(scratch, name, stream, *, runner=None, schematic="/design/foundry-reference.spice",
+            report_directory="/results"):
     from klayout import db
 
-    log = native(
+    log = (runner or native)(
         scratch,
         name,
         "lvs/gf180mcu.lvs",
         [
             f"input={stream}",
-            "schematic=/design/foundry-reference.spice",
-            f"report=/results/{name}.lvsdb",
-            f"target_netlist=/results/{name}.spice",
+            f"schematic={schematic}",
+            f"report={report_directory}/{name}.lvsdb",
+            f"target_netlist={report_directory}/{name}.spice",
             "metal_level=5LM",
             "metal_top=11K",
             "mim_option=B",

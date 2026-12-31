@@ -1,0 +1,331 @@
+{
+  "variant": "well_tracking",
+  "macro_name": "charge_pump_hv_tracked_wells",
+  "source_gds": "layout/hv/experiments/well-tracking/layout/charge_pump_hv.gds",
+  "source_gds_sha256": "070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+  "source_spice": "layout/hv/experiments/well-tracking/charge_pump_hv.spice",
+  "source_spice_sha256": "787b857a71619f34daad5434a98ea420ca1df5c2fa18e775ab1bd01c711d6fa3",
+  "origin_shift_um": [
+    27.2,
+    0.0
+  ],
+  "rotated_90_ccw": false,
+  "bbox_um": [
+    0.0,
+    0.0,
+    958.22,
+    1249.93
+  ],
+  "size_um": {
+    "width": 958.22,
+    "height": 1249.93
+  },
+  "passivation_37_0_shapes": 0,
+  "device_instances": 772,
+  "pins": [
+    {
+      "name": "vdd",
+      "layer": "Metal5",
+      "gds_layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "direction": "INOUT",
+      "use": "POWER",
+      "verilog_dir": "inout",
+      "label_xy_um": [
+        37.2,
+        1239.93
+      ],
+      "rect_um": [
+        27.2,
+        1229.93,
+        47.2,
+        1249.93
+      ],
+      "boundary_edges": [
+        "north"
+      ]
+    },
+    {
+      "name": "vss",
+      "layer": "Metal5",
+      "gds_layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "direction": "INOUT",
+      "use": "GROUND",
+      "verilog_dir": "inout",
+      "label_xy_um": [
+        77.2,
+        1239.93
+      ],
+      "rect_um": [
+        67.2,
+        1229.93,
+        87.2,
+        1249.93
+      ],
+      "boundary_edges": [
+        "north"
+      ]
+    },
+    {
+      "name": "en",
+      "layer": "Metal5",
+      "gds_layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "direction": "INPUT",
+      "use": "SIGNAL",
+      "verilog_dir": "input",
+      "label_xy_um": [
+        117.2,
+        1239.93
+      ],
+      "rect_um": [
+        107.2,
+        1229.93,
+        127.2,
+        1249.93
+      ],
+      "boundary_edges": [
+        "north"
+      ]
+    },
+    {
+      "name": "vout",
+      "layer": "Metal5",
+      "gds_layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "direction": "INOUT",
+      "use": "SIGNAL",
+      "verilog_dir": "inout",
+      "label_xy_um": [
+        10.0,
+        30.0
+      ],
+      "rect_um": [
+        0.0,
+        20.0,
+        20.0,
+        40.0
+      ],
+      "boundary_edges": [
+        "west"
+      ]
+    },
+    {
+      "name": "pgood",
+      "layer": "Metal5",
+      "gds_layer": [
+        81,
+        0
+      ],
+      "label_layer": [
+        81,
+        10
+      ],
+      "direction": "OUTPUT",
+      "use": "SIGNAL",
+      "verilog_dir": "output",
+      "label_xy_um": [
+        157.2,
+        1239.93
+      ],
+      "rect_um": [
+        147.2,
+        1229.93,
+        167.2,
+        1249.93
+      ],
+      "boundary_edges": [
+        "north"
+      ]
+    }
+  ],
+  "antenna": {
+    "vdd": {
+      "nom_gate_area_um2": 0.0,
+      "thick_gate_area_um2": 1120.0,
+      "gate_area_um2": 1120.0,
+      "diff_area_um2": 985.6,
+      "partial_metal_side_area_um2": {
+        "Metal1": 6442.4592,
+        "Metal2": 3528.2088,
+        "Metal3": 7811.4348,
+        "Metal4": 12.636,
+        "Metal5": 368.3288
+      },
+      "partial_cut_area_um2": {
+        "Via1": 13.9256,
+        "Via2": 21.4968,
+        "Via3": 0.6084,
+        "Via4": 0.6084
+      }
+    },
+    "vss": {
+      "nom_gate_area_um2": 0.0,
+      "thick_gate_area_um2": 0.0,
+      "gate_area_um2": 0.0,
+      "diff_area_um2": 1011.12,
+      "partial_metal_side_area_um2": {
+        "Metal1": 9136.7028,
+        "Metal2": 11091.114,
+        "Metal3": 15489.1332,
+        "Metal4": 44.604,
+        "Metal5": 1289.246
+      },
+      "partial_cut_area_um2": {
+        "Via1": 48.334,
+        "Via2": 75.7796,
+        "Via3": 3.5828,
+        "Via4": 3.5828
+      }
+    },
+    "en": {
+      "nom_gate_area_um2": 0.0,
+      "thick_gate_area_um2": 19.6,
+      "gate_area_um2": 19.6,
+      "diff_area_um2": 0.0,
+      "partial_metal_side_area_um2": {
+        "Metal1": 21.2544,
+        "Metal2": 444.474,
+        "Metal3": 1504.926,
+        "Metal4": 4.428,
+        "Metal5": 95.2
+      },
+      "partial_cut_area_um2": {
+        "Via1": 0.9464,
+        "Via2": 2.4336,
+        "Via3": 0.0676,
+        "Via4": 0.0676
+      }
+    },
+    "vout": {
+      "nom_gate_area_um2": 0.0,
+      "thick_gate_area_um2": 0.0,
+      "gate_area_um2": 0.0,
+      "diff_area_um2": 57.6,
+      "partial_metal_side_area_um2": {
+        "Metal1": 915.624,
+        "Metal2": 2519.1216,
+        "Metal3": 5478.8508,
+        "Metal4": 6.48,
+        "Metal5": 361.4268
+      },
+      "partial_cut_area_um2": {
+        "Via1": 3.9208,
+        "Via2": 6.8952,
+        "Via3": 0.6084,
+        "Via4": 0.6084
+      }
+    },
+    "pgood": {
+      "nom_gate_area_um2": 0.0,
+      "thick_gate_area_um2": 0.0,
+      "gate_area_um2": 0.0,
+      "diff_area_um2": 13.2,
+      "partial_metal_side_area_um2": {
+        "Metal1": 37.584,
+        "Metal2": 932.6124,
+        "Metal3": 1239.1488,
+        "Metal4": 1.836,
+        "Metal5": 95.2
+      },
+      "partial_cut_area_um2": {
+        "Via1": 0.4056,
+        "Via2": 1.1492,
+        "Via3": 0.0676,
+        "Via4": 0.0676
+      }
+    }
+  },
+  "vout_separation": {
+    "port_gap_um": 1189.93,
+    "nearest_port": "vdd",
+    "same_layer_gap_um": {
+      "Metal1": {
+        "to_ports": 0.3,
+        "to_any_net": 0.3
+      },
+      "Metal2": {
+        "to_ports": 0.3,
+        "to_any_net": 0.3
+      },
+      "Metal3": {
+        "to_ports": 0.4,
+        "to_any_net": 0.4
+      },
+      "Metal4": {
+        "to_ports": 96.3,
+        "to_any_net": 2.2
+      },
+      "Metal5": {
+        "to_ports": 5.3,
+        "to_any_net": 1.26
+      }
+    },
+    "plan_overlap_um2": {
+      "Metal1|Metal2": 0.88,
+      "Metal2|Metal3": 12.32,
+      "Metal3|Metal4": 0.0,
+      "Metal4|Metal5": 0.0
+    },
+    "dielectric_um": {
+      "Metal2": 0.6,
+      "Metal3": 0.6,
+      "Metal4": 0.6,
+      "Metal5": 0.9
+    }
+  },
+  "obs_rect_counts": {
+    "Metal1": 1,
+    "Metal2": 1,
+    "Metal3": 1,
+    "Metal4": 1,
+    "Metal5": 8
+  },
+  "outputs": {
+    "gds": {
+      "file": "charge_pump_hv_tracked_wells.gds",
+      "sha256": "30ac20ed5a6cebadd77a5c0e36c91ba4c1257bb955d465067ac597f0f4098572"
+    },
+    "lef": {
+      "file": "charge_pump_hv_tracked_wells.lef",
+      "sha256": "6154e2566b0186161644b522b99ad493d17d54fe8c2cec572b0ebbae884388e0"
+    },
+    "verilog": {
+      "file": "charge_pump_hv_tracked_wells.v",
+      "sha256": "c714200da30b8fbd84887cff89d26f8bdff8950eac9934be31b5e68184b0a386"
+    },
+    "liberty": {
+      "file": "charge_pump_hv_tracked_wells.lib",
+      "sha256": "626ec8b76030dac828f6203bd38e18cbbb18133c1d3c9fd44676984b77023f07"
+    },
+    "spice": {
+      "file": "charge_pump_hv_tracked_wells.spice",
+      "sha256": "a4ee3739430ed6d44f9fa6dc3ac78adfc1399fba13c527053522cd20d8f99a34"
+    }
+  }
+}

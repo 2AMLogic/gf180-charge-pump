@@ -1,0 +1,22 @@
+{
+  "inputs": {
+    "record.json": "5db788613ab79ee57e8959d3d61d9aa57c1e19fef2cb1d9f6f71d7b23e0e44d8",
+    "charge_pump_hv.gds": "070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+    "foundry-reference.spice": "ca77b5f8816059a8a18bb912c4b803d5c6f0916917812f9be8af257ef8c1a090",
+    "lvs.spice": "058826f49cef42805c9243a53a18402cf26e3ad1521f4a90f9f0ce181d55d53f",
+    "lvs.lvsdb": "c47a2fff5c2a186bc84bb542655d90c5caade1ee72e5e61e58c5e0534f4fc294",
+    "lvs.log": "cad8ae698e89521512dcd560c85af7fba529c337d9ca1ce32b5dba7ec81f0773",
+    "project-lvs.json": "781039b38ea71df49bf159aef2433b08b029c5686977cddf5a894eba5946b23b",
+    "extract.json": "a2aa09aa769060c4cb11fd6f112520480c17bd4e58b5f28bec82a414ffe695ff",
+    "devices.spice": "9e5506f1e25bccbc0a7b042b3b7e69bbd0904673746f61c1f27e2a692ab77754"
+  },
+  "schematic_sha256": "787b857a71619f34daad5434a98ea420ca1df5c2fa18e775ab1bd01c711d6fa3",
+  "gds_sha256": "070b7dcc2dc54809bf62ef94e9645fa29b0da284d4a71b3645afbfb9594703c1",
+  "circuit_sha256": "cf3a93707fb9898adbb4d9ac620a3dffa7faa6d36fadb6db67f63b597360d4c0",
+  "wire_resistance": "ideal",
+  "devices": 772,
+  "nets": 69,
+  "capacitors": 649,
+  "ground_pf": 25.21631888000159,
+  "coupling_pf": 5.603293016999988
+}
