@@ -8,8 +8,25 @@ _None yet._
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #432**: Characterize EN-low clock gating on the 64-unit HV pump (#422)
+- **PR #431**: HV: install the 64-unit reference bypass and re-verify the macro (D2)
+- **PR #430**: Document the remaining HV5 load points under ratified D3
+- **PR #427**: Verify the 250 µA west-port HV2 hold at low line
+- **PR #262**: docs(spec): record Run 3 HV demonstrator rows and disclosed FAILs
+- **PR #421**: Remove the unused _box_dbu helper from HV die assembly
+- **Issue #422** (closed): HV8: hold VOUT at or below 0.1 V on cold start with EN low
+- **Issue #425** (closed): D2: install the 64-unit reference bypass (8 units leave 50.4 mV at fs, -40 C)
+- **Issue #364** (closed): docs(hv): remove stale D3 ratification gate from HV5 load guidance
+- **Issue #423** (closed): HV2: verify the 250 µA low_line hold on the west-port macro
+- **Issue #147** (closed): Add a high-voltage variant that supplies the gf180-antifuse program voltage
+- **Issue #419** (closed): Remove the unused _box_dbu helper from HV die assembly
+
 ### 2026-12-30
 
+- **PR #418**: Require staged replay for every shared HV archive write
+- **Issue #410** (closed): Require staged replay for every shared HV archive write
 - **PR #417**: refactor(sim): remove the helpers left uncalled by the run CLI removal
 - **Issue #397** (closed): Simplify sim harness: remove the helpers left uncalled after the run CLI removal
 
