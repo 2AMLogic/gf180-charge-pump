@@ -7,10 +7,10 @@ at the five sentinels. The circuit carries the macro's 549 foundry device cards 
 capacitance matrix with ideal conductors. It covers six terminal pairs per MOSFET, every MIM plate, both
 PNP polarities and every raised well.
 
-HV5 reports the load line beside it: the same load deck with 0.1, 0.5 and 1.0 mA in place of the 250 uA
-the nine-corner screen holds, at the five sentinels HV5 names. The added corners join it once spec/0004 D3
-is ratified. Their twelve cases are a set of their own, `added-loads`, and have run nowhere: it renders on
-request and publishes a record only when every case binds.
+The HV5 load line at the five sentinels uses the same deck with 0.1, 0.5 and 1.0 mA in place of the
+250 uA the nine-corner screen holds. Ratified D3 of spec/0004 requires these loads at four more corners.
+Those twelve cases remain unrun. The `added-loads` set renders them on request and publishes a record
+only when every case binds.
 
 The fast-hot corner alone, `load-ff_125c`, is also a set of its own, `fast-hot`: a corner the macro before
 the repair misses, and the one the operator's ruling asks for. A single unit may run on the submitting host, so this set takes a
