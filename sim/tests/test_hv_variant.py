@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-from sim.tests.support import FORMER, PRIOR, load, sha256_hex  # noqa: E402
+from sim.tests.support import FORMER, load, sha256_hex  # noqa: E402
 
 compare = load("hv_compare", SIM / "hv-variant/compare.py", register=True)
 from harness import pdk
@@ -31,6 +31,24 @@ NETLIST_5V = DESIGN / "charge_pump.spice"
 RECORD = SIM / "hv-variant/records/hv-variant.json"
 SELECTION = DESIGN / "topology-selection-hv.md"
 RECORD_SPEC = ROOT / "spec/hv-variant.md"
+
+
+#: The 42-case record was measured on the 8-unit reference bypass (issue #425 raised it to 64). `Record` and
+#: `Collection` read that frozen design; the generator and interface tests read the committed one.
+replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/replay.py")
+
+
+def pin_recorded_design(case):
+    """Point this module's comparison at the recorded design, record, logs and comparison code for the
+    duration of `case` (a class or a test)."""
+    names = ("ROOT", "DESIGN_NETLIST", "HV", "TARGET_V", "RECORD", "LOGS", "__file__")
+    saved = [getattr(compare, name) for name in names]
+    with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
+        recorded = replay.load("hv_compare_recorded", replay.LIVE_COMPARE)
+    for name in names:
+        setattr(compare, name, getattr(recorded, name))
+    restore = lambda: [setattr(compare, name, value) for name, value in zip(names, saved)]
+    case.addClassCleanup(restore) if isinstance(case, type) else case.addCleanup(restore)
 
 
 def former_record():
@@ -286,6 +304,7 @@ class Collection(unittest.TestCase):
     """Exercise the public collector with two unchanged DC decks and real archived stdout."""
 
     def setUp(self):
+        pin_recorded_design(self)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
@@ -294,9 +313,7 @@ class Collection(unittest.TestCase):
         self.logs.mkdir()
         self.run_dir = root / "run"
         self.run_dir.mkdir()
-        baseline_netlist = PRIOR / NETLIST.name
-        prior = json.loads((PRIOR / "hv-variant.json").read_text(), object_pairs_hook=no_duplicate_keys)
-        self.enterContext(patch.object(compare, "DESIGN_NETLIST", baseline_netlist))
+        prior = record()
         rows = [r for r in prior["records"] if r["id"] in ("pgood_dc-nominal", "pgood_dc-low_line")]
         units = [u for u in compare.unit_ids() if u[0] in {r["id"] for r in rows}]
         prior["records"] = rows
@@ -310,7 +327,7 @@ class Collection(unittest.TestCase):
         directory.mkdir()
         deck, *_ = compare.build_deck(*compare.parse_unit(uid))
         (directory / f"{uid}.cir").write_text(deck)
-        shutil.copy(baseline_netlist, directory / baseline_netlist.name)
+        shutil.copy(replay.NETLIST, directory / NETLIST.name)
         with gzip.open(compare.archive_path(first), "rb") as handle:
             self.raw = handle.read()
         self.stdout = directory / "stdout"
@@ -362,6 +379,10 @@ class Collection(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pin_recorded_design(cls)
+
     def test_forced_clamp_measurements_at_every_sentinel(self):
         rows = {r["sentinel"]: r for r in record()["records"] if r["variant"] == "clamp_dc"}
         self.assertEqual(set(rows), set(compare.SENTINELS))
@@ -374,8 +395,8 @@ class Record(unittest.TestCase):
 
     def test_record_binds_the_committed_inputs(self):
         data = record()
-        self.assertEqual(data["inputs"]["design_netlist_sha256"], sha256_hex(NETLIST.read_bytes()))
-        self.assertEqual(data["inputs"]["generator_sha256"], sha256_hex(GENERATOR.read_bytes()))
+        self.assertEqual(data["inputs"]["design_netlist_sha256"], sha256_hex(replay.NETLIST.read_bytes()))
+        self.assertEqual(data["inputs"]["generator_sha256"], sha256_hex(replay.GENERATOR.read_bytes()))
         self.assertEqual(data["inputs"]["compare_sha256"], sha256_hex(Path(compare.__file__).read_bytes()))
         self.assertEqual(data["inputs"]["model_sha256"], compare.ALL_MODEL_SHA)
         self.assertEqual(data["inputs"]["hv_design"], compare.HV)
@@ -383,6 +404,15 @@ class Record(unittest.TestCase):
         self.assertEqual(data["spec"]["target_v"], compare.TARGET_V)
         self.assertEqual(data["spec"]["ceiling_v"], compare.CEILING_V)
         self.assertEqual(data["sentinels"], {k: compare.Point(*v).key() for k, v in compare.SENTINELS.items()})
+
+    def test_eight_unit_collection_reproduces_archived_record(self):
+        with tempfile.TemporaryDirectory() as temp:
+            copy = Path(temp) / compare.RECORD.name
+            original = compare.RECORD.read_bytes()
+            copy.write_bytes(original)
+            with patch.object(compare, "RECORD", copy):
+                compare.collect()
+            self.assertEqual(copy.read_bytes(), original)
 
     def test_every_unit_has_a_record_and_the_deck_hash_matches_the_renderer(self):
         data = record()
@@ -762,8 +792,11 @@ class Record(unittest.TestCase):
         streams = (
             (FORMER, layouts / "probes/routed-corners/results/measurements.json"),
             (layouts / "probes/north-vout", layouts / "experiments/shunt-repair/corners/measurements.json"),
-            (layouts / "probes/pre-cold-start", layouts / "probes/pre-cold-start/verification.json"),
-            (layouts, layouts / "probes/cold-start-repair/high-cold-uic/measurements.json"),
+            (layouts / "probes/bypass8-west-vout", layouts / "probes/screen-corners/west-vout/measurements.json"),
+            (layouts / "probes/bypass64", layouts / "probes/bypass64/results/measurements.json"),
+            (layouts / "probes/cold-start-repair/high-cold-uic",
+             layouts / "probes/cold-start-repair/high-cold-uic/measurements.json"),
+            (layouts, layouts / "probes/cold-start-repair/combined-high-cold-uic/measurements.json"),
         )
         self.assertEqual(len(table) - 1, len(streams))
         for row, (directory, evidence) in zip(table[1:], streams):
@@ -969,7 +1002,8 @@ class Record(unittest.TestCase):
         self.assertEqual(bound, sha256_hex((FORMER / "charge_pump_hv.spice").read_bytes()))
         self.assertIn(f"`{bound[:12]}…`", frozen)
         self.assertIn("git worktree add --detach /tmp/pump-hv-dec16 e43dc4d5b9f9", frozen)
-        self.assertIn(f"`{sha256_hex(NETLIST.read_bytes())[:12]}…`", live)
+        # The #271 replay simulates the eight-unit repaired netlist, frozen since #425.
+        self.assertIn(f"`{sha256_hex(replay.NETLIST.read_bytes())[:12]}…`", live)
 
 
 if __name__ == "__main__":

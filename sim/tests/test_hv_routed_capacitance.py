@@ -219,7 +219,7 @@ class SharedReadMatchedExtraction(unittest.TestCase):
         flatten = load("hv_generate_layout", HV.parent / "generate_layout.py", register=True).flatten
         for label, path, count in (
             ("former", HV / "probes/former-macro/charge_pump_hv.spice", 56),
-            ("pre-cold-start", HV / "probes/pre-cold-start/charge_pump_hv.spice", 57),
+            ("pre-cold-start", HV / "probes/bypass8-west-vout/design/charge_pump_hv.spice", 57),
             ("current", ROOT / "design/charge_pump_hv.spice", 60),
         ):
             with self.subTest(label):

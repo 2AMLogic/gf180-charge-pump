@@ -164,7 +164,8 @@ class TerminalPairs:
                 for i, pair in enumerate(self.pairs)}
 
 
-def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), label_bounds=None, well_bounds=None):
+def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), label_bounds=None, well_bounds=None,
+                 all_instances=False):
     """Remove the printed extrema from ``result`` and score them against ``bounds``.
 
     ``bounds`` uses the :data:`S6` keys; a metric whose key is absent is
@@ -181,7 +182,7 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), label
     ``well_reverse`` after the terminal pairs. Returns ``mos_v`` (family ->
     metric -> ``[peak, instance]``), the ``(value, instance)`` tuples
     ``max_mim_v``, ``max_pnp_eb_v`` and ``max_pnp_be_v``, and the
-    ``exceedances`` list.
+    ``exceedances`` list. Set ``all_instances`` to list every violating well and PNP for per-device comparison.
     """
     extrema = pairs.extrema(result)
 
@@ -192,11 +193,14 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), label
     groups, exceedances = {family: {} for family in families}, []
     devices = sorted(pairs.devices.items()) if sort_devices else pairs.devices.items()
     well = {}
+    well_violations = []
     if well_bounds is not None:
         for instance, (model, nets) in devices:
             if nets[3] != "0":
                 value = max(abs(x) for x in extrema[nets[3], "0"])
                 family = model[5:]
+                if all_instances and value > well_bounds[family]:
+                    well_violations.append((family, (value, instance)))
                 if family not in well or value > well[family][0]:
                     well[family] = [value, instance]
     for instance, (model, nets) in devices:
@@ -216,7 +220,7 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), label
                     exceedances.append({"instance": instance, "model": model, "metric": metric,
                                         "value_v": value, "bound_v": bound})
     if well_bounds is not None:
-        for family, (value, instance) in sorted(well.items()):
+        for family, (value, instance) in (well_violations if all_instances else sorted(well.items())):
             if value > well_bounds[family]:
                 exceedances.append({"instance": instance, "model": family, "metric": "well_reverse",
                                     "value_v": value, "bound_v": well_bounds[family]})
@@ -231,10 +235,12 @@ def score_stress(pairs, result, bounds, *, sort_devices=True, families=(), label
             if value > bounds["mim"]:
                 exceedances.append({"instance": name, "model": MIM_MODEL, "metric": "plate",
                                     "value_v": value, "bound_v": bounds["mim"]})
-    if "pnp_reverse" in bounds and max_pnp_rev[0] > bounds["pnp_reverse"]:
-        exceedances.append({"instance": max_pnp_rev[1], "model": "pnp_05p00x05p00",
-                            "metric": "eb_reverse", "value_v": max_pnp_rev[0],
-                            "bound_v": bounds["pnp_reverse"]})
+    if "pnp_reverse" in bounds:
+        peaks = ((v[1], name) for name, v in pnps.items()) if all_instances else [max_pnp_rev]
+        for value, name in peaks:
+            if value > bounds["pnp_reverse"]:
+                exceedances.append({"instance": name, "model": "pnp_05p00x05p00", "metric": "eb_reverse",
+                                    "value_v": value, "bound_v": bounds["pnp_reverse"]})
     scored = {"mos_v": groups}
     if well_bounds is not None:
         scored["well_v"] = well

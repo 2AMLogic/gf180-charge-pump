@@ -54,7 +54,7 @@ unchanged class bounds. The nine corners are the five sentinels and `ff_25c`,
 ## Area, first-order
 
 By the model of `spec/run3-demo-variant.md` (`compare.area`; producer:
-`python3 sim/hv-variant/experiments/set-point-9v5/bench.py area`).
+`python3 layout/hv/probes/bypass8-west-vout/replay.py set-point area`).
 
 | Netlist | MIM units | `pfet_10v0_asym` width (µm) | Poly squares / resistors | Active devices (µm²) | MIM at pitch (mm²) | Pump total (mm²) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -495,12 +495,12 @@ so the nine IDs cannot independently verify the reported shard count or
 identify the resumed job.
 
 ```sh
-python3 sim/hv-variant/experiments/set-point-9v5/bench.py render /tmp/sp95/base --family base
+python3 layout/hv/probes/bypass8-west-vout/replay.py set-point render /tmp/sp95/base --family base
 klt sim /tmp/sp95/base/request.json --backend batch --wait-for-capacity 600 \
     -o /tmp/sp95/base/run --report-out /tmp/sp95/base/run/report.json
-python3 sim/hv-variant/experiments/set-point-9v5/bench.py collect \
+python3 layout/hv/probes/bypass8-west-vout/replay.py set-point collect \
     /tmp/sp95/base/run /tmp/sp95/ratio/run /tmp/sp95/s4/run
-python3 sim/hv-variant/experiments/set-point-9v5/bench.py check
+python3 layout/hv/probes/bypass8-west-vout/replay.py set-point check
 ```
 
 `collect` takes the three run directories in any order and replays a unit no
@@ -510,14 +510,15 @@ run passed from `results/logs` once its row still names the current deck.
 ## Reproduce
 
 Set `PDK_ROOT` to the parent of the pinned GF180D installation and run from the
-repository root.
+repository root. These results were measured on the eight-unit reference bypass, so every command goes through
+[`replay.py`](../../../../layout/hv/probes/bypass8-west-vout/replay.py), which points the bench at that frozen design.
 
 ```sh
-study=sim/hv-variant/experiments/set-point-9v5
-python3 "$study/bench.py" check     # both patches, the committed design, every archived log
-python3 "$study/bench.py" area      # the area table
-python3 "$study/bench.py" window    # the clamp's ratio window
-python3 "$study/bench.py" probe --unit s4-high_cold-i10u --short --step-ns 0.4
-python3 "$study/bench.py" probe --unit s4-low_line-i10u     # the fleet deck at one corner
-python3 "$study/bench.py" archive-probe KEEP_DIR --unit s4-low_line-i10u --step-ns 0.2
+replay=layout/hv/probes/bypass8-west-vout/replay.py
+python3 "$replay" set-point check     # both patches, the committed design, every archived log
+python3 "$replay" set-point area      # the area table
+python3 "$replay" set-point window    # the clamp's ratio window
+python3 "$replay" set-point probe --unit s4-high_cold-i10u --short --step-ns 0.4
+python3 "$replay" set-point probe --unit s4-low_line-i10u     # the fleet deck at one corner
+python3 "$replay" set-point archive-probe KEEP_DIR --unit s4-low_line-i10u --step-ns 0.2
 ```

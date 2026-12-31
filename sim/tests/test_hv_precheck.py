@@ -14,16 +14,18 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-PRIOR = Path(__file__).resolve().parents[2] / "layout/hv/probes/pre-cold-start"
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
 PRECHECK = HV / "precheck"
+#: The macro revision the die records are checked against, frozen when issue #425 grew the reference bypass.
+RECORDED = HV / "probes/bypass8-west-vout"
 sys.path.insert(0, str(ROOT))
 from layout.hv import shuttle_pin, verify  # noqa: E402
 from sim.tests.support import load  # noqa: E402
 
 compare_markers = load("hv_precheck_compare_markers", PRECHECK / "compare_markers.py")
 run_precheck = load("hv_precheck_run_precheck", PRECHECK / "run_precheck.py")
+verify_lvs = load("hv_precheck_verify_lvs", PRECHECK / "verify_lvs.py")
 
 
 def _file_sha256(path: Path) -> str:
@@ -38,7 +40,7 @@ def _reference_elements():
     elements = []
     inside = False
     for number, line in enumerate(
-        (PRIOR / "foundry-reference.spice").read_text().splitlines(), start=1
+        verify_lvs.FOUNDRY_REF.read_text().splitlines(), start=1
     ):
         if line.startswith(".subckt CHARGE_PUMP_HV "):
             inside = True
@@ -66,8 +68,8 @@ def _reference_devices(net):
 class QuarterSlotPrecheckRecord(unittest.TestCase):
     def setUp(self):
         self.results = json.loads((PRECHECK / "results.json").read_text())
-        self.hv_record = json.loads((HV / "record.json").read_text())
-        self.hv_verification = json.loads((HV / "verification.json").read_text())
+        self.hv_record = json.loads((RECORDED / "record.json").read_text())
+        self.hv_verification = json.loads((RECORDED / "verification.json").read_text())
         self.deck_cmp = json.loads((HV / "deck-comparison.json").read_text())
         self.earlier_record = json.loads((HV / "probes/north-vout/record.json").read_text())
 
@@ -266,7 +268,7 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         self.assertEqual(
             record["foundry_reference_sha256"],
-            _file_sha256(PRIOR / "foundry-reference.spice"),
+            _file_sha256(verify_lvs.FOUNDRY_REF),
         )
         routed = {entry["macro_pin"]: entry for entry in record["routed_pins"]}
         self.assertEqual(set(routed.keys()), {"vdd", "vss", "en", "pgood"})
@@ -366,7 +368,7 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         self.assertEqual(
             lvs["foundry_reference_sha256"],
-            _file_sha256(PRIOR / "foundry-reference.spice"),
+            _file_sha256(verify_lvs.FOUNDRY_REF),
         )
         die = lvs["composed_die"]
         self.assertEqual(die["pump_lvs"]["status"], "match")
@@ -385,6 +387,19 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         neg = lvs["negative_control_en_open"]
         self.assertFalse(neg["pad_connections_match"])
         self.assertFalse(neg["en_connected_to_pad"])
+
+    def test_lvs_runner_wraps_the_archived_schematic_for_the_die(self):
+        self.assertEqual(verify_lvs.FOUNDRY_REF, RECORDED / "foundry-reference.spice")
+        with tempfile.TemporaryDirectory() as temp:
+            wrapper = Path(temp) / "die_reference.spice"
+            verify_lvs._write_die_schematic(wrapper)
+            reference, top = wrapper.read_text().split("\n.subckt charge_pump_hv_quarter ", maxsplit=1)
+        self.assertEqual(reference.rstrip(), verify_lvs.FOUNDRY_REF.read_text().rstrip())
+        self.assertEqual(top.splitlines(), [
+            "VDD VSS EN PGOOD",
+            "XCHARGE_PUMP_HV VDD VSS EN vout_unrouted PGOOD CHARGE_PUMP_HV",
+            ".ends",
+        ])
 
     def test_composed_stream_dummy_fill_obeys_agreed_keepouts(self):
         """Bind the #258 Option A fill keepouts directly to the composed OASIS."""
@@ -520,7 +535,7 @@ assert sys.path == before, sys.path
         pin = (shuttle_pin.IMAGE, shuttle_pin.SHUTTLE_PDK)
         for runner in (verify, run_precheck):
             self.assertEqual((runner.IMAGE, runner.SHUTTLE_PDK), pin, runner.__name__)
-        for receipt in (HV / "verification.json", PRECHECK / "results.json"):
+        for receipt in (RECORDED / "verification.json", PRECHECK / "results.json"):
             record = json.loads(receipt.read_text())
             self.assertEqual((record["shuttle_image"], record["shuttle_pdk"]), pin, receipt.name)
 
@@ -873,7 +888,11 @@ class ReadmeLayoutSection(unittest.TestCase):
         self.assertIn("layout/hv/charge_pump_hv.gds", section)
         self.assertIn("layout/hv/README.md", section)
         self.assertIn("layout/hv/precheck/README.md", section)
-        self.assertIn("838.71 × 1037.45 µm", section)
+        width, height = json.loads((HV / "record.json").read_text())["outline_xywh_um"][2:]
+        self.assertIn(f"{width:.2f} × {height:.2f} µm", section)
+        self.assertIn(f"{width - 850:.2f} µm in width and {height - 1034:.2f} µm in height", section)
+        earlier = json.loads((PRECHECK / "results.json").read_text())["placement"]["pump_gds_sha256"]
+        self.assertIn(f"`{earlier[:8]}…`", section)
         self.assertIn("slot_0p5x0p5", section)
 
     def test_hv_readme_links_full_die_precheck(self):

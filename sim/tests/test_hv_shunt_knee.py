@@ -25,7 +25,7 @@ CANDIDATE = HV / "experiments/shunt-knee"
 DESIGN = ROOT / "design"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 sys.path.insert(0, str(ROOT))
-from sim.tests.support import PRIOR, FORMER, hv_netlist_of, load, patch_former_design
+from sim.tests.support import FORMER, hv_netlist_of, load, patch_former_design
 from sim.tests.test_hv_screen_corners import fleet_run, report_as, units_of
 
 ADDED = ("ff_25c", "ff_125c", "fs_m40c", "sf_m40c")
@@ -662,7 +662,8 @@ class CandidateRecords(unittest.TestCase):
         self.assertLess(selection.index("### The call stays open: `knee` against `diode` (2026-12-21)"),
                         selection.index(heading))
         ruling = " ".join(selection.split(heading, 1)[1].split())
-        record = json.loads((PRIOR / "record.json").read_text())
+        # The spec row names the stream that landed the ruling, frozen when the reference bypass grew (#425).
+        record = json.loads((HV / "probes/bypass8-west-vout/record.json").read_text())
         for phrase in ("issues/271#issuecomment-7983358050", "must still show the fast-hot corner on its own extraction",
                        "The swap was made in one step on 2026-12-23", f"`{record['netlist_sha256'][:12]}…`",
                        f"`{record['gds_sha256'][:12]}…`", "(../spec/0006-hv-output-divider.md)"):

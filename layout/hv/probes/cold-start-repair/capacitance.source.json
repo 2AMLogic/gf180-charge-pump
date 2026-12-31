@@ -1,10 +1,10 @@
 {
-  "gds_sha256": "0fc4aa609fabe3ec79e415c8b4acd144847b775d58439d35d95c5a713516702d",
-  "netlist_sha256": "895e556f094f83c510ef280bcbbf3997c3a2e9883be6c8101caa1e87c65e6921",
+  "gds_sha256": "e7d52d4d25308d9228f5ca83990ebb7ff0c7f6f1ce59d5c0ed0c65548dc3d683",
+  "netlist_sha256": "9a961aa1b40ffa3443ca8debad0642380d134617e998200a6fe5b5846f1a3f24",
   "extractor_klt_commit": "57e1fcf7be4a4252944f7ce7554072b501dbd42b",
   "extractor_klayout_version": "0.30.13",
   "metal_top": "11K",
   "wire_capacitance_corner": "nominal",
   "wire_resistance": "ideal",
-  "capacitors": 409
+  "capacitors": 412
 }

@@ -1,0 +1,233 @@
+{
+  "layout_pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "cell": "CHARGE_PUMP_HV",
+  "ports": [
+    "vdd",
+    "vss",
+    "en",
+    "vout",
+    "pgood"
+  ],
+  "netlist_sha256": "648b023779a4ba7a1872ea4f34dbe3606e5ff93637bc1a1b7ce1502cbbfeaec8",
+  "gds_sha256": "7c2eb8b7de4065628335ec99eab5043e9602f3f81e162bdfdbe90c5697444bcc",
+  "unit_pcells": [
+    {
+      "cell": "MIM_MIM_B_W20_L20",
+      "instances": 2
+    },
+    {
+      "cell": "MIM_MIM_B_W40_L40",
+      "instances": 200
+    },
+    {
+      "cell": "MIM_MIM_B_W8_L8",
+      "instances": 3
+    },
+    {
+      "cell": "NFET_03V3_W10_L0P28",
+      "instances": 61
+    },
+    {
+      "cell": "NFET_03V3_W10_L1",
+      "instances": 2
+    },
+    {
+      "cell": "NFET_03V3_W30_L2",
+      "instances": 2
+    },
+    {
+      "cell": "NFET_03V3_W36_L1",
+      "instances": 6
+    },
+    {
+      "cell": "NFET_03V3_W8_L1",
+      "instances": 1
+    },
+    {
+      "cell": "NFET_06V0_W30_L0P7",
+      "instances": 80
+    },
+    {
+      "cell": "NFET_06V0_W40_L0P7",
+      "instances": 4
+    },
+    {
+      "cell": "NFET_06V0_W4_L0P7",
+      "instances": 2
+    },
+    {
+      "cell": "NFET_06V0_W8_L0P7",
+      "instances": 2
+    },
+    {
+      "cell": "NFET_10V0_ASYM_PAIR_W40_L0P6",
+      "instances": 4
+    },
+    {
+      "cell": "PFET_03V3_W20_L0P28",
+      "instances": 61
+    },
+    {
+      "cell": "PFET_03V3_W20_L1",
+      "instances": 2
+    },
+    {
+      "cell": "PFET_03V3_W40_L0P28",
+      "instances": 40
+    },
+    {
+      "cell": "PFET_03V3_W60_L1",
+      "instances": 6
+    },
+    {
+      "cell": "PFET_03V3_W60_L2",
+      "instances": 2
+    },
+    {
+      "cell": "PFET_03V3_W8_L1",
+      "instances": 1
+    },
+    {
+      "cell": "PFET_03V3_W8_L2",
+      "instances": 3
+    },
+    {
+      "cell": "PFET_06V0_W80_L0P7",
+      "instances": 12
+    },
+    {
+      "cell": "PFET_06V0_W8_L0P7",
+      "instances": 4
+    },
+    {
+      "cell": "PFET_10V0_ASYM_PAIR_W40_L0P6",
+      "instances": 32
+    },
+    {
+      "cell": "PNP_05P00X05P00",
+      "instances": 10
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L10",
+      "instances": 3
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L100",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L1000",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L14",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L2200",
+      "instances": 8
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L260",
+      "instances": 2
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L30",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L32",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_6P0_W1_L35",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L0P8",
+      "instances": 2
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L10",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L1P25",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L48",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L5",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L60",
+      "instances": 1
+    },
+    {
+      "cell": "PPOLYF_U_1K_W1_L700",
+      "instances": 1
+    }
+  ],
+  "reference_sha256": "db2079ce09499ea1c21ad5ad7e7a6080a39f07ea491e3bd1fdfba8d186e4ddb8",
+  "ldmos_source_sha256": "b40f2133bf7ae1f590c71f3450b4ba4d30ac2bbd5b0278a0c7a0b4aaa5bfb025",
+  "instances_by_model": {
+    "cap_mim_2f0_m4m5_noshield": 205,
+    "nfet_03v3": 72,
+    "nfet_06v0": 88,
+    "nfet_10v0_asym": 8,
+    "pfet_03v3": 115,
+    "pfet_06v0": 16,
+    "pfet_10v0_asym": 64,
+    "pnp_05p00x05p00": 10,
+    "ppolyf_u_1k": 8,
+    "ppolyf_u_1k_6p0": 19
+  },
+  "instances": 605,
+  "outline_xywh_um": [
+    -25.0,
+    0.0,
+    869.28,
+    1222.75
+  ],
+  "device_rectangle_xywh_um": [
+    2.6,
+    8.2,
+    838.98,
+    1189.23
+  ],
+  "device_rectangle_um2": 997740.1854,
+  "functional_projection": {
+    "open_um2": 518000.81769999996,
+    "open_fraction": 0.5191740548089986
+  },
+  "conducting_projection": {
+    "open_um2": 552600.9885999999,
+    "open_fraction": 0.5538525927754017
+  },
+  "omitted_parasitics": [
+    [
+      "oscillator",
+      "cr0 r0 vss {wire_c}"
+    ],
+    [
+      "oscillator",
+      "cr1 r1 vss {wire_c}"
+    ],
+    [
+      "oscillator",
+      "cr2 r2 vss {wire_c}"
+    ],
+    [
+      "charge_pump_hv",
+      "cpa c1a vss 0.2576p"
+    ],
+    [
+      "charge_pump_hv",
+      "cpb c1b vss 0.2576p"
+    ]
+  ]
+}

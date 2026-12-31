@@ -26,6 +26,9 @@ from packing.search import Placement, envelope, projection, units
 
 NETLIST = HERE.parents[1] / "design" / "charge_pump_hv.spice"
 VOUT_CLEAR, VOUT_SOUTH = 5.0, 20.0
+#: HV9: the outline must fit the 1052 um wide standalone core. The top rows are capped so that the routing
+#: spines and the west-edge ``vout`` port added around them stay inside it.
+MAX_ROW_WIDTH = 950.0
 
 
 class HVBuilder(g.Builder):
@@ -33,10 +36,36 @@ class HVBuilder(g.Builder):
         super().__init__(pdk, ports, floorplan={})
         self.pdk_root = str(pdk.parent)
 
+    def pack_children(self, children, gap, top):
+        """The base packing, with the top cell's candidate row widths capped at ``MAX_ROW_WIDTH``.
+
+        The same choice as ``g.pack`` with ``square``: shortest long side, then smallest area.
+        """
+        if not top:
+            return super().pack_children(children, gap, top)
+        items = []
+        for name, child in sorted(children.items()):
+            box = child.bbox()
+            turn = name in self.rotated
+            size = (box.height(), box.width()) if turn else (box.width(), box.height())
+            items.append((name, child, box, size, turn))
+        items.sort(key=lambda item: (-item[3][1], -item[3][0], item[0]))
+        widths = sorted({sum(item[3][0] for item in items[:k]) + (k - 1) * gap[0] for k in range(1, len(items) + 1)})
+        widest = max(item[3][0] for item in items)
+        limit = max(g.to_dbu(MAX_ROW_WIDTH), widest)
+        best = None
+        for width in [w for w in widths if w <= limit] or [widest]:
+            rows = g.shelves(self.db, items, self.cell_pins, gap, width)
+            key = (max(width, rows[-1].top), width * rows[-1].top)
+            if best is None or key < best[0]:
+                best = (key, rows)
+        return best[1]
+
     def _widen_sab(self, cell):
-        """A folded resistor's serpentine block is far above SB.13; only short blocks are widened (#384)."""
-        region = self._region(cell, g.SAB)
-        if region.count() == 1 and region.area() >= g.to_dbu(g.to_dbu(g.SAB_MIN_AREA)):
+        # A folded resistor carries one serpentine salicide block that already meets SB.13; the base
+        # method accepts rectangles only.
+        region = self._region(cell, (49, 0))
+        if region.count() == 1 and region.area() >= 2_000_000:
             return
         super()._widen_sab(cell)
 
@@ -64,6 +93,11 @@ class HVBuilder(g.Builder):
             if shape.is_box() and (shape.box.left, shape.box.right) == (sx, sx + wire)
         ]
         cx, cy = box.center().x, box.center().y
+        # The router leaves a Via2 at the north end of every port spine. Where ``vout`` has no trunk in
+        # the top row, nothing covers that via with Metal3 (V2.4a).
+        cap = db.Box(sx, pin.y - half, sx + wire, pin.y + half)
+        if (db.Region(top.begin_shapes_rec(self.layer(g.METAL3))) & db.Region(cap)).is_empty():
+            self._put(top, g.METAL3, cap)
         self._put(top, g.METAL2, db.Box(sx, cy - half, sx + wire, spine.bottom + half))
         self._via(top, g.VIA2, pin.x, cy)
         self._put(

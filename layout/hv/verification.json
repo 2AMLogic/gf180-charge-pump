@@ -1,5 +1,5 @@
 {
-  "gds_sha256": "0fc4aa609fabe3ec79e415c8b4acd144847b775d58439d35d95c5a713516702d",
+  "gds_sha256": "e7d52d4d25308d9228f5ca83990ebb7ff0c7f6f1ce59d5c0ed0c65548dc3d683",
   "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
   "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
   "native_drc": {
@@ -11,7 +11,7 @@
   },
   "native_lvs": {
     "devices": {
-      "Match": 560
+      "Match": 616
     },
     "nets": {
       "Match": 60
@@ -60,7 +60,7 @@
   },
   "native_vout_open": {
     "devices": {
-      "Match": 560
+      "Match": 616
     },
     "nets": {
       "Match": 60
@@ -85,9 +85,9 @@
         "matched": 60
       },
       "devices": {
-        "layout": 560,
-        "reference": 560,
-        "matched": 560
+        "layout": 616,
+        "reference": 616,
+        "matched": 616
       },
       "pins": {
         "layout": 5,

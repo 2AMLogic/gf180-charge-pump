@@ -31,6 +31,11 @@ class ColdStartArchive(unittest.TestCase):
         units.start()
         self.addCleanup(units.stop)
         self.decks = {}
+        # Exercise the collector with the original model for these archived fixture logs.
+        fixture = bench.HERE / "pre-keeper"
+        inputs = patch.dict(bench.NETLISTS, baseline=fixture / "baseline.spice")
+        inputs.start()
+        self.addCleanup(inputs.stop)
         model = bench.netlist_bytes("baseline")
         units = []
         for uid, circuit, sentinel, case in self.cases:
@@ -43,7 +48,7 @@ class ColdStartArchive(unittest.TestCase):
             (folder / include).write_bytes(model)
             (folder / "unit.json").write_text(
                 json.dumps({"key": {"includes": {include: sha256(model).hexdigest()}}}))
-            (folder / "stdout").write_bytes(gzip.decompress((bench.LOGS / f"{uid}.log.gz").read_bytes()))
+            (folder / "stdout").write_bytes(gzip.decompress((fixture / "logs" / f"{uid}.log.gz").read_bytes()))
             (folder / "stderr").write_bytes(b"")
             units.append({"id": uid, "status": "pass", "deck": "deck.cir", "deck_sha256": sha256(deck).hexdigest(),
                           "stdout": f"{uid}/stdout", "stderr": f"{uid}/stderr", "engine_version": 47})
@@ -104,6 +109,33 @@ class ColdStartArchive(unittest.TestCase):
         self.collect()
         self.assertTrue(original[1].items() <= self.snapshot()[1].items())
         bench.verify_archive(self.record, self.logs, bench.record_of, bench.cold_hashes(), self.decks.keys())
+
+
+class PhysicalDeviceComparison(unittest.TestCase):
+    def test_replay_prior_grid_and_every_local_probe(self):
+        bench.check_prior_grid()
+        bench.check_probe(bench.PRIOR_PROBE, archive=bench.PRIOR_PROBE)
+        bench.check_probe(bench.HERE / "baseline-high-cold-uic", archive=bench.BASELINE)
+        bench.check_probe()
+
+    def test_matching_lvs_names_distinguish_inherited_and_new_violations(self):
+        names = bench.extracted_names()
+        before = json.loads((bench.HERE / "baseline-high-cold-uic/measurements.json").read_text())["exceedances"]
+        after = json.loads((bench.PROBE / "measurements.json").read_text())["exceedances"]
+        self.assertEqual((len(before), len(after)), (95, 3))
+        self.assertEqual(bench.stress_added(before, after, names), [])
+        same_number = {row["instance"] for row in after}
+        different_devices = [row for row in before if row["instance"] in same_number]
+        self.assertEqual(bench.stress_added(different_devices, after, names), after)
+
+    def test_routed_shutdown_controls_use_the_pre_change_circuit(self):
+        controls = {corner: (deck, include, model) for uid, _, corner, _, deck, include, model in bench.routed_specs()
+                    if uid.startswith("baseline-")}
+        self.assertEqual(controls.keys(), bench.compare.SENTINELS.keys())
+        for deck, include, model in controls.values():
+            self.assertEqual(model, bench.netlist_bytes("baseline_extracted"))
+            self.assertIn(f'.include "{include}"', deck)
+            self.assertNotEqual(include, "charge_pump_hv.spice")
 
 
 class RoutedDecks(unittest.TestCase):

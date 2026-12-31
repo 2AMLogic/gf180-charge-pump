@@ -20,7 +20,7 @@ BYPASS = HV / "probes/reference-decap"
 AS_ROUTED = BYPASS / "as-routed"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 sys.path.insert(0, str(ROOT))
-from sim.tests.support import PRIOR, load  # noqa: E402
+from sim.tests.support import load  # noqa: E402
 
 BOUND_V = 6.0
 MARGIN_V = 0.1
@@ -251,12 +251,13 @@ class SameBench(unittest.TestCase):
                     "west": gzip.decompress((screen.WEST_RESULTS / "capacitance.spice.gz").read_bytes()).decode()}
         cards = [[line for line in text.splitlines() if line.startswith("X")] for text in circuits.values()]
         self.assertEqual(*cards)
-        for stream, source, circuit in (("north", north, "west"), ("west", PRIOR, "north")):
+        west = screen.WEST_LAYOUT
+        for stream, source, circuit in (("north", north, "west"), ("west", west, "north")):
             with self.subTest(stream=stream, circuit=circuit), tempfile.TemporaryDirectory() as tmp:
                 layout = Path(tmp)
                 for name in ("charge_pump_hv.gds", "record.json"):
                     shutil.copy(source / name, layout / name)
-                shutil.copy(PRIOR / "extracted.spice", layout / "extracted.spice")
+                shutil.copy(west / "extracted.spice", layout / "extracted.spice")
                 archive = layout / "probes/screen-corners/west-vout"
                 shutil.copytree(screen.WEST_RESULTS, archive)
                 (archive / "capacitance.spice.gz").write_bytes(gzip.compress(circuits[circuit].encode()))
@@ -675,10 +676,11 @@ class DecisionRecord(unittest.TestCase):
 
     def test_west_port_bypass_margins_match_all_probes(self):
         directory = self.screen.WEST_RESULTS
-        self.screen.main(["check"])
+        self.screen.check_west(directory)
         record = json.loads((directory / "measurements.json").read_text())
         self.assertEqual(record["wire_resistance"], "ideal")
-        self.assertEqual(record["gds_sha256"], sha256((PRIOR / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        stream = self.screen.WEST_LAYOUT / "charge_pump_hv.gds"
+        self.assertEqual(record["gds_sha256"], sha256(stream.read_bytes()).hexdigest())
         probes = {row["id"]: row["measurements"] for row in record["probes"]}
         section = self.spec.split("### West-port startup probes")[1].split("## 6.")[0]
         for corner in self.screen.SCREENED:

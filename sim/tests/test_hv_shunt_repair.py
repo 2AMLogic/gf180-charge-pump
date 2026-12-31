@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REPAIR = ROOT / "layout/hv/probes/shunt-repair"
 DRIVE = ROOT / "layout/hv/probes/shunt-drive"
 sys.path.insert(0, str(ROOT))
-from sim.tests.support import PRIOR, hv_netlist_of, load, patch_former_design
+from sim.tests.support import hv_netlist_of, load, patch_former_design
 from sim.tests.test_hv_screen_corners import altered_engine, fleet_run, report_as, units_of
 from sim.tests.test_hv_shunt_drive import bench as drive_bench
 
@@ -439,7 +439,7 @@ class ShuntRepair(unittest.TestCase):
             self.assertIn(f"{m['clka_max'] - m['clka_min']:.5f} V", readme)
 
     def test_the_patch_reproduces_the_archived_netlist_which_is_the_landed_design(self):
-        """The patch turns the former generator into one that writes `repair.spice`, the netlist the design committed until issue #422."""
+        """The patch turns the former generator into one that writes `repair.spice`, the netlist the design now commits."""
         with tempfile.TemporaryDirectory() as temp:
             netlist = hv_netlist_of(patch_former_design(temp, REPAIR / "repair.patch"))
             self.assertEqual(netlist.read_bytes(), (REPAIR / "repair.spice").read_bytes())
@@ -460,10 +460,12 @@ class ShuntRepair(unittest.TestCase):
             self.assertEqual(len(measured), 2)
             self.assertEqual(segments(netlist.read_text()), measured)
         for flag in ((), ("--hv",)):
-            result = subprocess.run([sys.executable, str((PRIOR if flag else ROOT / "design") / "generate_netlist.py"), *flag, "--check"],
+            result = subprocess.run([sys.executable, str(ROOT / "design/generate_netlist.py"), *flag, "--check"],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((PRIOR / "charge_pump_hv.spice").read_bytes(), (REPAIR / "repair.spice").read_bytes())
+        # The repair is the design as it stood at eight reference bypass units (issue #425 raised it to 64).
+        self.assertEqual((ROOT / "layout/hv/probes/bypass8-west-vout/design/charge_pump_hv.spice").read_bytes(),
+                         (REPAIR / "repair.spice").read_bytes())
 
 
 if __name__ == "__main__":

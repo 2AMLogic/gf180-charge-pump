@@ -8,7 +8,7 @@ committed EN-low decks draw ``0.3955-0.8600 mA`` at the five sentinels
 
 - ``gated.patch`` is the change to ``design/generate_netlist.py`` whose ``--hv``
   emission carries the cut, and ``gated.spice`` is the netlist it writes. The
-  generator and reference netlist are frozen under ``layout/hv/probes/pre-cold-start``.
+  generator and reference netlist are frozen under ``layout/hv/probes/bypass8-west-vout/design``.
   ``check`` applies the patch to a scratch copy of that generator and requires it
   to write ``gated.spice`` byte for byte.
 - A 3.3 V PMOS header switches the bandgap, its OTA tail and the three error
@@ -57,7 +57,6 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
-import importlib.util
 import json
 import math
 import os
@@ -84,16 +83,15 @@ from harness.ngspice_screen import (
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import FORWARD_METRICS, TerminalPairs
 
-_SPEC = importlib.util.spec_from_file_location("hv_compare", HERE / "compare.py")
-compare = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = compare
-_SPEC.loader.exec_module(compare)
+from harness.archived_hv import load_compare
+
+compare = load_compare(ROOT / "layout/hv/probes/bypass8-west-vout")
 
 GATED = HERE / "gated.spice"
 PATCH = HERE / "gated.patch"
-BASELINE = ROOT / "layout/hv/probes/pre-cold-start"
+BASELINE = ROOT / "layout/hv/probes/bypass8-west-vout/design"
 BASELINE_NETLIST = BASELINE / "charge_pump_hv.spice"
-BASELINE_RECORD = BASELINE / "hv-variant.json"
+BASELINE_RECORD = compare.RECORD
 GENERATOR = BASELINE / "generate_netlist.py"
 RECORD = HERE / "records" / "standby.json"
 LOGS = HERE / "records" / "standby-logs"

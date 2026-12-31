@@ -1,7 +1,7 @@
 """Study of a 9.5 V set point: can the HV pump hold 9.5 V at 10 uA and below inside the device bounds (issue #369)?
 
 This study uses the pre-#422 generator, netlist and baseline record frozen
-under ``layout/hv/probes/pre-cold-start``. Each candidate patches a scratch
+under ``layout/hv/probes/bypass8-west-vout/design``. Each candidate patches a scratch
 copy of that generator.
 
 Three netlists over the nine screened corners of spec 0004 section 3 (the five
@@ -46,7 +46,6 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
-import importlib.util
 import json
 import math
 import os
@@ -76,14 +75,13 @@ from harness.ngspice_screen import (
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import FORWARD_METRICS, TERMINALS, TerminalPairs
 
-_SPEC = importlib.util.spec_from_file_location("hv_compare", HERE.parents[1] / "compare.py")
-compare = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = compare
-_SPEC.loader.exec_module(compare)
+from harness.archived_hv import load_compare
 
-BASELINE = ROOT / "layout/hv/probes/pre-cold-start"
+compare = load_compare(ROOT / "layout/hv/probes/bypass8-west-vout")
+
+BASELINE = ROOT / "layout/hv/probes/bypass8-west-vout/design"
 BASELINE_NETLIST = BASELINE / "charge_pump_hv.spice"
-BASELINE_RECORD = BASELINE / "hv-variant.json"
+BASELINE_RECORD = compare.RECORD
 GENERATOR = BASELINE / "generate_netlist.py"
 RECORD = HERE / "results" / "record.json"
 LOGS = HERE / "results" / "logs"

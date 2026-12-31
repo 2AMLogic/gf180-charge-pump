@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 #: The HV macro before the stage-1 shunt repair landed (issue #271), frozen for the records measured on it.
 FORMER = ROOT / "layout/hv/probes/former-macro"
 #: The HV macro before the EN-low clock park landed (issue #422), frozen for the records measured on it.
-PRIOR = ROOT / "layout/hv/probes/pre-cold-start"
+PRIOR = ROOT / "layout/hv/probes/bypass8-west-vout/design"
 #: The committed paths the archived HV patches change, and the frozen copies they were written against.
 FORMER_FILES = {
     "design/generate_netlist.py": FORMER / "generate_netlist.py",

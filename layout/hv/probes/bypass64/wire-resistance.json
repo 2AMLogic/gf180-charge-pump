@@ -1,0 +1,98 @@
+{
+  "gds_sha256": "7c2eb8b7de4065628335ec99eab5043e9602f3f81e162bdfdbe90c5697444bcc",
+  "klt_version": "0.10.18.dev30+geb9b74b547ea",
+  "klt_git_commit": "eb9b74b547ea87606e3111f449b1dd63b17dc555",
+  "klayout_version": "0.30.14",
+  "usable": false,
+  "command": "klt pex charge_pump_hv.gds --deck gf180mcu --extract-only --top-cell-pins --critical-net-all --critical-net-pattern '\\$*' --resistance-graph --resistance-network --resistance-graph-max-terminals 30000 --resistance-graph-max-cells 500000 --resistance-graph-max-nodes 1000000 --resistance-graph-max-edges 4000000 --resistance-graph-max-net-seconds 240 --substrate-tie-ohms 1e-3 --deck-option metal_top=11K -o pex.spice --format json",
+  "netlist_sha256": "4ec9f7196fe8858e4452372109a06b04be953c923ac100ff56c049450692ab8d",
+  "written": {
+    "legacy": 15,
+    "reduced": 37,
+    "scalar": 5
+  },
+  "legacy_nets": [
+    {
+      "net": "\\$1",
+      "reason": "singular_system",
+      "legacy_resistance_ohm": 1196.1499
+    },
+    {
+      "net": "\\$14",
+      "reason": "terminal_mismatch",
+      "legacy_resistance_ohm": 71.3656
+    },
+    {
+      "net": "\\$15",
+      "reason": "terminal_mismatch",
+      "legacy_resistance_ohm": 237.4495
+    },
+    {
+      "net": "\\$18",
+      "reason": "singular_system",
+      "legacy_resistance_ohm": 435.2992
+    },
+    {
+      "net": "\\$19",
+      "reason": "singular_system",
+      "legacy_resistance_ohm": 771.8531
+    },
+    {
+      "net": "\\$20",
+      "reason": "singular_system",
+      "legacy_resistance_ohm": 922.9621
+    },
+    {
+      "net": "\\$21",
+      "reason": "singular_system",
+      "legacy_resistance_ohm": 578.4547
+    },
+    {
+      "net": "\\$25",
+      "reason": "singular_system",
+      "legacy_resistance_ohm": 8828.7278
+    },
+    {
+      "net": "\\$28",
+      "reason": "graph_time_budget_exceeded",
+      "legacy_resistance_ohm": 3780.7982
+    },
+    {
+      "net": "\\$45",
+      "reason": "graph_time_budget_exceeded",
+      "legacy_resistance_ohm": 1553.3978
+    },
+    {
+      "net": "\\$5",
+      "reason": "graph_time_budget_exceeded",
+      "legacy_resistance_ohm": 2797.3917
+    },
+    {
+      "net": "\\$9",
+      "reason": "terminal_mismatch",
+      "legacy_resistance_ohm": 115.8465
+    },
+    {
+      "net": "vdd",
+      "reason": "graph_time_budget_exceeded",
+      "legacy_resistance_ohm": 2025.6499
+    },
+    {
+      "net": "vout",
+      "reason": "graph_time_budget_exceeded",
+      "legacy_resistance_ohm": 1660.6247
+    },
+    {
+      "net": "vss",
+      "reason": "graph_too_large",
+      "legacy_resistance_ohm": 6274.7671
+    }
+  ],
+  "graph_only_extract": {
+    "note": "klt extract --resistance-graph with caps of 1000 terminals, 200000 cells, 500000 nodes, 2000000 edges; pair matrices only, no netlist",
+    "status": {
+      "ok": 50,
+      "unsupported": 7
+    }
+  }
+}

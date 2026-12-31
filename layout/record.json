@@ -6744,7 +6744,7 @@
     },
     "netlist_generator": {
       "path": "design/generate_netlist.py",
-      "sha256": "175181c2d56da8f4180ed8d3e3e046278ff3ce924b5a02277051ef466dd96876"
+      "sha256": "2f5d3657d7350f84971555ae805110f70ef75230a4fd1c6d484b6e673c3c496f"
     },
     "layout_generator": {
       "path": "layout/generate_layout.py",

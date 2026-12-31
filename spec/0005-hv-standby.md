@@ -54,7 +54,7 @@ The cut is the 5 V cut of 0002 §2 ported into the HV generator, measured on
 generator's hash is bound by the 5 V layout record, the signoff attestation and the 42-case HV record.
 [`gated.patch`](../sim/hv-variant/gated.patch) is the change to the generator whose `--hv` emission carries
 the cut, and [`gated.spice`](../sim/hv-variant/gated.spice) (`4d94c375…`) is the netlist it
-writes; `python3 sim/hv-variant/standby.py check` applies the patch to a scratch copy of the generator and
+writes; `python3 layout/hv/probes/bypass8-west-vout/replay.py standby check` applies the patch to a scratch copy of the generator and
 requires it to write that netlist byte for byte, and `python3 design/generate_netlist.py --hv --check`
 still passes on the committed pair. Landing it is a layout item in the sense of #152: it replaces the
 42-case schematic record, the figures it moves in the design record and the spec, and every probe bound to
@@ -163,7 +163,7 @@ recorded, not passed around them.
 
 The cut adds `1.15 mm` of 3.3 V PMOS (the header and the pull-up), `60 µm` of 3.3 V NMOS, `1470` squares of
 poly and two MIM units, and no 6 V or 10 V device. By the HV variant's first-order model
-(`python3 sim/hv-variant/standby.py area`, which runs `compare.py area` on both netlists) the pump goes from
+(`python3 layout/hv/probes/bypass8-west-vout/replay.py standby area`, which runs `compare.py area` on both netlists) the pump goes from
 `0.510685 mm²` to `0.527788 mm²`:
 **+0.017103 mm²** (3.35 %), all of it in the active
 block. HV9 is a reported row and this does not change its reading. The area of the landed macro is not

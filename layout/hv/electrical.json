@@ -1,63 +1,13 @@
 {
-  "gds_sha256": "dc9194ea3386236a5b2a9b96151bf514e3176d8a3b01b7b2bc164a064a14c9fd",
-  "native_lvs_spice_sha256": "c7c231649fc1f264d7ad7aac72814a391d4dcf0d9426a3fe4e3144369687986b",
-  "physical_model_calls": 559,
-  "extracted_device_netlist_sha256": "cb6196eb00265c4c6b5a9204ff27052657de61907517d9e689a046004fb923d2",
+  "gds_sha256": "e7d52d4d25308d9228f5ca83990ebb7ff0c7f6f1ce59d5c0ed0c65548dc3d683",
+  "native_lvs_spice_sha256": "b12b2545585eee00dfbadd4f0cc6970eaad8136a30ff517748b6e0f7e2e50903",
+  "physical_model_calls": 616,
+  "extracted_device_netlist_sha256": "14e2955079023a8ef44345898f893269ba9d14ffcc1a33daf7a7acfeb70ef19b",
   "ngspice": "47",
   "process": "typical",
   "temperature_c": 25,
   "supply_v": 3.3,
   "wire_rc_extracted": false,
-  "cases": [
-    {
-      "load_a": 0.00025,
-      "end_time_s": 2.4e-05,
-      "hold_v": [
-        8.4476,
-        8.6858
-      ],
-      "settled_v": [
-        8.48662,
-        8.6782
-      ],
-      "idle_v": [
-        8.48974,
-        8.68847
-      ],
-      "release_peak_v": 8.72564,
-      "startup_peak_included_v": 8.91025,
-      "worst_forward_junction": {
-        "instance": "xdut.xp10.xm",
-        "model": "pfet_10v0_asym",
-        "metric": "db_forward",
-        "value_v": 0.96456967562,
-        "bound_v": 0.3
-      }
-    },
-    {
-      "load_a": 1e-05,
-      "end_time_s": 2.4e-05,
-      "hold_v": [
-        8.48821,
-        8.68167
-      ],
-      "settled_v": [
-        8.48964,
-        8.68114
-      ],
-      "idle_v": [
-        8.48974,
-        8.68847
-      ],
-      "release_peak_v": 8.68272,
-      "startup_peak_included_v": 8.91025,
-      "worst_forward_junction": {
-        "instance": "xdut.xp10.xm",
-        "model": "pfet_10v0_asym",
-        "metric": "db_forward",
-        "value_v": 0.96456967562,
-        "bound_v": 0.3
-      }
-    }
-  ]
+  "status": "nominal transients pending",
+  "cases": []
 }
