@@ -24,7 +24,7 @@ replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/repla
 replay.pin(bench)
 from harness.strict_json import no_duplicate_keys
 
-DESIGN = replay.HERE
+DESIGN = replay.DESIGN
 GENERATOR = replay.GENERATOR
 LANDED = replay.NETLIST
 GATED = SIM / "hv-variant/gated.spice"

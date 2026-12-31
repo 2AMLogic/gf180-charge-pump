@@ -40,7 +40,7 @@ replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/repla
 
 def pin_recorded_design(case):
     """Point this module's comparison at the recorded design for the duration of `case` (a class or a test)."""
-    names = ("DESIGN_NETLIST", "HV")
+    names = ("ROOT", "DESIGN_NETLIST", "HV", "TARGET_V")
     saved = [getattr(compare, name) for name in names]
     replay.pin(compare)
     restore = lambda: [setattr(compare, name, value) for name, value in zip(names, saved)]
@@ -400,6 +400,15 @@ class Record(unittest.TestCase):
         self.assertEqual(data["spec"]["target_v"], compare.TARGET_V)
         self.assertEqual(data["spec"]["ceiling_v"], compare.CEILING_V)
         self.assertEqual(data["sentinels"], {k: compare.Point(*v).key() for k, v in compare.SENTINELS.items()})
+
+    def test_eight_unit_collection_reproduces_archived_record(self):
+        with tempfile.TemporaryDirectory() as temp:
+            copy = Path(temp) / compare.RECORD.name
+            original = compare.RECORD.read_bytes()
+            copy.write_bytes(original)
+            with patch.object(compare, "RECORD", copy):
+                compare.collect()
+            self.assertEqual(copy.read_bytes(), original)
 
     def test_every_unit_has_a_record_and_the_deck_hash_matches_the_renderer(self):
         data = record()

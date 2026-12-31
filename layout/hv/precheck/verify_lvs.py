@@ -30,7 +30,8 @@ LVS_DECK = "/workspace/gf180mcu/gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lv
 TOP_CELL = "charge_pump_hv_quarter"
 PUMP_CELL = "CHARGE_PUMP_HV"
 DIE_OAS = HERE / "charge_pump_hv_quarter.oas"
-FOUNDRY_REF = HV_DIR / "foundry-reference.spice"
+# The archived north-port die shares the eight-unit west-port schematic.
+FOUNDRY_REF = HV_DIR / "probes/bypass8-west-vout/foundry-reference.spice"
 RESULTS_PATH = HERE / "lvs_results.json"
 
 EXPECTED_PAD_MAP = {

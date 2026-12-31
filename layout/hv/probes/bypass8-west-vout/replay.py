@@ -12,13 +12,15 @@ their design inputs at the copies frozen here and runs them.
 import importlib.util
 import sys
 from pathlib import Path
+from runpy import run_path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-#: The netlist, its generator (and the unchanged 5 V netlist its `--check` reads) at 8 units, and the
-#: stream (`f80a1a6a…`) with its records.
-NETLIST = HERE / "charge_pump_hv.spice"
-GENERATOR = HERE / "generate_netlist.py"
+#: Mirror the repository's design paths so compare.collect hashes the frozen
+#: generator along with the netlist. The 5 V netlist is used by its --check.
+DESIGN = HERE / "design"
+NETLIST = DESIGN / "charge_pump_hv.spice"
+GENERATOR = DESIGN / "generate_netlist.py"
 BENCHES = {"variant": "sim/hv-variant/compare.py", "standby": "sim/hv-variant/standby.py",
            "set-point": "sim/hv-variant/experiments/set-point-9v5/bench.py"}
 
@@ -26,8 +28,10 @@ BENCHES = {"variant": "sim/hv-variant/compare.py", "standby": "sim/hv-variant/st
 def pin(bench):
     """Point a loaded bench, and the HV comparison it imports, at the frozen design."""
     compare = getattr(bench, "compare", bench)
+    compare.ROOT = HERE
     compare.DESIGN_NETLIST = NETLIST
-    compare.HV = {**compare.HV, "ref_bypass_units": 8}
+    compare.HV = run_path(str(GENERATOR))["HV"]
+    compare.TARGET_V = float(compare.HV["target_v"])
     if hasattr(bench, "GENERATOR"):
         bench.GENERATOR = GENERATOR
     return bench

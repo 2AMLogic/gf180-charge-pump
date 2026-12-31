@@ -658,14 +658,16 @@ the fourth stage (+29.2 %), 0.510728 mm² for the divider alone.
 
 ## Reproduce
 
+The following commands replay the archived eight-unit schematic sweep.
+
 ```
-python3 design/generate_netlist.py --hv --check
-python3 sim/hv-variant/compare.py render /tmp/pump-hv
+python3 layout/hv/probes/bypass8-west-vout/design/generate_netlist.py --hv --check
+python3 layout/hv/probes/bypass8-west-vout/replay.py variant render /tmp/pump-hv
 klt sim /tmp/pump-hv/request.json --backend batch --wait-for-capacity 600 \
     --capacity-retries 3 -o /tmp/pump-hv/run --report-out /tmp/pump-hv/run/report.json
-python3 sim/hv-variant/compare.py collect /tmp/pump-hv/run
-python3 sim/hv-variant/compare.py figures
-python3 sim/hv-variant/compare.py area
+python3 layout/hv/probes/bypass8-west-vout/replay.py variant collect /tmp/pump-hv/run
+python3 layout/hv/probes/bypass8-west-vout/replay.py variant figures
+python3 layout/hv/probes/bypass8-west-vout/replay.py variant area
 ```
 
 The committed raw ngspice logs are in `records/logs/`; the test suite
