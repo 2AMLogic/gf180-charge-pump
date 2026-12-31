@@ -5,17 +5,17 @@
     "layer": "41/0",
     "bbox_dbu": [
       9870,
-      1024120,
+      1027320,
       10130,
-      1024380
+      1027580
     ]
   },
-  "reference_sha256": "sha256:1983ef7273f52388afb8c09f6698cf3884a8e6fc89d6f3f88267734636ebc491",
-  "spec_sha256": "sha256:03ddc8e408dc70d0d12d73bc442b7309e788eeffe447b6ee3c36978360a05cde",
+  "reference_sha256": "sha256:65e4be35e4678683d2d19c79ab40f78ed982e262d88ed3a6c1061a76ec9b7a74",
+  "spec_sha256": "sha256:a92a1d2cc0898b8a7bdd3a9d3e32fb302c32ff83dadd1522cf5078434923b9af",
   "deck_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
   "_comment": "The stream labels each supply once, on its pad. erc.unconnected_net counts labelled islands, so the orphaned pad keeps the count at one. The vdd well taps leave the labelled island and raise erc.missing_tie.",
   "intact": {
-    "stream_sha256": "sha256:f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
+    "stream_sha256": "sha256:dc9194ea3386236a5b2a9b96151bf514e3176d8a3b01b7b2bc164a064a14c9fd",
     "erc_status": "clean",
     "islands": {
       "vdd": 1,
@@ -23,13 +23,13 @@
       "vout": 1
     },
     "tied_wells": {
-      "vout_wells": 16,
       "vdd_wells": 9,
+      "vout_wells": 16,
       "bandgap_base": 10
     }
   },
   "open": {
-    "stream_sha256": "sha256:f76c7566eb02b4c25c5dc4e2c763b0d143f32ebe07f15df661adacdcd42958f0",
+    "stream_sha256": "sha256:92cf0b420994e756b6445373f3476fd3bf2d78509d849ee00c2b15d8e864875b",
     "erc_status": "violations",
     "islands": {
       "vdd": 1,

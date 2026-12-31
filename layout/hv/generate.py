@@ -33,6 +33,13 @@ class HVBuilder(g.Builder):
         super().__init__(pdk, ports, floorplan={})
         self.pdk_root = str(pdk.parent)
 
+    def _widen_sab(self, cell):
+        """A folded resistor's serpentine block is far above SB.13; only short blocks are widened (#384)."""
+        region = self._region(cell, g.SAB)
+        if region.count() == 1 and region.area() >= g.to_dbu(g.to_dbu(g.SAB_MIN_AREA)):
+            return
+        super()._widen_sab(cell)
+
     def pin_pads(self, top, pins):
         """The 3.3 V ports in one row on the north edge, then ``vout`` alone on the west edge."""
         super().pin_pads(top, tuple(name for name in pins if name != "vout"))

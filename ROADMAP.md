@@ -27,11 +27,11 @@ a generated snapshot of the tracker, not direction.
   and extracted-parasitic verification are pending
   ([README §Status](README.md#status), [layout records](layout/README.md)).
 - **High-voltage pump.** The routed `CHARGE_PUMP_HV` macro is on `main`:
-  838.71 × 1034.25 µm including five ports, foundry and project LVS matching
-  549 devices, 57 nets and five pins. `vout` leaves alone on the west edge (#374).
-  The nine-corner loaded screen and precheck predate that move. The macro carries the stage-1 repair of #271 and
-  is 0.25 µm taller than the 850 × 1034 µm Run 3 bay. Run 3 stays as certified in
-  release A.5; on the next die the macro needs a bay at least 1034.25 µm tall
+  838.71 × 1037.45 µm including five ports, foundry and project LVS matching
+  559 devices, 60 nets and five pins. `vout` leaves alone on the west edge (#374).
+  The precheck predates that move. The macro carries the stage-1 repair of #271 and
+  is 3.45 µm taller than the 850 × 1034 µm Run 3 bay (#422 added 3.20 µm). Run 3 stays as certified in
+  release A.5; on the next die the macro needs a bay at least 1037.45 µm tall
   (operator ruling of 2026-12-25, #271). Precheck 1.8.2 reports six PFET markers
   (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
   ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
@@ -43,7 +43,8 @@ a generated snapshot of the tracker, not direction.
 - **Spec.** PR #262 carries `Status: RATIFIED` for the [Run 3 HV1–HV9 rows](spec/hv-variant.md)
   and [D1–D3 decisions](spec/0004-hv-stress-screen-corners.md). Ratification takes effect
   when the PR merges. Under the December 5 ruling on #147, these records disclose
-  FAILs on HV2, HV6, HV8 and D2. The other [indexed records](spec/README.md) remain proposed.
+  FAILs on HV2, HV6, HV8 and D2. The HV8 cold-start FAIL is repaired
+  by #422, which parks both clocks low while EN is low. The other [indexed records](spec/README.md) remain proposed.
 - **Signoff.** The committed grader report counts 7 of 11 T1 items met (1–4
   and 9–11) with no tier awarded; items 5–8 are unmet
   ([report](signoff/block-manifest.signoff.json), tracker #3).
@@ -129,7 +130,7 @@ characterization refer to one design revision, the one #57 verifies.
   0.030 mm² when the VPP pad is removed. It is recorded as a later-run
   integration target, not a Run 3 row, and needs a new design decision (#147,
   [`spec/hv-variant.md` §2](spec/hv-variant.md)). The landed macro is
-  0.867436 mm².
+  0.870120 mm².
 - **Sharing an external VPP pin.** The disabled pump, measured on the macro
   before #271, sinks 34.82 mA at 10 V against a 50 µA budget, so sharing needs
   isolation

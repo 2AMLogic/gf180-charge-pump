@@ -4,7 +4,7 @@
   "evidence": {
     "1": {
       "file": "signoff/item1.generic.json",
-      "content_hash": "sha256:4254325c8c746a799682789a931ba58b21fb176e0b32a295b4bdb731a44bb237"
+      "content_hash": "sha256:0495d17d611f1b4ccf8a676ab6aacd2f4828d60c8ae321976b9563f5aa056039"
     },
     "2": {
       "file": "signoff/item2.generic.json",

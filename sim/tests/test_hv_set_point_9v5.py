@@ -14,17 +14,24 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-from sim.tests.support import load, sha256_hex  # noqa: E402
+from sim.tests.support import PRIOR, load, sha256_hex  # noqa: E402
 
 with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
     for stem in ("hv_compare", "set_point_bench"):
         sys.modules.pop(stem, None)
     bench = load("set_point_bench", SIM / "hv-variant/experiments/set-point-9v5/bench.py", register=True)
 compare = bench.compare
+#: The study patches the design as it stood before issue #422, so it is replayed against the frozen copy.
+replay = load("hv_prior_replay", PRIOR / "replay.py")
+
+
+def setUpModule():
+    unittest.addModuleCleanup(replay.pin(bench))
+
 
 STUDY = bench.HERE
 DESIGN = ROOT / "design"
-COMMITTED = DESIGN / "charge_pump_hv.spice"
+COMMITTED = PRIOR / "charge_pump_hv.spice"
 RECORD = ROOT / "design/topology-selection-hv.md"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 SENTINELS = ("nominal", "low_line", "release", "high_cold", "high_hot")

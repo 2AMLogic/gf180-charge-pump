@@ -8,8 +8,8 @@
     "vout",
     "pgood"
   ],
-  "netlist_sha256": "9673ae94b829d55f087b28a5150f007d75ec7d468575f89c08f1e19685d77c36",
-  "gds_sha256": "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
+  "netlist_sha256": "67ff9e9ee1034a414cb4addb7e9bcf1a19e59b8585d3b2807dd304f23e0d20bb",
+  "gds_sha256": "dc9194ea3386236a5b2a9b96151bf514e3176d8a3b01b7b2bc164a064a14c9fd",
   "unit_pcells": [
     {
       "cell": "MIM_MIM_B_W20_L20",
@@ -25,7 +25,7 @@
     },
     {
       "cell": "NFET_03V3_W10_L0P28",
-      "instances": 61
+      "instances": 64
     },
     {
       "cell": "NFET_03V3_W10_L1",
@@ -65,7 +65,7 @@
     },
     {
       "cell": "PFET_03V3_W20_L0P28",
-      "instances": 61
+      "instances": 68
     },
     {
       "cell": "PFET_03V3_W20_L1",
@@ -172,41 +172,41 @@
       "instances": 1
     }
   ],
-  "reference_sha256": "a9fa3dbfa11f3a413824dacb8e17717a84fed2b42ecf1d16115ec815debbf392",
+  "reference_sha256": "764ff1e1f1f4964c086b634fa76caa7a2617d8610dd3b50663a7163fae23ca5e",
   "ldmos_source_sha256": "b40f2133bf7ae1f590c71f3450b4ba4d30ac2bbd5b0278a0c7a0b4aaa5bfb025",
   "instances_by_model": {
     "cap_mim_2f0_m4m5_noshield": 149,
-    "nfet_03v3": 72,
+    "nfet_03v3": 75,
     "nfet_06v0": 88,
     "nfet_10v0_asym": 8,
-    "pfet_03v3": 115,
+    "pfet_03v3": 122,
     "pfet_06v0": 16,
     "pfet_10v0_asym": 64,
     "pnp_05p00x05p00": 10,
     "ppolyf_u_1k": 8,
     "ppolyf_u_1k_6p0": 19
   },
-  "instances": 549,
+  "instances": 559,
   "outline_xywh_um": [
     -25.0,
     0.0,
     838.71,
-    1034.25
+    1037.45
   ],
   "device_rectangle_xywh_um": [
     2.6,
     0.0,
     809.81,
-    1006.85
+    1010.05
   ],
-  "device_rectangle_um2": 815357.1984999999,
+  "device_rectangle_um2": 817948.5904999999,
   "functional_projection": {
-    "open_um2": 435277.9066,
-    "open_fraction": 0.5338493452940306
+    "open_um2": 435942.44139999995,
+    "open_fraction": 0.5329704659476395
   },
   "conducting_projection": {
-    "open_um2": 469878.07749999996,
-    "open_fraction": 0.5762849440275102
+    "open_um2": 470593.34589999996,
+    "open_fraction": 0.5753336473290249
   },
   "omitted_parasitics": [
     [

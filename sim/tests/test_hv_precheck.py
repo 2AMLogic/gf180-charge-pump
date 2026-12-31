@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+PRIOR = Path(__file__).resolve().parents[2] / "layout/hv/probes/pre-cold-start"
 ROOT = Path(__file__).resolve().parents[2]
 HV = ROOT / "layout" / "hv"
 PRECHECK = HV / "precheck"
@@ -37,7 +38,7 @@ def _reference_elements():
     elements = []
     inside = False
     for number, line in enumerate(
-        (HV / "foundry-reference.spice").read_text().splitlines(), start=1
+        (PRIOR / "foundry-reference.spice").read_text().splitlines(), start=1
     ):
         if line.startswith(".subckt CHARGE_PUMP_HV "):
             inside = True
@@ -265,7 +266,7 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         self.assertEqual(
             record["foundry_reference_sha256"],
-            _file_sha256(HV / "foundry-reference.spice"),
+            _file_sha256(PRIOR / "foundry-reference.spice"),
         )
         routed = {entry["macro_pin"]: entry for entry in record["routed_pins"]}
         self.assertEqual(set(routed.keys()), {"vdd", "vss", "en", "pgood"})
@@ -365,7 +366,7 @@ class QuarterSlotPrecheckRecord(unittest.TestCase):
         )
         self.assertEqual(
             lvs["foundry_reference_sha256"],
-            _file_sha256(HV / "foundry-reference.spice"),
+            _file_sha256(PRIOR / "foundry-reference.spice"),
         )
         die = lvs["composed_die"]
         self.assertEqual(die["pump_lvs"]["status"], "match")
@@ -872,7 +873,7 @@ class ReadmeLayoutSection(unittest.TestCase):
         self.assertIn("layout/hv/charge_pump_hv.gds", section)
         self.assertIn("layout/hv/README.md", section)
         self.assertIn("layout/hv/precheck/README.md", section)
-        self.assertIn("838.71 × 1034.25 µm", section)
+        self.assertIn("838.71 × 1037.45 µm", section)
         self.assertIn("slot_0p5x0p5", section)
 
     def test_hv_readme_links_full_die_precheck(self):

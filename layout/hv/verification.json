@@ -1,5 +1,5 @@
 {
-  "gds_sha256": "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
+  "gds_sha256": "dc9194ea3386236a5b2a9b96151bf514e3176d8a3b01b7b2bc164a064a14c9fd",
   "shuttle_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
   "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
   "native_drc": {
@@ -11,10 +11,10 @@
   },
   "native_lvs": {
     "devices": {
-      "Match": 549
+      "Match": 559
     },
     "nets": {
-      "Match": 57
+      "Match": 60
     },
     "pins": {
       "Match": 5
@@ -60,10 +60,10 @@
   },
   "native_vout_open": {
     "devices": {
-      "Match": 549
+      "Match": 559
     },
     "nets": {
-      "Match": 57
+      "Match": 60
     },
     "pins": {
       "Match": 5
@@ -80,14 +80,14 @@
     "status": "match",
     "counts": {
       "nets": {
-        "layout": 57,
-        "reference": 57,
-        "matched": 57
+        "layout": 60,
+        "reference": 60,
+        "matched": 60
       },
       "devices": {
-        "layout": 549,
-        "reference": 549,
-        "matched": 549
+        "layout": 559,
+        "reference": 559,
+        "matched": 559
       },
       "pins": {
         "layout": 5,

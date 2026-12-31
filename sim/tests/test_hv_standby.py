@@ -15,15 +15,22 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-from sim.tests.support import load, sha256_hex
+from sim.tests.support import PRIOR, load, sha256_hex
 
 bench = load("hv_standby", SIM / "hv-variant/standby.py", register=True)
 compare = bench.compare
+#: The study patches the design as it stood before issue #422, so it is replayed against the frozen copy.
+replay = load("hv_prior_replay", PRIOR / "replay.py")
+
+
+def setUpModule():
+    unittest.addModuleCleanup(replay.pin(bench))
+
 from harness.strict_json import no_duplicate_keys
 
 DESIGN = ROOT / "design"
-GENERATOR = DESIGN / "generate_netlist.py"
-LANDED = DESIGN / "charge_pump_hv.spice"
+GENERATOR = PRIOR / "generate_netlist.py"
+LANDED = PRIOR / "charge_pump_hv.spice"
 GATED = SIM / "hv-variant/gated.spice"
 PATCH = SIM / "hv-variant/gated.patch"
 RECORD = SIM / "hv-variant/records/standby.json"
@@ -152,7 +159,7 @@ class GeneratorPatch(unittest.TestCase):
             with patch.object(bench, "GATED", edited), self.assertRaisesRegex(ValueError, "does not write"):
                 bench.check_patch()
         with tempfile.TemporaryDirectory() as temp:
-            shutil.copytree(DESIGN, Path(temp) / "design", ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(PRIOR, Path(temp) / "design", ignore=shutil.ignore_patterns("__pycache__"))
             (Path(temp) / "design" / "charge_pump_hv.spice").write_text(LANDED.read_text().replace("units=35", "units=36"))
             with patch.object(bench, "GENERATOR", Path(temp) / "design" / "generate_netlist.py"), \
                     self.assertRaisesRegex(ValueError, "no longer matches"):

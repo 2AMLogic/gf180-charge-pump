@@ -489,6 +489,38 @@ def _hv_bandgap(d: dict) -> list[str]:
     return [new if line == old else line for line in block]
 
 
+def _hv_oscillator(d: dict) -> list[str]:
+    """The shared oscillator with both clocks held low while EN is low (issue #422).
+
+    The shared chain parks ``clkb`` high with EN low, and its 3.3 V buffers
+    resolve before the 6 V ring NAND does while the driver rail rises, so ``clka``
+    pulsed too. Either edge pumped VOUT from a cold start. The first inverter of
+    each branch becomes a NOR with the inverted EN. That inverter uses 3.3 V
+    devices on ``vr`` so that it resolves as early as the gates it holds.
+    """
+    block = _block(_oscillator(d), "oscillator")
+
+    def nor(tag: str, a: str, out: str) -> list[str]:
+        return [
+            f"x{tag}na {out} {a} vss vss mn3 width=10u len=.28u",
+            f"x{tag}nb {out} en_n vss vss mn3 width=10u len=.28u",
+            f"x{tag}pa {tag}m en_n vr vr mp3 width=20u len=.28u copies=2",
+            f"x{tag}pb {out} {a} {tag}m vr mp3 width=20u len=.28u copies=2",
+        ]
+
+    gates = {
+        "xsense r0 buf vr vss inv3": [
+            "* Both clocks park low with EN low (issue #422): NOR gates, not inverters.",
+            "xoff en en_n vr vss inv3",
+            *nor("sense", "r0", "buf"),
+        ],
+        "xcomp buf ib vr vss inv3": nor("comp", "buf", "ib"),
+    }
+    if any(block.count(old) != 1 for old in gates):
+        raise ValueError("shared oscillator does not carry exactly one first inverter per clock branch")
+    return [line for old in block for line in gates.get(old, [old])]
+
+
 def _hv_top_level(d: dict) -> list[str]:
     fingers, units = d["switch_fingers"], d["flying_units"]
     p_fingers = d.get("switch_p_fingers", fingers)
@@ -565,7 +597,7 @@ def hv_netlist() -> str:
               for line in (_hv_bandgap(merged) if name == "bandgap" else _block(shared, name))]
     lines += _hv_device_wrappers()
     lines += _hv_regulators({**DESIGN, **HV})
-    lines += _block(_oscillator(HV), "oscillator")
+    lines += _hv_oscillator(HV)
     lines += _hv_top_level({**DESIGN, **HV})
     return "\n".join(lines) + "\n"
 
