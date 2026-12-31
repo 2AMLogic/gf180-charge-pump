@@ -16,20 +16,23 @@ Every deck screens every MOS terminal pair, MIM plate, bipolar and well over the
 
     python3 bench.py render DIR
     klt sim DIR/request.json --backend batch --wait-for-capacity 600 -o DIR/run --report-out DIR/run/report.json
-    python3 bench.py collect DIR/run
+    python3 bench.py collect DIR/run [MORE_RUNS...]
     python3 bench.py check          # replay the archived logs against measurements.json and the netlist hashes
+    python3 bench.py check-probe    # replay the single local extracted high_cold/uic probe
 
 The ``routed`` set re-runs, on the changed layout's extraction, the loaded 250 uA transient at the nine corners
-(HV2, HV3 and, from the EN edge, HV4) and the charged-output disable at the five sentinels (HV8), with the decks of
-``../routed-corners``; ``render-routed``, ``collect-routed`` and ``check-routed`` are its three commands.
+(HV2 and HV3), the five zero-load enable times (HV4) and the five charged-output disables (HV8), using
+the decks of ``../routed-corners``; ``render-routed``, ``collect-routed`` and ``check-routed`` are its three commands.
 """
 
 import gzip
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 from contextlib import contextmanager
+from hashlib import sha256
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -43,6 +46,8 @@ _SPEC.loader.exec_module(routed)
 
 RECORD = HERE / "measurements.json"
 LOGS = HERE / "logs"
+PROBE = HERE / "high-cold-uic"
+CAPACITANCE_SOURCE = HERE / "capacitance.source.json"
 NETLISTS = {
     "baseline": HERE / "baseline.spice",
     "schematic": ROOT / "design/charge_pump_hv.spice",
@@ -106,25 +111,54 @@ def read(circuit, sentinel, case, log):
         raise ValueError(f"{circuit}-{sentinel}-{case}: the transient stopped at {values['end_time']:g} s")
     scored = compare.stress(pairs, values)
     return {
-        "deck_sha256": compare.hashlib.sha256(deck.encode()).hexdigest(),
-        "log_sha256": compare.hashlib.sha256(log.encode()).hexdigest(),
+        "deck_sha256": sha256(deck.encode()).hexdigest(),
+        "log_sha256": sha256(log.encode()).hexdigest(),
         "measurements": {key: values[key] for key in MEASURED},
-        "pass": values["idle_max"] <= compare.OFF_MAX_V,
+        "hv8_voltage_pass": values["idle_max"] <= compare.OFF_MAX_V,
+        "hv6_clean": not scored["exceedances"],
         "exceedances": scored["exceedances"],
     }
 
 
+def extracted_stream(model):
+    source = json.loads(CAPACITANCE_SOURCE.read_text(), object_pairs_hook=compare.no_duplicate_keys)
+    gds_sha = sha256((HERE.parents[1] / "charge_pump_hv.gds").read_bytes()).hexdigest()
+    if (gds_sha, sha256(model).hexdigest()) != (source["gds_sha256"], source["netlist_sha256"]):
+        raise ValueError("routed capacitance and current GDS do not match the extraction record")
+    return gds_sha
+
+
+def cold_hashes():
+    return {name: sha256(netlist_bytes(name)).hexdigest() for name in NETLISTS}
+
+
+def stress_added(baseline, candidate):
+    def identity(row):
+        return (row["instance"], row["model"], row["metric"])
+
+    existing = {identity(row) for row in baseline}
+    return [row for row in candidate if identity(row) not in existing]
+
+
 def record_of(logs):
+    cases = {uid: read(circuit, sentinel, case, logs[uid]) for uid, circuit, sentinel, case in units()}
+    for uid, circuit, sentinel, case in units():
+        if circuit == "schematic":
+            baseline = cases[f"baseline-{sentinel}-{case}"]["exceedances"]
+            cases[uid]["added_exceedances_vs_schematic_baseline"] = stress_added(
+                baseline, cases[uid]["exceedances"])
     return {
-        "netlist_sha256": {name: compare.hashlib.sha256(netlist_bytes(name)).hexdigest() for name in NETLISTS},
+        "gds_sha256": extracted_stream(netlist_bytes("extracted")),
+        "netlist_sha256": cold_hashes(),
         "window_s": list(compare.EN_LOW_TIMELINE["idle_window_s"]),
         "bound_v": compare.OFF_MAX_V,
         "extracted_conductors": "ideal",
-        "cases": {uid: read(circuit, sentinel, case, logs[uid]) for uid, circuit, sentinel, case in units()},
+        "cases": cases,
     }
 
 
 def render(destination):
+    extracted_stream(netlist_bytes("extracted"))
     destination = Path(destination)
     (destination / "decks").mkdir(parents=True, exist_ok=True)
     decks = []
@@ -137,38 +171,81 @@ def render(destination):
                                 job_timeout_s=3400, max_concurrent_jobs=8, max_workers=4, max_units_per_job=4)
 
 
-def archived():
-    return {uid: gzip.decompress((LOGS / f"{uid}.log.gz").read_bytes()).decode() for uid, *_ in units()}
+def log_name(uid, digest):
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError(f"{uid}: invalid log hash")
+    return f"{uid}.{digest}.log.gz"
 
 
-def archive(run_dir, cases, logs_dir):
-    """Archive the log of every case of a batch run; a missing or failed case ends the collection."""
-    passed = {unit["id"]: unit for unit in routed.read_report(run_dir, cases)}
-    if set(passed) != set(cases):
-        raise SystemExit(f"cases without a passing run: {sorted(set(cases) - set(passed))}")
-    logs_dir.mkdir(exist_ok=True)
-    for unit in passed.values():
-        compare.archive_unit_log(Path(run_dir), unit, logs_dir)
+def verify_archive(path, logs_dir, renderer, expected_hashes, cases):
+    document = json.loads(path.read_text(), object_pairs_hook=compare.no_duplicate_keys)
+    if document["netlist_sha256"] != expected_hashes:
+        raise ValueError(f"{path.name}: input hashes differ from the current circuit")
+    rows = document["cases"]
+    if rows.keys() != cases:
+        raise ValueError(f"{path.name}: archived case IDs differ")
+    logs = {
+        uid: gzip.decompress((logs_dir / log_name(uid, row["log_sha256"])).read_bytes()).decode()
+        for uid, row in rows.items()
+    }
+    if renderer(logs) != document:
+        raise ValueError(f"{path.name}: archived logs, decks or measurements differ")
 
 
-def collect(run_dir):
-    archive(run_dir, [uid for uid, *_ in units()], LOGS)
-    RECORD.write_text(json.dumps(record_of(archived()), indent=2) + "\n")
-    for uid, row in json.loads(RECORD.read_text())["cases"].items():
-        print(uid, f"{row['measurements']['idle_max']:.6f}", row["pass"], len(row["exceedances"]))
+def archive(run_dirs, decks, output, logs_dir, renderer, expected_hashes):
+    """Verify fleet inputs, then stage a full replay before publishing the record."""
+    logs = {}
+    for run_dir in map(Path, run_dirs):
+        seen = set()
+        for unit in routed.read_report(run_dir, decks):
+            uid = unit["id"]
+            if uid in seen:
+                raise ValueError(f"{uid}: duplicate result in {run_dir}")
+            seen.add(uid)
+            deck, include, model = decks[uid]
+            raw = routed.read_unit(run_dir, unit, deck, model, sha256(model).hexdigest(), include=include)
+            logs[uid] = raw
+    if logs.keys() != decks.keys():
+        raise ValueError(f"cases without a passing run: {sorted(decks.keys() - logs.keys())}")
+
+    result = renderer({uid: raw.decode() for uid, raw in logs.items()})
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        staged = Path(tmp)
+        pending = staged / output.name
+        pending.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+        names = {uid: log_name(uid, sha256(raw).hexdigest()) for uid, raw in logs.items()}
+        for uid, raw in logs.items():
+            (staged / names[uid]).write_bytes(gzip.compress(raw, mtime=0))
+        verify_archive(pending, staged, renderer, expected_hashes, decks.keys())
+        # Prior records still reference their original logs if publication is interrupted.
+        logs_dir.mkdir(exist_ok=True)
+        for name in names.values():
+            (staged / name).replace(logs_dir / name)
+        pending.replace(output)
+    return result
+
+
+def collect(*run_dirs):
+    models = {name: netlist_bytes(name) for name in NETLISTS}
+    decks = {uid: (build_deck(circuit, sentinel, case)[0].encode(), f"{circuit}.spice", models[circuit])
+             for uid, circuit, sentinel, case in units()}
+    hashes = {name: sha256(model).hexdigest() for name, model in models.items()}
+    result = archive(run_dirs, decks, RECORD, LOGS, record_of, hashes)
+    for uid, row in result["cases"].items():
+        print(uid, f"{row['measurements']['idle_max']:.6f}", row["hv8_voltage_pass"], len(row["exceedances"]))
 
 
 ROUTED_RECORD = HERE / "routed.json"
 ROUTED_LOGS = HERE / "routed-logs"
-#: The routed-corners deck has no enable-time reading; these are added to its load case.
-ENTRY = ("meas tran t_rise_8v WHEN v(out)=8.0 RISE=1\n"
-         "meas tran after_entry_min MIN v(out) from=10.1u to=20u\n")
+ENTRY = "meas tran t_rise_8v WHEN v(out)=8.0 RISE=1\n"
+ROUTED_LOAD = "iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)"
 
 
 def routed_units():
     for corner in (*compare.SENTINELS, *routed.ADDED):
         yield f"load-{corner}", "load", corner
     for corner in compare.SENTINELS:
+        yield f"entry-{corner}", "entry", corner
         yield f"shutdown-{corner}", "shutdown", corner
 
 
@@ -182,29 +259,53 @@ def routed_pairs():
 
 
 def routed_deck(mode, corner, pairs):
-    deck = routed.deck(corner, mode, pairs=pairs)
-    if mode == "load":
+    deck = routed.deck(corner, "load" if mode == "entry" else mode, pairs=pairs)
+    if mode == "entry":
+        if deck.count(ROUTED_LOAD) != 1:
+            raise ValueError("expected a single 250 uA load stimulus")
+        deck = deck.replace(ROUTED_LOAD, "iload out 0 0")
         deck = deck.replace("let end_time", ENTRY + "let end_time")
+    if mode == "shutdown":
+        nodes = {"v(out)", "v(en)", "i(vinput)"}
+        nodes.update(f"v({node})" for node in pairs.nodes if node != "0")
+        deck = deck.replace("save v(out) v(en) i(vinput)", "save " + " ".join(sorted(nodes)))
+        deck = deck.replace("let end_time", "\n".join(pairs.lines) + "\nlet end_time")
     return deck
 
 
 def routed_read(mode, corner, log, pairs):
     deck = routed_deck(mode, corner, pairs)
-    row = {"deck_sha256": compare.hashlib.sha256(deck.encode()).hexdigest(),
-           "log_sha256": compare.hashlib.sha256(log.encode()).hexdigest(),
-           **routed.read_case(corner, mode, log, pairs=pairs)}
+    row = {"deck_sha256": sha256(deck.encode()).hexdigest(),
+           "log_sha256": sha256(log.encode()).hexdigest(),
+           **routed.read_case(corner, "load" if mode == "entry" else mode, log, pairs=pairs)}
     if mode == "load":
-        entry = compare.read_measurements(log, {"t_rise_8v", "after_entry_min"})
-        row["entry_after_en_us"] = (entry["t_rise_8v"] - 101e-9) * 1e6
-        row["after_entry_min_v"] = entry["after_entry_min"]
-        row.pop("reverse_failures")
-        row["reverse_failures"] = routed.read_case(corner, mode, log, pairs=pairs)["reverse_failures"]
+        hold = row["measurements"]
+        row["hv2_pass"] = compare.BAND[0] <= hold["hold_min"] <= hold["hold_max"] <= compare.BAND[1]
+        row["hv3_pass"] = hold["all_max"] <= compare.CEILING_V
+    if mode == "entry":
+        rise = compare.read_measurements(log, set(), {"t_rise_8v"})["t_rise_8v"]
+        if rise is not None:
+            elapsed = rise - sum(compare.FULL_TIMELINE["en_edge_s"]) / 2
+            row["entry_after_en_us"] = elapsed * 1e6
+            row["hv4_pass"] = 0 <= elapsed <= compare.STARTUP_MAX_S
+        else:
+            row["entry_after_en_us"] = None
+            row["hv4_pass"] = False
+    if mode == "shutdown":
+        measurements = compare.read_measurements(log, set(pairs.keys))
+        row["exceedances"] = compare.stress(pairs, measurements)["exceedances"]
+        row["hv6_clean"] = not row["exceedances"]
     return row
+
+
+def routed_hash():
+    return sha256(netlist_bytes("extracted")).hexdigest()
 
 
 def routed_record(logs):
     pairs = routed_pairs()
-    return {"netlist_sha256": compare.hashlib.sha256(netlist_bytes("extracted")).hexdigest(),
+    return {"gds_sha256": extracted_stream(netlist_bytes("extracted")),
+            "netlist_sha256": routed_hash(),
             "extracted_conductors": "ideal",
             "cases": {uid: routed_read(mode, corner, logs[uid], pairs) for uid, mode, corner in routed_units()}}
 
@@ -212,7 +313,9 @@ def routed_record(logs):
 def render_routed(destination):
     destination = Path(destination)
     (destination / "decks").mkdir(parents=True, exist_ok=True)
-    (destination / "decks/charge_pump_hv.spice").write_bytes(netlist_bytes("extracted"))
+    model = netlist_bytes("extracted")
+    extracted_stream(model)
+    (destination / "decks/charge_pump_hv.spice").write_bytes(model)
     pairs = routed_pairs()
     decks = [{"id": uid, "text": routed_deck(mode, corner, pairs), "inputs": [], "outputs": [], "timeout_s": 3600}
              for uid, mode, corner in routed_units()]
@@ -221,27 +324,63 @@ def render_routed(destination):
                                 interrupted_grace_s=180)
 
 
-def archived_routed():
-    return {uid: gzip.decompress((ROUTED_LOGS / f"{uid}.log.gz").read_bytes()).decode()
-            for uid, *_ in routed_units()}
-
-
-def collect_routed(run_dir):
-    archive(run_dir, [uid for uid, *_ in routed_units()], ROUTED_LOGS)
-    ROUTED_RECORD.write_text(json.dumps(routed_record(archived_routed()), indent=2) + "\n")
+def collect_routed(*run_dirs):
+    model = netlist_bytes("extracted")
+    pairs = routed_pairs()
+    decks = {uid: (routed_deck(mode, corner, pairs).encode(), "charge_pump_hv.spice", model)
+             for uid, mode, corner in routed_units()}
+    archive(run_dirs, decks, ROUTED_RECORD, ROUTED_LOGS, routed_record, sha256(model).hexdigest())
 
 
 def check_routed():
-    if routed_record(archived_routed()) != json.loads(ROUTED_RECORD.read_text()):
-        raise SystemExit("routed.json does not match the archived logs, decks and netlist")
+    verify_archive(ROUTED_RECORD, ROUTED_LOGS, routed_record, routed_hash(),
+                   {uid for uid, *_ in routed_units()})
+
+
+def probe_record(raw):
+    """Score the locally run high_cold/uic diagnostic and bind its archived inputs."""
+    if re.findall(rb"(?m)^ngspice-(\S+) done\s*$", raw) != [b"47"]:
+        raise ValueError("expected a completed ngspice 47 probe")
+    point = compare.Point(*compare.SENTINELS["high_cold"])
+    return {
+        "engine": "ngspice 47",
+        "backend": "local",
+        "pdk_revision": compare.pdk_pin(),
+        "pdk_model_hashes": compare.ALL_MODEL_SHA,
+        "corner": point.key(),
+        "initial_condition": "uic",
+        "load_a": 0,
+        "window_s": list(compare.EN_LOW_TIMELINE["idle_window_s"]),
+        "gds_sha256": extracted_stream(netlist_bytes("extracted")),
+        "netlist_sha256": routed_hash(),
+        "extracted_conductors": "ideal",
+        **read("extracted", "high_cold", "uic", raw.decode()),
+    }
+
+
+def check_probe():
+    raw = gzip.decompress((PROBE / "ngspice.log.gz").read_bytes())
+    if probe_record(raw) != json.loads((PROBE / "measurements.json").read_text()):
+        raise ValueError("high_cold/uic probe differs from the recorded inputs or measurements")
+    print("Verified the local extracted high_cold/uic probe against its GDS, circuit, deck and log.")
 
 
 def check():
-    if record_of(archived()) != json.loads(RECORD.read_text()):
-        raise SystemExit("measurements.json does not match the archived logs, decks and netlists")
+    verify_archive(RECORD, LOGS, record_of, cold_hashes(), {uid for uid, *_ in units()})
 
 
 if __name__ == "__main__":
     command, *arguments = sys.argv[1:]
-    {"render": render, "collect": collect, "check": check, "render-routed": render_routed,
-     "collect-routed": collect_routed, "check-routed": check_routed}[command](*arguments)
+    commands = {
+        "render": render,
+        "collect": collect,
+        "check": check,
+        "render-routed": render_routed,
+        "collect-routed": collect_routed,
+        "check-routed": check_routed,
+        "check-probe": check_probe,
+    }
+    try:
+        commands[command](*arguments)
+    except (OSError, ValueError) as error:
+        raise SystemExit(str(error)) from error

@@ -26,25 +26,25 @@ a generated snapshot of the tracker, not direction.
   pins, and the curated DRC deck reports zero violations. The native PDK deck
   and extracted-parasitic verification are pending
   ([README §Status](README.md#status), [layout records](layout/README.md)).
-- **High-voltage pump.** The routed `CHARGE_PUMP_HV` macro is on `main`:
-  838.71 × 1037.45 µm including five ports, foundry and project LVS matching
+- **High-voltage pump.** The #422 candidate `CHARGE_PUMP_HV` measures
+  838.71 × 1037.45 µm including five ports. Foundry and project LVS match
   560 devices, 60 nets and five pins. `vout` leaves alone on the west edge (#374).
-  The precheck predates that move. The macro carries the stage-1 repair of #271 and
-  is 3.45 µm taller than the 850 × 1034 µm Run 3 bay (#422 added 3.20 µm). Run 3 stays as certified in
-  release A.5; on the next die the macro needs a bay at least 1037.45 µm tall
-  (operator ruling of 2026-12-25, #271). Precheck 1.8.2 reports six PFET markers
-  (`DF.13_MV`, `MDN.17`) that the proposed foundry rule correction clears
-  ([layout/hv](layout/hv/README.md), [precheck](layout/hv/precheck/README.md)).
+  The preceding west-port macro measures 838.71 × 1034.25 µm and needs a bay
+  at least 1034.25 µm tall on the next die (operator ruling of 2026-12-25,
+  #271). The candidate needs 1037.45 µm. Run 3 stays as certified in release A.5.
+  Precheck 1.8.2 reports six PFET markers (`DF.13_MV`, `MDN.17`) on the predecessor
+  that the proposed foundry rule correction clears. [Layout](layout/hv/README.md) · [Precheck](layout/hv/precheck/README.md)
 - **HV electrical results, with routed capacitance and ideal conductors.**
   The north-port repair holds 8.09258–8.75048 V at 250 µA across nine corners with no reverse exceedance.
   The forward body junction reaches 1.00287 V against 0.30 V. The loaded
   voltage with physical wire resistance is unverified
   ([layout/hv §Nine corners](layout/hv/README.md#nine-corners-with-routed-capacitance)).
-- **Spec.** PR #262 carries `Status: RATIFIED` for the [Run 3 HV1–HV9 rows](spec/hv-variant.md)
-  and [D1–D3 decisions](spec/0004-hv-stress-screen-corners.md). Ratification takes effect
-  when the PR merges. Under the December 5 ruling on #147, these records disclose
-  FAILs on HV2, HV6, HV8 and D2. The HV8 cold-start FAIL is repaired
-  by #422, which parks both clocks low while EN is low. The other [indexed records](spec/README.md) remain proposed.
+- **Spec.** PR #262 ratified the [Run 3 HV1–HV9 rows](spec/hv-variant.md)
+  and [D1–D3 decisions](spec/0004-hv-stress-screen-corners.md).
+  Under the December 5 ruling on #147, these records disclose
+  FAILs on HV2, HV6, HV8 and D2. The #422 candidate parks both clocks low while EN is low.
+  HV8 qualification requires the final schematic and extracted cold-start and charged-disable grids.
+  The other [indexed records](spec/README.md) remain proposed.
 - **Signoff.** The committed grader report counts 7 of 11 T1 items met (1–4
   and 9–11) with no tier awarded; items 5–8 are unmet
   ([report](signoff/block-manifest.signoff.json), tracker #3).
@@ -63,10 +63,9 @@ a generated snapshot of the tracker, not direction.
   reverse exceedances ([record](layout/hv/README.md#nine-corners-with-routed-capacitance)).
   The macro before it held 7.79803 V at that corner and 7.96753 V at `low_line`
   ([former macro](layout/hv/probes/former-macro/README.md)). What is left:
-  - the HV5 loads, 0.1, 0.5 and 1.0 mA, at the four corners outside the
-    sentinel set. They run once D3 of
-    [`spec/0004`](spec/0004-hv-stress-screen-corners.md) is ratified; the
-    five sentinels are
+  - the HV5 loads of 0.1, 0.5 and 1.0 mA at each of the four corners added by
+    ratified D3 of [`spec/0004`](spec/0004-hv-stress-screen-corners.md).
+    These twelve points remain unrun. The five sentinels are
     [measured](layout/hv/README.md#load-line-at-the-five-sentinels).
   - the review and ratification of the 62:10 output divider,
     [`spec/0006`](spec/0006-hv-output-divider.md).

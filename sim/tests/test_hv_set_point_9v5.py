@@ -4,6 +4,7 @@ first-order area table, and every archived probe and fleet log against the commi
 import gzip
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,12 +22,6 @@ with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
         sys.modules.pop(stem, None)
     bench = load("set_point_bench", SIM / "hv-variant/experiments/set-point-9v5/bench.py", register=True)
 compare = bench.compare
-#: The study patches the design as it stood before issue #422, so it is replayed against the frozen copy.
-replay = load("hv_prior_replay", PRIOR / "replay.py")
-
-
-def setUpModule():
-    unittest.addModuleCleanup(replay.pin(bench))
 
 
 STUDY = bench.HERE
@@ -150,7 +145,8 @@ class SetPointStudy(unittest.TestCase):
     def test_the_area_table_is_the_first_order_model_s(self):
         table = bench.area_table()
         self.assertEqual(tuple(table), ("committed", "base", "ratio", "s4"))
-        self.assertEqual(table["committed"], {k: compare.area()[k] for k in bench.AREA_KEYS})
+        baseline_area = compare.area(COMMITTED.read_text())
+        self.assertEqual(table["committed"], {k: baseline_area[k] for k in bench.AREA_KEYS})
         self.assertEqual(table["committed"]["pump_total_mm2"], 0.510685)
         self.assertEqual(table["committed"]["mim_units"], 149.0)
         self.assertEqual(table["base"]["mim_units"], 148.0)
@@ -167,6 +163,10 @@ class SetPointStudy(unittest.TestCase):
         self.assertEqual(bench.FLOOR_V, 9.5)
         self.assertEqual(compare.S6_BOUNDS["10v0_asym_drain"], 10.0)
         self.assertEqual(compare.S6_BOUNDS["forward"], 0.30)
+
+    def test_cli_check(self):
+        subprocess.run([sys.executable, str(bench.HERE / "bench.py"), "check"],
+                       cwd=ROOT, check=True)
 
     def test_archived_probes_and_fleet_logs_replay(self):
         data = bench.check()

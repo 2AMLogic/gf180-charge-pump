@@ -131,9 +131,33 @@ identical reference capacitors without changing the routing. [Decision record 00
 reports the margins. All cases use ideal conductors. The probes end before
 the 10 µs load step.
 
+## West-port loaded hold at low line
+
+The 24 µs load deck uses the same west-port extraction with its eight installed
+bypass units, nominal routed capacitance and ideal conductors. At `low_line`
+(2.97 V, 125 °C, MOS/MIM/resistor/BJT = ss/ff/ss/ss), the load ramps from
+0 to 250 µA over 10–10.001 µs and stays at 250 µA until 20 µs. The HV2
+minimum and maximum cover 10–20 µs, including the edge. The device-stress
+screen covers the entire 24 µs. [Extracted circuit](west-vout/capacitance.spice.gz) · [Measurements and input hashes](west-hold/measurements.json) · [ngspice log](west-hold/load-low_line.log.gz)
+
+During the hold, VOUT reached its maximum of **8.53694 V** on the load edge at 10.0002 µs
+and its minimum of **8.09256 V** at 10.9841 µs. This corner clears the
+8.0 V floor by **92.56 mV**. The stress screen found zero reverse exceedances
+and 113 forward exceedances. The largest was **0.85260 V** drain-to-body
+on `xdut.xm156` against the 0.30 V limit. [HV2 disposition](../../../../spec/hv-variant.md#disclosed-fails-and-run-3-disposition)
+
+Replay the archived extrema with the first command below. To repeat the
+simulation, set `PDK_ROOT` to the parent of the pinned GF180D installation
+and run the second command with ngspice 47 and a new output directory.
+
+```sh
+python3 layout/hv/probes/screen-corners/bench.py check
+python3 layout/hv/probes/screen-corners/bench.py west-hold /tmp/west-hold
+```
+
 ## Reproduce
 
-`render DIRECTORY` writes the three four-case fleet requests and `sweep DIRECTORY` the eight nine-probe requests, into `DIRECTORY/bypass<N>/request.json` each; give them separate directories, since both name a folder `bypass0`, `bypass8` and `bypass64`. Submit each with `klt sim REQUEST --backend batch --wait-for-capacity 600 -o RUN`, then collect the runs. `check` replays the three committed directories against their GDS files, circuits, decks and logs, and fails if any of them is missing:
+`render DIRECTORY` writes the three four-case fleet requests and `sweep DIRECTORY` the eight nine-probe requests, into `DIRECTORY/bypass<N>/request.json` each; give them separate directories, since both name a folder `bypass0`, `bypass8` and `bypass64`. Submit each with `klt sim REQUEST --backend batch --wait-for-capacity 600 -o RUN`, then collect the runs. `check` replays all four committed archives against their GDS files, circuits, decks and logs.
 
 ```sh
 python3 layout/hv/probes/screen-corners/bench.py render /tmp/screen-records

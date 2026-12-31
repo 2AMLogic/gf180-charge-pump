@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-from sim.tests.support import FORMER, load, sha256_hex  # noqa: E402
+from sim.tests.support import FORMER, PRIOR, load, sha256_hex  # noqa: E402
 
 compare = load("hv_compare", SIM / "hv-variant/compare.py", register=True)
 from harness import pdk
@@ -294,7 +294,9 @@ class Collection(unittest.TestCase):
         self.logs.mkdir()
         self.run_dir = root / "run"
         self.run_dir.mkdir()
-        prior = record()
+        baseline_netlist = PRIOR / NETLIST.name
+        prior = json.loads((PRIOR / "hv-variant.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        self.enterContext(patch.object(compare, "DESIGN_NETLIST", baseline_netlist))
         rows = [r for r in prior["records"] if r["id"] in ("pgood_dc-nominal", "pgood_dc-low_line")]
         units = [u for u in compare.unit_ids() if u[0] in {r["id"] for r in rows}]
         prior["records"] = rows
@@ -308,7 +310,7 @@ class Collection(unittest.TestCase):
         directory.mkdir()
         deck, *_ = compare.build_deck(*compare.parse_unit(uid))
         (directory / f"{uid}.cir").write_text(deck)
-        shutil.copy(NETLIST, directory / NETLIST.name)
+        shutil.copy(baseline_netlist, directory / baseline_netlist.name)
         with gzip.open(compare.archive_path(first), "rb") as handle:
             self.raw = handle.read()
         self.stdout = directory / "stdout"
@@ -760,7 +762,8 @@ class Record(unittest.TestCase):
         streams = (
             (FORMER, layouts / "probes/routed-corners/results/measurements.json"),
             (layouts / "probes/north-vout", layouts / "experiments/shunt-repair/corners/measurements.json"),
-            (layouts, layouts / "verification.json"),
+            (layouts / "probes/pre-cold-start", layouts / "probes/pre-cold-start/verification.json"),
+            (layouts, layouts / "probes/cold-start-repair/high-cold-uic/measurements.json"),
         )
         self.assertEqual(len(table) - 1, len(streams))
         for row, (directory, evidence) in zip(table[1:], streams):

@@ -15,18 +15,12 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
+from harness.strict_json import no_duplicate_keys
 from sim.tests.support import PRIOR, load, sha256_hex
 
 bench = load("hv_standby", SIM / "hv-variant/standby.py", register=True)
 compare = bench.compare
-#: The study patches the design as it stood before issue #422, so it is replayed against the frozen copy.
-replay = load("hv_prior_replay", PRIOR / "replay.py")
 
-
-def setUpModule():
-    unittest.addModuleCleanup(replay.pin(bench))
-
-from harness.strict_json import no_duplicate_keys
 
 DESIGN = ROOT / "design"
 GENERATOR = PRIOR / "generate_netlist.py"
@@ -258,7 +252,7 @@ class Decks(unittest.TestCase):
         self.assertEqual((set(baseline["cold"]), set(baseline["hold"])), (set(SENTINELS), set(SENTINELS)))
         for variant in ("cold", "hold"):
             self.assertTrue(all(e[1] in compare.FORWARD_METRICS for s in SENTINELS for e in baseline[variant][s]))
-        committed = json.loads(compare.RECORD.read_text(), object_pairs_hook=no_duplicate_keys)["records"]
+        committed = json.loads(bench.BASELINE_RECORD.read_text(), object_pairs_hook=no_duplicate_keys)["records"]
         for variant, units in (("cold", ("en_low",)), ("hold", ("en_low", "disable"))):
             for row in committed:
                 if row["variant"] in units:
@@ -310,6 +304,10 @@ class Record(unittest.TestCase):
             for family in compare.FAMILIES:
                 self.assertEqual(set(row["mos_v"][family]), {"gs", "gd", "gb", "ds", "db", "sb", "db_forward", "sb_forward"})
 
+    def test_cli_check(self):
+        subprocess.run([sys.executable, str(bench.HERE / "standby.py"), "check"],
+                       cwd=ROOT, check=True)
+
     def test_committed_logs_replay_every_record(self):
         self.assertEqual(len(bench.check()["records"]), len(planned_ids()))
         for row in record()["records"]:
@@ -335,7 +333,7 @@ class Record(unittest.TestCase):
     def test_standby_is_gated_at_every_sentinel_and_the_ungated_figure_is_quoted(self):
         data = record()
         s = data["summary"]
-        committed = json.loads(compare.RECORD.read_text(), object_pairs_hook=no_duplicate_keys)["summary"]["en_low_by_corner"]
+        committed = json.loads(bench.BASELINE_RECORD.read_text(), object_pairs_hook=no_duplicate_keys)["summary"]["en_low_by_corner"]
         self.assertEqual(s["ungated_standby_a"], {c: committed[c]["standby_input_a"] for c in SENTINELS})
         self.assertEqual(set(s["cold_standby_a"]["by_sentinel"]), set(SENTINELS))
         for row in rows(data, "cold"):
@@ -437,7 +435,7 @@ class Record(unittest.TestCase):
                                                          "nfet_10v0_asym": 0.0, "pfet_10v0_asym": 0.0})
         self.assertEqual(delta["delta"]["mim_units"], 2.0)
         self.assertEqual((delta["delta"]["poly_squares"], delta["delta"]["poly_count"]), (1470.0, 2.0))
-        self.assertEqual(delta["landed"]["pump_total_mm2"], compare.area()["pump_total_mm2"])
+        self.assertEqual(delta["landed"]["pump_total_mm2"], compare.area(LANDED.read_text())["pump_total_mm2"])
 
     def test_the_spec_quotes_the_record(self):
         data = record()

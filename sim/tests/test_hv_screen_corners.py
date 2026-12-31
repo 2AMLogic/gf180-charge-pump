@@ -225,9 +225,7 @@ class SameBench(unittest.TestCase):
         for options, workers in (([], 1), (["--jobs", "2"], 2)):
             with self.subTest(options=options), tempfile.TemporaryDirectory() as tmp:
                 output = Path(tmp) / "west"
-                # The west-port stream was replaced by issue #422 and is frozen.
-                with (patch.object(screen, "HERE", PRIOR / "probes/screen-corners"),
-                      patch.object(screen.compare, "verify_pdk") as pdk,
+                with (patch.object(screen.compare, "verify_pdk") as pdk,
                       patch.object(screen.compare, "run_spice", archived_log),
                       patch.object(screen, "ThreadPoolExecutor", wraps=screen.ThreadPoolExecutor) as pool):
                     pdk.return_value.path = Path(tmp) / "gf180mcuD"
@@ -262,7 +260,7 @@ class SameBench(unittest.TestCase):
                 archive = layout / "probes/screen-corners/west-vout"
                 shutil.copytree(screen.WEST_RESULTS, archive)
                 (archive / "capacitance.spice.gz").write_bytes(gzip.compress(circuits[circuit].encode()))
-                with (patch.object(screen, "HERE", archive.parent), patch.object(screen, "WEST_RESULTS", archive),
+                with (patch.object(screen, "WEST_LAYOUT", layout), patch.object(screen, "WEST_RESULTS", archive),
                       patch.object(screen.compare, "verify_pdk") as pdk,
                       patch.object(screen.compare, "run_spice") as spice):
                     pdk.return_value.path = layout / "gf180mcuD"
@@ -273,11 +271,35 @@ class SameBench(unittest.TestCase):
                     spice.assert_not_called()
 
     def test_check_requires_every_archive(self):
-        for name in ("RESULTS", "SWEEP_RESULTS", "WEST_RESULTS"):
+        for name in ("RESULTS", "SWEEP_RESULTS", "WEST_RESULTS", "WEST_HOLD"):
             with self.subTest(archive=name), tempfile.TemporaryDirectory() as tmp:
                 with (patch.object(self.screen, name, Path(tmp) / "absent"),
                       contextlib.redirect_stdout(io.StringIO()), self.assertRaises(FileNotFoundError)):
                     self.screen.main(["check"])
+
+    def test_west_hold_includes_the_load_edge_and_matches_the_disposition(self):
+        screen = self.screen
+        _, _, deck = screen.west_hold_inputs()
+        for line in ("iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)",
+                     "meas tran hold_min MIN v(out) from=10u to=20u",
+                     "meas tran hold_max MAX v(out) from=10u to=20u", "tran 0.2n 24u 0 0.2n"):
+            self.assertIn(line, deck.splitlines())
+        screen.check_west_hold(screen.WEST_HOLD)
+        record = json.loads((screen.WEST_HOLD / "measurements.json").read_text())
+        self.assertEqual(record["corner"], "ss/ff/ss/ss/125C/2.97V")
+        self.assertTrue(record["hv2_corner_pass"])
+        self.assertGreater(record["floor_margin_mv"], 0)
+        hold = record["results"]["load-low_line"]["measurements"]
+        disposition = next(line for line in (ROOT / "spec/hv-variant.md").read_text().splitlines()
+                           if line.startswith("| HV2 loaded hold |"))
+        self.assertIn(f"{hold['hold_min']:.5f}–{hold['hold_max']:.5f} V", disposition)
+        self.assertIn(f"{record['floor_margin_mv']:.2f} mV", disposition)
+
+    def test_west_hold_rejects_the_north_port_log_at_the_same_corner(self):
+        _, pairs, deck = self.screen.west_hold_inputs()
+        north = HV / "experiments/shunt-repair/corners/load-low_line.log.gz"
+        with self.assertRaisesRegex(ValueError, "expected log title"):
+            self.screen.west_hold_record(pairs, deck, gzip.decompress(north.read_bytes()))
 
     def test_each_deck_is_the_routed_load_deck_at_an_added_corner(self):
         """The corner head differs; the 10 V models, the screen and the stimulus are the routed bench's own."""
@@ -653,9 +675,7 @@ class DecisionRecord(unittest.TestCase):
 
     def test_west_port_bypass_margins_match_all_probes(self):
         directory = self.screen.WEST_RESULTS
-        # The west-port stream the probes ran on was replaced by issue #422 and is frozen.
-        with patch.object(self.screen, "HERE", PRIOR / "probes/screen-corners"):
-            self.screen.check_west(directory)
+        self.screen.main(["check"])
         record = json.loads((directory / "measurements.json").read_text())
         self.assertEqual(record["wire_resistance"], "ideal")
         self.assertEqual(record["gds_sha256"], sha256((PRIOR / "charge_pump_hv.gds").read_bytes()).hexdigest())

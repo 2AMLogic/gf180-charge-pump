@@ -1,8 +1,8 @@
 """Study of a 9.5 V set point: can the HV pump hold 9.5 V at 10 uA and below inside the device bounds (issue #369)?
 
-Nothing here lands in the macro. The committed generator, the committed
-``design/charge_pump_hv.spice`` and every record bound to them by hash are
-unchanged; each candidate is a patch to a scratch copy of the generator.
+This study uses the pre-#422 generator, netlist and baseline record frozen
+under ``layout/hv/probes/pre-cold-start``. Each candidate patches a scratch
+copy of that generator.
 
 Three netlists over the nine screened corners of spec 0004 section 3 (the five
 sentinels and ``ff_25c``, ``ff_125c``, ``fs_m40c``, ``sf_m40c``):
@@ -81,7 +81,10 @@ compare = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = compare
 _SPEC.loader.exec_module(compare)
 
-GENERATOR = ROOT / "design" / "generate_netlist.py"
+BASELINE = ROOT / "layout/hv/probes/pre-cold-start"
+BASELINE_NETLIST = BASELINE / "charge_pump_hv.spice"
+BASELINE_RECORD = BASELINE / "hv-variant.json"
+GENERATOR = BASELINE / "generate_netlist.py"
 RECORD = HERE / "results" / "record.json"
 LOGS = HERE / "results" / "logs"
 #: The local single-corner probes by timeline: the manifest ``check`` replays each set from and the
@@ -149,7 +152,7 @@ def patched_netlist(family, folder):
 def netlist(family):
     """The netlist text a family simulates, inlined into each deck."""
     if family == "base":
-        return "\n".join(compare.no_clamp_netlist(compare.DESIGN_NETLIST.read_text()))
+        return "\n".join(compare.no_clamp_netlist(BASELINE_NETLIST.read_text()))
     return NETLISTS[family].read_text()
 
 
@@ -359,7 +362,7 @@ def clamp_window():
     there, carried to the new ratio unchanged; the allowance is the largest VOUT anywhere above that measured
     balance over the committed load transients, so the drain sees ``ratio x ref + allowance`` at most.
     """
-    data = json.loads(compare.RECORD.read_text(), object_pairs_hook=no_duplicate_keys)
+    data = json.loads(BASELINE_RECORD.read_text(), object_pairs_hook=no_duplicate_keys)
     dc = {row["sentinel"]: row["measurements"] for row in data["records"] if row["variant"] == "clamp_dc"}
     loads = [row for row in data["records"] if row["variant"] == "load"]
     lo = compare.HV["shunt_lo_squares"]
@@ -388,7 +391,7 @@ def held_output(ratio, sentinel):
 def area_table():
     """The first-order area of the committed netlist and of each family's, by ``compare.area``."""
     table = {}
-    for name, text in (("committed", compare.DESIGN_NETLIST.read_text()), ("base", netlist("base")),
+    for name, text in (("committed", BASELINE_NETLIST.read_text()), ("base", netlist("base")),
                        ("ratio", netlist("ratio")), ("s4", netlist("s4"))):
         found = compare.area(text)
         table[name] = {key: found[key] for key in AREA_KEYS}
@@ -430,11 +433,11 @@ def summarize(rows):
 
 
 def collect_inputs():
-    return {"committed_netlist_sha256": digest(compare.DESIGN_NETLIST), "generator_sha256": digest(GENERATOR),
+    return {"committed_netlist_sha256": digest(BASELINE_NETLIST), "generator_sha256": digest(GENERATOR),
             "patch_sha256": {name: digest(path) for name, path in PATCHES.items()},
             "candidate_netlist_sha256": {name: digest(path) for name, path in NETLISTS.items()},
             "bench_sha256": digest(Path(__file__).resolve()), "compare_sha256": digest(Path(compare.__file__).resolve()),
-            "model_sha256": compare.ALL_MODEL_SHA, "hv_record_sha256": digest(compare.RECORD)}
+            "model_sha256": compare.ALL_MODEL_SHA, "hv_record_sha256": digest(BASELINE_RECORD)}
 
 
 def passed_units(run_dirs):

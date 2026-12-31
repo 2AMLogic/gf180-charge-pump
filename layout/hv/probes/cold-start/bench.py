@@ -19,11 +19,14 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "sim"))
-from sim.tests.support import FORMER, load, sha256_hex  # noqa: E402
+from sim.tests.support import FORMER, PRIOR, load, sha256_hex  # noqa: E402
 
 compare = load("hv_cold_compare", ROOT / "sim/hv-variant/compare.py", register=True)
 
 NETLIST = FORMER / "charge_pump_hv.spice"
+# The archived decks used the pre-#422 renderer probes. The simulator received
+# the December 16 NETLIST as its include, and the record uses only VOUT and time.
+compare.DESIGN_NETLIST = PRIOR / NETLIST.name
 RECORD = HERE / "measurements.json"
 RAMP_S = 1e-7
 TSTOP_S = 1e-5
