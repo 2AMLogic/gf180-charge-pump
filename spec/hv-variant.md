@@ -26,7 +26,7 @@ The three-stage circuit uses eight flying plates per phase in stage one, ten per
 | --- | --- | --- | ---: | --- |
 | [December 16 macro](../layout/hv/probes/former-macro/record.json) | `38102cdc…` | 831.31 × 1014.03 µm | 0.842973 mm² | §4 quotes this macro's [250 µA sentinel holds and stress results](../layout/hv/probes/routed-corners/results/measurements.json) alongside the schematic sweep on netlist `b1df6722412c…`. HV9 reports its outline. |
 | [Stage-1 repair, north-edge `vout`](../layout/hv/probes/north-vout/record.json) | `9d74d6ae…` | 831.31 × 1034.25 µm | 0.859782 mm² | The [nine-corner holds and stress results](../layout/hv/experiments/shunt-repair/corners/measurements.json) in 0004 §8 use this extraction. |
-| [Current macro, west-edge `vout`](../layout/hv/record.json) | `f80a1a6a…` | 838.71 × 1034.25 µm | 0.867436 mm² | The [block DRC and LVS checks](../layout/hv/verification.json) were repeated after #374 moved the port. The [startup probes](../layout/hv/probes/screen-corners/west-vout/measurements.json) use the west-port extraction. The nine-corner loaded screen predates the move. |
+| [Current macro, west-edge `vout`](../layout/hv/record.json) | `f80a1a6a…` | 838.71 × 1034.25 µm | 0.867436 mm² | The [block DRC and LVS checks](../layout/hv/verification.json) were repeated after #374 moved the port. The [startup probes](../layout/hv/probes/screen-corners/west-vout/measurements.json) and the [250 µA hold at `low_line`](../layout/hv/probes/screen-corners/west-hold/measurements.json) use the west-port extraction. The nine-corner loaded screen predates the move. |
 
 In §4, “landed” refers to the December 16 macro. After the stage-1 repair
 (#271), the north-edge stream held **8.09258–8.75048 V** at 250 µA over nine corners with ideal conductors (HV2 passes), with a largest output of
@@ -180,7 +180,7 @@ HV4 and HV8 retain the five sentinels.
 
 | Row | Schematic or earlier study | December 16 macro (`38102cdc…`) | Disposition |
 |---|---|---|---|
-| HV2 loaded hold | **PASS** at 0.25 mA, 8.01188–8.54317 V across the five corners | **FAIL** at `low_line`, **7.96753–8.40744 V** (32.5 mV below the floor). The other four sentinel holds pass. | Keep the 8.0 V floor and the failure on the 2026-12-16 GDS. The north-port repair passes this corner with ideal conductors. |
+| HV2 loaded hold | **PASS** at 0.25 mA, 8.01188–8.54317 V across the five corners | **FAIL** at `low_line`, **7.96753–8.40744 V** (32.5 mV below the floor). The other four sentinel holds pass. | Keep the 8.0 V floor and the failure on the 2026-12-16 GDS. The north-port repair passes this corner with ideal conductors. **West-port `low_line` PASS** on GDS `f80a1a6a…` with nominal routed capacitance and ideal conductors. At 250 µA over 10–20 µs, including the 1 ns edge, VOUT held **8.09256–8.53694 V**, **92.56 mV** above the 8.0 V floor at its minimum. [Run log, measurements and replay](../layout/hv/probes/screen-corners/README.md#west-port-loaded-hold-at-low-line) |
 | HV2 fast-hot hold | Outside the five-sentinel sweep | **FAIL** at `ff_125c` (3.63 V, 125 °C, 250 µA). The 24 µs run on the unmodified extraction held **7.79803–8.04296 V** over 10–20 µs, 202.0 mV below the floor at its minimum. The earlier 4 µs ammeter probe held **7.80092–8.05627 V** over 2–4 µs, 199 mV below the floor at its minimum. | The December 21 full-window result confirms the shortfall on the December 16 GDS. The north-port repair (#271) passes with ideal conductors. The December 16 failure stands. |
 | HV6 forward body junction | **FAIL**, 1,744 exceedances across 20 load transients. Peak **0.99521 V** on `xdut.xn2.xm`, `db_forward`, at `high_cold`, 0.1 mA. | **FAIL**, 456 exceedances across five 0.25 mA transients. Sentinel peak **0.98514 V** on `xdut.xm258`, `db_forward`, at `high_cold`. The four added 0.25 mA cases contribute 368 exceedances and reach **0.98742 V** on the same instance at `fs_m40c`. | Disclose against ≤ 0.30 V and zero exceedances. Full qualification is required before design signoff (#211). |
 | HV6 reverse stress | **PASS**, 0 reverse exceedances across 42 cases. The 6 V MOS load-transient peak is 5.87893 V. | **PASS with ideal conductors**, 0 reverse exceedances across nine 0.25 mA transients. The largest stage-1 plate peak is 5.93513 V at `fs_m40c`, 64.9 mV below 6.0 V. Among the sentinels the plates reach 5.80820 V at `high_cold` and 5.88029 V at `high_hot`. | #273 clears the #260 excursions in the capacitance-only screen. Repeat with physical wire resistance before claiming reverse-stress qualification. The [pre-bypass record](../layout/hv/probes/reference-decap/as-routed/measurements.json) retains the 12 reverse exceedances, including 6.12108 V and 6.02672 V at those corners. |
@@ -384,7 +384,9 @@ the startup excursion at `ref`. The 64.9 mV plate margin on December 16
 therefore applies only to the ideal-conductor model. Re-extract the physical wire resistance and
 repeat the load and stress screens before signoff.
 
-Open electrical work includes the HV2 hold on the west-port extraction,
+The west-port HV2 hold is measured at `low_line` with ideal conductors.
+A complete HV2 PASS requires all nine ratified corners on that revision.
+Open electrical work includes the other eight west-port holds,
 the remaining HV5 and HV6 loads at the four added corners, the HV6 forward
 junction FAIL, the HV8 cold start from an unpowered circuit (FAIL at `nominal`,
 unmeasured at the other four sentinels), gated standby (#144), the full 135-corner grid and silicon
