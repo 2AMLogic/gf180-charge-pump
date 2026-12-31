@@ -146,13 +146,6 @@ def _to_dbu(val_um: float, dbu: float) -> int:
     return v
 
 
-def _box_dbu(coords_um: list[float], dbu: float) -> db.Box:
-    x0, y0, x1, y1 = (_to_dbu(c, dbu) for c in coords_um)
-    if x1 <= x0 or y1 <= y0:
-        raise ValueError(f"Degenerate box {coords_um}")
-    return db.Box(x0, y0, x1, y1)
-
-
 def _um_box(box: db.Box, dbu: float) -> list[float]:
     return [
         round(box.left * dbu, 4),
