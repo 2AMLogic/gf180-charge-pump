@@ -85,6 +85,18 @@ class WellTrackingTests(unittest.TestCase):
             self.assertTrue({f"v({n})" for n in pairs.nodes} <= saved)
             self.assertIn("i(vinput)", saved)
 
+    def test_segmented_well_exceedances_include_each_affected_instance(self):
+        circuit = bench.circuit_bytes(STUDY / "layout/resistance.spice.gz")
+        folder = STUDY / "results/resistance-cold-startup"
+        raw = gzip.decompress((folder / (bench.STARTUP_ID + ".log.gz")).read_bytes())
+        row = bench.score(bench.STARTUP_ID, circuit, raw)
+        wells = [e for e in row["exceedances"] if e["metric"] == "well_reverse"]
+        self.assertEqual(48, len({e["instance"] for e in wells}))
+        self.assertTrue(all(e["value_v"] > e["bound_v"] == 3.63 for e in wells))
+        peak = max(wells, key=lambda e: e["value_v"])
+        self.assertEqual([peak["value_v"], peak["instance"]], row["well_v"]["03v3"])
+        self.assertEqual(json.loads((folder / "measurements.json").read_bytes())["cases"][0]["exceedances"], wells)
+
     def test_extraction_replay_rejects_a_different_circuit(self):
         gds = STUDY / "layout/charge_pump_hv.gds"
         with self.assertRaisesRegex(ValueError, "differs from the stream"):

@@ -1,0 +1,230 @@
+{
+  "circuit_sha256": "fdad31688063a1b472078833d16d1acfba83e2618b03365d8deddb78d669721b",
+  "gds_sha256": null,
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice": "47",
+  "backend": "local",
+  "cases": [
+    {
+      "id": "startup-high_cold",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "load_a": 0.00025,
+      "mode": "load",
+      "deck_sha256": "717f83c646d38410b75a501fea554261137e8b169b1d3a3f97845348c013580a",
+      "log_sha256": "cbed6d9d7d197354681206d30e33af4d1ccc15ba66566e0b3ef6c22c46f95ef1",
+      "measurements": {
+        "end_time": 2.7e-06,
+        "all_max": 8.40506,
+        "idle_min": 8.12871,
+        "idle_max": 8.38912,
+        "idle_v1_min": 5.08098,
+        "idle_v1_max": 5.34079,
+        "idle_v2_max": 7.21951,
+        "idle_pgood_min": 2.69875,
+        "pgood_high": 2.94634,
+        "ref_v": 1.18603,
+        "t_en_half": 1.01e-07,
+        "t_rise_8v": 6.99426e-07,
+        "t_rise_last_8v": 7.07063e-07,
+        "t_fall_last_8v": 7.06947e-07,
+        "t_pgood": 7.03232e-07,
+        "vout_at_pgood": 8.02776,
+        "idle_input_a": 0.0360303,
+        "hold_min": 8.16959,
+        "hold_max": 8.37783,
+        "hold_pgood_min": 2.69606,
+        "settled_min": 8.17683,
+        "settled_max": 8.33327,
+        "ripple_pp": 0.156434,
+        "settled_v1_min": 5.08582,
+        "settled_v1_max": 5.33333,
+        "settled_v2_min": 6.62957,
+        "settled_v2_max": 7.18817,
+        "loaded_input_a": 0.0362177,
+        "twenty_clka": 5.80581e-08
+      },
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "load_on_s": 1.4e-06,
+        "load_off_s": 2.3e-06,
+        "tstop_s": 2.7e-06,
+        "idle_window_s": [
+          8e-07,
+          1.4e-06
+        ],
+        "settle_window_s": [
+          1.9e-06,
+          2.3e-06
+        ]
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            2.9644119892,
+            "xdut.xosc.xonclkb.xt"
+          ],
+          "gd": [
+            3.480725075,
+            "xdut.xhead.xt"
+          ],
+          "gb": [
+            2.9644119892,
+            "xdut.xosc.xonclkb.xt"
+          ],
+          "ds": [
+            2.99216117,
+            "xdut.xosc.xopclkb.xt"
+          ],
+          "db": [
+            3.018359094,
+            "xdut.xosc.xopclkb.xt"
+          ],
+          "db_forward": [
+            0.1669049068,
+            "xdut.xosc.xonclkb.xt"
+          ],
+          "sb": [
+            2.834455086,
+            "xdut.xosc.xopclk.xt"
+          ],
+          "sb_forward": [
+            0.002301252065,
+            "xdut.xsh1.xerr.xn1.xt"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.65015499,
+            "xdut.xn1.xm"
+          ],
+          "gd": [
+            4.867474381,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "gb": [
+            5.6910844622,
+            "xdut.xn1.xm"
+          ],
+          "ds": [
+            5.3301762614,
+            "xdut.xsh1.xclamp.xt"
+          ],
+          "db": [
+            5.6910844622,
+            "xdut.xn2.xm"
+          ],
+          "db_forward": [
+            0.1669049068,
+            "xdut.xparkb.xm"
+          ],
+          "sb": [
+            3.63,
+            "xdut.xn1.xm"
+          ],
+          "sb_forward": [
+            0.00802301269,
+            "xdut.xosc.xnand1.xm"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            3.6371835385,
+            "xdut.xdisc3a.xm"
+          ],
+          "gd": [
+            4.913191346,
+            "xdut.xdisc3b.xm"
+          ],
+          "gb": [
+            5.5422857975,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "ds": [
+            5.0506556844,
+            "xdut.xprimewell3.xm"
+          ],
+          "db": [
+            8.6828358919,
+            "xdut.xprimewell3.xm"
+          ],
+          "db_forward": [
+            0.12948737672,
+            "xdut.xp10.xm"
+          ],
+          "sb": [
+            4.1944293784,
+            "xdut.xsh2.xclamp_hi.xm"
+          ],
+          "sb_forward": [
+            0.24540795195,
+            "xdut.xp10.xm"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          3.63,
+          "xdut.xdrv.xerr.xp1.xt"
+        ],
+        "06v0": [
+          5.9218951451,
+          "xdut.xp1.xm"
+        ],
+        "10v0_asym": [
+          8.6828358919,
+          "xdut.xp10.xm"
+        ]
+      },
+      "max_mim_v": [
+        5.5422857975,
+        "xdut.xv1"
+      ],
+      "max_pnp_eb_v": [
+        0.8268055772,
+        "xdut.xref.xsmall"
+      ],
+      "max_pnp_be_v": [
+        -0.784851838,
+        "xdut.xref.xlarge7"
+      ],
+      "exceedances": [],
+      "inventory": {
+        "mos": 199,
+        "mim": 33,
+        "pnp": 10
+      },
+      "worst_forward": {
+        "value_v": 0.24540795195,
+        "instance": "xdut.xp10.xm",
+        "metric": "sb_forward",
+        "model": "pfet_10v0_asym"
+      },
+      "diagnostic": "shortened startup, engagement and release",
+      "derived": {
+        "band_entry_us": 0.606063,
+        "idle_power_w": 0.130789989,
+        "eta_pct": 1.5697562637193114,
+        "fclk_mhz": 344.4825097617731,
+        "pgood_threshold_v": 8.02776,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "loaded_band": true,
+          "clamp_ceiling": true,
+          "pgood_low_until_8v": true
+        },
+        "reverse_pass": true,
+        "forward_exceedances": 0
+      }
+    }
+  ]
+}

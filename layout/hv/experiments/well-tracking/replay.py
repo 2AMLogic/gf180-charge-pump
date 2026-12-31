@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import re
 import tempfile
 from xml.etree import ElementTree
 
@@ -16,19 +17,19 @@ HERE = Path(__file__).resolve().parent
 LAYOUT = HERE / "layout"
 
 
-def content(name):
-    path = LAYOUT / name
+def content(name, directory=LAYOUT):
+    path = directory / name
     if path.is_file():
         return path.read_bytes()
-    return gzip.decompress((LAYOUT / "inputs" / (name + ".gz")).read_bytes())
+    return gzip.decompress((directory / "inputs" / (name + ".gz")).read_bytes())
 
 
-def record(name):
-    return json.loads(content(name))
+def record(name, directory=LAYOUT):
+    return json.loads(content(name, directory))
 
 
-def check_hash(name, expected):
-    if hashlib.sha256(content(name)).hexdigest() != expected:
+def check_hash(name, expected, directory=LAYOUT):
+    if hashlib.sha256(content(name, directory)).hexdigest() != expected:
         raise ValueError(f"physical input differs: {name}")
 
 
@@ -154,7 +155,9 @@ def check_wire_probe(case, uid):
     incomplete = json.loads((directory / "incomplete.json").read_bytes())
     raw = gzip.decompress((directory / "ngspice.log.gz").read_bytes())
     deck = screen.bench(uid, circuit)[0]
-    if (incomplete["id"] != uid or incomplete["gds_sha256"] != screen.sha(gds.read_bytes())
+    times = re.findall(rb"Reference value\s*:\s*([0-9.e+-]+)", raw)
+    if (incomplete["last_reported_time_s"] != (float(times[-1]) if times else None)
+            or incomplete["id"] != uid or incomplete["gds_sha256"] != screen.sha(gds.read_bytes())
             or incomplete["circuit_sha256"] != screen.sha(circuit) or incomplete["deck_sha256"] != screen.sha(deck.encode())
             or incomplete["model_sha256"] != screen.compare.ALL_MODEL_SHA or incomplete["log_sha256"] != screen.sha(raw)
             or ("Circuit: " + deck.splitlines()[0].lower()).encode() not in raw):
@@ -167,39 +170,72 @@ def check_wire_probe(case, uid):
     raise ValueError(f"{uid}: a completed transient was recorded as incomplete")
 
 
-def rebuild_extractions():
+def rebuild_extractions(directory=LAYOUT, models=("capacitance", "resistance")):
     from network import adapt
     from physical import extract
 
-    models = ("capacitance", "resistance")
-    files = {name for model in models for name in record(model + ".json")["inputs"]}
-    files.add("network/charge_pump_hv_pex.spice")
-    schematic = HERE / "charge_pump_hv.spice"
+    files = {name for model in models for name in record(model + ".json", directory)["inputs"]}
+    files.add("foundry.json")
+    if "resistance" in models:
+        files.add("network/charge_pump_hv_pex.spice")
+    schematic = directory.parent / "charge_pump_hv.spice"
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         for name in files:
             path = work / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content(name))
+            path.write_bytes(content(name, directory))
         extract(work, schematic)
-        adapt(work, schematic)
+        if "resistance" in models:
+            adapt(work, schematic)
         for model in models:
             circuit = model + ".spice.gz"
             receipt = model + ".json"
-            if (screen.circuit_bytes(work / circuit) != screen.circuit_bytes(LAYOUT / circuit)
-                    or json.loads((work / receipt).read_bytes()) != record(receipt)):
+            if (screen.circuit_bytes(work / circuit) != screen.circuit_bytes(directory / circuit)
+                    or json.loads((work / receipt).read_bytes()) != record(receipt, directory)):
                 raise ValueError(f"{model}: rebuilding from the archived physical inputs differs")
+
+
+def check_bypass64(schematic):
+    combined = HERE / "bypass64"
+    directory = combined / "layout"
+    source = (combined / "charge_pump_hv.spice").read_bytes()
+    decap = b"xdec ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8\n"
+    if schematic.count(decap) != 1 or source != schematic.replace(decap, decap.replace(b"m=8", b"m=64")):
+        raise ValueError("combined circuit differs beyond the reference bypass substitution")
+    build, native, cap = (record(n + ".json", directory) for n in ("record", "foundry", "capacitance"))
+    gds = directory / "charge_pump_hv.gds"
+    digest = screen.sha(gds.read_bytes())
+    if (screen.sha(source) != build["netlist_sha256"] or digest != build["gds_sha256"]
+            or native["gds_sha256"] != digest or native["native_lvs"]["status"] != "match"
+            or native["native_lvs"]["devices"] != {"Match": build["instances"]}
+            or native["native_drc"] != record("foundry.json")["native_drc"]
+            or native["native_vout_open"]["status"] != "mismatch"):
+        raise ValueError("combined layout or foundry verification differs")
+    for name, expected in (native["artifacts"] | cap["inputs"]).items():
+        check_hash(name, expected, directory)
+    for name, field, expected in (("project-drc", "status", "clean"), ("project-lvs", "status", "match"),
+                                  ("erc-report", "erc_status", "clean")):
+        report = record(name + ".json", directory)
+        if report[field] != expected or report["provenance"]["input"]["content_hash"] != "sha256:" + digest:
+            raise ValueError(f"{name}: combined layout differs")
+    screen.check(combined / "results/schematic-cold-startup", source, [screen.STARTUP_ID], "local", None)
+    screen.check(combined / "results/routed-cold-startup", screen.circuit_bytes(directory / "capacitance.spice.gz"),
+                 [screen.STARTUP_ID], "local", gds)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rebuild-extractions", action="store_true", help="reconstruct both circuits with KLayout")
+    parser.add_argument("--rebuild-extractions", action="store_true", help="reconstruct the archived physical circuits with KLayout")
     args = parser.parse_args()
     schematic = physical()
+    check_bypass64(schematic)
     if args.rebuild_extractions:
         rebuild_extractions()
+        rebuild_extractions(HERE / "bypass64/layout", ("capacitance",))
     check_submission(schematic)
     check_layout_decks()
+    check_wire_probe("cold-startup", screen.STARTUP_ID)
     for kind, circuit, gds in (
         ("schematic", schematic, None),
         ("routed", screen.circuit_bytes(LAYOUT / "capacitance.spice.gz"), LAYOUT / "charge_pump_hv.gds"),

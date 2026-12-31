@@ -109,7 +109,21 @@ def score(uid, circuit, raw):
         raise ValueError(f"{uid}: incomplete ngspice 47 log")
     values = compare.read_measurements(log, set(required), set(optional))
     values, deck_hash = compare.finish_record(values, timeline, compare.CURRENT_KEYS, uid, deck=deck)
+    # The shared screen reports the worst well per family. Retain the affected
+    # physical instances too when distinct wire terminals cross the same bound.
+    well_peaks = {a: max(abs(values[f"pair{i}_min"]), abs(values[f"pair{i}_max"]))
+                  for i, (a, b) in enumerate(pairs.pairs) if b == "0"}
     stress = compare.stress(pairs, values)
+    if any(e["metric"] == "well_reverse" for e in stress["exceedances"]):
+        stress["exceedances"] = [e for e in stress["exceedances"] if e["metric"] != "well_reverse"]
+        for device, (model, nodes) in sorted(pairs.devices.items()):
+            bulk = nodes[3]
+            bound = compare.WELL_BOUND[model[5:]]
+            if bulk != "0" and well_peaks[bulk] > bound:
+                stress["exceedances"].append({
+                    "instance": device, "model": model, "metric": "well_reverse", "node": bulk,
+                    "value_v": well_peaks[bulk], "bound_v": bound,
+                })
     value, instance, terminal = max(
         (peak, instance, metric)
         for family in stress["mos_v"].values()

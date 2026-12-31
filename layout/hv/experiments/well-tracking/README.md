@@ -16,6 +16,7 @@ The candidate uses schematic `787b857a7161…` and GDS `070b7dcc2dc5…`. The lo
 | [Routed capacitance, 250 µA nominal](results/routed-load/measurements.json) | 8.32896–8.54521 | 8.58991 | 0.21521 | `xdut.xm221`, `db_forward` | 0 / 0 |
 | [Routed capacitance, nominal shutdown](results/routed-shutdown/measurements.json) | 8.38533 | 8.42676 | 0.24499 | `xdut.xm261`, `db_forward` | 0 / 0 |
 | [Routed capacitance, high-cold startup](results/routed-cold-startup/measurements.json) | 8.13071–8.33156 | 8.34160 | 0.19628 | `xdut.xm221`, `sb_forward` | 0 / 0 |
+| [Routed resistance, high-cold startup](results/resistance-cold-startup/measurements.json) | 7.84082–8.06902 | 8.08359 | 0.23471 | `xdut.xwire331`, `sb_forward` | 0 / 48 |
 
 The schematic screen covers 199 MOS calls, 33 MIM calls and 10 PNPs. The routed capacitance screen covers 525 physical MOS instances, 189 MIM plates and 10 PNPs. Each record includes gate, drain, source, body and well extrema by device family, MIM plate stress and both PNP polarities. It uses 649 routed capacitances, 25.2163 pF to ground and 5.6033 pF of coupling. Both nominal shutdowns meet the 0.1 V discharge criterion, with last crossings 7.35633 µs after disable on the schematic and 7.71205 µs on the routed model.
 
@@ -90,6 +91,14 @@ The PEX extract-only command returns 4 for an unchecked comparison. The adapter 
 The standard extraction emitted 3,050 positive wire resistors for 2,652 physical device terminals. Of 69 nets, 27 use a reduced multi-terminal geometry network and four use a two-terminal geometry result. The other 38 exceeded the extraction mesh limit and use the tool's series-resistance star. These fallbacks include all six flying plates, both clocks, VDD, VSS, VR, VOUT, both intermediate taps and all three tracking wells. The archived receipt names each net, mesh limit and reason. [Per-net coverage and resistance ranges](layout/resistance.json)
 
 All 2,497 device terminals on fallback nets connect through positive resistance to their respective hubs. No two device terminals share an ideal node on any net. On 27 geometry-reduced nets, one device terminal is the hub. Each fallback star uses a whole-net series estimate to approximate the drop between terminals. The local drops on the flying plates, supplies and tracking wells remain unqualified.
+
+The 2.7 µs high-cold run on this network had zero forward exceedances. The worst forward bias was 0.23471 V at the source/body of the final-stage PMOS `xdut.xwire331`. VDD-fed wells on 48 physical 3.3 V PMOS instances exceeded 3.63 V. The highest reached 3.630948 V at `xdut.xwire73`, a regulator pass-device finger. The shortened 250 µA hold reached 7.84082–8.06902 V, and PGOOD crossed 1.5 V at VOUT = 7.85452 V. The five-port resistance model therefore fails the stress screen on this diagnostic. [Log, instances and signed extrema](results/resistance-cold-startup/measurements.json)
+
+## Compatibility with the 64-unit reference bypass
+
+The D2 circuit change in #425 replaces the eight reference MIM units with 64. Applying that single substitution to the tracked-well candidate gives schematic `fdad31688063…` and GDS `cc16f5284692…`. Its 959.98 × 1463.23 µm outline fits the standalone core. Foundry and project LVS match 828 devices. Native DRC reports six disclosed PCell markers, project DRC is clean and supply ERC covers 82 wells. [Combined circuit](bypass64/charge_pump_hv.spice) · [Foundry checks](bypass64/layout/foundry.json) · [Routed capacitance](bypass64/layout/capacitance.json)
+
+In the shortened high-cold startup the combined schematic peaked at 0.24541 V forward and the combined routed-capacitance model at 0.19370 V. Both had zero stress exceedances. The respective shortened 250 µA hold ranges were 8.16959–8.37783 V and 8.11230–8.28535 V. The 24 µs grid and physical wire-resistance qualification remain open on the combined circuit. [Schematic log and measurements](bypass64/results/schematic-cold-startup/measurements.json) · [Routed log and measurements](bypass64/results/routed-cold-startup/measurements.json)
 
 ## Fleet screen
 

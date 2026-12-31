@@ -1,0 +1,83 @@
+{
+  "gds_sha256": "cc16f52846920cd9aab08a16a40ac8869032c0d4f4fc927c98911b6113e31131",
+  "reference_sha256": "570dda1db30b35a15e730ed797f5b51588e2f2ea98cb3de81d45b48bb1c11de6",
+  "shuttle_pdk": "90e033ba34bd5ee3091c8ea0d61c04c5f038fd74",
+  "deck_image": "ghcr.io/wafer-space/gf180mcu-precheck@sha256:748cb125b06fe82c66c783c51a1ef63cdddde1e0851ded1939b607f2a5266e14",
+  "host_klayout": "KLayout 0.30.13",
+  "native_drc": {
+    "markers": 6,
+    "rule_counts": {
+      "DF.13_MV": 3,
+      "MDN.17": 3
+    }
+  },
+  "native_lvs": {
+    "devices": {
+      "Match": 828
+    },
+    "nets": {
+      "Match": 69
+    },
+    "pins": {
+      "Match": 5
+    },
+    "status": "match"
+  },
+  "native_ldmos_junctions": {
+    "status": "match",
+    "parameters": [
+      "L_um",
+      "W_um",
+      "AD_um2",
+      "PD_um",
+      "AS_um2",
+      "PS_um"
+    ],
+    "groups": [
+      {
+        "model": "nfet_10v0_asym",
+        "fingers": 56,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      },
+      {
+        "model": "pfet_10v0_asym",
+        "fingers": 80,
+        "values": [
+          0.6,
+          40.0,
+          37.6,
+          41.88,
+          17.6,
+          80.88
+        ]
+      }
+    ]
+  },
+  "native_vout_open": {
+    "devices": {
+      "Match": 828
+    },
+    "nets": {
+      "Match": 69
+    },
+    "pins": {
+      "Match": 5
+    },
+    "status": "mismatch"
+  },
+  "artifacts": {
+    "drc.lyrdb": "8c31459b564a8023c34590a339413cc83766763073f72fb821b6d55bc4ebb306",
+    "lvs.log": "afdc835b177ccce29f7e4c779aad4a91287a8078c485efacd5af02506a2ad3f0",
+    "lvs.lvsdb": "bd6b9323afd9cc9b7fc4b162fe3711b696a57896925167c7282cecea2d5f63f9",
+    "lvs.spice": "bbb8228a196dcf4674e70c4db68a22e2d7c454eedeab541cf7f6735dd7b06937",
+    "vout-open.gds": "0f06876f4d2a51bebca58e95003f8f677af13a2325d3bd5038b88f5add7d51c9",
+    "vout-open.lvsdb": "8c984d9722fca3152343f86f91d850247006c8668bc898578cafada6fc902044"
+  }
+}

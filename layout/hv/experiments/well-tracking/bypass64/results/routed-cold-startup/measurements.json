@@ -1,0 +1,232 @@
+{
+  "circuit_sha256": "23bcace3b212831681e0dcd2dc3893873017ec2b814da7a426dd151f044c108c",
+  "gds_sha256": "cc16f52846920cd9aab08a16a40ac8869032c0d4f4fc927c98911b6113e31131",
+  "wire_resistance": "ideal",
+  "schematic_sha256": "fdad31688063a1b472078833d16d1acfba83e2618b03365d8deddb78d669721b",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice": "47",
+  "backend": "local",
+  "cases": [
+    {
+      "id": "startup-high_cold",
+      "point": "ff/ff/ff/ff/-40C/3.63V",
+      "load_a": 0.00025,
+      "mode": "load",
+      "deck_sha256": "ffbc835b788b76f83d1cad8c404f3656fc2fd5165038e200298275e2a62c3e7b",
+      "log_sha256": "2e50d223ebcad7c3335b3c480f8c0e19c593eee46bcdfdf39658b6efbc74f79d",
+      "measurements": {
+        "end_time": 2.7e-06,
+        "all_max": 8.32255,
+        "idle_min": 8.04528,
+        "idle_max": 8.30268,
+        "idle_v1_min": 5.01634,
+        "idle_v1_max": 5.36885,
+        "idle_v2_max": 7.13416,
+        "idle_pgood_min": 2.67067,
+        "pgood_high": 2.98258,
+        "ref_v": 1.18742,
+        "t_en_half": 1.01e-07,
+        "t_rise_8v": 7.70501e-07,
+        "t_rise_last_8v": 7.77403e-07,
+        "t_fall_last_8v": 7.77049e-07,
+        "t_pgood": 7.85793e-07,
+        "vout_at_pgood": 8.10145,
+        "idle_input_a": 0.0337284,
+        "hold_min": 8.1123,
+        "hold_max": 8.28535,
+        "hold_pgood_min": 2.66671,
+        "settled_min": 8.12126,
+        "settled_max": 8.24841,
+        "ripple_pp": 0.127158,
+        "settled_v1_min": 5.06821,
+        "settled_v1_max": 5.34127,
+        "settled_v2_min": 6.65226,
+        "settled_v2_max": 7.10635,
+        "loaded_input_a": 0.0338233,
+        "twenty_clka": 8.16672e-08
+      },
+      "timeline": {
+        "en_edge_s": [
+          1e-07,
+          1.02e-07
+        ],
+        "load_on_s": 1.4e-06,
+        "load_off_s": 2.3e-06,
+        "tstop_s": 2.7e-06,
+        "idle_window_s": [
+          8e-07,
+          1.4e-06
+        ],
+        "settle_window_s": [
+          1.9e-06,
+          2.3e-06
+        ]
+      },
+      "mos_v": {
+        "03v3": {
+          "gs": [
+            3.0030927143,
+            "xdut.xm315"
+          ],
+          "gd": [
+            3.4807924958,
+            "xdut.xm100"
+          ],
+          "gb": [
+            3.0030927143,
+            "xdut.xm315"
+          ],
+          "ds": [
+            3.0141499001,
+            "xdut.xm136"
+          ],
+          "db": [
+            2.9008084063,
+            "xdut.xm317"
+          ],
+          "db_forward": [
+            0.1398358405,
+            "xdut.xm315"
+          ],
+          "sb": [
+            3.035987133,
+            "xdut.xm136"
+          ],
+          "sb_forward": [
+            0.044788384673,
+            "xdut.xm63"
+          ]
+        },
+        "06v0": {
+          "gs": [
+            3.646936294,
+            "xdut.xm457"
+          ],
+          "gd": [
+            4.874241601,
+            "xdut.xm375"
+          ],
+          "gb": [
+            5.6401726927,
+            "xdut.xm459"
+          ],
+          "ds": [
+            5.3542626442,
+            "xdut.xm375"
+          ],
+          "db": [
+            5.6401726927,
+            "xdut.xm457"
+          ],
+          "db_forward": [
+            0.1398358405,
+            "xdut.xm463"
+          ],
+          "sb": [
+            3.640755349,
+            "xdut.xm210"
+          ],
+          "sb_forward": [
+            0.045177838579,
+            "xdut.xm197"
+          ]
+        },
+        "10v0_asym": {
+          "gs": [
+            3.6368530884,
+            "xdut.xm486"
+          ],
+          "gd": [
+            4.785246703,
+            "xdut.xm490"
+          ],
+          "gb": [
+            5.5344148984,
+            "xdut.xm480"
+          ],
+          "ds": [
+            4.8967964089,
+            "xdut.xm522"
+          ],
+          "db": [
+            8.5291842314,
+            "xdut.xm522"
+          ],
+          "db_forward": [
+            0.18274775211,
+            "xdut.xm221"
+          ],
+          "sb": [
+            4.1909419285,
+            "xdut.xm480"
+          ],
+          "sb_forward": [
+            0.19370263308,
+            "xdut.xm221"
+          ]
+        }
+      },
+      "well_v": {
+        "03v3": [
+          3.63,
+          "xdut.xm1"
+        ],
+        "06v0": [
+          5.8626612845,
+          "xdut.xm204"
+        ],
+        "10v0_asym": [
+          8.5291842314,
+          "xdut.xm221"
+        ]
+      },
+      "max_mim_v": [
+        5.5344148984,
+        "xdut.xc808"
+      ],
+      "max_pnp_eb_v": [
+        0.82687303975,
+        "xdut.xq528"
+      ],
+      "max_pnp_be_v": [
+        -0.7848518195,
+        "xdut.xq535"
+      ],
+      "exceedances": [],
+      "inventory": {
+        "mos": 525,
+        "mim": 245,
+        "pnp": 10
+      },
+      "worst_forward": {
+        "value_v": 0.19370263308,
+        "instance": "xdut.xm221",
+        "metric": "sb_forward",
+        "model": "pfet_10v0_asym"
+      },
+      "diagnostic": "shortened startup, engagement and release",
+      "derived": {
+        "band_entry_us": 0.6764030000000001,
+        "idle_power_w": 0.122434092,
+        "eta_pct": 1.6665844862074841,
+        "fclk_mhz": 244.89635986050703,
+        "pgood_threshold_v": 8.10145,
+        "checks": {
+          "s4_entry_and_hold": true,
+          "loaded_band": true,
+          "clamp_ceiling": true,
+          "pgood_low_until_8v": true
+        },
+        "reverse_pass": true,
+        "forward_exceedances": 0
+      }
+    }
+  ]
+}
