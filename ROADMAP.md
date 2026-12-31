@@ -62,10 +62,9 @@ a generated snapshot of the tracker, not direction.
   reverse exceedances ([record](layout/hv/README.md#nine-corners-with-routed-capacitance)).
   The macro before it held 7.79803 V at that corner and 7.96753 V at `low_line`
   ([former macro](layout/hv/probes/former-macro/README.md)). What is left:
-  - the HV5 loads, 0.1, 0.5 and 1.0 mA, at the four corners outside the
-    sentinel set. They run once D3 of
-    [`spec/0004`](spec/0004-hv-stress-screen-corners.md) is ratified; the
-    five sentinels are
+  - the HV5 loads of 0.1, 0.5 and 1.0 mA at each of the four corners added by
+    ratified D3 of [`spec/0004`](spec/0004-hv-stress-screen-corners.md).
+    These twelve points remain unrun. The five sentinels are
     [measured](layout/hv/README.md#load-line-at-the-five-sentinels).
   - the review and ratification of the 62:10 output divider,
     [`spec/0006`](spec/0006-hv-output-divider.md).
