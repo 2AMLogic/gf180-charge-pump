@@ -18,7 +18,7 @@ target** rather than a Run 3 row. Design evidence:
 macro and extracted-capacitance five-corner evidence:
 [`layout/hv/README.md`](../layout/hv/README.md) ·
 [`layout/hv/probes/routed-corners/results/measurements.json`](../layout/hv/probes/routed-corners/results/measurements.json).
-The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. The intermediate shunt uses a 35:10 divider. The output shunt of the circuit measured in §4 uses 60:10; the committed netlist uses 62:10 ([`0006`](0006-hv-output-divider.md), proposed). The eight-unit reference bypass landed in #273 brings the total to 151 MIM devices on the netlist these rows quote (149 on the committed netlist, §7). Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The first-order area estimate uses the model in `run3-demo-variant.md`; the routed macro outline of §7 is measured from the [frozen GDS](../layout/hv/probes/former-macro/charge_pump_hv.gds).
+The three-stage circuit uses eight flying plates per phase in stage one, ten per phase in stage two and 18 plates in each half of the output reservoir. The intermediate shunt uses a 35:10 divider. The output shunt of the circuit measured in §4 uses 60:10; the committed netlist uses 62:10 ([`0006`](0006-hv-output-divider.md), proposed). The eight-unit reference bypass landed in #273 brings the total to 151 MIM devices on the netlist these rows quote (149 on the eight-unit repaired netlist, §7; 205 on the committed netlist, whose 64-unit bypass landed for #425). Each 10 V finger has its own PDK subcircuit. The simulations use open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The first-order area estimate uses the model in `run3-demo-variant.md`; the routed macro outline of §7 is measured from the [frozen GDS](../layout/hv/probes/former-macro/charge_pump_hv.gds).
 
 ## Which macro
 
@@ -26,13 +26,15 @@ The three-stage circuit uses eight flying plates per phase in stage one, ten per
 | --- | --- | --- | ---: | --- |
 | [December 16 macro](../layout/hv/probes/former-macro/record.json) | `38102cdc…` | 831.31 × 1014.03 µm | 0.842973 mm² | §4 quotes this macro's [250 µA sentinel holds and stress results](../layout/hv/probes/routed-corners/results/measurements.json) alongside the schematic sweep on netlist `b1df6722412c…`. HV9 reports its outline. |
 | [Stage-1 repair, north-edge `vout`](../layout/hv/probes/north-vout/record.json) | `9d74d6ae…` | 831.31 × 1034.25 µm | 0.859782 mm² | The [nine-corner holds and stress results](../layout/hv/experiments/shunt-repair/corners/measurements.json) in 0004 §8 use this extraction. |
-| [Current macro, west-edge `vout`](../layout/hv/record.json) | `f80a1a6a…` | 838.71 × 1034.25 µm | 0.867436 mm² | The [block DRC and LVS checks](../layout/hv/verification.json) were repeated after #374 moved the port. The [startup probes](../layout/hv/probes/screen-corners/west-vout/measurements.json) use the west-port extraction. The nine-corner loaded screen predates the move. |
+| [West-edge `vout`, eight-unit bypass](../layout/hv/probes/bypass8-west-vout/record.json) | `f80a1a6a…` | 838.71 × 1034.25 µm | 0.867436 mm² | The [startup probes](../layout/hv/probes/screen-corners/west-vout/measurements.json) use this extraction. The nine-corner loaded screen of 0004 §8 predates the port move. |
+| [Current macro, 64-unit bypass](../layout/hv/record.json) | `7c2eb8b7…` | 869.28 × 1222.75 µm | 1.062912 mm² | The [block DRC and LVS checks](../layout/hv/verification.json) and the [nine-corner loaded screen](../layout/hv/probes/bypass64/results/measurements.json) use this stream (#425). |
 
 In §4, “landed” refers to the December 16 macro. After the stage-1 repair
 (#271), the north-edge stream held **8.09258–8.75048 V** at 250 µA over nine corners with ideal conductors (HV2 passes), with a largest output of
 9.05304 V (HV3 passes) and no reverse exceedance. The forward body junction still
-fails (worst 1.00287 V), the bypass is still eight units against D2's 64, and the
-stage-1 plates peak 76.7 mV under the 6.0 V class.
+fails (worst 1.00287 V), that macro's bypass is eight units against D2's 64, and its
+stage-1 plates peak 76.7 mV under the 6.0 V class. The 64-unit macro (#425) keeps
+at least 118.5 mV there, with ideal conductors.
 [`0004` §8](0004-hv-stress-screen-corners.md#8-d3-the-output-rows-at-the-added-corners)
 records these figures and the HV5 load points on that macro.
 
@@ -174,7 +176,7 @@ HV4 and HV8 retain the five sentinels.
 | HV6 | Device stress | **Zero exceedances** on every instance, transients included. Reverse terminal limits are **3.63 V** for 3.3 V MOS, **6.0 V** for 6 V MOS and 10 V gate/`sb`, **10.0 V** for 10 V drain. MIM plates ≤ 6.0 V, well-to-substrate ≤ 3.63 / 6.0 / 10.0 V by class, PNP reverse ≤ 3.63 V and **forward body junction ≤ 0.30 V, zero exceedances**. | Four loads, nine corners (D1) | Forward junction **FAIL** on schematic and routed capacitance. Zero reverse exceedances on the nine December 16 transients at 250 µA with ideal conductors. Physical wire resistance remains open. The 6 V, 10 V and MIM ratings remain unconfirmed name-plates. |
 | HV7 | Ripple | Report settled peak-to-peak voltage | 0.25 mA, nine corners | At 0.25 mA the December 16 schematic spans 143.39–182.26 mV across five sentinels. The December 16 extraction gives 111–141 mV at the four added corners. The repaired schematic spans 174.89–229.41 mV across five sentinels. |
 | HV8 | Off state | **VOUT ≤ 0.1 V** over 0.5–10 µs from cold start with EN low, and over 100–150 µs after EN reaches zero with VOUT initially charged to ≥8 V. Report the last falling 0.1 V crossing and standby current. | Zero load, five sentinels | **FAIL** at `nominal` from an unpowered circuit: on the December 16 schematic VOUT peaks at **0.58602 V** with VIN ramped from 0 V ([cold-start probe](../layout/hv/probes/cold-start/measurements.json)). The other four sentinels are unmeasured from that state. Five schematic sentinels pass when the EN-low run starts from a DC operating point with VIN already at its final value (≤0.03654 V, 0.3955–0.8600 mA standby), and at charged shutdown (≤0.03944 V, last crossing 13.788–31.173 µs). Five landed routed shutdowns pass (peak 0.039034 V, last crossing 14.192–31.099 µs). Gated current remains under #144. |
-| HV9 | Area | Report standalone shuttle fit and later-run C1 budget | First-order model and routed GDS | **0.481899 mm²** first-order for December 16. The outlines in [Which macro](#which-macro) fit the 1052 × 1647 µm standalone shuttle core. The December 16 outline is **0.842973 mm²**. The west-port outline is **0.867436 mm²**. See §7 for the later-run 0.030 mm² budget. |
+| HV9 | Area | Report standalone shuttle fit and later-run C1 budget | First-order model and routed GDS | **0.481899 mm²** first-order for December 16. The outlines in [Which macro](#which-macro) fit the 1052 × 1647 µm standalone shuttle core. The December 16 outline is **0.842973 mm²**. The eight-unit west-port outline is **0.867436 mm²**. The current 64-unit outline is **869.28 × 1222.75 µm, 1.062912 mm²**. See §7 for the later-run 0.030 mm² budget. |
 
 ### Disclosed FAILs and Run 3 disposition
 
@@ -185,7 +187,7 @@ HV4 and HV8 retain the five sentinels.
 | HV6 forward body junction | **FAIL**, 1,744 exceedances across 20 load transients. Peak **0.99521 V** on `xdut.xn2.xm`, `db_forward`, at `high_cold`, 0.1 mA. | **FAIL**, 456 exceedances across five 0.25 mA transients. Sentinel peak **0.98514 V** on `xdut.xm258`, `db_forward`, at `high_cold`. The four added 0.25 mA cases contribute 368 exceedances and reach **0.98742 V** on the same instance at `fs_m40c`. | Disclose against ≤ 0.30 V and zero exceedances. Full qualification is required before design signoff (#211). |
 | HV6 reverse stress | **PASS**, 0 reverse exceedances across 42 cases. The 6 V MOS load-transient peak is 5.87893 V. | **PASS with ideal conductors**, 0 reverse exceedances across nine 0.25 mA transients. The largest stage-1 plate peak is 5.93513 V at `fs_m40c`, 64.9 mV below 6.0 V. Among the sentinels the plates reach 5.80820 V at `high_cold` and 5.88029 V at `high_hot`. | #273 clears the #260 excursions in the capacitance-only screen. Repeat with physical wire resistance before claiming reverse-stress qualification. The [pre-bypass record](../layout/hv/probes/reference-decap/as-routed/measurements.json) retains the 12 reverse exceedances, including 6.12108 V and 6.02672 V at those corners. |
 | HV8 cold start, EN low | **FAIL** at `nominal`, 25 °C, 3.3 V, zero load. Over 0.5–10 µs VOUT peaks at **0.58602 V** with VIN ramped from 0 V in 100 ns, and at **0.58074 V** with VIN at 3.3 V under `uic`; at 9.5 µs it reads 0.29887 V and 0.29362 V ([cold-start probe](../layout/hv/probes/cold-start/measurements.json)). The [committed open-output measurement](../layout/hv/probes/external-vpp/results.json) reads **0.292248 V** at 9.5 µs. From the DC operating point at 3.3 V the peak is 0.03260 V. | **FAIL** at `nominal`: **0.291420 V** at 9.5 µs on the open output under `uic`, in the [same measurement](../layout/hv/probes/external-vpp/results.json). It is a single sample; the window peak is unmeasured on this extraction. | Keep the ≤ 0.1 V bound. The other four sentinels are unmeasured from an unpowered circuit. Full qualification is required before design signoff (#211). |
-| D2 reference bypass | The [earlier nine-corner study](0004-hv-stress-screen-corners.md#5-the-bypass-count) sets the design target at **64 units**, with a minimum margin of 104.0 mV at `fs`, −40 °C. | **FAIL**. The 8 installed bypass units (40 × 40 µm each, #273) leave 64.9 mV at `fs_m40c` with ideal conductors. D2 requires at least 100 mV. | The [west-port probes](0004-hv-stress-screen-corners.md#west-port-startup-probes) leave 77.2 mV with eight units. Implement 64 units and verify the 100 mV sizing margin across all nine corners on the re-extracted layout with physical wire resistance before design signoff. |
+| D2 reference bypass | The [earlier nine-corner study](0004-hv-stress-screen-corners.md#5-the-bypass-count) sets the design target at **64 units**, with a minimum margin of 104.0 mV at `fs`, −40 °C. | **FAIL**. The 8 installed bypass units (40 × 40 µm each, #273) leave 64.9 mV at `fs_m40c` with ideal conductors. D2 requires at least 100 mV. | **NOT PASS** on the current macro, on ideal conductors only. The 64 units are installed (#425) and the re-extracted macro keeps at least 118.5 mV at all nine corners ([`sf_m40c` worst](../layout/hv/probes/bypass64/results/measurements.json)). Before design signoff, verify the 100 mV sizing margin across all nine corners with physical wire resistance: [no usable resistance-inclusive netlist exists yet](../layout/hv/probes/bypass64/wire-resistance.json) ([tool gap](https://github.com/2AMLogic/klayout-tools/issues/12364)). |
 
 **HV2 at `ff_125c` (3.63 V, 125 °C, 250 µA) — disclosed FAIL.** On the
 earlier routing with eight bypass units, VOUT held **7.81855–8.06907 V** over
@@ -419,16 +421,17 @@ Run the recipe from a checkout of that commit:
     python3 sim/hv-variant/compare.py collect /tmp/pump-hv-dec16-run/run
     python3 sim/hv-variant/compare.py figures   # the re-run's figures
 
-**Replay of the #271 repair (netlist `9673ae94b829…`).** From the current tree
-the same bench simulates the repaired circuit, so its figures differ from the
+**Replay of the #271 repair (netlist `9673ae94b829…`).** That circuit carries the
+eight-unit reference bypass. Its netlist and generator are frozen under
+[`bypass8-west-vout`](../layout/hv/probes/bypass8-west-vout/replay.py), and the
+replay script points the same bench at them, so its figures differ from the
 December 16 ones:
 
-    python3 design/generate_netlist.py --hv --check
-    python3 sim/hv-variant/compare.py render /tmp/pump-hv
+    python3 layout/hv/probes/bypass8-west-vout/replay.py variant render /tmp/pump-hv
     klt sim /tmp/pump-hv/request.json --backend batch --wait-for-capacity 600 \
         --max-units-per-job 4 -o /tmp/pump-hv/run --report-out /tmp/pump-hv/run/report.json
-    python3 sim/hv-variant/compare.py collect /tmp/pump-hv/run
-    python3 sim/hv-variant/compare.py figures
+    python3 layout/hv/probes/bypass8-west-vout/replay.py variant collect /tmp/pump-hv/run
+    python3 layout/hv/probes/bypass8-west-vout/replay.py variant figures
 
 **HV8 cold start from an unpowered circuit** (two local `nominal` runs on netlist
 `b1df6722412c…`; `check` replays the archived logs):

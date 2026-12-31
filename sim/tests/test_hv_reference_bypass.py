@@ -143,7 +143,8 @@ class LandedChange(unittest.TestCase):
 
     def test_the_landed_macro_is_the_proposed_one(self):
         receipt, macro = self.receipt, self.macro
-        self.assertIn(macro.BYPASS, (ROOT / "design/charge_pump_hv.spice").read_text().splitlines())
+        # Eight units are the design that record was followed by; issue #425 raised them to 64.
+        self.assertIn(macro.BYPASS, (HV / "probes/bypass8-west-vout/charge_pump_hv.spice").read_text().splitlines())
         self.assertEqual(receipt["patch_sha256"], sha256((BYPASS / "reference-bypass.patch").read_bytes()).hexdigest())
         record, verification = receipt["record"], receipt["verification"]
         self.assertEqual(json.loads((FORMER / "record.json").read_text()), record)

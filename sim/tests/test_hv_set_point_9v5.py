@@ -21,10 +21,13 @@ with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
         sys.modules.pop(stem, None)
     bench = load("set_point_bench", SIM / "hv-variant/experiments/set-point-9v5/bench.py", register=True)
 compare = bench.compare
+#: The study was measured on the 8-unit reference bypass (issue #425 raised it to 64).
+replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/replay.py")
+replay.pin(bench)
 
 STUDY = bench.HERE
 DESIGN = ROOT / "design"
-COMMITTED = DESIGN / "charge_pump_hv.spice"
+COMMITTED = replay.NETLIST
 RECORD = ROOT / "design/topology-selection-hv.md"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 SENTINELS = ("nominal", "low_line", "release", "high_cold", "high_hot")

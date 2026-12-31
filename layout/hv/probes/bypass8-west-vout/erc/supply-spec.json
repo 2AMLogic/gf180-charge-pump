@@ -1,0 +1,53 @@
+{
+  "_comment": [
+    "gf180mcuD Run 3 high-voltage charge pump (CHARGE_PUMP_HV). GDS pairs are from the pinned gf180mcu.lyp and extraction deck, as layout/erc/supply-spec.json.",
+    "The stream names nets with five labels, all on Metal5 (81/10): vdd, vss, en, vout, pgood. It names no internal net, so metal1 declares no label layer.",
+    "Each well class takes its net from the bulk terminal of the devices it holds in layout/hv/foundry-reference.spice. run_erc.py re-derives that assignment from the stream.",
+    "The 10 V stage devices draw no Nwell. Their bodies are the DNwell (12/0) of PFET_10V0_ASYM_PAIR_W40_L0P6, one island per pair. The vout and v2 pairs share that cell, so vout is selected by coordinates: one box per island, in um."
+  ],
+  "stackup": [
+    {"name": "poly", "layer": "30/0", "role": "gate", "active_layer": "22/0"},
+    {"name": "metal1", "layer": "34/0"},
+    {"name": "metal2", "layer": "36/0"},
+    {"name": "metal3", "layer": "42/0"},
+    {"name": "metal4", "layer": "46/0"},
+    {"name": "metal5", "layer": "81/0", "label_layer": "81/10"}
+  ],
+  "vias": [
+    {"name": "contact", "layer": "33/0", "between": ["poly", "metal1"]},
+    {"name": "via1", "layer": "35/0", "between": ["metal1", "metal2"]},
+    {"name": "via2", "layer": "38/0", "between": ["metal2", "metal3"]},
+    {"name": "via3", "layer": "40/0", "between": ["metal3", "metal4"]},
+    {"name": "via4", "layer": "41/0", "between": ["metal4", "metal5"]}
+  ],
+  "nets": [
+    {"name": "vdd", "kind": "supply", "islands": 1},
+    {"name": "vss", "kind": "supply", "islands": 1},
+    {"name": "vout", "kind": "supply", "islands": 1}
+  ],
+  "ties": [
+    {"name": "substrate", "well_layer": null, "well_complement_of": ["21/0", "12/0"],
+     "tap_layer": "22/0", "tap_requires": ["31/0", "33/0"], "connect_to": "metal1", "net": "vss"},
+    {"name": "vdd_wells", "well_layer": "21/0",
+     "well_requires_cells": ["XDRV_XERR_XP1_XT", "XDRV_XERR_XP2_XT", "XDRV_XPASS_XT", "XREF_XCTL_XP1_XT",
+                             "XREF_XCTL_XP2_XT", "XREF_XPD_XT", "XREF_XP1_XT", "XREF_XP2_XT", "XREF_XP3_XT"],
+     "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vdd"},
+    {"name": "bandgap_base", "well_layer": "21/0", "well_requires": ["118/5"],
+     "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vss"},
+    {"name": "vout_wells", "well_layer": "12/0",
+     "well_requires_boxes": [[436.02, 869.41, 442.82, 915.05], [450.54, 869.41, 457.34, 915.05],
+                             [465.06, 869.41, 471.86, 915.05], [479.58, 869.41, 486.38, 915.05],
+                             [503.2, 869.41, 510.0, 915.05], [517.72, 869.41, 524.52, 915.05],
+                             [532.24, 869.41, 539.04, 915.05], [546.76, 869.41, 553.56, 915.05],
+                             [569.58, 869.41, 576.38, 915.05], [584.1, 869.41, 590.9, 915.05],
+                             [598.62, 869.41, 605.42, 915.05], [613.14, 869.41, 619.94, 915.05],
+                             [10.66, 957.85, 17.46, 1003.49], [25.18, 957.85, 31.98, 1003.49],
+                             [39.7, 957.85, 46.5, 1003.49], [54.22, 957.85, 61.02, 1003.49]],
+     "tap_layer": "22/0", "tap_requires": ["32/0", "33/0"], "connect_to": "metal1", "net": "vout"}
+  ],
+  "ties_disclosure": {
+    "kind": "unexpressible",
+    "reason": "vr_wells (17 Nwell islands), v1_wells (2) and v2_wells (16 DNwell islands) are biased at vr, v1 and v2. The stream labels no internal net, and klt erc matches ties[].net against label text: a tie declared on one of them reports erc.missing_tie on every well of the class whether or not it is tapped. well-ties.json carries the anchored-label evidence run_erc.py takes for them.",
+    "undeclared_classes": ["vr_wells", "v1_wells", "v2_wells"]
+  }
+}

@@ -5,17 +5,17 @@
     "layer": "41/0",
     "bbox_dbu": [
       9870,
-      1024120,
+      1212620,
       10130,
-      1024380
+      1212880
     ]
   },
-  "reference_sha256": "sha256:1983ef7273f52388afb8c09f6698cf3884a8e6fc89d6f3f88267734636ebc491",
-  "spec_sha256": "sha256:03ddc8e408dc70d0d12d73bc442b7309e788eeffe447b6ee3c36978360a05cde",
+  "reference_sha256": "sha256:72ccde83255b2f6520f5f3735bbd04e28dac274fed692c9f3e70d471e36ed910",
+  "spec_sha256": "sha256:f039a46ad2ffc73e2eecfded71b10bbe0166a6e4e02807a1f8d7cd72488947d4",
   "deck_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
   "_comment": "The stream labels each supply once, on its pad. erc.unconnected_net counts labelled islands, so the orphaned pad keeps the count at one. The vdd well taps leave the labelled island and raise erc.missing_tie.",
   "intact": {
-    "stream_sha256": "sha256:f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
+    "stream_sha256": "sha256:7c2eb8b7de4065628335ec99eab5043e9602f3f81e162bdfdbe90c5697444bcc",
     "erc_status": "clean",
     "islands": {
       "vdd": 1,
@@ -23,13 +23,13 @@
       "vout": 1
     },
     "tied_wells": {
-      "vout_wells": 16,
       "vdd_wells": 9,
-      "bandgap_base": 10
+      "bandgap_base": 10,
+      "vout_wells": 16
     }
   },
   "open": {
-    "stream_sha256": "sha256:f76c7566eb02b4c25c5dc4e2c763b0d143f32ebe07f15df661adacdcd42958f0",
+    "stream_sha256": "sha256:6224418910fc631f1c3149005bebb03c0fa194af01bc39eee7e313ed8164939a",
     "erc_status": "violations",
     "islands": {
       "vdd": 1,
@@ -37,8 +37,8 @@
       "vout": 1
     },
     "tied_wells": {
-      "vout_wells": 16,
-      "bandgap_base": 10
+      "bandgap_base": 10,
+      "vout_wells": 16
     },
     "findings": [
       {
@@ -49,24 +49,9 @@
         "gate_id": null,
         "layer": "vdd_wells",
         "bbox": {
-          "left": 187180,
-          "bottom": 293240,
-          "right": 252290,
-          "top": 301700
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vdd'",
-        "net": "vdd",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vdd_wells",
-        "bbox": {
-          "left": 23100,
+          "left": 490470,
           "bottom": 35020,
-          "right": 88210,
+          "right": 555580,
           "top": 42480
         },
         "islands": null
@@ -79,9 +64,9 @@
         "gate_id": null,
         "layer": "vdd_wells",
         "bbox": {
-          "left": 22300,
+          "left": 489670,
           "bottom": 57560,
-          "right": 87410,
+          "right": 554780,
           "top": 65020
         },
         "islands": null
@@ -94,9 +79,84 @@
         "gate_id": null,
         "layer": "vdd_wells",
         "bbox": {
-          "left": 110990,
+          "left": 33080,
+          "bottom": 66960,
+          "right": 98190,
+          "top": 75420
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 33080,
+          "bottom": 91300,
+          "right": 98190,
+          "top": 99760
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 99830,
+          "bottom": 270540,
+          "right": 108290,
+          "top": 283650
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 99830,
+          "bottom": 290630,
+          "right": 108290,
+          "top": 303740
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 99830,
+          "bottom": 310720,
+          "right": 108290,
+          "top": 323830
+        },
+        "islands": null
+      },
+      {
+        "rule": "erc.missing_tie",
+        "description": "well/tub tap is not connected to declared net 'vdd'",
+        "net": "vdd",
+        "other_net": null,
+        "gate_id": null,
+        "layer": "vdd_wells",
+        "bbox": {
+          "left": 578360,
           "bottom": 10580,
-          "right": 191830,
+          "right": 659200,
           "top": 101360
         },
         "islands": null
@@ -109,70 +169,10 @@
         "gate_id": null,
         "layer": "vdd_wells",
         "bbox": {
-          "left": 107940,
-          "bottom": 306120,
-          "right": 116400,
-          "top": 319230
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vdd'",
-        "net": "vdd",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vdd_wells",
-        "bbox": {
-          "left": 53180,
-          "bottom": 214920,
-          "right": 61640,
-          "top": 228030
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vdd'",
-        "net": "vdd",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vdd_wells",
-        "bbox": {
-          "left": 54180,
-          "bottom": 235010,
-          "right": 61640,
-          "top": 248120
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vdd'",
-        "net": "vdd",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vdd_wells",
-        "bbox": {
-          "left": 187180,
-          "bottom": 268900,
-          "right": 252290,
-          "top": 277360
-        },
-        "islands": null
-      },
-      {
-        "rule": "erc.missing_tie",
-        "description": "well/tub tap is not connected to declared net 'vdd'",
-        "net": "vdd",
-        "other_net": null,
-        "gate_id": null,
-        "layer": "vdd_wells",
-        "bbox": {
-          "left": 107940,
-          "bottom": 326210,
-          "right": 116400,
-          "top": 339320
+          "left": 100830,
+          "bottom": 330810,
+          "right": 108290,
+          "top": 343920
         },
         "islands": null
       }

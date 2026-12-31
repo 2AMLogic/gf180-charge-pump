@@ -363,10 +363,11 @@ HV = {
     # Bandgap reference bypass. The routed `ref` node couples to v1, pgood,
     # vout and vr and to the gates of the four amplifiers that sample it;
     # their start-up raised it 7-10 % and, through vr = 2.4 x ref, the
-    # stage-1 plates to 6.12 V at high_cold (issue #260). Eight units hold
-    # both 3.63 V sentinels 100 mV under the 6.0 V class.
+    # stage-1 plates to 6.12 V at high_cold (issue #260). Eight units held
+    # both 3.63 V sentinels 100 mV under the 6.0 V class but not the added
+    # corners; 64 is D2's target, 100 mV at all nine (spec/0004, issue #425).
     "ref_bypass_side": "40u",
-    "ref_bypass_units": 8,
+    "ref_bypass_units": 64,
 }
 
 HV_MIM_STACK_NOTE = (
