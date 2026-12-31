@@ -1,8 +1,8 @@
 # The four 3.63 V corners outside the sentinel set
 
-**The stress screen's five sentinels miss the worst case.** Screened on the batch fleet with the routed bench's own 24 µs load deck — six terminal pairs per MOSFET, every MIM plate, both PNP polarities and every PMOS well, over the whole transient — the routed pump exceeds the 6.0 V class at three of the four 3.63 V corners outside the sentinel set. The worst, `sf` at −40 °C, peaks at **6.26319 V**, above either failing sentinel, and takes a second node over the class: the intermediate tap `v1` reaches **6.05411 V**, so **99 reverse exceedances fall on 55 instances** there against 8 on 4 at `high_cold`. The reference bypass that [`../reference-decap`](../reference-decap/README.md) sized on the sentinels clears the bound at all four corners, **zero reverse exceedances with eight units**, but leaves **50.4 mV** at `fs`, −40 °C, half of what its sizing rule asked for. On the nine screened corners that rule first holds at **64 units**, with a thinnest margin of **104.0 mV**. [Fleet record](results/measurements.json) · [Bypass sweep](sweep/measurements.json) · [Decision record](../../../../spec/0004-hv-stress-screen-corners.md) · [Bench](bench.py)
+**The original stress screen's five sentinels miss the worst case.** Screened on the batch fleet with the routed bench's own 24 µs load deck — six terminal pairs per MOSFET, every MIM plate, both PNP polarities and every PMOS well, over the whole transient — the routed pump exceeds the 6.0 V class at three of the four 3.63 V corners outside the sentinel set. The worst, `sf` at −40 °C, peaks at **6.26319 V**, above either failing sentinel, and takes a second node over the class: the intermediate tap `v1` reaches **6.05411 V**, so **99 reverse exceedances fall on 55 instances** there against 8 on 4 at `high_cold`. The reference bypass that [`../reference-decap`](../reference-decap/README.md) sized on the sentinels clears the bound at all four corners, **zero reverse exceedances with eight units**, but leaves **50.4 mV** at `fs`, −40 °C, half of what its sizing rule asked for. Of the counts tested on that routing, the smallest to meet the rule at all nine corners is **64 units**, with a thinnest margin of **104.0 mV**. [Fleet record](results/measurements.json) · [Bypass sweep](sweep/measurements.json) · [Decision record](../../../../spec/0004-hv-stress-screen-corners.md) · [Bench](bench.py)
 
-Issue #266. The committed macro is not changed here, and neither is the spec: the decision record is proposed for review and ratification.
+Issue #266. The original study used the 448-device routing. The [west-port probes](#west-port-startup-probes) use the repaired 549-device routing.
 
 ## The four corners
 
@@ -93,7 +93,7 @@ The full screen of the first section confirms the sweep at its two bypass counts
 
 ## The output at the added corners
 
-Reported, not gated: HV2–HV8 are proposed over the five sentinels and the decision record does not change them. The hold is the whole of 10–20 µs at 250 µA with the 1 ns edges inside.
+These figures were taken while HV2–HV8 covered the five sentinels only. D3 of [`0004`](../../../../spec/0004-hv-stress-screen-corners.md), ratified, since puts HV2, HV3, HV5 and HV7 over these corners too. The hold is the whole of 10–20 µs at 250 µA with the 1 ns edges inside.
 
 | Corner | Hold as routed (V) | Hold, eight units (V) | Hold, 64 units (V) | Settled as routed (V) | Release peak as routed (V) | Maximum anywhere, routed / eight / 64 (V) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -112,9 +112,28 @@ The excursion is over within the first microsecond: in all twelve cases the 24 �
 
 The twelve 24 µs cases ran one per job under the fleet's 3600 s whole-job ceiling, 822–1092 s each: `klt-sim-0e9e95c39ed2`, `klt-sim-bd85c223bcc2`, `klt-sim-d2d4922f3c22` and `klt-sim-bfe6e179ed4f` as routed; `klt-sim-2463d8864f7f`, `klt-sim-faba6cc1e487`, `klt-sim-0690aff5d8df` and `klt-sim-d3651cb3b32c` with eight units; `klt-sim-145b28439bc8`, `klt-sim-b7a56ce989c5` and `klt-sim-3819d8c5dca8` with 64 units. The fourth 64-unit job, `klt-sim-876ba39e6671`, was reclaimed by Spot after 405 s and the same case ran again as `klt-sim-25bedd1d0d86`. The 72 probes ran nine to a job, 25–63 s each: `klt-sim-56a6374bfdf5` (routed), `klt-sim-d26a2a31ccd7` (3), `klt-sim-2d368a901313` (4), `klt-sim-29bce2a80d25` (6), `klt-sim-5e8196d71858` (8), `klt-sim-b007e93f3c3c` (16), `klt-sim-d8115ce6496c` (32) and `klt-sim-ebffeff51c5a` (64) units; where a job resumed units an earlier submission of the same request had finished, the record keeps those logs. All ran on ngspice 47 with the pinned models, submitted with a klt 0.9.x client, the version the fleet runner ran at the time.
 
+## West-port startup probes
+
+The west-port GDS (`f80a1a6a…`) has the same 549 foundry device cards as the
+north-port stream. The moved metal changes the capacitance matrix. The
+[west-port model](west-vout/capacitance.spice.gz) combines those device cards
+from [extracted.spice](../../extracted.spice) with 378 routed capacitors
+(15.682634 pF to substrate and 2.798410 pF between nets). Project LVS
+matched 549 devices, 57 nets and five pins. The extraction used klayout-tools
+`57e1fcf7be4a` and KLayout 0.30.13. The terminal and multiplicity checks in
+[routed_capacitance.py](../../routed_capacitance.py) matched the device
+connections before the capacitances were mapped onto the foundry cards.
+
+The [27 local probes](west-vout/measurements.json) use ngspice 47 and the
+same 1.2 µs startup deck as the earlier sizing study. The eight-unit cases
+use the installed capacitors. The 32- and 64-unit cases add 24 and 56
+identical reference capacitors without changing the routing. [Decision record 0004 §5](../../../../spec/0004-hv-stress-screen-corners.md#5-the-bypass-count)
+reports the margins. All cases use ideal conductors. The probes end before
+the 10 µs load step.
+
 ## Reproduce
 
-`render DIRECTORY` writes the three four-case fleet requests and `sweep DIRECTORY` the eight nine-probe requests, into `DIRECTORY/bypass<N>/request.json` each; give them separate directories, since both name a folder `bypass0`, `bypass8` and `bypass64`. Submit each with `klt sim REQUEST --backend batch --wait-for-capacity 600 -o RUN`, then collect the runs. `check` replays both committed directories against the GDS, the circuits, the decks and the logs:
+`render DIRECTORY` writes the three four-case fleet requests and `sweep DIRECTORY` the eight nine-probe requests, into `DIRECTORY/bypass<N>/request.json` each; give them separate directories, since both name a folder `bypass0`, `bypass8` and `bypass64`. Submit each with `klt sim REQUEST --backend batch --wait-for-capacity 600 -o RUN`, then collect the runs. `check` replays the three committed directories against their GDS files, circuits, decks and logs, and fails if any of them is missing:
 
 ```sh
 python3 layout/hv/probes/screen-corners/bench.py render /tmp/screen-records
@@ -127,6 +146,21 @@ python3 layout/hv/probes/screen-corners/bench.py collect \
     /tmp/screen-runs/records/bypass0 /tmp/screen-runs/records/bypass8 /tmp/screen-runs/records/bypass64 \
     --output /tmp/screen-corners-results
 python3 layout/hv/probes/screen-corners/bench.py check
+```
+
+For the west-port probes, set `PDK_ROOT` to the parent of the pinned GF180D
+installation. Run `python3 layout/hv/probes/screen-corners/bench.py west /tmp/west-probes`
+to write a fresh archive from the committed model. The destination must be new.
+`west` and `check` accept the GDS and circuit only as the pair `bench.py` pins from one extraction,
+so after a reroute, extract the new stream and update the model and both hashes together.
+The 27 probes run one at a time by default. Add `--jobs 2` to run up to two ngspice processes at once.
+Use the pinned extraction tools in a scratch copy of `layout/hv/`.
+
+```sh
+klt lvs lvs.json --format json > project-lvs.json
+klt extract charge_pump_hv.gds --deck gf180mcu --top-cell-pins --parasitics \
+    --critical-net-all --critical-net-pattern '\$*' --distributed-rc \
+    --substrate-tie-ohms 1e-3 --deck-option metal_top=11K -o devices.spice --format json > extract.json
 ```
 
 `render` and `sweep` verify the pinned `gf180mcuD` models that `layout/hv/README.md` describes. `collect` refuses a run whose decks, include or engine are not the ones this bench renders, and publishes its directory only after `check` accepts it as staged, by the same replay of the staged `measurements.json` and logs that `check` later runs on the committed directory. `collect-sweep` does the same for the eight sweep runs, through `check_sweep`.

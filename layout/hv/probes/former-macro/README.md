@@ -129,7 +129,7 @@ Against that earlier macro the hold at 250 µA moves by −5.6 to +1.5 mV at `no
 
 ## Corners outside the sentinel set
 
-The five sentinels miss the worst case of that excursion. Screened on the fleet with the same 24 µs deck, three of the four 3.63 V corners outside the sentinel set exceed the 6.0 V class as routed: **6.26319 V at `sf`, −40 °C**, where the intermediate tap `v1` also reaches 6.05411 V and 99 reverse exceedances fall on 55 instances; 6.19240 V at `fs`, −40 °C; and 6.04932 V at `ff`, 25 °C. With eight units none remains, but the thinnest margin is 50.4 mV at `fs`, −40 °C, and the 100 mV rule the bypass was sized by first holds at 64 units, with 104.0 mV. A proposed decision record adds the four corners to HV6. [Corner record](../screen-corners/README.md) · [Decision record](../../../../spec/0004-hv-stress-screen-corners.md)
+The five sentinels miss the worst case of that excursion. Screened on the fleet with the same 24 µs deck, three of the four 3.63 V corners outside the sentinel set exceed the 6.0 V class as routed: **6.26319 V at `sf`, −40 °C**, where the intermediate tap `v1` also reaches 6.05411 V and 99 reverse exceedances fall on 55 instances; 6.19240 V at `fs`, −40 °C; and 6.04932 V at `ff`, 25 °C. With eight units none remains, but the thinnest margin is 50.4 mV at `fs`, −40 °C, and the 100 mV rule the bypass was sized by first holds at 64 units, with 104.0 mV. D1 adds the four corners to HV6. D2 specifies 64 units, and the landed eight-unit layout is a disclosed D2 FAIL. [Corner record](../screen-corners/README.md) · [Decision record](../../../../spec/0004-hv-stress-screen-corners.md)
 
 ## The fast-hot hold miss
 

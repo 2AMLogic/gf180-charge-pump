@@ -43,7 +43,7 @@ The study used the earlier GDS (`b5079f7f…`) and substituted an eight-unit byp
 
 - **`diode` misses the floor at the load edge.** Its settled window is above the floor at 8.00399–8.14416 V; the load edge at 10.088 µs still takes the output to 7.99416 V, 5.8 mV under.
 - **`knee` clears the floor by 96 mV** at the same edge, and pays at the tap: it lifts the level the shunt regulates the tap to by 0.12 V.
-- **Reverse exceedances: 0 on `diode` and 0 on `knee`.** Both repairs have forward body-junction exceedances, reaching 0.77414 V worst on `knee`, reported and not gated as HV6 says. The diodes' own node stays at 0.585 V at most.
+- **Reverse exceedances: 0 on `diode` and 0 on `knee`.** Both repairs have forward body-junction exceedances, reaching 0.77414 V worst on `knee`: the disclosed FAIL against HV6's gated 0.30 V limit. The diodes' own node stays at 0.585 V at most.
 
 ### The tap at the missing corner
 

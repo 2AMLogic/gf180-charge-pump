@@ -21,7 +21,7 @@ limit, and at what area? Part of the load case in issue #366 (item 4).
 
 - **Reaches 9.5 V**: the settled minimum VOUT is at least 9.50 V at every
   corner and load. The largest VOUT anywhere is reported beside it.
-- **HV3** (`VOUT ≤ 9.5 V`, proposed) is not edited. A held output of 9.5 V or
+- **HV3** (`VOUT ≤ 9.5 V`, ratified with the Run 3 record, #147) is not edited. A held output of 9.5 V or
   more exceeds it; the excess is reported and is not a device-rating failure.
 - **Drain headroom**: the largest VOUT anywhere is read against the 10.0 V drain
   name-plate of `nfet_10v0_asym` / `pfet_10v0_asym`, transients included.
@@ -284,7 +284,7 @@ For example, `ratio-release-i10u` peaks at 8.97370 V at 20.5544 µs.
   corners. At `low_line` the loaded deck peaks at 1.78050 µs before the idle
   window, and the zero-load deck peaks at 22.956 µs, after the scheduled
   release edge.
-- **Over the proposed HV3 ceiling at all nine corners at both loads.** The largest
+- **Over the HV3 ceiling at all nine corners at both loads.** The largest
   output exceeds 9.5 V by 0.08406–0.47844 V in every deck; the settled maximum
   exceeds it at six corners, by up to 0.27837 V at `low_line`, and stays under
   at `high_cold`, `ff_25c` and `fs_m40c`. HV3 is not edited and this is not a

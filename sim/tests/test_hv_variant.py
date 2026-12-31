@@ -33,6 +33,12 @@ SELECTION = DESIGN / "topology-selection-hv.md"
 RECORD_SPEC = ROOT / "spec/hv-variant.md"
 
 
+def former_record():
+    """The 42-case sweep of the macro before the stage-1 shunt repair, which the Run 3 rows quote."""
+    text = gzip.decompress((FORMER / "hv-variant.json.gz").read_bytes()).decode()
+    return json.loads(text, object_pairs_hook=no_duplicate_keys)
+
+
 def record():
     return json.loads(RECORD.read_text(), object_pairs_hook=no_duplicate_keys)
 
@@ -239,10 +245,11 @@ class SentinelSimulation(unittest.TestCase):
         self.assertEqual(row["exceedances"], [])
 
     @requires_sim(_can_simulate)
-    def test_pgood_comparator_trips_above_the_program_floor(self):
+    def test_pgood_slow_ramp_trips_below_the_program_floor(self):
         row, _ = compare.run_unit("pgood_dc-nominal")
         self.assertGreaterEqual(row["derived"]["pgood_fall_v"], compare.BAND[0] - 0.6)
         self.assertGreaterEqual(row["derived"]["pgood_rise_v"], row["derived"]["pgood_fall_v"])
+        self.assertLess(row["derived"]["pgood_rise_v"], compare.BAND[0])
         self.assertEqual(row["exceedances"], [])
 
 
@@ -510,25 +517,28 @@ class Record(unittest.TestCase):
                       f"The lowest trip is {trip:.3f} V, at `{sentinel}`", text)
         self.assertNotIn("**PGOOD asserts below the 8.0 V floor during start-up at `high_hot`.**", text)
 
-    def test_the_spec_quotes_the_sweep_before_the_reference_bypass(self):
-        """Issue #260 changes no spec row: `spec/hv-variant.md` still quotes netlist `61f53006ee4c`. The selection
-        record keeps that sweep's key figures beside the current ones and says that the spec lags."""
-        spec, selection = RECORD_SPEC.read_text(), SELECTION.read_text()
-        archived = selection.split("## Edge-inclusive 42-case sweep before the reference bypass (`61f53006ee4c`)", 1)[1]
-        superseded = dict(line.split(" = ") for line in archived.split("```text\n", 1)[1].split("```", 1)[0].splitlines())
-        self.assertNotEqual("\n".join(compare.key_figures(record())) + "\n",
-                            "\n".join(f"{k} = {v}" for k, v in superseded.items()) + "\n")
-        self.assertIn("netlist SHA-256 `61f53006ee4c", spec)
-        self.assertIn("`spec/hv-variant.md` still quotes the sweep before the reference bypass", selection)
-        # the figures the spec's rows quote are the superseded sweep's
-        self.assertIn(f"maximum including startup is **{superseded['all_max_v']} V**", spec)
-        self.assertIn(f"forward-junction exceedances. The worst forward excursion is **{superseded['forward_junction_max_v']} V**", spec)
-        before = (FORMER / "charge_pump_hv.spice").read_text()
-        former = before.replace(
-            "xdec ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u m=8",
-            "xdec ref vss cap_mim_2f0_m4m5_noshield c_length=26u c_width=26u")
-        self.assertNotEqual(former, before)
-        self.assertIn(f"{compare.area(former)['pump_total_mm2']:.6f} mm²", spec)
+    def test_spec_preserves_the_pre_bypass_measurements_as_historical(self):
+        spec = RECORD_SPEC.read_text()
+        history = spec.split("## Historical five-corner results before the reference bypass", 1)[1]
+        history = history.split("\n## ", 1)[0]
+        self.assertIn("netlist SHA-256 `61f53006ee4c", history)
+        selection = SELECTION.read_text()
+        (current_heading,) = re.findall(r"^## (Five-corner schematic results[^\n]+)$", selection, re.MULTILINE)
+        fragment = current_heading.lower().replace(" ", "-")
+        self.assertIn(f"(../design/{SELECTION.name}#{fragment})", history)
+        archived = selection.split(
+            "## Edge-inclusive 42-case sweep before the reference bypass (`61f53006ee4c`)", 1)[1]
+        figures = dict(line.split(" = ") for line in archived.split("```text\n", 1)[1].split("```", 1)[0].splitlines())
+        self.assertIn(f"**{figures['all_max_v']} V**", history)
+        self.assertIn(f"{int(figures['forward_exceedances']):,} forward-junction exceedances", history)
+
+        path = "layout/hv/probes/reference-decap/as-routed/measurements.json"
+        self.assertIn(path, history)
+        baseline = json.loads((ROOT / path).read_text(), object_pairs_hook=no_duplicate_keys)["results"]
+        for corner in ("high_cold", "high_hot"):
+            peak = max(f["value_v"] for f in baseline[f"load-{corner}"]["reverse_failures"])
+            self.assertIn(f"**{peak:.5f} V** at `{corner}`", history)
+        self.assertIn(f"**{baseline['load-low_line']['measurements']['hold_min']:.5f} V**", history)
 
     def test_key_figures_skip_new_per_corner_results(self):
         summary = {"peak_v": 12.5, "peak_v_by_corner": {"tt": 12.5}, "cases": 1}
@@ -541,7 +551,7 @@ class Record(unittest.TestCase):
         text = SELECTION.read_text()
         for line in compare.key_figures(record()):
             self.assertIn(line, text)
-        self.assertIn("Status: proposed", RECORD_SPEC.read_text())
+        self.assertIn("Status: RATIFIED", RECORD_SPEC.read_text())
         self.assertIn("unconfirmed", SELECTION.read_text())
 
     @staticmethod
@@ -742,6 +752,221 @@ class Record(unittest.TestCase):
             )
 
         self.assertIn("#210", RECORD_SPEC.read_text())
+
+    def test_spec_attributes_each_outline_and_measurement_record_to_its_gds(self):
+        spec = RECORD_SPEC.read_text()
+        (table,) = self._tables_under(spec, "## Which macro")
+        layouts = ROOT / "layout/hv"
+        streams = (
+            (FORMER, layouts / "probes/routed-corners/results/measurements.json"),
+            (layouts / "probes/north-vout", layouts / "experiments/shunt-repair/corners/measurements.json"),
+            (layouts, layouts / "verification.json"),
+        )
+        self.assertEqual(len(table) - 1, len(streams))
+        for row, (directory, evidence) in zip(table[1:], streams):
+            with self.subTest(stream=directory.name):
+                path = directory / "record.json"
+                geometry = json.loads(path.read_text())
+                width, height = geometry["outline_xywh_um"][2:]
+                self.assertIn(f"(../{path.relative_to(ROOT).as_posix()})", row[0])
+                self.assertEqual(row[1], f"`{geometry['gds_sha256'][:8]}…`")
+                self.assertEqual(row[2], f"{width:.2f} × {height:.2f} µm")
+                self.assertEqual(row[3], f"{width * height / 1e6:.6f} mm²")
+                self.assertIn(f"(../{evidence.relative_to(ROOT).as_posix()})", row[4])
+                self.assertEqual(json.loads(evidence.read_text())["gds_sha256"], geometry["gds_sha256"])
+
+        (rows,) = self._tables_under(spec, "## 4. Run 3 specification rows")
+        hv9 = next(row for row in rows if row[0] == "HV9")
+        self.assertIn(table[1][3], hv9[4])
+
+    def test_landed_hold_table_matches_both_five_corner_records(self):
+        (table,) = self._tables_under(RECORD_SPEC.read_text(), "### Loaded hold on the landed pump")
+        schematic = {r["sentinel"]: r["measurements"] for r in former_record()["records"]
+                     if r["variant"] == "load" and r["load_a"] == 0.00025}
+        path = ROOT / "layout/hv/probes/routed-corners/results/measurements.json"
+        routed = json.loads(path.read_text(), object_pairs_hook=no_duplicate_keys)["results"]
+        expected = []
+        for corner in compare.SENTINELS:
+            load = schematic[corner]
+            extracted = routed[f"load-{corner}"]["measurements"]
+            in_band = extracted["hold_min"] >= compare.BAND[0] and extracted["hold_max"] <= compare.BAND[1]
+            expected.append([
+                corner,
+                f"{load['hold_min']:.5f}–{load['hold_max']:.5f}",
+                f"{extracted['hold_min']:.5f}–{extracted['hold_max']:.5f}",
+                "PASS" if in_band else "FAIL",
+            ])
+        self.assertEqual(table[1:], expected)
+
+    def test_spec_records_run3_ruling_and_disclosures(self):
+        text = RECORD_SPEC.read_text()
+        self.assertIn("Status: RATIFIED", text)
+        self.assertNotIn("Status: proposed\n", text)
+        heading = "## 4. Run 3 specification rows"
+        section = text.split(heading + "\n", 1)[1].split("\n## ", 1)[0]
+        (table,) = self._tables_under(text, heading)
+        rows = {row[0]: row for row in table[1:]}
+        for name in ("HV2", "HV3", "HV5", "HV6", "HV7"):
+            self.assertIn("nine corners", rows[name][3].lower(), name)
+        for name in ("HV4", "HV8"):
+            self.assertIn("five sentinels", rows[name][3].lower(), name)
+        self.assertIn("8.0–9.0 V", rows["HV2"][2])
+        self.assertIn("demonstrator", rows["HV2"][2])
+        self.assertIn("0.25 mA", rows["HV2"][3])
+        self.assertIn("forward body junction ≤ 0.30 V, zero exceedances", rows["HV6"][2])
+        self.assertIn("6.0 V", rows["HV6"][2])
+        self.assertNotIn("reported", " ".join(rows["HV6"]).lower())
+
+        (disclosures,) = self._tables_under(text, "### Disclosed FAILs and Run 3 disposition")
+        by_row = {row[0]: row for row in disclosures[1:]}
+        hold = by_row["HV2 loaded hold"]
+        forward = by_row["HV6 forward body junction"]
+        reverse = by_row["HV6 reverse stress"]
+        bypass = by_row["D2 reference bypass"]
+        self.assertIn("**64 units**", bypass[1])
+        extracted = (FORMER / "extracted.spice").read_text()
+        bypass_pattern = r"^XC\d+ ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u$"
+        landed_units = len(re.findall(bypass_pattern, extracted, re.MULTILINE))
+        self.assertIn("**FAIL**", bypass[2])
+        self.assertIn(f"{landed_units} installed bypass units", bypass[2])
+        self.assertIn("at least 100 mV", bypass[2])
+        self.assertIn("verify the 100 mV sizing margin across all nine corners", bypass[3])
+        data = former_record()
+        summary = data["summary"]
+        self.assertIn(data["inputs"]["design_netlist_sha256"][:12], section)
+        self.assertIn(f"{summary['hold_min_v']:.5f}–{summary['hold_max_v']:.5f} V", hold[1])
+        self.assertIn(f"{summary['forward_exceedances']:,} exceedances", forward[1])
+        self.assertIn(f"{summary['forward_junction_max_v']:.5f} V", forward[1])
+        self.assertIn(f"{summary['all_max_v']:.5f} V", rows["HV3"][4])
+        release_idle = next(r for r in data["records"] if r["id"] == "hv-release-en_low")
+        self.assertIn(f"{release_idle['measurements']['all_max']:.5f} V", rows["HV3"][4])
+        self.assertIn(f"{compare.area((FORMER / 'charge_pump_hv.spice').read_text())['pump_total_mm2']:.6f} mm²", rows["HV9"][4])
+
+        probes = ROOT / "layout/hv/probes"
+        routed = json.loads((probes / "routed-corners/results/measurements.json").read_text(),
+                            object_pairs_hook=no_duplicate_keys)
+        self.assertIn(routed["gds_sha256"][:8], section)
+        loads = [value for key, value in routed["results"].items() if key.startswith("load-")]
+        low_line = routed["results"]["load-low_line"]["measurements"]
+        self.assertIn("**FAIL** at `low_line`", hold[2])
+        self.assertIn(f"{low_line['hold_min']:.5f}–{low_line['hold_max']:.5f} V", hold[2])
+        self.assertIn(f"{sum(r['forward_exceedances'] for r in loads)} exceedances", forward[2])
+        peak = max((r["worst_forward"] for r in loads), key=lambda e: e["value_v"])
+        self.assertIn(f"{peak['value_v']:.5f} V", forward[2])
+        self.assertIn(peak["instance"], forward[2])
+        self.assertIn("**FAIL**", forward[2])
+        self.assertEqual(sum(r["reverse_exceedances"] for r in loads), 0)
+        self.assertIn("**PASS with ideal conductors**, 0 reverse exceedances", reverse[2])
+        self.assertIn("physical wire resistance", reverse[3])
+        self.assertNotIn("resolves #260", reverse[3])
+
+        probe_record = json.loads((probes / "shunt-knee/probes/measurements.json").read_text(),
+                                  object_pairs_hook=no_duplicate_keys)
+        (landed_probe,) = (r["measurements"] for r in probe_record["probes"]
+                           if r["id"] == "probe-ff_ff_ff_ff_125C_3.63V_landed_ammeters")
+        fast_hot_row = by_row["HV2 fast-hot hold"][2]
+        self.assertIn("**FAIL** at `ff_125c`", fast_hot_row)
+        self.assertIn(f"{landed_probe['hold_min']:.5f}–{landed_probe['hold_max']:.5f} V", fast_hot_row)
+        timeline = probe_record["timeline"]
+        self.assertIn(f"{timeline['load_on_s'] * 1e6:g}–{timeline['load_off_s'] * 1e6:g} µs", fast_hot_row)
+
+        added = json.loads((probes / "routed-corners/added/measurements.json").read_text(),
+                           object_pairs_hook=no_duplicate_keys)
+        self.assertEqual(added["gds_sha256"], routed["gds_sha256"])
+        self.assertEqual({routed["wire_resistance"], added["wire_resistance"]}, {"ideal"})
+        landed_hold = added["results"]["load-ff_125c"]["measurements"]
+        self.assertIn(f"{landed_hold['hold_min']:.5f}–{landed_hold['hold_max']:.5f} V", fast_hot_row)
+        self.assertIn("10–20 µs", fast_hot_row)
+        added_loads = added["results"].values()
+        self.assertIn(f"{sum(r['forward_exceedances'] for r in added_loads)} exceedances", forward[2])
+        added_peak = max(r["worst_forward"]["value_v"] for r in added_loads)
+        self.assertIn(f"{added_peak:.5f} V", forward[2])
+        self.assertEqual(sum(r["reverse_exceedances"] for r in added_loads), 0)
+
+        screen = json.loads((probes / "screen-corners/results/measurements.json").read_text(),
+                            object_pairs_hook=no_duplicate_keys)
+        for corner in screen["corners"]:
+            self.assertIn(f"`{corner}`", section)
+        fast_hot = screen["results"]["load-ff_125c-bypass8"]["measurements"]
+        for window in ("hold", "settled"):
+            self.assertIn(f"{fast_hot[window + '_min']:.5f}–{fast_hot[window + '_max']:.5f} V", section)
+        self.assertIn("#271", section)
+        self.assertIn("2026-12-16", section)
+        early = next(r for r in data["records"] if r["id"] == "hv-high_hot-i0p25")
+        self.assertFalse(early["derived"]["checks"]["pgood_low_until_8v"])
+        self.assertIn(f"{early['measurements']['vout_at_pgood']:.5f} V", section)
+        self.assertIn("pgood_low_until_8v", section)
+        scope = text.split("## 1. Run 3 scope")[1].split("## 2.")[0]
+        self.assertIn("No HV1–HV9 or D1–D3 row is statistical", scope)
+        self.assertIn("T1 item 6 remains open", scope)
+        self.assertIn("PGOOD readiness is outside Run 3 scope", scope)
+        self.assertIn(f"{(compare.BAND[0] - low_line['hold_min']) * 1000:.1f} mV below", hold[2])
+        cold = routed["results"]["load-high_cold"]["measurements"]
+        self.assertIn(f"{(cold['hold_min'] - compare.BAND[0]) * 1000:.1f} mV", scope)
+        repaired = record()["summary"]
+        self.assertEqual(summary["pgood_dc"], repaired["pgood_dc"])
+        lo, hi = repaired["pgood_dc"]["rise_v"]
+        self.assertLess(hi, compare.BAND[0])
+        self.assertIn(f"{lo:.5f}–{hi:.5f} V", section)
+        self.assertIn(f"{min(repaired['pgood_threshold_v'].values()):.5f} V", section)
+
+        north = json.loads((ROOT / "layout/hv/experiments/shunt-repair/corners/measurements.json").read_text())
+        self.assertEqual(north["wire_resistance"], "ideal")
+        peaks = {key: row["measurements"]["all_max"] for key, row in north["results"].items()
+                 if key.startswith("load-")}
+        worst = max(peaks, key=peaks.get)
+        self.assertIn(f"{peaks[worst]:.5f} V** at `{worst.removeprefix('load-')}`", rows["HV3"][4])
+        self.assertIn(f"{compare.CEILING_V - peaks[worst]:.5f} V below the ceiling", rows["HV3"][4])
+        for sweep in (data, record()):
+            ripple = [r["measurements"]["ripple_pp"] * 1e3 for r in sweep["records"]
+                      if r["variant"] == "load" and r["load_a"] == 0.00025]
+            self.assertIn(f"{min(ripple):.2f}–{max(ripple):.2f} mV", rows["HV7"][4])
+        standby = [r["standby_input_a"] * 1e3 for r in summary["en_low_by_corner"].values()]
+        self.assertIn(f"{min(standby):.4f}–{max(standby):.4f} mA", rows["HV8"][4])
+
+        # Antifuse C1 contract stays a later-run integration target, not a Run 3 row.
+        target = text.split("## 2. Target source")[1].split("## 3.")[0]
+        self.assertIn("9.50–9.70 V at ≤ 10 µA", target)
+        self.assertIn("disputed **1.8 mA** switched load", target)
+        self.assertIn("provisional", target)
+        self.assertIn("1.8 mA case remains unmeasured", " ".join(target.split()))
+        self.assertIn("0.030 mm²", text)
+        self.assertIn("later-run integration target", text.lower())
+        self.assertIn("#211", text)
+
+    def test_hv8_cold_start_from_an_unpowered_circuit_is_disclosed_as_a_fail(self):
+        probes = ROOT / "layout/hv/probes"
+        subprocess.run([sys.executable, str(probes / "cold-start/bench.py"), "check"], check=True, capture_output=True)
+        cold = json.loads((probes / "cold-start/measurements.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        vpp = json.loads((probes / "external-vpp/results.json").read_text(), object_pairs_hook=no_duplicate_keys)
+        text = RECORD_SPEC.read_text()
+        self.assertEqual(cold["design_netlist_sha256"], former_record()["inputs"]["design_netlist_sha256"])
+        (table,) = self._tables_under(text, "### Disclosed FAILs and Run 3 disposition")
+        (row,) = (r for r in table[1:] if r[0] == "HV8 cold start, EN low")
+        for case in ("ramp", "uic"):
+            measured = cold["cases"][case]["measurements"]
+            self.assertGreater(measured["idle_max"], compare.OFF_MAX_V, case)
+            self.assertIn(f"{measured['idle_max']:.5f} V", row[1])
+            self.assertIn(f"{measured['vout_9p5us']:.5f} V", row[1])
+        for column, name in ((1, "schematic-uic"), (2, "backfeed-extracted")):
+            sample = vpp["cases"][name]["measurements"]["vout_en_low_idle"]
+            self.assertGreater(sample, compare.OFF_MAX_V, name)
+            self.assertIn("**FAIL**", row[column])
+            self.assertIn(f"{sample:.6f} V", row[column])
+        (rows,) = self._tables_under(text, "## 4. Run 3 specification rows")
+        (hv8,) = (r for r in rows[1:] if r[0] == "HV8")
+        self.assertIn("**FAIL** at `nominal`", hv8[4])
+        self.assertIn(f"{cold['cases']['ramp']['measurements']['idle_max']:.5f} V", hv8[4])
+
+    def test_reproduction_recipes_name_the_netlist_each_one_simulates(self):
+        recipes = RECORD_SPEC.read_text().split("## Reproduce\n")[1]
+        frozen, live = recipes.split("**Replay of the #271 repair")
+        with gzip.open(FORMER / "hv-variant.json.gz", "rt") as archive:
+            bound = json.load(archive)["inputs"]["design_netlist_sha256"]
+        self.assertEqual(bound, sha256_hex((FORMER / "charge_pump_hv.spice").read_bytes()))
+        self.assertIn(f"`{bound[:12]}…`", frozen)
+        self.assertIn("git worktree add --detach /tmp/pump-hv-dec16 e43dc4d5b9f9", frozen)
+        self.assertIn(f"`{sha256_hex(NETLIST.read_bytes())[:12]}…`", live)
 
 
 if __name__ == "__main__":

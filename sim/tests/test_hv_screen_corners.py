@@ -215,6 +215,68 @@ class SameBench(unittest.TestCase):
     def setUp(self):
         self.screen = load_screen()
 
+    def test_west_jobs_controls_workers_and_reproduces_the_record(self):
+        screen = self.screen
+        archive = screen.WEST_RESULTS
+
+        def archived_log(deck, work, tool, *, label, env):
+            return gzip.decompress((archive / f"{label}.log.gz").read_bytes()).decode()
+
+        for options, workers in (([], 1), (["--jobs", "2"], 2)):
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "west"
+                with (patch.object(screen.compare, "verify_pdk") as pdk,
+                      patch.object(screen.compare, "run_spice", archived_log),
+                      patch.object(screen, "ThreadPoolExecutor", wraps=screen.ThreadPoolExecutor) as pool):
+                    pdk.return_value.path = Path(tmp) / "gf180mcuD"
+                    screen.main(["west", str(output), *options])
+                pool.assert_called_once_with(max_workers=workers)
+                self.assertEqual((output / "measurements.json").read_bytes(),
+                                 (archive / "measurements.json").read_bytes())
+
+    def test_west_rejects_nonpositive_jobs_before_simulating(self):
+        for jobs in ("0", "-1"):
+            with self.subTest(jobs=jobs), patch.object(self.screen, "run_west") as run:
+                with contextlib.redirect_stderr(io.StringIO()) as usage, self.assertRaises(SystemExit) as error:
+                    self.screen.main(["west", "unused", "--jobs", jobs])
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn("--jobs must be positive", usage.getvalue())
+                run.assert_not_called()
+
+    def test_west_refuses_a_gds_and_circuit_from_different_extractions(self):
+        """The north and west routings share their device cards, so only the pinned pair tells them apart."""
+        screen = self.screen
+        north = HV / "probes/north-vout"
+        circuits = {"north": gzip.decompress((HV / "capacitance.spice.gz").read_bytes()).decode(),
+                    "west": gzip.decompress((screen.WEST_RESULTS / "capacitance.spice.gz").read_bytes()).decode()}
+        cards = [[line for line in text.splitlines() if line.startswith("X")] for text in circuits.values()]
+        self.assertEqual(*cards)
+        for stream, source, circuit in (("north", north, "west"), ("west", HV, "north")):
+            with self.subTest(stream=stream, circuit=circuit), tempfile.TemporaryDirectory() as tmp:
+                layout = Path(tmp)
+                for name in ("charge_pump_hv.gds", "record.json"):
+                    shutil.copy(source / name, layout / name)
+                shutil.copy(HV / "extracted.spice", layout / "extracted.spice")
+                archive = layout / "probes/screen-corners/west-vout"
+                shutil.copytree(screen.WEST_RESULTS, archive)
+                (archive / "capacitance.spice.gz").write_bytes(gzip.compress(circuits[circuit].encode()))
+                with (patch.object(screen, "HERE", archive.parent), patch.object(screen, "WEST_RESULTS", archive),
+                      patch.object(screen.compare, "verify_pdk") as pdk,
+                      patch.object(screen.compare, "run_spice") as spice):
+                    pdk.return_value.path = layout / "gf180mcuD"
+                    with self.assertRaisesRegex(ValueError, "not the pair of one extraction"):
+                        screen.run_west(layout / "output")
+                    with self.assertRaisesRegex(ValueError, "not the pair of one extraction"):
+                        screen.check_west(archive)
+                    spice.assert_not_called()
+
+    def test_check_requires_every_archive(self):
+        for name in ("RESULTS", "SWEEP_RESULTS", "WEST_RESULTS"):
+            with self.subTest(archive=name), tempfile.TemporaryDirectory() as tmp:
+                with (patch.object(self.screen, name, Path(tmp) / "absent"),
+                      contextlib.redirect_stdout(io.StringIO()), self.assertRaises(FileNotFoundError)):
+                    self.screen.main(["check"])
+
     def test_each_deck_is_the_routed_load_deck_at_an_added_corner(self):
         """The corner head differs; the 10 V models, the screen and the stimulus are the routed bench's own."""
         screen, compare = self.screen, self.screen.compare
@@ -562,16 +624,50 @@ class DecisionRecord(unittest.TestCase):
         cls.screen = load_screen()
         cls.spec = SPEC.read_text()
 
-    def test_the_record_is_proposed_and_indexed(self):
+    def test_the_record_is_ratified_and_indexed(self):
         spec = self.spec
-        self.assertIn("Status: proposed", spec)
-        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | proposed |",
+        self.assertIn("Status: RATIFIED", spec)
+        self.assertIn("| [0004 — HV stress-screen and output-row corner set](0004-hv-stress-screen-corners.md) | RATIFIED |",
                       (ROOT / "spec/README.md").read_text())
         self.assertIn("probes/screen-corners/README.md", (HV / "README.md").read_text())
         self.assertNotIn("{{", spec)
         self.assertIn("**changes spec rows and no bound**", spec)
-        self.assertIn("| proposed |", spec)
-        self.assertNotIn("| ratified |", spec.lower())
+        decisions = [
+            line.split("|") for line in spec.splitlines()
+            if line.startswith(("| D1 |", "| D2 |", "| D3 |"))
+        ]
+        self.assertEqual([(row[1].strip(), row[-2].strip()) for row in decisions],
+                         [("D1", "RATIFIED"), ("D2", "RATIFIED"), ("D3", "RATIFIED")])
+        d2 = decisions[1][2]
+        self.assertIn("at least 100 mV", d2)
+        self.assertIn("smallest count tested", d2)
+        self.assertIn("committed routing", d2)
+        self.assertIn("Counts from 33 to 63 were not swept", " ".join(spec.split()))
+        self.assertIn("physical wire resistance", spec)
+        d3 = decisions[2][2]
+        self.assertIn("disclosed HV2 FAIL", d3)
+        self.assertIn("2026-12-16", d3)
+        self.assertIn("[disclosed D2 FAIL](hv-variant.md#disclosed-fails-and-run-3-disposition)", spec)
+
+    def test_west_port_bypass_margins_match_all_probes(self):
+        directory = self.screen.WEST_RESULTS
+        self.screen.check_west(directory)
+        record = json.loads((directory / "measurements.json").read_text())
+        self.assertEqual(record["wire_resistance"], "ideal")
+        self.assertEqual(record["gds_sha256"], sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        probes = {row["id"]: row["measurements"] for row in record["probes"]}
+        section = self.spec.split("### West-port startup probes")[1].split("## 6.")[0]
+        for corner in self.screen.SCREENED:
+            margins = [margin_v(corner, units, probes) for units in self.screen.WEST_UNITS]
+            self.assertIn(f"| {label(corner)} | " + " | ".join(margins) + " |", section)
+        passing = [units for units in self.screen.WEST_UNITS
+                   if all(BOUND_V - peak(probes[f"{corner}-bypass{units}-plain"]) >= MARGIN_V
+                          for corner in self.screen.SCREENED)]
+        self.assertEqual(passing, [32, 64])
+        self.assertIn(f"{min(passing)} units are the", section)
+        self.assertIn("1.2 µs", section)
+        self.assertIn("ideal conductors", section)
+        self.assertIn("physical wire resistance", " ".join(section.split()))
 
     def test_the_record_s_figures_are_the_records_s(self):
         """The count, its thinnest margin, the screen table and the margin table are read from the fleet records."""

@@ -9,17 +9,21 @@ those corners as routed, with the reference bypass as it was sized on the
 sentinels, and with the count the added corners size (`render` and `collect`),
 and renders the 1.2 us start-up probes that re-check the count at every
 screened corner (`sweep` and `collect-sweep`). Both run as `klt sim` deck
-lists on the batch fleet.
+lists on the batch fleet. The west-port record uses the same probes locally
+on a new extraction, with the eight installed units and two larger bypass substitutions.
 """
 
 import argparse
-from hashlib import sha256
 import gzip
 import importlib.util
 import json
-from pathlib import Path
+import os
 import re
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 _SPEC = importlib.util.spec_from_file_location(
@@ -32,6 +36,12 @@ routed, compare = bypass.routed, bypass.compare
 
 RESULTS = HERE / "results"
 SWEEP_RESULTS = HERE / "sweep"
+WEST_RESULTS = HERE / "west-vout"
+WEST_UNITS = (8, 32, 64)
+#: The west-port stream and the routed-capacitance circuit of its one extraction. The device cards alone do
+#: not tell routings apart, so both are pinned together: a new stream needs a new extraction and new pins.
+WEST_GDS_SHA256 = "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad"
+WEST_CIRCUIT_SHA256 = "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389"
 #: The four 3.63 V corners outside the sentinel set, as `../reference-decap` probes them.
 CORNERS = bypass.EXTRA_CORNERS
 #: The circuits the screen records: as routed, with the bypass sized on the sentinels, and with the count
@@ -211,6 +221,95 @@ def check_sweep(directory):
     print(f"Verified {len(PROBES)} start-up probes against the circuits, decks and logs.")
 
 
+def west_model(circuit, units):
+    """Keep the west-port wiring fixed and add only the extra reference MIM cards."""
+    if units == 8:
+        return circuit
+    if units not in WEST_UNITS or circuit.count(".ends charge_pump_hv") != 1:
+        raise ValueError("expected a single charge pump and a swept bypass count")
+    # The eight physical units are explicit cards. Preserve them and the extracted wires.
+    # Keep the additional instance numbers distinct from the 549 extracted devices.
+    first = 552
+    cards = "".join(f"XC{i} ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u\n"
+                    for i in range(first, first + units - 8))
+    return circuit.replace(".ends charge_pump_hv", cards + ".ends charge_pump_hv")
+
+
+def west_inputs(circuit):
+    """Accept only the current GDS and the circuit of its own extraction; return the GDS hash."""
+    hv = HERE.parents[1]
+    gds_hash = sha256((hv / "charge_pump_hv.gds").read_bytes()).hexdigest()
+    layout = json.loads((hv / "record.json").read_text())
+    if layout["gds_sha256"] != gds_hash:
+        raise ValueError("west-port stream differs from the layout record")
+    if (gds_hash, sha256(circuit.encode()).hexdigest()) != (WEST_GDS_SHA256, WEST_CIRCUIT_SHA256):
+        raise ValueError("west-port stream and circuit are not the pair of one extraction")
+    cards = [line for line in circuit.splitlines() if line.startswith("X")]
+    foundry = (hv / "extracted.spice").read_text().splitlines()
+    if cards != [line for line in foundry if line.startswith("X")]:
+        raise ValueError("west-port model differs from the foundry device cards")
+    bypass_card = " ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u"
+    if len(cards) != 549 or sum(line.endswith(bypass_card) for line in cards) != 8:
+        raise ValueError("expected 549 devices and eight reference bypass units")
+    return gds_hash
+
+
+def west_record(circuit, logs):
+    """Bind every start-up probe to the current GDS, foundry cards and routed capacitance."""
+    gds_hash = west_inputs(circuit)
+    if len(logs) != len(WEST_UNITS) * len(SCREENED):
+        raise ValueError("incomplete west-port probe set")
+    probes = []
+    for units in WEST_UNITS:
+        model = west_model(circuit, units)
+        for corner in SCREENED:
+            deck, keys = bypass.probe_deck(corner, units)
+            uid = bypass.probe_id(corner, units)
+            raw = logs[uid]
+            title = b"Circuit: " + deck.partition("\n")[0].lower().encode()
+            if re.findall(rb"^Circuit:[^\r\n]*", raw, re.MULTILINE) != [title]:
+                raise ValueError(f"{uid}: wrong probe title")
+            probes.append(bypass.score_probe(corner, units, None, model, deck, keys, raw))
+    return {"gds_sha256": gds_hash, "engine": "ngspice 47", "wire_resistance": "ideal",
+            "wire_capacitance_corner": "nominal", "pdk_model_hashes": MODEL_SHA,
+            "tstop_s": bypass.PROBE_STOP_S,
+            "probes": probes}
+
+
+def run_west(directory, jobs=1):
+    """Repeat the local probes on the archived west-port extraction with the pinned models."""
+    install = compare.verify_pdk(MODEL_SHA)
+    env = dict(os.environ, PDK_ROOT=str(install.path.parent))
+    circuit = gzip.decompress((WEST_RESULTS / "capacitance.spice.gz").read_bytes()).decode()
+    west_inputs(circuit)
+
+    def run(case):
+        corner, units = case
+        deck = probe(corner, units)
+        uid = bypass.probe_id(corner, units)
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "charge_pump_hv.spice").write_text(west_model(circuit, units))
+            raw = compare.run_spice(deck, work, "ngspice", label=uid, env=env)
+        return uid, raw.encode()
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        logs = dict(pool.map(run, [(corner, units) for corner in SCREENED for units in WEST_UNITS]))
+    document = west_record(circuit, logs)
+    files = {f"{uid}.log.gz": raw for uid, raw in logs.items()}
+    files["capacitance.spice.gz"] = circuit.encode()
+    routed.publish_files(directory, files, json.dumps(document, indent=2) + "\n", verify=check_west)
+
+
+def check_west(directory):
+    circuit = gzip.decompress((directory / "capacitance.spice.gz").read_bytes()).decode()
+    logs = {path.name.removesuffix(".log.gz"): gzip.decompress(path.read_bytes())
+            for path in directory.glob("*.log.gz")}
+    if west_record(circuit, logs) != json.loads((directory / "measurements.json").read_text()):
+        raise ValueError("west-port probe inputs or measurements differ")
+    print(f"Verified {len(logs)} west-port start-up probes against the GDS, circuits, decks and logs.")
+
+
 def runs_of(paths):
     runs = {}
     for run in paths:
@@ -233,20 +332,27 @@ def main(argv=None):
         reader = commands.add_parser(name, help=help_text)
         reader.add_argument("runs", type=Path, nargs="*")
         reader.add_argument("--output", type=Path, required=True)
-    commands.add_parser("check", help="replay results/ and sweep/ against the circuits, decks and logs")
+    west = commands.add_parser("west", help="run the west-port start-up probes locally")
+    west.add_argument("directory", type=Path)
+    west.add_argument("--jobs", type=int, default=1, help="number of simultaneous ngspice probes (default: 1)")
+    commands.add_parser("check", help="replay the archived records against the circuits, decks and logs")
     args = parser.parse_args(argv)
     if args.command == "render":
         render(args.directory)
     elif args.command == "sweep":
         render_sweep(args.directory)
+    elif args.command == "west":
+        if args.jobs < 1:
+            west.error("--jobs must be positive")
+        run_west(args.directory, args.jobs)
     elif args.command == "collect":
         collect(runs_of(args.runs), args.output)
     elif args.command == "collect-sweep":
         collect_sweep(runs_of(args.runs), args.output)
     else:
         check(RESULTS)
-        if SWEEP_RESULTS.exists():
-            check_sweep(SWEEP_RESULTS)
+        check_sweep(SWEEP_RESULTS)
+        check_west(WEST_RESULTS)
 
 
 if __name__ == "__main__":

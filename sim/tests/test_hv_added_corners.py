@@ -470,6 +470,13 @@ class Documents(unittest.TestCase):
                        f"the landed macro peaks at {taps[MISSING]:.5f} V on its own"):
             self.assertIn(phrase, spec)
         self.assertIn(f"larger stage-1 plate peaks at {plates[highest]:.5f} V", readme)
+        run3 = (ROOT / "spec/hv-variant.md").read_text()
+        reverse = next(line for line in run3.splitlines() if line.startswith("| HV6 reverse stress |"))
+        bypass = next(line for line in run3.splitlines() if line.startswith("| D2 reference bypass |"))
+        margin = (6.0 - plates[highest]) * 1000
+        self.assertIn(f"{plates[highest]:.5f} V at `{highest}`", reverse)
+        self.assertIn(f"{margin:.1f} mV below 6.0 V", reverse)
+        self.assertIn(f"{margin:.1f} mV at `{highest}`", bypass)
         knee = (HV / "probes/shunt-knee/README.md").read_text()
         self.assertIn(f"on the unmodified landed extraction is {taps[MISSING]:.5f} V", knee)
 

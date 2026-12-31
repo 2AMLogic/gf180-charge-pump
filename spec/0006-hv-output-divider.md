@@ -21,8 +21,9 @@ fast-hot corner on its own extraction." The ruling chooses the circuit. It does 
 Every bound stays: HV2's 8.0–9.0 V at 0.25 mA, HV3's 9.5 V ceiling, HV6's reverse terminal bounds and HV8's
 0.1 V. The intermediate shunt keeps its 35:10 divider. The three cells changed with the circuit,
 in the PR that landed it on 2026-12-23 (netlist `9673ae94b829…`, from `b1df6722412c…`), because the committed
-design and the record that describes it have to agree. Landing them ratifies nothing: `hv-variant.md` and this
-record both stay proposed, and the change still needs the EE review, the market review and the operator.
+design and the record that describes it have to agree. Landing them ratified nothing. The Run 3 record of #147
+ratifies `hv-variant.md`'s rows on the macro before the repair and HV3's cell there gives 60:10 as the divider its figures were read at and 62:10 as
+proposed here. This record stays proposed, and the change still needs the EE review, the market review and the operator.
 
 ## 2. Why the divider moves
 

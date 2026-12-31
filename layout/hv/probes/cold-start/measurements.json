@@ -1,0 +1,31 @@
+{
+  "design_netlist_sha256": "b1df6722412c38393d880e21fd0ad50ffe856a08d36e6892c8f9de97107a4312",
+  "corner": "nominal",
+  "window_s": [
+    5e-07,
+    1e-05
+  ],
+  "bound_v": 0.1,
+  "cases": {
+    "ramp": {
+      "deck_sha256": "8bad141cc2a600713813a2192721644ea5e92ea8cdc6f6a94f69354ed96e48b4",
+      "log_sha256": "d5291420e7d47e84923a10c9083ec0162e76695e314c3e05c91eb345ab405cee",
+      "measurements": {
+        "end_time": 1e-05,
+        "idle_min": 0.205648,
+        "idle_max": 0.586022,
+        "vout_9p5us": 0.298868
+      }
+    },
+    "uic": {
+      "deck_sha256": "575d58536b9bde6bea24c3533b6e639ca6a5922678b110715cbf6a34e69f25dc",
+      "log_sha256": "4129dad4bfd8fb78421cb2647c574b598d25975cb75d5f4108241f27e1d6200c",
+      "measurements": {
+        "end_time": 1e-05,
+        "idle_min": 0.204006,
+        "idle_max": 0.580744,
+        "vout_9p5us": 0.293619
+      }
+    }
+  }
+}
