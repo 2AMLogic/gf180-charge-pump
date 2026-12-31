@@ -180,13 +180,13 @@ def input_hashes():
     return {"gds_sha256": gds_sha, "device_and_capacitance_netlist_sha256": model_sha}
 
 
-def verified_case(corner, mode, spec, raw):
+def verified_case(corner, mode, spec, raw, pairs=None):
     """Bind the measurements to the rendered deck using ngspice's lower-case title."""
     header = b"Circuit: " + spec.partition(b"\n")[0].lower()
     if re.findall(rb"^Circuit:[^\r\n]*", raw, re.MULTILINE) != [header]:
         raise ValueError(f"{mode}-{corner}: expected log title {header.decode()!r}")
     return {
-        **read_case(corner, mode, raw.decode()),
+        **read_case(corner, mode, raw.decode(), pairs=pairs),
         "deck_sha256": sha256(spec).hexdigest(),
         "log_sha256": sha256(raw).hexdigest(),
     }
