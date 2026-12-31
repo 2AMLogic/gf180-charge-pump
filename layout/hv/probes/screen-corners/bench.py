@@ -11,6 +11,7 @@ and renders the 1.2 us start-up probes that re-check the count at every
 screened corner (`sweep` and `collect-sweep`). Both run as `klt sim` deck
 lists on the batch fleet. The west-port record uses the same probes locally
 on a new extraction, with the eight installed units and two larger bypass substitutions.
+The west-hold case uses the installed eight units and the full 24 us load deck at low_line.
 """
 
 import argparse
@@ -37,6 +38,7 @@ routed, compare = bypass.routed, bypass.compare
 RESULTS = HERE / "results"
 SWEEP_RESULTS = HERE / "sweep"
 WEST_RESULTS = HERE / "west-vout"
+WEST_HOLD = HERE / "west-hold"
 WEST_UNITS = (8, 32, 64)
 #: The west-port stream and the routed-capacitance circuit of its one extraction. The device cards alone do
 #: not tell routings apart, so both are pinned together: a new stream needs a new extraction and new pins.
@@ -278,6 +280,13 @@ def west_record(circuit, logs):
             "probes": probes}
 
 
+def run_west_deck(circuit, deck, label, env):
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "charge_pump_hv.spice").write_text(circuit)
+        return compare.run_spice(deck, work, "ngspice", label=label, env=env).encode()
+
+
 def run_west(directory, jobs=1):
     """Repeat the local probes on the archived west-port extraction with the pinned models."""
     install = compare.verify_pdk(MODEL_SHA)
@@ -289,11 +298,7 @@ def run_west(directory, jobs=1):
         corner, units = case
         deck = probe(corner, units)
         uid = bypass.probe_id(corner, units)
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp)
-            (work / "charge_pump_hv.spice").write_text(west_model(circuit, units))
-            raw = compare.run_spice(deck, work, "ngspice", label=uid, env=env)
-        return uid, raw.encode()
+        return uid, run_west_deck(west_model(circuit, units), deck, uid, env)
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         logs = dict(pool.map(run, [(corner, units) for corner in SCREENED for units in WEST_UNITS]))
@@ -310,6 +315,53 @@ def check_west(directory):
     if west_record(circuit, logs) != json.loads((directory / "measurements.json").read_text()):
         raise ValueError("west-port probe inputs or measurements differ")
     print(f"Verified {len(logs)} west-port start-up probes against the GDS, circuits, decks and logs.")
+
+
+def west_hold_inputs():
+    """Build the 250 uA load deck and stress pairs from the installed west-port circuit."""
+    circuit = gzip.decompress((WEST_RESULTS / "capacitance.spice.gz").read_bytes()).decode()
+    west_inputs(circuit)
+    pairs = routed.circuit_pairs(circuit, (363, 149, 10))
+    title, body = routed.deck("low_line", "load", pairs=pairs).split("\n", 1)
+    # ngspice echoes the title. The north-port run has the same corner and device cards.
+    deck = f"{title} | west-port circuit {WEST_CIRCUIT_SHA256}\n{body}"
+    return circuit, pairs, deck
+
+
+def west_hold_record(pairs, deck, raw):
+    if re.findall(rb"(?m)^ngspice-(\S+) done\s*$", raw) != [b"47"]:
+        raise ValueError("expected a completed ngspice 47 run")
+    row = routed.verified_case("low_line", "load", deck.encode(), raw, pairs=pairs)
+    hold = row["measurements"]
+    floor, ceiling = compare.BAND
+    return {"gds_sha256": WEST_GDS_SHA256, "device_and_capacitance_netlist_sha256": WEST_CIRCUIT_SHA256,
+            **routed.WIRE_MODEL, "engine": "ngspice 47", "pdk": compare.PDK_VARIANT,
+            "pdk_revision": compare.pdk_pin(), "pdk_model_hashes": MODEL_SHA,
+            "corner": point("low_line").key(), "load_a": 250e-6, "load_edge_s": 1e-9,
+            "hold_s": [10e-6, 20e-6], "tstop_s": 24e-6,
+            "floor_margin_mv": round(1000 * (hold["hold_min"] - floor), 5),
+            "hv2_corner_pass": floor <= hold["hold_min"] <= hold["hold_max"] <= ceiling,
+            "results": {"load-low_line": row}}
+
+
+def run_west_hold(directory):
+    circuit, pairs, deck = west_hold_inputs()
+    install = compare.verify_pdk(MODEL_SHA)
+    env = dict(os.environ, PDK_ROOT=str(install.path.parent))
+    raw = run_west_deck(circuit, deck, "west-port low_line hold", env)
+    record = west_hold_record(pairs, deck, raw)
+    routed.publish(directory, {"load-low_line": raw}, json.dumps(record, indent=2) + "\n", verify=check_west_hold)
+
+
+def check_west_hold(directory):
+    _, pairs, deck = west_hold_inputs()
+    raw = gzip.decompress((directory / "load-low_line.log.gz").read_bytes())
+    record = west_hold_record(pairs, deck, raw)
+    if record != json.loads((directory / "measurements.json").read_text()):
+        raise ValueError("west-port hold inputs or measurements differ")
+    hold = record["results"]["load-low_line"]["measurements"]
+    print(f"West-port low_line at 250 uA, 10–20 us: {hold['hold_min']:.5f}–{hold['hold_max']:.5f} V, "
+          f"{record['floor_margin_mv']:+.2f} mV to the floor.")
 
 
 def runs_of(paths):
@@ -337,6 +389,8 @@ def main(argv=None):
     west = commands.add_parser("west", help="run the west-port start-up probes locally")
     west.add_argument("directory", type=Path)
     west.add_argument("--jobs", type=int, default=1, help="number of simultaneous ngspice probes (default: 1)")
+    hold = commands.add_parser("west-hold", help="run the west-port 250 uA low_line hold locally")
+    hold.add_argument("directory", type=Path)
     commands.add_parser("check", help="replay the archived records against the circuits, decks and logs")
     args = parser.parse_args(argv)
     if args.command == "render":
@@ -347,6 +401,8 @@ def main(argv=None):
         if args.jobs < 1:
             west.error("--jobs must be positive")
         run_west(args.directory, args.jobs)
+    elif args.command == "west-hold":
+        run_west_hold(args.directory)
     elif args.command == "collect":
         collect(runs_of(args.runs), args.output)
     elif args.command == "collect-sweep":
@@ -355,6 +411,7 @@ def main(argv=None):
         check(RESULTS)
         check_sweep(SWEEP_RESULTS)
         check_west(WEST_RESULTS)
+        check_west_hold(WEST_HOLD)
 
 
 if __name__ == "__main__":

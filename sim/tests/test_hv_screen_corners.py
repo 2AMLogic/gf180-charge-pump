@@ -272,11 +272,35 @@ class SameBench(unittest.TestCase):
                     spice.assert_not_called()
 
     def test_check_requires_every_archive(self):
-        for name in ("RESULTS", "SWEEP_RESULTS", "WEST_RESULTS"):
+        for name in ("RESULTS", "SWEEP_RESULTS", "WEST_RESULTS", "WEST_HOLD"):
             with self.subTest(archive=name), tempfile.TemporaryDirectory() as tmp:
                 with (patch.object(self.screen, name, Path(tmp) / "absent"),
                       contextlib.redirect_stdout(io.StringIO()), self.assertRaises(FileNotFoundError)):
                     self.screen.main(["check"])
+
+    def test_west_hold_includes_the_load_edge_and_matches_the_disposition(self):
+        screen = self.screen
+        _, _, deck = screen.west_hold_inputs()
+        for line in ("iload out 0 pwl(0 0 10u 0 10.001u 250u 20u 250u 20.001u 0)",
+                     "meas tran hold_min MIN v(out) from=10u to=20u",
+                     "meas tran hold_max MAX v(out) from=10u to=20u", "tran 0.2n 24u 0 0.2n"):
+            self.assertIn(line, deck.splitlines())
+        screen.check_west_hold(screen.WEST_HOLD)
+        record = json.loads((screen.WEST_HOLD / "measurements.json").read_text())
+        self.assertEqual(record["corner"], "ss/ff/ss/ss/125C/2.97V")
+        self.assertTrue(record["hv2_corner_pass"])
+        self.assertGreater(record["floor_margin_mv"], 0)
+        hold = record["results"]["load-low_line"]["measurements"]
+        disposition = next(line for line in (ROOT / "spec/hv-variant.md").read_text().splitlines()
+                           if line.startswith("| HV2 loaded hold |"))
+        self.assertIn(f"{hold['hold_min']:.5f}–{hold['hold_max']:.5f} V", disposition)
+        self.assertIn(f"{record['floor_margin_mv']:.2f} mV", disposition)
+
+    def test_west_hold_rejects_the_north_port_log_at_the_same_corner(self):
+        _, pairs, deck = self.screen.west_hold_inputs()
+        north = HV / "experiments/shunt-repair/corners/load-low_line.log.gz"
+        with self.assertRaisesRegex(ValueError, "expected log title"):
+            self.screen.west_hold_record(pairs, deck, gzip.decompress(north.read_bytes()))
 
     def test_each_deck_is_the_routed_load_deck_at_an_added_corner(self):
         """The corner head differs; the 10 V models, the screen and the stimulus are the routed bench's own."""

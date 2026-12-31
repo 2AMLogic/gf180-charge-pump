@@ -1,0 +1,50 @@
+{
+  "gds_sha256": "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad",
+  "device_and_capacitance_netlist_sha256": "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389",
+  "wire_resistance": "ideal",
+  "wire_capacitance_corner": "nominal",
+  "engine": "ngspice 47",
+  "pdk": "gf180mcuD",
+  "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "pdk_model_hashes": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "corner": "ss/ff/ss/ss/125C/2.97V",
+  "load_a": 0.00025,
+  "load_edge_s": 1e-09,
+  "hold_s": [
+    1e-05,
+    2e-05
+  ],
+  "tstop_s": 2.4e-05,
+  "floor_margin_mv": 92.56,
+  "hv2_corner_pass": true,
+  "results": {
+    "load-low_line": {
+      "measurements": {
+        "all_max": 8.5378,
+        "hold_max": 8.53694,
+        "hold_min": 8.09256,
+        "release_peak": 8.53705,
+        "settled_max": 8.28495,
+        "settled_min": 8.09259
+      },
+      "forward_exceedances": 113,
+      "reverse_exceedances": 0,
+      "reverse_failures": [],
+      "worst_forward": {
+        "instance": "xdut.xm156",
+        "model": "pfet_10v0_asym",
+        "metric": "db_forward",
+        "value_v": 0.85259628654,
+        "bound_v": 0.3
+      },
+      "deck_sha256": "f622c76866855ff38fbb6c491d6cf67d02048d3f872c341aad86daf325b9f020",
+      "log_sha256": "c4796325d74014e7211fee0913b476f587c400ddae5a76a4d6c1812c251aa22a"
+    }
+  }
+}
