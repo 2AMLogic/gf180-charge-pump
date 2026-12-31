@@ -33,6 +33,8 @@ REPAIR_MODELS = {**FORMER_MODELS, "cap_mim_2f0_m4m5_noshield": 149, "nfet_03v3":
                  "pfet_03v3": 115, "pfet_06v0": 16}
 EARLIER = HV / "probes/north-vout"
 EARLIER_DIGEST = "9d74d6aeea82f53370cc8d9a6424ed6f8cedec31234d56c6269a5360c1fbd3ae"
+WEST = HV / "probes/bypass8-west-vout"
+WEST_DIGEST = "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad"
 
 
 def bench():
@@ -51,20 +53,18 @@ def parsed(source):
 
 
 class Macro(unittest.TestCase):
-    """The stream, its receipts and its routed circuit: the repair circuit PR #320 measured, drawn and checked."""
+    """The eight-unit shunt repair on the archived north- and west-port streams."""
 
     @classmethod
     def setUpClass(cls):
-        cls.stream = (HV / "charge_pump_hv.gds").read_bytes()
-        cls.digest = sha256(cls.stream).hexdigest()
-        cls.record = json.loads((HV / "record.json").read_text())
+        cls.digest = sha256((WEST / "charge_pump_hv.gds").read_bytes()).hexdigest()
+        cls.record = json.loads((WEST / "record.json").read_text())
         cls.circuit = gzip.decompress((HV / "capacitance.spice.gz").read_bytes())
 
     def test_the_earlier_stream_is_frozen_and_differs_in_port_metal_alone(self):
         """The nine-corner, load-line, fast-hot, precheck, packing and paired-deck records were measured on
-        probes/north-vout, the stream before issue #374 moved vout to the west edge. It is the landed netlist with
-        the same devices and wells: outside the north pad row and the west tap, every layer of the landed stream is
-        its copy, so only two ports' metal moved."""
+        probes/north-vout, the stream before issue #374 moved vout to the west edge. The eight-unit west-port
+        stream has the same netlist, devices and wells. Only the port metal in the north pad row and west tap moved."""
         stream = (EARLIER / "charge_pump_hv.gds").read_bytes()
         earlier = json.loads((EARLIER / "record.json").read_text())
         self.assertEqual(sha256(stream).hexdigest(), EARLIER_DIGEST)
@@ -81,7 +81,7 @@ class Macro(unittest.TestCase):
         self.assertIn("(probes/north-vout/README.md)", readme)
         old, new = db.Layout(), db.Layout()
         old.read(str(EARLIER / "charge_pump_hv.gds"))
-        new.read(str(HV / "charge_pump_hv.gds"))
+        new.read(str(WEST / "charge_pump_hv.gds"))
         old_top, new_top = old.top_cell(), new.top_cell()
         self.assertEqual({c.name for c in old.each_cell()}, {c.name for c in new.each_cell()})
         windows = db.Region(db.Box(-10**8, 1014250, 10**8, 10**8)) + db.Region(db.Box(-10**8, -10**8, 0, 199340))
@@ -97,19 +97,28 @@ class Macro(unittest.TestCase):
                          {(old.get_info(i).layer, old.get_info(i).datatype) for i in old.layer_indexes()})
         self.assertGreater(moved, 0)
 
+    def test_packing_replay_uses_the_recorded_north_port_input(self):
+        readme = (HV / "README.md").read_text()
+        for flag, filename in (("--stream", "charge_pump_hv.gds"), ("--record", "record.json")):
+            self.assertIn(f"{flag} {(EARLIER / filename).relative_to(ROOT)}", readme)
+        results = json.loads((HV / "packing.json").read_text())["results"]
+        self.assertEqual({row["mode"]: row["source_sha256"] for row in results if row["device_count"] == 513},
+                         dict.fromkeys(("abut", "spaced", "guarded"), EARLIER_DIGEST))
+
     def test_the_landed_design_is_the_patch_on_the_former_one_and_the_measured_netlist(self):
-        """The change that landed is `repair.patch` and nothing else: on the former generator, well boxes and
-        placement it gives the committed ones, and the netlist is byte for byte the one the 24 us deck measured.
-        The generator is compared as parsed code, so a comment-only correction does not fail it."""
+        """The historical patch reproduces the eight-unit generator, well boxes, placement and measured netlist."""
         with tempfile.TemporaryDirectory() as temp:
             tree = patch_former_design(temp, MACRO / "repair.patch")
-            for name in ("layout/hv/erc/supply-spec.json",
-                         "layout/hv/precheck/charge_pump_hv_quarter.compose.json"):
-                self.assertEqual((tree / name).read_bytes(), (ROOT / name).read_bytes(), name)
+            for patched, archived in (
+                ("layout/hv/erc/supply-spec.json", WEST / "erc/supply-spec.json"),
+                ("layout/hv/precheck/charge_pump_hv_quarter.compose.json",
+                 HV / "precheck/charge_pump_hv_quarter.compose.json"),
+            ):
+                self.assertEqual((tree / patched).read_bytes(), archived.read_bytes(), patched)
             self.assertEqual(parsed((tree / "design/generate_netlist.py").read_text()),
-                             parsed((DESIGN / "generate_netlist.py").read_text()), "design/generate_netlist.py")
+                             parsed((WEST / "design/generate_netlist.py").read_text()), "design/generate_netlist.py")
             self.assertEqual(hv_netlist_of(tree).read_bytes(), (REPAIR / "repair.spice").read_bytes())
-        self.assertEqual((DESIGN / "charge_pump_hv.spice").read_bytes(), (REPAIR / "repair.spice").read_bytes())
+        self.assertEqual((WEST / "design/charge_pump_hv.spice").read_bytes(), (REPAIR / "repair.spice").read_bytes())
         for flag in ((), ("--hv",)):
             result = subprocess.run([sys.executable, str(DESIGN / "generate_netlist.py"), *flag, "--check"],
                                     capture_output=True, text=True)
@@ -138,7 +147,8 @@ class Macro(unittest.TestCase):
 
     def test_the_macro_is_generated_from_the_repair_netlist(self):
         record, former = self.record, json.loads((FORMER / "record.json").read_text())
-        self.assertEqual(record["gds_sha256"], self.digest)
+        self.assertEqual(record["gds_sha256"], WEST_DIGEST)
+        self.assertEqual(self.digest, WEST_DIGEST)
         self.assertEqual(record["netlist_sha256"], sha256((REPAIR / "repair.spice").read_bytes()).hexdigest())
         self.assertEqual((record["instances"], record["instances_by_model"]), (549, REPAIR_MODELS))
         self.assertEqual((former["instances"], former["instances_by_model"]), (455, FORMER_MODELS))
@@ -154,7 +164,7 @@ class Macro(unittest.TestCase):
         self.assertAlmostEqual(record["functional_projection"]["open_fraction"], 0.5338, places=3)
 
     def test_the_foundry_and_project_checks_bind_the_stream(self):
-        verification = json.loads((HV / "verification.json").read_text())
+        verification = json.loads((WEST / "verification.json").read_text())
         former = json.loads((FORMER / "verification.json").read_text())
         self.assertEqual(verification["gds_sha256"], self.digest)
         self.assertEqual(verification["native_lvs"], {"devices": {"Match": 549}, "nets": {"Match": 57},
@@ -175,8 +185,8 @@ class Macro(unittest.TestCase):
             self.assertEqual(verification[key]["klt_commit"], former[key]["klt_commit"], key)
 
     def test_every_physical_device_has_one_pdk_call_and_the_nominal_runs_bind_it(self):
-        result = json.loads((HV / "electrical.json").read_text())
-        deck = (HV / "extracted.spice").read_bytes()
+        result = json.loads((WEST / "electrical.json").read_text())
+        deck = (WEST / "extracted.spice").read_bytes()
         self.assertEqual(sha256(deck).hexdigest(), result["extracted_device_netlist_sha256"])
         self.assertEqual(result["gds_sha256"], self.digest)
         calls = [line.lower().split() for line in deck.decode().splitlines() if line.startswith("X")]
@@ -193,11 +203,11 @@ class Macro(unittest.TestCase):
             self.assertLessEqual(case["hold_v"][1], 9.0)
 
     def test_the_supply_erc_binds_the_stream(self):
-        report = json.loads((HV / "erc/report.json").read_text())
+        report = json.loads((WEST / "erc/report.json").read_text())
         former = json.loads((FORMER / "erc/report.json").read_text())
         self.assertEqual(report["provenance"]["input"]["content_hash"], "sha256:" + self.digest)
         self.assertEqual(report["provenance"]["spec"]["content_hash"],
-                         "sha256:" + sha256((HV / "erc/supply-spec.json").read_bytes()).hexdigest())
+                         "sha256:" + sha256((WEST / "erc/supply-spec.json").read_bytes()).hexdigest())
         self.assertEqual((report["erc_status"], report["erc_findings"]), ("clean", []))
         self.assertEqual(report["erc_coverage"], former["erc_coverage"])
         self.assertEqual(report["nets"], former["nets"])
@@ -212,7 +222,7 @@ class Macro(unittest.TestCase):
             return next(tie for tie in spec["ties"] if tie["name"] == "vout_wells")
 
         former, fresh = (json.loads(path.read_text()) for path in
-                         (FORMER / "erc/supply-spec.json", HV / "erc/supply-spec.json"))
+                         (FORMER / "erc/supply-spec.json", WEST / "erc/supply-spec.json"))
         # only the sixteen vout deep wells move, with the placer; every other class and declaration is the landed one
         self.assertEqual([tie for tie in former["ties"] if tie is not vout_wells(former)],
                          [tie for tie in fresh["ties"] if tie is not vout_wells(fresh)])
@@ -917,7 +927,9 @@ class LightLoad(unittest.TestCase):
             for name in ("nominal-light", "long-hold"):
                 bench.check(name=name)
         readme, layout = (MACRO / "README.md").read_text(), (HV / "README.md").read_text()
-        estimates = {case["load_a"]: case for case in json.loads((HV / "electrical.json").read_text())["cases"]}
+        electrical = json.loads((WEST / "electrical.json").read_text())
+        self.assertEqual(electrical["gds_sha256"], WEST_DIGEST)
+        estimates = {case["load_a"]: case for case in electrical["cases"]}
         record = json.loads((MACRO / "nominal-light/measurements.json").read_text())
         self.assertEqual((record["backend"], sorted(record["results"])), ("local", ["i0-nominal", "i10u-nominal"]))
         self.assertEqual(record["loads"], {"i10u": "10u", "i0": "0"})

@@ -41,25 +41,25 @@ XM38 vdd xdrv_pg vr vdd pfet_03v3 L=0.28U W=40U AS=17.6P AD=17.6P PS=80.88U PD=8
 XM39 vdd xdrv_pg vr vdd pfet_03v3 L=0.28U W=40U AS=17.6P AD=17.6P PS=80.88U PD=80.88U
 XM40 vdd xdrv_pg vr vdd pfet_03v3 L=0.28U W=40U AS=17.6P AD=17.6P PS=80.88U PD=80.88U
 XM41 vdd xdrv_pg vr vdd pfet_03v3 L=0.28U W=40U AS=17.6P AD=17.6P PS=80.88U PD=80.88U
-XM42 vdd xdrv_xerr_m xdrv_pg vdd pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
-XM43 vr xpg_m xpg_pd vr pfet_03v3 L=1U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
+XM42 xref_xctl_s xref_small xref_xctl_m vdd pfet_03v3 L=2U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
+XM43 xref_xctl_s xref_ptat xref_err vdd pfet_03v3 L=2U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
 XM44 vr xpg_m xpg_m vr pfet_03v3 L=1U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
-XM45 vdd xref_gate ref vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
-XM46 vdd xref_err xref_gate vdd pfet_03v3 L=1U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
-XM47 vr xosc_r0 xosc_buf vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
+XM45 vr xpg_m xpg_pd vr pfet_03v3 L=1U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
+XM46 vr xosc_r0 xosc_buf vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
+XM47 vdd xref_gate ref vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
 XM48 vdd xref_gate xref_ptat vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
 XM49 vdd xref_gate xref_small vdd pfet_03v3 L=2U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
-XM50 vr xpg_pd pgood vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
-XM51 vr xosc_buf xosc_a1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
+XM50 vdd xref_err xref_gate vdd pfet_03v3 L=1U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
+XM51 vr xpg_pd pgood vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
 XM52 vr xosc_buf xosc_a1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
-XM53 vr xosc_ib xosc_b1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
+XM53 vr xosc_buf xosc_a1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
 XM54 vr xosc_ib xosc_b1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
-XM55 xref_xctl_s xref_ptat xref_err vdd pfet_03v3 L=2U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
-XM56 xref_xctl_s xref_small xref_xctl_m vdd pfet_03v3 L=2U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
-XM57 vr xsh2_xerr_m xsh2_gate vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
-XM58 vr xsh2_xerr_m xsh2_xerr_m vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
-XM59 vr xsh1_xerr_m xsh1_gate vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
-XM60 vr xsh1_xerr_m xsh1_xerr_m vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
+XM55 vr xosc_ib xosc_b1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
+XM56 vr xsh2_xerr_m xsh2_gate vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
+XM57 vr xsh2_xerr_m xsh2_xerr_m vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
+XM58 vr xsh1_xerr_m xsh1_gate vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
+XM59 vr xsh1_xerr_m xsh1_xerr_m vr pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
+XM60 vdd xdrv_xerr_m xdrv_pg vdd pfet_03v3 L=1U W=60U AS=26.4P AD=26.4P PS=120.88U PD=120.88U
 XM61 vr xosc_buf xosc_a1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
 XM62 vr xosc_ib xosc_b1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
 XM63 vr xosc_buf xosc_a1 vr pfet_03v3 L=0.28U W=20U AS=8.8P AD=8.8P PS=40.88U PD=40.88U
@@ -195,11 +195,11 @@ XM192 c3a c3b vout vout pfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P PS=80.88U 
 XM193 c3a c3b vout vout pfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P PS=80.88U PD=41.88U
 XM194 c3a c3b vout vout pfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P PS=80.88U PD=41.88U
 XM195 c3a c3b vout vout pfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P PS=80.88U PD=41.88U
-XM196 xdrv_xerr_s ref xdrv_pg vss nfet_03v3 L=1U W=36U AS=15.84P AD=15.84P PS=72.88U PD=72.88U
-XM197 xdrv_xerr_s xdrv_fb xdrv_xerr_m vss nfet_03v3 L=1U W=36U AS=15.84P AD=15.84P PS=72.88U PD=72.88U
-XM198 vss xref_xctl_m xref_xctl_m vss nfet_03v3 L=2U W=30U AS=13.2P AD=13.2P PS=60.88U PD=60.88U
-XM199 vss xref_xctl_m xref_err vss nfet_03v3 L=2U W=30U AS=13.2P AD=13.2P PS=60.88U PD=60.88U
-XM200 vss xref_err xref_gate vss nfet_03v3 L=1U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
+XM196 vss xref_err xref_gate vss nfet_03v3 L=1U W=8U AS=3.52P AD=3.52P PS=16.88U PD=16.88U
+XM197 vss xref_xctl_m xref_xctl_m vss nfet_03v3 L=2U W=30U AS=13.2P AD=13.2P PS=60.88U PD=60.88U
+XM198 vss xref_xctl_m xref_err vss nfet_03v3 L=2U W=30U AS=13.2P AD=13.2P PS=60.88U PD=60.88U
+XM199 xdrv_xerr_s ref xdrv_pg vss nfet_03v3 L=1U W=36U AS=15.84P AD=15.84P PS=72.88U PD=72.88U
+XM200 xdrv_xerr_s xdrv_fb xdrv_xerr_m vss nfet_03v3 L=1U W=36U AS=15.84P AD=15.84P PS=72.88U PD=72.88U
 XM201 xpg_s xpg_fb xpg_pd vss nfet_03v3 L=1U W=10U AS=4.4P AD=4.4P PS=20.88U PD=20.88U
 XM202 xpg_s ref xpg_m vss nfet_03v3 L=1U W=10U AS=4.4P AD=4.4P PS=20.88U PD=20.88U
 XM203 vss xpg_pd pgood vss nfet_03v3 L=0.28U W=10U AS=4.4P AD=4.4P PS=20.88U PD=20.88U
@@ -363,27 +363,27 @@ XM360 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P P
 XM361 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P PS=80.88U PD=41.88U
 XM362 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P PS=80.88U PD=41.88U
 XM363 xsh2_cas xsh2_gate vss vss nfet_10v0_asym L=0.6U W=40U AS=17.6P AD=37.6P PS=80.88U PD=41.88U
-XQ364 vss vss xref_big pnp_05p00x05p00
+XQ364 vss vss xref_small pnp_05p00x05p00
 XQ365 vss vss xref_big pnp_05p00x05p00
-XQ366 vss vss xref_big pnp_05p00x05p00
+XQ366 vss vss xref_vf pnp_05p00x05p00
 XQ367 vss vss xref_big pnp_05p00x05p00
 XQ368 vss vss xref_big pnp_05p00x05p00
 XQ369 vss vss xref_big pnp_05p00x05p00
 XQ370 vss vss xref_big pnp_05p00x05p00
-XQ371 vss vss xref_small pnp_05p00x05p00
-XQ372 vss vss xref_vf pnp_05p00x05p00
+XQ371 vss vss xref_big pnp_05p00x05p00
+XQ372 vss vss xref_big pnp_05p00x05p00
 XQ373 vss vss xref_big pnp_05p00x05p00
-XR374 vss xdrv_xerr_s vss ppolyf_u_1k r_length=1.25U r_width=1U
-XR375 xref_ptat xref_big vss ppolyf_u_1k r_length=5U r_width=1U
+XR374 xref_xctl_s vdd vss ppolyf_u_1k r_length=10U r_width=1U
+XR375 vss xdrv_xerr_s vss ppolyf_u_1k r_length=1.25U r_width=1U
 XR376 xref_gate vss vss ppolyf_u_1k r_length=700U r_width=1U
-XR377 xref_xctl_s vdd vss ppolyf_u_1k r_length=10U r_width=1U
-XR378 ref xref_vf vss ppolyf_u_1k r_length=48U r_width=1U
+XR377 ref xref_vf vss ppolyf_u_1k r_length=48U r_width=1U
+XR378 xref_ptat xref_big vss ppolyf_u_1k r_length=5U r_width=1U
 XR379 vss xsh1_xerr_s vss ppolyf_u_1k r_length=0.8U r_width=1U
 XR380 xpg_s vss vss ppolyf_u_1k r_length=60U r_width=1U
 XR381 vss xsh2_xerr_s vss ppolyf_u_1k r_length=0.8U r_width=1U
 XR382 xdrv_fb vss vss ppolyf_u_1k_6p0 r_length=10U r_width=1U
-XR383 vr xdrv_fb vss ppolyf_u_1k_6p0 r_length=14U r_width=1U
-XR384 vss xsh2_cas vss ppolyf_u_1k_6p0 r_length=1000U r_width=1U
+XR383 vss xsh2_cas vss ppolyf_u_1k_6p0 r_length=1000U r_width=1U
+XR384 vr xdrv_fb vss ppolyf_u_1k_6p0 r_length=14U r_width=1U
 XR385 xpg_fb vss vss ppolyf_u_1k_6p0 r_length=100U r_width=1U
 XR386 v1 xsh1_fb vss ppolyf_u_1k_6p0 r_length=35U r_width=1U
 XR387 xsh2_xhi_m xsh2_fb vss ppolyf_u_1k_6p0 r_length=30U r_width=1U
@@ -400,155 +400,211 @@ XR397 vout com vss ppolyf_u_1k_6p0 r_length=2200U r_width=1U
 XR398 v2 v2m vss ppolyf_u_1k_6p0 r_length=2200U r_width=1U
 XR399 com vss vss ppolyf_u_1k_6p0 r_length=2200U r_width=1U
 XR400 v2m vss vss ppolyf_u_1k_6p0 r_length=2200U r_width=1U
-XC401 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC402 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC403 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC404 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC405 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC406 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC407 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC408 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC409 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC410 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC411 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC412 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC401 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC402 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC403 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC404 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC405 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC406 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC407 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC408 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC409 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC410 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC411 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC412 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC413 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC414 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC415 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC416 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC417 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC418 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC419 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC420 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC421 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC422 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC423 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC424 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC415 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC416 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC417 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC418 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC419 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC420 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC421 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC422 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC423 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC424 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC425 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC426 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC427 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC428 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC429 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC430 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC431 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC432 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC433 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC434 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC435 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC436 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC437 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC438 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC439 xdrv_pg vr cap_mim_2f0_m4m5_noshield c_length=20u c_width=20u
+XC429 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC430 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC431 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC432 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC433 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC434 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC435 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC436 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC437 xdrv_pg vr cap_mim_2f0_m4m5_noshield c_length=20u c_width=20u
+XC438 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC439 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC440 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC441 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC442 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC443 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC444 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC445 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC446 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC447 vr vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC448 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC449 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC450 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC451 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC452 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC453 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC454 xref_err xref_gate cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC455 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC456 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC457 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC458 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC459 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC460 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC461 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC462 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC463 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC442 xref_err xref_gate cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC443 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC444 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC445 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC446 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC447 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC448 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC449 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC450 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC451 xref_err xref_gate cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC452 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC453 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC454 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC455 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC456 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC457 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC458 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC459 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC460 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC461 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC462 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC463 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC464 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC465 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC466 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC467 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC468 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC469 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC470 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC471 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC472 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC473 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC474 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC475 xref_err xref_gate cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC466 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC467 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC468 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC469 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC470 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC471 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC472 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC473 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC474 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC475 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC476 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC477 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC478 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC479 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC480 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
 XC481 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC482 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC483 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC484 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC485 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC486 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC487 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC488 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC489 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC490 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC491 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC492 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC493 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC494 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC495 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC496 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC497 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC498 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC499 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC500 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC501 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC502 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC503 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC504 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC505 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC506 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC507 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC508 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC509 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC510 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC511 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC512 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC513 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC514 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC515 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC516 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC517 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC518 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC519 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC520 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC521 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC522 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC523 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC524 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC525 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC526 xsh2_gate vss cap_mim_2f0_m4m5_noshield c_length=20u c_width=20u
-XC527 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC528 v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC529 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC530 v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC531 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC532 v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC533 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC534 v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC535 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC536 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC537 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC538 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC539 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC540 v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC541 v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC542 v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC543 v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC544 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC545 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC546 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
-XC547 xosc_r2 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u
-XC548 xosc_r1 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u
-XC549 xosc_r0 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u
+XC482 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC483 ref vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC484 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC485 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC486 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC487 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC488 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC489 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC490 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC491 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC492 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC493 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC494 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC495 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC496 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC497 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC498 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC499 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC500 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC501 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC502 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC503 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC504 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC505 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC506 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC507 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC508 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC509 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC510 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC511 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC512 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC513 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC514 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC515 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC516 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC517 c1a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC518 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC519 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC520 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC521 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC522 c1b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC523 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC524 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC525 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC526 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC527 c3a c3am cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC528 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC529 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC530 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC531 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC532 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC533 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC534 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC535 vout com cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC536 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC537 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC538 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC539 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC540 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC541 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC542 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC543 com vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC544 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC545 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC546 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC547 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC548 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC549 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC550 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC551 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC552 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC553 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC554 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC555 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC556 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC557 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC558 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC559 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC560 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC561 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC562 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC563 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC564 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC565 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC566 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC567 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC568 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC569 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC570 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC571 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC572 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC573 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC574 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC575 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC576 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC577 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC578 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC579 c3am clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC580 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC581 c3b c3bm cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC582 xsh2_gate vss cap_mim_2f0_m4m5_noshield c_length=20u c_width=20u
+XC583 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC584 v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC585 c3bm clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC586 v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC587 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC588 v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC589 c2a clka cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC590 v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC591 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC592 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC593 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC594 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC595 c2b clkb cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC596 v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC597 v2 v2m cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC598 v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC599 v2m vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC600 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC601 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC602 v1 vss cap_mim_2f0_m4m5_noshield c_length=40u c_width=40u
+XC603 xosc_r2 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u
+XC604 xosc_r1 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u
+XC605 xosc_r0 vss cap_mim_2f0_m4m5_noshield c_length=8u c_width=8u
 cr0 xosc_r0 vss 5f
 cr1 xosc_r1 vss 5f
 cr2 xosc_r2 vss 5f

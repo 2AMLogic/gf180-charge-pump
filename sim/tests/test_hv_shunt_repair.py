@@ -463,7 +463,9 @@ class ShuntRepair(unittest.TestCase):
             result = subprocess.run([sys.executable, str(ROOT / "design/generate_netlist.py"), *flag, "--check"],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((ROOT / "design/charge_pump_hv.spice").read_bytes(), (REPAIR / "repair.spice").read_bytes())
+        # The repair is the design as it stood at eight reference bypass units (issue #425 raised it to 64).
+        self.assertEqual((ROOT / "layout/hv/probes/bypass8-west-vout/design/charge_pump_hv.spice").read_bytes(),
+                         (REPAIR / "repair.spice").read_bytes())
 
 
 if __name__ == "__main__":

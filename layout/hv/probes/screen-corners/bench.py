@@ -44,6 +44,8 @@ WEST_UNITS = (8, 32, 64)
 #: not tell routings apart, so both are pinned together: a new stream needs a new extraction and new pins.
 WEST_GDS_SHA256 = "f80a1a6afe1ef7aade727f9c6a3eab79654a336ee2fb80c1beb32aeb3c04f3ad"
 WEST_CIRCUIT_SHA256 = "ad38daa5f8b2515854380ba9bef1e7f73c80031e91c2e13e8633658e82a1b389"
+#: The west-port stream with its records, frozen when issue #425 raised the reference bypass to 64 units.
+WEST_LAYOUT = HERE.parent / "bypass8-west-vout"
 #: The four 3.63 V corners outside the sentinel set, as `../reference-decap` probes them.
 CORNERS = bypass.EXTRA_CORNERS
 #: The circuits the screen records: as routed, with the bypass sized on the sentinels, and with the count
@@ -238,8 +240,8 @@ def west_model(circuit, units):
 
 
 def west_inputs(circuit):
-    """Accept only the current GDS and the circuit of its own extraction; return the GDS hash."""
-    hv = HERE.parents[1]
+    """Accept only the west-port GDS and the circuit of its own extraction; return the GDS hash."""
+    hv = WEST_LAYOUT
     gds_hash = sha256((hv / "charge_pump_hv.gds").read_bytes()).hexdigest()
     layout = json.loads((hv / "record.json").read_text())
     if layout["gds_sha256"] != gds_hash:
@@ -257,7 +259,7 @@ def west_inputs(circuit):
 
 
 def west_record(circuit, logs):
-    """Bind every start-up probe to the current GDS, foundry cards and routed capacitance."""
+    """Bind every start-up probe to the west-port GDS, foundry cards and routed capacitance."""
     gds_hash = west_inputs(circuit)
     if len(logs) != len(WEST_UNITS) * len(SCREENED):
         raise ValueError("incomplete west-port probe set")

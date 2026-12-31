@@ -33,6 +33,24 @@ SELECTION = DESIGN / "topology-selection-hv.md"
 RECORD_SPEC = ROOT / "spec/hv-variant.md"
 
 
+#: The 42-case record was measured on the 8-unit reference bypass (issue #425 raised it to 64). `Record` and
+#: `Collection` read that frozen design; the generator and interface tests read the committed one.
+replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/replay.py")
+
+
+def pin_recorded_design(case):
+    """Point this module's comparison at the recorded design, record, logs and comparison code for the
+    duration of `case` (a class or a test)."""
+    names = ("ROOT", "DESIGN_NETLIST", "HV", "TARGET_V", "RECORD", "LOGS", "__file__")
+    saved = [getattr(compare, name) for name in names]
+    with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
+        recorded = replay.load("hv_compare_recorded", replay.LIVE_COMPARE)
+    for name in names:
+        setattr(compare, name, getattr(recorded, name))
+    restore = lambda: [setattr(compare, name, value) for name, value in zip(names, saved)]
+    case.addClassCleanup(restore) if isinstance(case, type) else case.addCleanup(restore)
+
+
 def former_record():
     """The 42-case sweep of the macro before the stage-1 shunt repair, which the Run 3 rows quote."""
     text = gzip.decompress((FORMER / "hv-variant.json.gz").read_bytes()).decode()
@@ -286,6 +304,7 @@ class Collection(unittest.TestCase):
     """Exercise the public collector with two unchanged DC decks and real archived stdout."""
 
     def setUp(self):
+        pin_recorded_design(self)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
@@ -308,7 +327,7 @@ class Collection(unittest.TestCase):
         directory.mkdir()
         deck, *_ = compare.build_deck(*compare.parse_unit(uid))
         (directory / f"{uid}.cir").write_text(deck)
-        shutil.copy(NETLIST, directory / NETLIST.name)
+        shutil.copy(replay.NETLIST, directory / NETLIST.name)
         with gzip.open(compare.archive_path(first), "rb") as handle:
             self.raw = handle.read()
         self.stdout = directory / "stdout"
@@ -360,6 +379,10 @@ class Collection(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pin_recorded_design(cls)
+
     def test_forced_clamp_measurements_at_every_sentinel(self):
         rows = {r["sentinel"]: r for r in record()["records"] if r["variant"] == "clamp_dc"}
         self.assertEqual(set(rows), set(compare.SENTINELS))
@@ -372,8 +395,8 @@ class Record(unittest.TestCase):
 
     def test_record_binds_the_committed_inputs(self):
         data = record()
-        self.assertEqual(data["inputs"]["design_netlist_sha256"], sha256_hex(NETLIST.read_bytes()))
-        self.assertEqual(data["inputs"]["generator_sha256"], sha256_hex(GENERATOR.read_bytes()))
+        self.assertEqual(data["inputs"]["design_netlist_sha256"], sha256_hex(replay.NETLIST.read_bytes()))
+        self.assertEqual(data["inputs"]["generator_sha256"], sha256_hex(replay.GENERATOR.read_bytes()))
         self.assertEqual(data["inputs"]["compare_sha256"], sha256_hex(Path(compare.__file__).read_bytes()))
         self.assertEqual(data["inputs"]["model_sha256"], compare.ALL_MODEL_SHA)
         self.assertEqual(data["inputs"]["hv_design"], compare.HV)
@@ -381,6 +404,15 @@ class Record(unittest.TestCase):
         self.assertEqual(data["spec"]["target_v"], compare.TARGET_V)
         self.assertEqual(data["spec"]["ceiling_v"], compare.CEILING_V)
         self.assertEqual(data["sentinels"], {k: compare.Point(*v).key() for k, v in compare.SENTINELS.items()})
+
+    def test_eight_unit_collection_reproduces_archived_record(self):
+        with tempfile.TemporaryDirectory() as temp:
+            copy = Path(temp) / compare.RECORD.name
+            original = compare.RECORD.read_bytes()
+            copy.write_bytes(original)
+            with patch.object(compare, "RECORD", copy):
+                compare.collect()
+            self.assertEqual(copy.read_bytes(), original)
 
     def test_every_unit_has_a_record_and_the_deck_hash_matches_the_renderer(self):
         data = record()
@@ -760,7 +792,8 @@ class Record(unittest.TestCase):
         streams = (
             (FORMER, layouts / "probes/routed-corners/results/measurements.json"),
             (layouts / "probes/north-vout", layouts / "experiments/shunt-repair/corners/measurements.json"),
-            (layouts, layouts / "verification.json"),
+            (layouts / "probes/bypass8-west-vout", layouts / "probes/screen-corners/west-vout/measurements.json"),
+            (layouts, layouts / "probes/bypass64/results/measurements.json"),
         )
         self.assertEqual(len(table) - 1, len(streams))
         for row, (directory, evidence) in zip(table[1:], streams):
@@ -966,7 +999,8 @@ class Record(unittest.TestCase):
         self.assertEqual(bound, sha256_hex((FORMER / "charge_pump_hv.spice").read_bytes()))
         self.assertIn(f"`{bound[:12]}…`", frozen)
         self.assertIn("git worktree add --detach /tmp/pump-hv-dec16 e43dc4d5b9f9", frozen)
-        self.assertIn(f"`{sha256_hex(NETLIST.read_bytes())[:12]}…`", live)
+        # The #271 replay simulates the eight-unit repaired netlist, frozen since #425.
+        self.assertIn(f"`{sha256_hex(replay.NETLIST.read_bytes())[:12]}…`", live)
 
 
 if __name__ == "__main__":

@@ -251,16 +251,17 @@ class SameBench(unittest.TestCase):
                     "west": gzip.decompress((screen.WEST_RESULTS / "capacitance.spice.gz").read_bytes()).decode()}
         cards = [[line for line in text.splitlines() if line.startswith("X")] for text in circuits.values()]
         self.assertEqual(*cards)
-        for stream, source, circuit in (("north", north, "west"), ("west", HV, "north")):
+        west = screen.WEST_LAYOUT
+        for stream, source, circuit in (("north", north, "west"), ("west", west, "north")):
             with self.subTest(stream=stream, circuit=circuit), tempfile.TemporaryDirectory() as tmp:
                 layout = Path(tmp)
                 for name in ("charge_pump_hv.gds", "record.json"):
                     shutil.copy(source / name, layout / name)
-                shutil.copy(HV / "extracted.spice", layout / "extracted.spice")
+                shutil.copy(west / "extracted.spice", layout / "extracted.spice")
                 archive = layout / "probes/screen-corners/west-vout"
                 shutil.copytree(screen.WEST_RESULTS, archive)
                 (archive / "capacitance.spice.gz").write_bytes(gzip.compress(circuits[circuit].encode()))
-                with (patch.object(screen, "HERE", archive.parent), patch.object(screen, "WEST_RESULTS", archive),
+                with (patch.object(screen, "WEST_LAYOUT", layout), patch.object(screen, "WEST_RESULTS", archive),
                       patch.object(screen.compare, "verify_pdk") as pdk,
                       patch.object(screen.compare, "run_spice") as spice):
                     pdk.return_value.path = layout / "gf180mcuD"
@@ -678,7 +679,8 @@ class DecisionRecord(unittest.TestCase):
         self.screen.check_west(directory)
         record = json.loads((directory / "measurements.json").read_text())
         self.assertEqual(record["wire_resistance"], "ideal")
-        self.assertEqual(record["gds_sha256"], sha256((HV / "charge_pump_hv.gds").read_bytes()).hexdigest())
+        stream = self.screen.WEST_LAYOUT / "charge_pump_hv.gds"
+        self.assertEqual(record["gds_sha256"], sha256(stream.read_bytes()).hexdigest())
         probes = {row["id"]: row["measurements"] for row in record["probes"]}
         section = self.spec.split("### West-port startup probes")[1].split("## 6.")[0]
         for corner in self.screen.SCREENED:
