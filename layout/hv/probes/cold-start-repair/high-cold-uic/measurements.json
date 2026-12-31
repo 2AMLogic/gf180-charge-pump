@@ -1,0 +1,34 @@
+{
+  "engine": "ngspice 47",
+  "backend": "local",
+  "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "pdk_model_hashes": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "corner": "ff/ff/ff/ff/-40C/3.63V",
+  "initial_condition": "uic",
+  "load_a": 0,
+  "window_s": [
+    5e-07,
+    1e-05
+  ],
+  "gds_sha256": "0fc4aa609fabe3ec79e415c8b4acd144847b775d58439d35d95c5a713516702d",
+  "netlist_sha256": "895e556f094f83c510ef280bcbbf3997c3a2e9883be6c8101caa1e87c65e6921",
+  "extracted_conductors": "ideal",
+  "deck_sha256": "e5b098a609d3c4bb56362498b7146f40410785166562cb9cabaf82b8116f02a0",
+  "log_sha256": "0883e20adb7026debe18be22b78b4a8c44e3ef6ed231f287e2238189a6c01d75",
+  "measurements": {
+    "end_time": 1e-05,
+    "idle_min": 8.27597e-05,
+    "idle_max": 0.00585492,
+    "vout_9p5us": 0.000109203,
+    "all_max": 0.0189736
+  },
+  "hv8_voltage_pass": true,
+  "hv6_clean": true,
+  "exceedances": []
+}

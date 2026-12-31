@@ -239,7 +239,7 @@ def publish_files(output, files, document, verify):
         staged.rename(output)
 
 
-def read_unit(run, unit, spec, model, sha):
+def read_unit(run, unit, spec, model, sha, include="charge_pump_hv.spice"):
     """The stdout-then-stderr log of the passed fleet `unit` of `run`, bound to the deck `spec` and the circuit `model`.
 
     `sha` is `model`'s digest. The deck the fleet reports, the include the unit recorded, the two files in its folder
@@ -248,9 +248,9 @@ def read_unit(run, unit, spec, model, sha):
     uid = unit["id"]
     record = json.loads((run / uid / "unit.json").read_text())
     if (unit["deck_sha256"] != sha256(spec).hexdigest()
-            or record["key"]["includes"].get("charge_pump_hv.spice") != sha
+            or record["key"]["includes"].get(include) != sha
             or (run / uid / unit["deck"]).read_bytes() != spec
-            or (run / uid / "charge_pump_hv.spice").read_bytes() != model
+            or (run / uid / include).read_bytes() != model
             or str(unit["engine_version"]) != "47"):
         raise ValueError(f"{uid}: deck, device model or engine differs")
     return (run / unit["stdout"]).read_bytes() + (run / unit["stderr"]).read_bytes()

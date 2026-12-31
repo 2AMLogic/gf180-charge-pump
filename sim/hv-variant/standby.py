@@ -1,6 +1,6 @@
 """EN-low standby, recovery and charged-output disable of the HV pump with the EN-low bias cut (#144).
 
-``EN`` gates the ring oscillator alone in ``design/charge_pump_hv.spice``: the
+In the archived pre-#422 design, ``EN`` gates the ring oscillator alone: the
 bandgap and the three ``otan`` error amplifiers stay biased from VDD, so the
 committed EN-low decks draw ``0.3955-0.8600 mA`` at the five sentinels
 (``records/hv-variant.json``, ``en_low``). This bench measures the 5 V cut of
@@ -8,9 +8,8 @@ committed EN-low decks draw ``0.3955-0.8600 mA`` at the five sentinels
 
 - ``gated.patch`` is the change to ``design/generate_netlist.py`` whose ``--hv``
   emission carries the cut, and ``gated.spice`` is the netlist it writes. The
-  committed generator, the committed ``design/charge_pump_hv.spice`` (the Run 3
-  GDS's LVS reference) and every record bound to them by hash are unchanged;
-  ``check`` applies the patch to a scratch copy of the generator and requires it
+  generator and reference netlist are frozen under ``layout/hv/probes/bypass8-west-vout/design``.
+  ``check`` applies the patch to a scratch copy of that generator and requires it
   to write ``gated.spice`` byte for byte.
 - A 3.3 V PMOS header switches the bandgap, its OTA tail and the three error
   amplifiers to a gated rail; the PMOS bodies stay on VDD and a 1 MOhm bleed
@@ -58,7 +57,6 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
-import importlib.util
 import json
 import math
 import os
@@ -85,19 +83,21 @@ from harness.ngspice_screen import (
 from harness.strict_json import no_duplicate_keys
 from harness.terminal_stress import FORWARD_METRICS, TerminalPairs
 
-_SPEC = importlib.util.spec_from_file_location("hv_compare", HERE / "compare.py")
-compare = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = compare
-_SPEC.loader.exec_module(compare)
+from harness.archived_hv import load_compare
+
+compare = load_compare(ROOT / "layout/hv/probes/bypass8-west-vout")
 
 GATED = HERE / "gated.spice"
 PATCH = HERE / "gated.patch"
-GENERATOR = ROOT / "design" / "generate_netlist.py"
+BASELINE = ROOT / "layout/hv/probes/bypass8-west-vout/design"
+BASELINE_NETLIST = BASELINE / "charge_pump_hv.spice"
+BASELINE_RECORD = compare.RECORD
+GENERATOR = BASELINE / "generate_netlist.py"
 RECORD = HERE / "records" / "standby.json"
 LOGS = HERE / "records" / "standby-logs"
 #: The committed ungated record: its EN-low and disable decks are the baseline of every figure and
 #: the list of the exceedances the cut did not add.
-UNGATED = compare.RECORD
+UNGATED = BASELINE_RECORD
 TOP = "charge_pump_hv"
 DUT = f"xdut vdd 0 en out pgood {TOP}"
 BAND, CEILING_V, OFF_MAX_V, STARTUP_MAX_S = compare.BAND, compare.CEILING_V, compare.OFF_MAX_V, compare.STARTUP_MAX_S
@@ -590,7 +590,7 @@ def convergence(coarse_rows, fine_rows, steps_ns, extra=()):
 
 def area_delta():
     """The cut's first-order area by the HV variant's own model (``compare.area``), against the landed netlist."""
-    landed, gated = compare.area(compare.DESIGN_NETLIST.read_text()), compare.area(gated_text())
+    landed, gated = compare.area(BASELINE_NETLIST.read_text()), compare.area(gated_text())
     keys = ("mos_width_um", "mim_units", "poly_squares", "poly_count", "active_devices_um2", "active_block_mm2", "pump_total_mm2")
 
     def delta(a, b, digits):
@@ -771,7 +771,7 @@ def build_document(records, reports, prior):
         "deferred_variants": [v for v, *_ in VARIANTS if v not in PLANNED],
         "hold_fine_sentinels": list(HOLD_FINE_SENTINELS),
         "inputs": {"gated_netlist_sha256": digest_of(GATED), "patch_sha256": digest_of(PATCH),
-                   "landed_netlist_sha256": digest_of(compare.DESIGN_NETLIST), "generator_sha256": digest_of(GENERATOR),
+                   "landed_netlist_sha256": digest_of(BASELINE_NETLIST), "generator_sha256": digest_of(GENERATOR),
                    "bench_sha256": digest_of(Path(__file__).resolve()), "compare_sha256": digest_of(Path(compare.__file__).resolve()),
                    "model_sha256": MODEL_SHA, "ungated_record_sha256": digest_of(UNGATED)},
         "runs": runs,
@@ -827,7 +827,7 @@ def check():
 
 def collect_inputs():
     return {"gated_netlist_sha256": digest_of(GATED), "patch_sha256": digest_of(PATCH),
-            "landed_netlist_sha256": digest_of(compare.DESIGN_NETLIST), "generator_sha256": digest_of(GENERATOR),
+            "landed_netlist_sha256": digest_of(BASELINE_NETLIST), "generator_sha256": digest_of(GENERATOR),
             "bench_sha256": digest_of(Path(__file__).resolve()), "compare_sha256": digest_of(Path(compare.__file__).resolve()),
             "model_sha256": MODEL_SHA, "ungated_record_sha256": digest_of(UNGATED)}
 

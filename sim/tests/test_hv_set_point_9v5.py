@@ -4,6 +4,7 @@ first-order area table, and every archived probe and fleet log against the commi
 import gzip
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,19 +15,18 @@ ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "sim"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SIM))
-from sim.tests.support import load, sha256_hex  # noqa: E402
+from sim.tests.support import PRIOR, load, sha256_hex  # noqa: E402
 
-#: The study was measured on the 8-unit reference bypass (issue #425 raised it to 64).
-replay = load("bypass8_replay", ROOT / "layout/hv/probes/bypass8-west-vout/replay.py")
 with patch.dict(sys.modules), patch.object(sys, "path", list(sys.path)):
     for stem in ("hv_compare", "set_point_bench"):
         sys.modules.pop(stem, None)
-    bench = replay.load("set_point_bench", SIM / "hv-variant/experiments/set-point-9v5/bench.py")
+    bench = load("set_point_bench", SIM / "hv-variant/experiments/set-point-9v5/bench.py", register=True)
 compare = bench.compare
+
 
 STUDY = bench.HERE
 DESIGN = ROOT / "design"
-COMMITTED = replay.NETLIST
+COMMITTED = PRIOR / "charge_pump_hv.spice"
 RECORD = ROOT / "design/topology-selection-hv.md"
 SPEC = ROOT / "spec/0004-hv-stress-screen-corners.md"
 SENTINELS = ("nominal", "low_line", "release", "high_cold", "high_hot")
@@ -145,7 +145,8 @@ class SetPointStudy(unittest.TestCase):
     def test_the_area_table_is_the_first_order_model_s(self):
         table = bench.area_table()
         self.assertEqual(tuple(table), ("committed", "base", "ratio", "s4"))
-        self.assertEqual(table["committed"], {k: compare.area()[k] for k in bench.AREA_KEYS})
+        baseline_area = compare.area(COMMITTED.read_text())
+        self.assertEqual(table["committed"], {k: baseline_area[k] for k in bench.AREA_KEYS})
         self.assertEqual(table["committed"]["pump_total_mm2"], 0.510685)
         self.assertEqual(table["committed"]["mim_units"], 149.0)
         self.assertEqual(table["base"]["mim_units"], 148.0)
@@ -162,6 +163,10 @@ class SetPointStudy(unittest.TestCase):
         self.assertEqual(bench.FLOOR_V, 9.5)
         self.assertEqual(compare.S6_BOUNDS["10v0_asym_drain"], 10.0)
         self.assertEqual(compare.S6_BOUNDS["forward"], 0.30)
+
+    def test_cli_check(self):
+        subprocess.run([sys.executable, str(bench.HERE / "bench.py"), "check"],
+                       cwd=ROOT, check=True)
 
     def test_archived_probes_and_fleet_logs_replay(self):
         data = bench.check()

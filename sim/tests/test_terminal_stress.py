@@ -230,6 +230,18 @@ class ScoreStress(unittest.TestCase):
         for key in ("mos_v", "max_mim_v", "max_pnp_eb_v", "max_pnp_be_v", "exceedances"):
             self.assertEqual(wells[key], plain[key], key)
 
+    def test_per_instance_comparison_keeps_every_well_and_pnp_failure(self):
+        deck = ("xa d g 0 b nfet_06v0\nxb d g 0 b nfet_06v0\n"
+                "xc d 0 cap_mim_2f0_m4m5_noshield\n"
+                "xq1 0 0 q pnp_05p00x05p00\nxq2 0 0 q pnp_05p00x05p00\n")
+        pairs = self.well_pairs(deck)
+        scored = terminal_stress.score_stress(pairs, self.result(pairs, 0.0, 7.0),
+                                              {"pnp_reverse": 3.63}, well_bounds={"06v0": 6.0},
+                                              all_instances=True)
+        self.assertCountEqual([(e["instance"], e["metric"]) for e in scored["exceedances"]],
+                              [("xa", "well_reverse"), ("xb", "well_reverse"),
+                               ("xq1", "eb_reverse"), ("xq2", "eb_reverse")])
+
     def test_the_well_peaks_follow_sort_devices(self):
         deck = "xz d g 0 b nfet_06v0\nxa e g 0 c nfet_06v0\nxc p 0 cap_mim_2f0_m4m5_noshield\nxq 0 0 q pnp_05p00x05p00\n"
         pairs = self.well_pairs(deck)

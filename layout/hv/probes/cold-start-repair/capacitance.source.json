@@ -1,0 +1,10 @@
+{
+  "gds_sha256": "e7d52d4d25308d9228f5ca83990ebb7ff0c7f6f1ce59d5c0ed0c65548dc3d683",
+  "netlist_sha256": "9a961aa1b40ffa3443ca8debad0642380d134617e998200a6fe5b5846f1a3f24",
+  "extractor_klt_commit": "57e1fcf7be4a4252944f7ce7554072b501dbd42b",
+  "extractor_klayout_version": "0.30.13",
+  "metal_top": "11K",
+  "wire_capacitance_corner": "nominal",
+  "wire_resistance": "ideal",
+  "capacitors": 412
+}

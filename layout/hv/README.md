@@ -30,6 +30,10 @@ The circuit is the 605 foundry device cards with 381 routed capacitors (17.89977
 
 Replay with `python3 layout/hv/probes/bypass64/bench.py check`. To repeat the runs, `bench.py render DIRECTORY`, then `klt sim DIRECTORY/request.json --backend batch --wait-for-capacity 600 -o RUN` and `bench.py collect RUN --output NEW_RESULTS`.
 
+## Cold start with EN low (#422)
+
+At zero load with EN low, the experimental clock-gated macro reached 5.474 mV over 0.5–10 µs at `high_cold` (−40 °C, 3.63 V, `uic`), using routed capacitance and ideal conductors. The released 64-unit macro reached 318.774 mV at that point. The candidate still had three forward-junction violations. Full HV8 qualification remains open in #422. [Candidate circuit, physical checks and measurements](probes/cold-start-repair/README.md)
+
 ## Electrical results
 
 The nominal simulations use the foundry device cards from the published Linux container and run for 24 µs in ngspice 47 at 3.30 V, typical process and 25 °C. The load switches on at 10 µs and releases at 20 µs. Each of the 605 foundry-extracted devices has its own PDK subcircuit call. This preserves each 10 V finger’s drift resistance, terminal capacitance and measured junction geometry. Three clock-wire capacitances and two flying-plate capacitances use the schematic estimates. The [64-unit nine-corner screen](#the-64-unit-reference-bypass) uses routed capacitance. This record is of the landed 64-unit stream (issue #425). [Simulated netlist](extracted.spice) · [Electrical measurements](electrical.json) · [Controlled comparison of 10 V device models](https://github.com/2AMLogic/gf180-charge-pump/pull/173#issuecomment-7404340930)

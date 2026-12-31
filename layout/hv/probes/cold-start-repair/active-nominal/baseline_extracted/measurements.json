@@ -1,0 +1,53 @@
+{
+  "engine": "ngspice 47",
+  "backend": "local",
+  "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "pdk_model_hashes": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064.spice": "f6f4a96e18fc5ad11270ad3451aaecc7ac37fc81eb61e15b0d7d94c7bc594a24",
+    "sm141064_mim.spice": "9b85cd009968d9aeb6b61046b24a63f39d6a463c4e4aee3949c8fd183c06666f",
+    "smbb000149.ngspice": "8a8d44d5f13d4a097e86fab598e97e82bb726af1cc01eb6d500739766dfd9363"
+  },
+  "gds_sha256": "7c2eb8b7de4065628335ec99eab5043e9602f3f81e162bdfdbe90c5697444bcc",
+  "netlist_sha256": "371faca04abf32f3f537577fd277c5e0ab982ef4890101f8aa0cc589c1a52d09",
+  "extracted_conductors": "ideal",
+  "corner": "typical/typical/typical/typical/25C/3.3V",
+  "load_a": 0.00025,
+  "settled_window_s": [
+    1.8e-05,
+    2e-05
+  ],
+  "deck_sha256": "2adeb228d86c082018da95ad70a23e6d16a276505d9c54e77aa1ac9df1543383",
+  "log_sha256": "f709bd2e74f500c8b349904d25122b1d9bdca677498a293251600bd5a2f76ebf",
+  "measurements": {
+    "all_max": 8.83033,
+    "hold_max": 8.64435,
+    "hold_min": 8.44806,
+    "release_peak": 8.72123,
+    "settled_max": 8.63321,
+    "settled_min": 8.46716
+  },
+  "forward_exceedances": 113,
+  "reverse_exceedances": 0,
+  "reverse_failures": [],
+  "worst_forward": {
+    "instance": "xdut.xm353",
+    "model": "nfet_06v0",
+    "metric": "db_forward",
+    "value_v": 0.926902384,
+    "bound_v": 0.3
+  },
+  "active_load": {
+    "input_current_a": 0.0220894,
+    "output_mean_v": 8.55843,
+    "efficiency_fraction": 0.029351902228711927,
+    "period_s": 6.599999999997531e-09,
+    "clka_rise_10_90_s": 4.999999999977082e-10,
+    "clkb_rise_10_90_s": 2.999999999972697e-10,
+    "a_to_b_gap_50_s": 1.999999999970504e-10,
+    "b_to_a_gap_50_s": -1.999999999970504e-10
+  },
+  "hv2_pass": true,
+  "hv3_pass": true
+}
