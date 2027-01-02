@@ -29,6 +29,7 @@ routed = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = routed
 _SPEC.loader.exec_module(routed)
 compare = routed.compare
+from harness.archived_hv import replay_schematic  # noqa: E402
 
 CIRCUIT = HERE / "capacitance.spice.gz"
 RESULTS = HERE / "results"
@@ -133,31 +134,7 @@ def check(directory=RESULTS):
 
 def check_schematic(directory=HERE / "schematic"):
     """Bind the matrix record to the committed design and replay every row from its deck and archived log."""
-    data = json.loads((directory / "hv-variant.json").read_text())
-    expected = {"design_netlist_sha256": compare.digest(compare.DESIGN_NETLIST),
-                "generator_sha256": compare.digest(compare.ROOT / "design" / "generate_netlist.py"),
-                "compare_sha256": compare.digest(Path(compare.__file__)),
-                "model_sha256": compare.ALL_MODEL_SHA, "hv_design": compare.HV}
-    differs = sorted(k for k in expected.keys() | data["inputs"].keys() if data["inputs"].get(k) != expected.get(k))
-    if differs:
-        raise ValueError(f"the matrix record's inputs differ from the committed design: {', '.join(differs)}")
-    pdk = data["environment"]["pdk"]
-    if (pdk["variant"], pdk["revision"], pdk["model_sha256"]) != (
-            compare.PDK_VARIANT, compare.PDK_REV, compare.ALL_MODEL_SHA):
-        raise ValueError("the matrix was not run on the pinned PDK models")
-    if [row["id"] for row in data["records"]] != [uid for uid, *_ in compare.unit_ids()]:
-        raise ValueError("the record does not carry every unit")
-    for row in data["records"]:
-        raw = gzip.decompress((directory / "logs" / row.get("log_file", f"{row['id']}.log.gz")).read_bytes())
-        deck_text, *_ = compare.build_deck(*compare.parse_unit(row["id"]))
-        replayed = compare.record_from_log(row["id"], raw.decode())
-        if (row["deck_sha256"] != sha256(deck_text.encode()).hexdigest()
-                or row["log_sha256"] != sha256(raw).hexdigest()
-                or any(row[key] != value for key, value in json.loads(json.dumps(replayed)).items()
-                       if key != "deck_sha256")):
-            raise ValueError(f"{row['id']}: the record does not replay from its deck and log")
-    if json.loads(json.dumps(compare.summarize(data["records"]))) != data["summary"]:
-        raise ValueError("the stored summary does not replay")
+    data = replay_schematic(compare, directory)
     print(f"Verified {len(data['records'])} schematic simulations against the netlist, decks and logs.")
 
 

@@ -58,6 +58,13 @@ class Bypass64(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, key):
                     bench.check_schematic(Path(temp))
 
+    def test_schematic_record_with_a_duplicate_key_is_refused(self):
+        text = (HERE / "schematic/hv-variant.json").read_text()
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / "hv-variant.json").write_text(text.replace("{", '{"records": [],', 1))
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                bench.check_schematic(Path(temp))
+
 
 class Revisions(unittest.TestCase):
     """A live collection and the eight-unit replay each keep to their own record, run in a scratch checkout."""
