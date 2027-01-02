@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
 import hashlib
 import json
 import math
-from pathlib import Path
 import sys
 import tempfile
+from dataclasses import dataclass
+from pathlib import Path
 
 from klayout import db
 
@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from layout import generate_layout as g  # noqa: E402
+from layout.foundry_lvs import foundry_reference  # noqa: E402
 from layout.hv.port_spacing import vout_spacing  # noqa: E402
 
 PORTS = ("vdd", "vss", "en", "vout", "pgood")
@@ -729,34 +730,6 @@ def render_liberty(
         lines.append("    }")
     lines.extend(["  }", "}"])
     return "\n".join(lines) + "\n"
-
-
-def foundry_reference(devices, ports, top: str, source_rel: str) -> str:
-    """Render flattened SPICE instances in the GF180D foundry LVS runset dialect."""
-    rows = [
-        f"* GF180D native LVS reference from {source_rel}",
-        f".subckt {top} {' '.join(ports)}",
-    ]
-    for device in devices:
-        nets = " ".join(g.label_of(net) for net in device.nets)
-        kind = g.MODELS[device.model][0]
-        size = f"L={device.length:g}u W={device.width:g}u"
-        for index in range(device.m):
-            name = f"{device.cell_name}_{index}"
-            if kind in ("mos", "ldmos"):
-                card = f"M{name} {nets} {device.model} {size}"
-            elif kind == "res":
-                resistance = device.length / device.width * 1000
-                card = f"R{name} {nets} {device.model} {size} R={resistance:g}"
-            elif kind == "mim":
-                capacitance = device.width * device.length * 2e-15
-                card = f"C{name} {nets} cap_mim_2f0fF {size} C={capacitance:.10g}"
-            elif kind == "pnp":
-                card = f"Q{name} {nets} {device.model}"
-            else:
-                raise g.DesignError(f"no foundry reference card for {device.model}")
-            rows.append(card)
-    return "\n".join([*rows, f".ends {top}", ""])
 
 
 def render_spice(spec: VariantSpec, macro_name: str) -> tuple[str, int]:

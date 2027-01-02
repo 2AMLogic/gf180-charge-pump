@@ -20,6 +20,7 @@ from klayout_tools.gf180mcu_ldmos import draw_nfet_10v0_asym, draw_pfet_10v0_asy
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+import foundry_lvs
 import generate_layout as g
 from lvs import run_lvs as lvs
 from packing.search import Placement, envelope, projection, units
@@ -276,31 +277,8 @@ class HVBuilder(g.Builder):
 
 
 def foundry_reference(devices, ports, top):
-    """Render the same flattened instance list in the foundry runset's SPICE reader dialect."""
-    rows = [
-        "* GF180D native LVS reference from design/charge_pump_hv.spice",
-        f".subckt {top} {' '.join(ports)}",
-    ]
-    for device in devices:
-        nets = " ".join(g.label_of(net) for net in device.nets)
-        kind = g.MODELS[device.model][0]
-        size = f"L={device.length:g}u W={device.width:g}u"
-        for index in range(device.m):
-            name = f"{device.cell_name}_{index}"
-            if kind in ("mos", "ldmos"):
-                card = f"M{name} {nets} {device.model} {size}"
-            elif kind == "res":
-                resistance = device.length / device.width * 1000
-                card = f"R{name} {nets} {device.model} {size} R={resistance:g}"
-            elif kind == "mim":
-                capacitance = device.width * device.length * 2e-15
-                card = f"C{name} {nets} cap_mim_2f0fF {size} C={capacitance:.10g}"
-            elif kind == "pnp":
-                card = f"Q{name} {nets} {device.model}"
-            else:
-                raise g.DesignError(f"no foundry reference card for {device.model}")
-            rows.append(card)
-    return "\n".join([*rows, f".ends {top}", ""])
+    """Keep the original HV source header for the macro and its experiments."""
+    return foundry_lvs.foundry_reference(devices, ports, top, "design/charge_pump_hv.spice")
 
 
 def generate(destination, pdk, *, builder_type=HVBuilder, netlist=None):
