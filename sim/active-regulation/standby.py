@@ -252,10 +252,29 @@ def slug(point, step_ns=STEP_NS):
     return point.slug() if step_ns == STEP_NS else point.slug(f"{step_ns}ns")
 
 
+def recovery_measurements(point):
+    """``(required, optional, lines)`` of both EN-high recoveries, as :func:`verdict` reads them.
+
+    ``standby_generated.py`` appends the same block, so both benches measure the same windows.
+    """
+    required, optional, lines = [], [], []
+    for label, enable, stop in (("recovery_a", ENABLE_A, DISABLE), ("recovery_b", ENABLE_B, END)):
+        start = enable - 0.1
+        optional.append(f"{label}_enter_s")
+        lines.append(f"meas tran {label}_enter_s trig v(en) val={point.vin / 2:.6g} rise=1 td={start:g}u "
+                     f"targ v(out) val={BAND[0]:g} rise=1 td={start:g}u")
+        windows = [(f"{label}_{probe:g}us_{op}_v", op, enable + probe)
+                   for probe in RECOVERY_PROBES_US for op in ("min", "max")]
+        for key, op, begin in (*windows, (f"{label}_peak_v", "max", enable)):
+            required.append(key)
+            lines.append(f"meas tran {key} {op} v(out) from={begin:g}u to={stop:g}u")
+    return required, optional, lines
+
+
 def measurements(point, variant=MEASURED):
     """The ``(required, optional)`` measurement keys and the control lines that print them."""
     lines = [f"let {vector} = {expression}" for vector, expression in CURRENTS]
-    required, optional = [], []
+    required = []
 
     def window(key, op, vector, span):
         required.append(key)
@@ -285,16 +304,8 @@ def measurements(point, variant=MEASURED):
             lines.append(window(f"all_{name}_{op}_v", op, f"v({net})", (0, END)))
             for edge, span in EXCURSION_EDGES:
                 lines.append(window(f"{edge}_{name}_{op}_v", op, f"v({net})", span))
-    for label, enable, stop in (("recovery_a", ENABLE_A, DISABLE), ("recovery_b", ENABLE_B, END)):
-        start = enable - 0.1
-        optional.append(f"{label}_enter_s")
-        lines.append(f"meas tran {label}_enter_s trig v(en) val={point.vin / 2:.6g} rise=1 td={start:g}u "
-                     f"targ v(out) val={BAND[0]:g} rise=1 td={start:g}u")
-        for probe in RECOVERY_PROBES_US:
-            for op in ("min", "max"):
-                lines.append(window(f"{label}_{probe:g}us_{op}_v", op, "v(out)", (enable + probe, stop)))
-        lines.append(window(f"{label}_peak_v", "max", "v(out)", (enable, stop)))
-    return required, optional, lines
+    keys, entries, commands = recovery_measurements(point)
+    return required + keys, entries, lines + commands
 
 
 def deck(point, models, step_ns=STEP_NS, variant=MEASURED):
@@ -321,12 +332,12 @@ def deck(point, models, step_ns=STEP_NS, variant=MEASURED):
     return text, pairs, {"end_time", *required} | pairs.keys, set(optional)
 
 
-def parse(point, step_ns, pairs, required, optional, output):
-    """Parse one run's log into its record row; an incomplete transient raises ``ValueError``."""
+def parse(point, step_ns, pairs, required, optional, output, bench="standby"):
+    """Parse one run's log into its record row; an incomplete transient raises ``ValueError`` naming ``bench``."""
     try:
         result = read_measurements(output, required, optional)
     except ValueError as exc:
-        raise ValueError(f"Incomplete {point.key()} standby transient: {exc}") from exc
+        raise ValueError(f"Incomplete {point.key()} {bench} transient: {exc}") from exc
     if not math.isclose(result["end_time"], END * 1e-6):
         raise ValueError(f"Incomplete {point.key()} transient, end_time {result['end_time']}\n{output[-700:]}")
     row = {"point": point.key(), "step_ns": step_ns, "measurements": result, **stress(pairs, result)}

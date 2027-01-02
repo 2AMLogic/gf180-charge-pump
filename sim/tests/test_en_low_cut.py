@@ -100,6 +100,23 @@ class AgainstTheOverlay(unittest.TestCase):
         self.assertIn(self.cut, text)
         self.assertTrue(any("xhdr" in name for name in pairs.devices))
 
+    def test_generated_bench_measures_and_parses_recovery_as_the_overlay_does(self):
+        bench = SimpleNamespace(**load_script(ACTIVE / "standby_generated.py"))
+        point = bench.SENTINEL_POINTS["nominal"]
+        recovery = lambda lines: [line for line in lines if line.startswith("meas tran recovery_")]
+        ours = recovery(bench.measurements(point)[2])
+        self.assertEqual(len(ours), 16)
+        self.assertEqual(ours, recovery(self.standby.measurements(point)[2]))
+        _, pairs, required, optional = bench.deck(point, "/models")
+        log = lambda end: "".join(f"{key} = {end if key == 'end_time' else 1.0}\n" for key in sorted(required))
+        row = bench.parse(point, 0.2, pairs, required, optional, log(51e-6))
+        self.assertIsNone(row["recovery_a"]["enter_s"])
+        for output, message in (("", f"Incomplete {point.key()} generated standby transient: Missing"),
+                                (log(40e-6), f"Incomplete {point.key()} transient, end_time 4e-05")):
+            with self.assertRaises(ValueError) as caught:
+                bench.parse(point, 0.2, pairs, required, optional, output)
+            self.assertTrue(str(caught.exception).startswith(message), caught.exception)
+
 
 if __name__ == "__main__":
     unittest.main()

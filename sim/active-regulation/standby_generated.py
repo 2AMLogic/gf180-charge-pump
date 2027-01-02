@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import shutil
 import sys
 import tempfile
@@ -35,11 +34,12 @@ sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(ROOT / "design"))
 from generate_netlist_en_low_cut import netlist as generate
 from standby import (
-    BAND, COLD, DISABLE, ENABLE_A, ENABLE_B, END, IDLE, MODELS, RECOVERY_PROBES_US, STEP_NS, STIMULUS,
-    JOB_TIMEOUT_S, MAX_CONCURRENT_JOBS, UNIT_TIMEOUT_S, WARM, slug, stress, verdict,
+    COLD, DISABLE, ENABLE_A, ENABLE_B, END, IDLE, MODELS, STEP_NS, STIMULUS,
+    JOB_TIMEOUT_S, MAX_CONCURRENT_JOBS, UNIT_TIMEOUT_S, WARM, recovery_measurements, slug, verdict,
 )
+from standby import parse as parse_standby
 from harness.ngspice_screen import (
-    MODEL_SHA, Point, SENTINEL_POINTS, corner_header, read_measurements, render_deck_request, run_spice, s9_points,
+    MODEL_SHA, Point, SENTINEL_POINTS, corner_header, render_deck_request, run_spice, s9_points,
     verify_pdk,
 )
 from harness.terminal_stress import TerminalPairs, voltage
@@ -60,7 +60,7 @@ def stimulus(vin):
 
 def measurements(point):
     """``(required, optional, lines)``: the keys ``standby.verdict`` and the standby summary read."""
-    required, optional, lines = [], [], ["let isupply = -i(vinput)"]
+    required, lines = [], ["let isupply = -i(vinput)"]
 
     def window(key, op, vector, span):
         required.append(key)
@@ -78,16 +78,8 @@ def measurements(point):
     window("standby_out_max_v", "max", "v(out)", (DISABLE, ENABLE_B))
     window("standby_out_end_v", "avg", "v(out)", (ENABLE_B - 0.5, ENABLE_B))
     window("all_out_max_v", "max", "v(out)", (0, END))
-    for label, enable, stop in (("recovery_a", ENABLE_A, DISABLE), ("recovery_b", ENABLE_B, END)):
-        start = enable - 0.1
-        optional.append(f"{label}_enter_s")
-        lines.append(f"meas tran {label}_enter_s trig v(en) val={point.vin / 2:.6g} rise=1 td={start:g}u "
-                     f"targ v(out) val={BAND[0]:g} rise=1 td={start:g}u")
-        for probe in RECOVERY_PROBES_US:
-            for op in ("min", "max"):
-                window(f"{label}_{probe:g}us_{op}_v", op, "v(out)", (enable + probe, stop))
-        window(f"{label}_peak_v", "max", "v(out)", (enable, stop))
-    return required, optional, lines
+    keys, entries, commands = recovery_measurements(point)
+    return required + keys, entries, lines + commands
 
 
 def deck(point, models, step_ns=STEP_NS):
@@ -111,14 +103,8 @@ def deck(point, models, step_ns=STEP_NS):
 
 
 def parse(point, step_ns, pairs, required, optional, output):
-    try:
-        result = read_measurements(output, required, optional)
-    except ValueError as exc:
-        raise ValueError(f"Incomplete {point.key()} generated standby transient: {exc}") from exc
-    if not math.isclose(result["end_time"], END * 1e-6):
-        raise ValueError(f"Incomplete {point.key()} transient, end_time {result['end_time']}\n{output[-700:]}")
-    row = {"point": point.key(), "step_ns": step_ns, "measurements": result, **stress(pairs, result)}
-    return {**row, **verdict(row)}
+    """``standby.parse`` with this bench named in the incomplete-transient error."""
+    return parse_standby(point, step_ns, pairs, required, optional, output, bench="generated standby")
 
 
 def probe(vin, temp=25, step_ns=STEP_NS, keep=None):
