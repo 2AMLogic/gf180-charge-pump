@@ -196,6 +196,64 @@ class ShuntRepair(unittest.TestCase):
                 self.assertEqual(sorted(p.name for p in (root / "probes" / uids[1]).iterdir()),
                                  ["bench.cir", "charge_pump_hv.spice", "deck.cir"])
 
+    def unpack(self, record, uid, folder):
+        """Write the archived probe `uid` of `record` into `folder` as the local runner leaves it."""
+        folder.mkdir(parents=True)
+        for suffix, name in (("cir", "deck.cir"), ("spice", "charge_pump_hv.spice"), ("log", "log.txt")):
+            (folder / name).write_bytes(gzip.decompress((record / f"{uid}.{suffix}.gz").read_bytes()))
+        return folder
+
+    def test_each_bench_collects_its_archive_through_the_one_shared_collector(self):
+        """Each collect CLI rebuilds its committed record from the unpacked probes, given in reverse, into an existing
+        directory whose other files it leaves alone (#428)."""
+        for module in (drive_bench(), bench()):
+            with self.subTest(bench=module.__name__), tempfile.TemporaryDirectory() as temp:
+                record, output = module.RESULTS, Path(temp) / "record"
+                uids = [row["id"] for row in json.loads((record / "measurements.json").read_text())["probes"]]
+                folders = [self.unpack(record, uid, Path(temp) / "in" / uid) for uid in reversed(uids)]
+                output.mkdir()
+                (output / "measurements.json").write_text("stale")
+                (output / "notes.txt").write_text("kept")
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    module.main(["collect", *map(str, folders), "--output", str(output)])
+                self.assertIn(f"Verified {len(uids)} local probes", out.getvalue())
+                self.assertEqual((output / "measurements.json").read_bytes(), (record / "measurements.json").read_bytes())
+                self.assertEqual({p.name for p in output.iterdir()}, {p.name for p in record.iterdir()} | {"notes.txt"})
+                self.assertEqual((output / "notes.txt").read_text(), "kept")
+                for uid in uids:
+                    self.assertEqual(module.archived(output, uid), module.archived(record, uid), uid)
+                    self.assertEqual((output / f"{uid}.log.gz").read_bytes()[4:8], bytes(4), "gzip carries a timestamp")
+
+    def test_each_collector_keeps_its_own_folder_matching_and_refuses_before_writing(self):
+        """An unknown circuit tag with a digit is skipped by the drive collector and refused by the repair one. Each
+        refuses an unknown circuit or corner, a repeated probe, another probe's log and an empty set, writing nothing."""
+        for module, skips_digits in ((drive_bench(), True), (bench(), False)):
+            with self.subTest(bench=module.__name__), tempfile.TemporaryDirectory() as temp:
+                root, record = Path(temp), module.RESULTS
+                uid, other = [row["id"] for row in json.loads((record / "measurements.json").read_text())["probes"]][:2]
+                good = self.unpack(record, uid, root / "in" / uid)
+                again = self.unpack(record, uid, root / "again" / uid)
+                swapped = self.unpack(record, uid, root / "swapped" / uid)
+                (swapped / "log.txt").write_bytes(gzip.decompress((record / f"{other}.log.gz").read_bytes()))
+                digit, notes = root / "other9-ff_125c", root / "Notes"
+                refused = [([good, root / "other-ff_125c"], "^other-ff_125c: unknown circuit or corner$"),
+                           ([good, root / "landed-nowhere"], "^landed-nowhere: unknown circuit or corner$"),
+                           ([good, again], f"^probe {uid} is collected twice$"),
+                           ([swapped], f"^{uid}: log does not name the deck$"),
+                           ([notes], "^no probes to collect$")]
+                skipped = [notes]
+                if skips_digits:
+                    skipped.append(digit)
+                else:
+                    refused.append(([good, digit], "^other9-ff_125c: unknown circuit or corner$"))
+                for folders, message in refused:
+                    with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                        module.collect(folders, root / "refused")
+                    self.assertFalse((root / "refused").exists(), message)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    document = module.collect([*skipped, good], root / "record")
+                self.assertEqual([row["id"] for row in document["probes"]], [uid])
+
     def test_the_repair_edits_are_in_its_circuit_and_in_no_earlier_one(self):
         module = bench()
         landed, repair = (module.circuit_text(name).decode() for name in ("landed", "repair"))

@@ -38,7 +38,7 @@ RESULTS = HERE / "probes"
 LANDED = knee.LANDED
 NGSPICE, TIMELINES = probe.NGSPICE, probe.TIMELINES
 point, unit = probe.point, probe.unit
-read, archived, sha = probe.read, probe.archived, probe.sha
+archived, sha = probe.archived, probe.sha
 
 #: The output clock driver's cards in the landed circuit: both inverters, both polarities, twelve copies each.
 DRIVER = {("vr", "xosc_a1", "clka"), ("vss", "xosc_a1", "clka"), ("vr", "xosc_b1", "clkb"), ("vss", "xosc_b1", "clkb")}
@@ -58,6 +58,8 @@ EDITS = {
     "repair": {"diode": True, "drive": 12, "p6": 3, "comp": 2, "odiv": 32},
 }
 CIRCUITS = tuple(EDITS)
+#: The probe folders `collect` binds: circuit, corner and start-up suffix. A circuit tag may carry digits.
+FOLDER = r"([a-z_0-9]+)-(\w+?)(-start)?"
 #: The circuits the fleet ran the 24 us deck on, and where their records live.
 FLEET_RECORDS = {"candidate": "results-candidate", "repair": "results"}
 
@@ -262,34 +264,7 @@ def document(rows):
 
 def collect(folders, output):
     """Bind the probe `folders` into `output`: its document and the deck, circuit and log of each."""
-    rows, files = [], {}
-    for folder in map(Path, folders):
-        m = re.fullmatch(r"([a-z_0-9]+)-(\w+?)(-start)?", folder.name)
-        if not m:
-            continue
-        name, corner, kind = m.group(1), m.group(2), "start" if m.group(3) else "load"
-        if name not in EDITS or corner not in screen.SCREENED:
-            raise ValueError(f"{folder.name}: unknown circuit or corner")
-        if folder.name != unit(corner, name, kind):
-            raise ValueError(f"{folder.name}: noncanonical probe id")
-        text, circuit, raw = read(folder)
-        if folder.name in {row["id"] for row in rows}:
-            raise ValueError(f"probe {folder.name} is collected twice")
-        rows.append({"id": folder.name, "circuit": name, "corner": corner, "kind": kind,
-                     "point": point(corner).key(), "deck_sha256": sha(text), "circuit_sha256": sha(circuit),
-                     "log_sha256": sha(raw), "measurements": verified(corner, name, kind, circuit, text, raw)})
-        for suffix, blob in (("cir", text), ("spice", circuit), ("log", raw)):
-            files[f"{folder.name}.{suffix}.gz"] = gzip.compress(blob, mtime=0)
-    if not rows:
-        raise ValueError("no probes to collect")
-    rows.sort(key=lambda r: (r["kind"], r["circuit"], r["corner"]))
-    output = Path(output)
-    output.mkdir(parents=True, exist_ok=True)
-    for filename, blob in files.items():
-        (output / filename).write_bytes(blob)
-    (output / "measurements.json").write_text(json.dumps(document(rows), indent=2) + "\n")
-    check(output)
-    return document(rows)
+    return probe.collect(folders, output, FOLDER, CIRCUITS, verified, document, check)
 
 
 def check(directory=None):

@@ -1,16 +1,18 @@
-"""The local start-up and load probes the stage-1 shunt benches share: one deck renderer, one log verifier and one
-local runner.
+"""The local start-up and load probes the stage-1 shunt benches share: one deck renderer, one log verifier, one
+local runner and one archive collector.
 
 `shunt-drive` and `shunt-repair` bring their own circuit as bytes, probe identity and ordered measurement list to
-`deck` and `verified`, and their own deck and circuit functions to `run_probes`. The saved stress nodes, the
-timelines, the transient completion check and the detection of failed measurements are defined here once (issue
-#327), as is the worker loop (issue #401). Each deck saves the nodes of every terminal pair and reports extrema over
-its entire transient.
+`deck` and `verified`, their own deck and circuit functions to `run_probes`, and their folder pattern, circuit list,
+verifier, document and checker to `collect`. The saved stress nodes, the timelines, the transient completion check and
+the detection of failed measurements are defined here once (issue #327), as are the worker loop (issue #401) and the
+archive format (issue #428). Each deck saves the nodes of every terminal pair and reports extrema over its entire
+transient.
 """
 
 import gzip
 import hashlib
 import importlib.util
+import json
 import math
 import os
 import re
@@ -160,3 +162,39 @@ def run_probes(destination, items, deck, circuit_text, workers=2, *, flush=False
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for uid in pool.map(run, items):
             print(uid, flush=flush)
+
+
+def collect(folders, output, pattern, circuits, verify, document, check):
+    """Bind the probe `folders` into `output`: its document and the deck, circuit and log of each.
+
+    `pattern` captures a folder name's circuit, corner and start-up suffix; a folder it does not match is skipped,
+    and one it matches must name one of `circuits` at a screened corner. `verify`, `document` and `check` are the
+    bench's. `output` is checked after it is written, in place."""
+    rows, files = [], {}
+    for folder in map(Path, folders):
+        m = re.fullmatch(pattern, folder.name)
+        if not m:
+            continue
+        name, corner, kind = m.group(1), m.group(2), "start" if m.group(3) else "load"
+        if name not in circuits or corner not in screen.SCREENED:
+            raise ValueError(f"{folder.name}: unknown circuit or corner")
+        if folder.name != unit(corner, name, kind):
+            raise ValueError(f"{folder.name}: noncanonical probe id")
+        text, circuit, raw = read(folder)
+        if folder.name in {row["id"] for row in rows}:
+            raise ValueError(f"probe {folder.name} is collected twice")
+        rows.append({"id": folder.name, "circuit": name, "corner": corner, "kind": kind,
+                     "point": point(corner).key(), "deck_sha256": sha(text), "circuit_sha256": sha(circuit),
+                     "log_sha256": sha(raw), "measurements": verify(corner, name, kind, circuit, text, raw)})
+        for suffix, blob in (("cir", text), ("spice", circuit), ("log", raw)):
+            files[f"{folder.name}.{suffix}.gz"] = gzip.compress(blob, mtime=0)
+    if not rows:
+        raise ValueError("no probes to collect")
+    rows.sort(key=lambda r: (r["kind"], r["circuit"], r["corner"]))
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    for filename, blob in files.items():
+        (output / filename).write_bytes(blob)
+    (output / "measurements.json").write_text(json.dumps(document(rows), indent=2) + "\n")
+    check(output)
+    return document(rows)
